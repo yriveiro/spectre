@@ -270,6 +270,18 @@ export const BrainContent = Schema.Struct({
 });
 export type BrainContent = Schema.Schema.Type<typeof BrainContent>;
 
+export const SessionContent = Schema.Struct({
+  kind: Schema.Literals(["session"]),
+  sessionID: Schema.optional(Schema.String).annotate({
+    description:
+      "Session ID (ses_...) to visualize as a DAG. Defaults to the current calling session.",
+  }),
+  includeChildren: Schema.optional(Schema.Boolean).annotate({
+    description: "Include child subagent sessions as collapsible subgraph lanes. Default true.",
+  }),
+});
+export type SessionContent = Schema.Schema.Type<typeof SessionContent>;
+
 export const NocturnaContent = Schema.Struct({
   kind: Schema.Literals(["nocturna"]),
   days: Schema.optional(Schema.Finite).annotate({
@@ -293,7 +305,7 @@ export const StoredContent = Schema.Union([
 ]);
 export type StoredContent = Schema.Schema.Type<typeof StoredContent>;
 
-export const RenderableContent = Schema.Union([StoredContent, BrainContent]);
+export const RenderableContent = Schema.Union([StoredContent, BrainContent, SessionContent]);
 export type RenderableContent = Schema.Schema.Type<typeof RenderableContent>;
 
 export const Content = Schema.Union([RenderableContent, NocturnaContent]);
