@@ -26,6 +26,7 @@ export type ReadArtifact =
       readonly status: "read";
       readonly id: string;
       readonly title: string;
+      readonly provider: string;
       readonly files: Readonly<Record<string, string>>;
     }
   | { readonly status: "unavailable"; readonly problem: string }
@@ -161,6 +162,7 @@ const toReadArtifact = (output: unknown): ReadArtifact => {
     status: "read",
     id: decoded.value.info.id,
     title: decoded.value.info.title,
+    provider: decoded.value.info.provider,
     files: decoded.value.files,
   };
 };
@@ -178,9 +180,7 @@ export const readArtifact = Effect.fn("Canvas.artifact.read")(function* (input: 
       ok: true,
       value: toReadArtifact(result.output),
     })),
-    Effect.catch((error) =>
-      Effect.succeed({ ok: false as const, problem: messageOf(error) }),
-    ),
+    Effect.catch((error) => Effect.succeed({ ok: false as const, problem: messageOf(error) })),
   );
   if (!outcome.ok) return { status: "failed", problem: outcome.problem } satisfies ReadArtifact;
   return outcome.value;

@@ -13,6 +13,7 @@ import {
   Output,
   type RenderableContent,
   refused,
+  type SessionContent,
 } from "./content";
 import { bundle } from "./d3";
 import { load, write } from "./evidence";
@@ -22,10 +23,12 @@ import { pr as composePr } from "./pr";
 import { create, preflight, readArtifact, update } from "./publish";
 import type { Read, Input as ReadInput } from "./read";
 import { read as readDiff, totalsOf } from "./read";
+import { composeSession } from "./session";
+import { buildSessionDag, readSessionTree } from "./session-graph";
 
 const DESCRIPTION = `Publish or update visual HTML pages, Mermaid diagrams, Markdown reports, dashboards, brain graphs, and PR reviews.
 Use action "diff" to parse a pull request or local diff into review evidence, "publish" to create a visual OpenCode artifact URL, "update" to replace an art_ artifact, and "patch" to edit saved canvas state.
-Content kinds cover "page" (with bundled d3.min.js), "report", "diagram", "pr", "board" dashboards, "brain" connectome graphs, and "nocturna" for a Nocturna telemetry dashboard.`;
+Content kinds cover "page" (with bundled d3.min.js), "report", "diagram", "pr", "board" dashboards, "brain" connectome graphs, "session" active-context DAGs, and "nocturna" for a Nocturna telemetry dashboard.`;
 
 const subjectOf = (
   input: DiffInput,
@@ -81,10 +84,33 @@ const resolveBrainDirectory = (
     return info?.location?.directory ?? fallback;
   });
 
+const buildSessionContent = (
+  ctx: Plugin.Context,
+  sessionID: Tool.Context["sessionID"],
+  content: SessionContent,
+  now: number,
+): Effect.Effect<Composed> =>
+  Effect.gen(function* () {
+    const tree = yield* readSessionTree(
+      ctx,
+      content.sessionID ?? sessionID,
+      content.includeChildren ?? true,
+    );
+    if (!tree.ok) return tree;
+    const built = yield* attempt(() =>
+      composeSession(
+        buildSessionDag(tree.value, () => now),
+        bundle,
+      ),
+    );
+    return built.ok ? built.value : built;
+  });
+
 const buildContent = (
   ctx: Plugin.Context,
   sessionID: Tool.Context["sessionID"],
   content: RenderableContent,
+  now: number,
 ): Effect.Effect<Composed> =>
   Effect.gen(function* () {
     const project = ctx.location.project.directory;
@@ -114,12 +140,16 @@ const buildContent = (
         const brainDirectory = yield* resolveBrainDirectory(ctx, sessionID);
         const snap = yield* snapshotBrain(brainDirectory).pipe(
           Effect.map((value) => ({ ok: true as const, value })),
-          Effect.catch((error) => Effect.succeed({ ok: false as const, problem: causeMessage(error) })),
+          Effect.catch((error) =>
+            Effect.succeed({ ok: false as const, problem: causeMessage(error) }),
+          ),
         );
         if (!snap.ok) return { ok: false as const, problem: snap.problem };
         const built = yield* attempt(() => composeBrain(snap.value, content, bundle));
         return built.ok ? built.value : { ok: false as const, problem: built.problem };
       }
+      case "session":
+        return yield* buildSessionContent(ctx, sessionID, content, now);
       default: {
         const _exhaustive: never = content;
         return _exhaustive;
@@ -279,33 +309,45 @@ const resolveTargetContent = (
     return applyPatchOps(decoded.content, input.ops);
   });
 
-export const canvases = (
+const prepareTarget = (
   ctx: Plugin.Context,
-  clock: () => number = Date.now,
-): Tool.Info<typeof Input, typeof Output> => ({
-  name: "canvas",
-  description: DESCRIPTION,
-  input: Input,
-  output: Output,
-  options: { namespace: "spectre", codemode: true, permission: "canvas" },
-  execute: Effect.fn("Canvas.execute")(function* (input: InputType, context: Tool.Context) {
+  context: Tool.Context,
+  input: Extract<InputType, { action: "publish" | "update" }>,
+) =>
+  Effect.gen(function* () {
+    const ready = yield* preflight(ctx, input.action);
+    if (!ready.ok || input.action !== "update" || input.content.kind !== "session") return ready;
+
+    const existing = yield* readArtifact({ ctx, context, id: input.id });
+    if (existing.status !== "read") return { ok: false as const, problem: existing.problem };
+    if (existing.provider !== "local") {
+      return { ok: false as const, problem: "Session DAGs can only update local artifacts." };
+    }
+    return ready;
+  });
+
+const executeCanvas = (ctx: Plugin.Context, clock: () => number) =>
+  Effect.fn("Canvas.execute")(function* (input: InputType, context: Tool.Context) {
     if (input.action === "diff") return yield* executeDiff(ctx, input);
     if (input.action !== "publish" && !input.id.startsWith("art_"))
-      return { output: refused(`${input.action} id must be an artifact id that starts with \`art_\``) };
+      return {
+        output: refused(`${input.action} id must be an artifact id that starts with \`art_\``),
+      };
 
     if (input.action === "publish" || input.action === "update") {
-      const ready = yield* preflight(ctx, input.action);
+      const ready = yield* prepareTarget(ctx, context, input);
       if (!ready.ok) return { output: refused(ready.problem) };
     }
 
-    const resolved = yield* resolveTargetContent(ctx, context, input, clock());
+    const now = clock();
+    const resolved = yield* resolveTargetContent(ctx, context, input, now);
     if (!resolved.ok) return { output: refused(resolved.problem) };
 
-    const built: Composed = yield* buildContent(ctx, context.sessionID, resolved.content);
+    const built: Composed = yield* buildContent(ctx, context.sessionID, resolved.content, now);
     if (!built.ok) return { output: refused(built.problem) };
 
     const filesWithState: Readonly<Record<string, string>> =
-      resolved.content.kind === "brain"
+      resolved.content.kind === "brain" || resolved.content.kind === "session"
         ? built.files
         : {
             ...built.files,
@@ -330,5 +372,16 @@ export const canvases = (
         warnings: [...built.warnings],
       },
     };
-  }),
+  });
+
+export const canvases = (
+  ctx: Plugin.Context,
+  clock: () => number = Date.now,
+): Tool.Info<typeof Input, typeof Output> => ({
+  name: "canvas",
+  description: DESCRIPTION,
+  input: Input,
+  output: Output,
+  options: { namespace: "spectre", codemode: true, permission: "canvas" },
+  execute: executeCanvas(ctx, clock),
 });

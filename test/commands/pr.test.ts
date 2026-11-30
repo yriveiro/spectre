@@ -148,6 +148,7 @@ describe("registration", () => {
       "drive",
       "effect-align",
       "pr",
+      "session-dag",
       "wt",
     ]);
   });

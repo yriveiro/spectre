@@ -5,9 +5,10 @@ import { brain } from "./definitions/brain";
 import { drive } from "./definitions/drive";
 import { effectAlign } from "./definitions/effect-align";
 import { pr } from "./definitions/pr";
+import { sessionDag } from "./definitions/session-dag";
 import { wt } from "./definitions/wt";
 
-const definitions = [pr, effectAlign, wt, drive, babysit, brain];
+const definitions = [pr, effectAlign, wt, drive, babysit, brain, sessionDag];
 
 export const update = (ctx: Pick<Plugin.Context, "command" | "session">) =>
   Effect.gen(function* () {
