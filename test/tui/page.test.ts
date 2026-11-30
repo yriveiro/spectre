@@ -1756,13 +1756,11 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
     };
 
     await mod.default.setup(fullContext);
-    // The entrypoint registers routing's three slots first (the sidebar box,
-    // the subagent footer, and the history session panel), then the tools
-    // box's sidebar claim and its session panel, then the session-breakdown
-    // box's sidebar claim and its session panel.
     expect(slotTargets).toEqual([
       "sidebar.content",
       "session.composer.top",
+      "session.panel",
+      "sidebar.content",
       "session.panel",
       "sidebar.content",
       "session.panel",

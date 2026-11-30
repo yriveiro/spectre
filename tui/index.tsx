@@ -6,6 +6,7 @@ import {
 } from "./artifacts/index.ts";
 import { registerRouting } from "./routing/controller.tsx";
 import { directoryOf } from "./routing/data.ts";
+import { registerSavings } from "./savings/index.tsx";
 import { registerSubagents } from "./subagents/index.tsx";
 import { registerTools } from "./tools/index.tsx";
 
@@ -46,6 +47,8 @@ export default Plugin.define({
     const routing = registerRouting(context);
 
     const stopTools = registerTools(context);
+
+    const stopSavings = registerSavings(context);
 
     const stopSubagents = registerSubagents(context);
 
@@ -101,6 +104,7 @@ export default Plugin.define({
 
     return () => {
       stopSubagents();
+      stopSavings();
       stopTools();
       routing.stop();
       artifacts.dispose();
