@@ -1,34 +1,16 @@
 import type { Plugin } from "@opencode/plugin/tui";
 import { createSignal } from "solid-js";
-import { show } from "../render.ts";
+import { registerSidebarPanel } from "../sidebar.tsx";
 import { subagentsBlade } from "./blade.tsx";
 import { profileRouting } from "./routing.ts";
 import { subagentsSidebar } from "./sidebar.tsx";
 import { type ProfileRouting, sessionUsage } from "./usage.ts";
 
-/** The `session.panel` name the blade answers to. The sidebar box opens it by click. */
 export const PANEL = "spectre.subagents";
 
 const VIEW = "subagents.view";
 
-/**
- * Registers both profile surfaces: the compact sidebar box (one line per
- * routing profile with usage) and the session panel it opens (the parent's
- * per-model usage, per-profile tokens and cost, and the selected profile's
- * runs in a table below the totals). The panel is a host slot, so its
- * layout and input scope belong to the host; this only claims the content.
- */
 export const registerSubagents = (context: Plugin.Context): (() => void) => {
-  const [view, setView] = context.storage.store(VIEW, {
-    initial: { open: true },
-  });
-  const [open, setOpen] = createSignal(view.open ?? true);
-
-  // The routing table is read from disk per directory and cached; the version
-  // signal redraws whichever surface already rendered a cached answer. A
-  // failed read is not cached: it retries on the next render. A config edit
-  // in the routing page appears when the model catalogue changes or the TUI
-  // restarts — the page keeps no cross-feature revision signal at v2.4.2.
   const cache = new Map<string, ReadonlyArray<ProfileRouting>>();
   const counts = new Map<string, number>();
   const pending = new Set<string>();
@@ -38,9 +20,6 @@ export const registerSubagents = (context: Plugin.Context): (() => void) => {
     void version();
     const session = context.data.session.get(sessionID);
     const directory = session?.location.directory ?? context.data.location.default().directory;
-    // The session's own catalogue, not the default location's: a session in
-    // another worktree must never resolve against another directory's
-    // models.
     const models = context.data.location.model.list(session?.location) ?? [];
     if (models.length === 0) {
       void context.data.location.model.sync(session?.location).catch(() => undefined);
@@ -63,8 +42,6 @@ export const registerSubagents = (context: Plugin.Context): (() => void) => {
 
   const report = (sessionID: string) =>
     sessionUsage({
-      // The family root, not the current session: the panel opened on a
-      // child must still partition the whole family, root included.
       rootID: context.data.session.root(sessionID),
       family: (id) => context.data.session.family(id),
       get: (id) => context.data.session.get(id),
@@ -73,45 +50,23 @@ export const registerSubagents = (context: Plugin.Context): (() => void) => {
       profiles: profiles(sessionID),
     });
 
-  const stopSidebar = context.ui.slot({
-    append: "sidebar.content",
-    render: (input) =>
+  return registerSidebarPanel({
+    context,
+    panel: PANEL,
+    viewKey: VIEW,
+    sidebar: (slot) =>
       subagentsSidebar({
         theme: context.theme,
-        report: () => report(input.sessionID),
-        open,
-        onToggle: () => {
-          const next = !open();
-          setOpen(next);
-          void setView((held) => {
-            held.open = next;
-          }).catch(() => undefined);
-        },
-        onOpenPanel: () => {
-          context.ui.panel.open(PANEL);
-        },
+        report: () => report(slot.sessionID()),
+        open: slot.open,
+        onToggle: slot.onToggle,
+        onOpenPanel: slot.onOpenPanel,
+      }),
+    blade: (panel) =>
+      subagentsBlade({
+        context,
+        panel,
+        profiles: () => profiles(panel.sessionID),
       }),
   });
-
-  const stopPanel = context.ui.slot({
-    append: "session.panel",
-    render: (panel) =>
-      show(
-        () => panel.name === PANEL,
-        () =>
-          subagentsBlade({
-            context,
-            panel,
-            profiles: () => profiles(panel.sessionID),
-          }),
-      ),
-  });
-
-  // The panel opens by clicking the sidebar box, not by a command: the
-  // blocks are the way in, so no palette entry claims it.
-
-  return () => {
-    stopPanel();
-    stopSidebar();
-  };
 };

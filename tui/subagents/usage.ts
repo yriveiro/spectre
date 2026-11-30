@@ -1,5 +1,7 @@
 import type { ModelRef, SessionInfo, SessionMessageInfo, TokenUsageInfo } from "@opencode/client";
-import { activeMessages, trimPrefix } from "../render.ts";
+import { activeMessages, formatTokens, trimPrefix } from "../render.ts";
+
+export { formatTokens };
 
 /**
  * Session usage grouped by routing profile, main agent, and whatever else
@@ -430,13 +432,6 @@ export const sessionUsage = (input: {
 
   return { rows: built, totals };
 };
-
-const compact = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
-export const formatTokens = (value: number): string => compact.format(Math.round(value));
 
 export const formatCost = (usd: number): string => {
   if (usd <= 0) return "$0.00";

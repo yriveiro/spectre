@@ -167,6 +167,13 @@ export const show = (when: () => unknown, render: () => JSX.Element): JSX.Elemen
 export const trimPrefix = (value: string, prefix: string): string =>
   value.startsWith(prefix) ? value.slice(prefix.length) : value;
 
+const compactNumber = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+export const formatTokens = (value: number): string => compactNumber.format(Math.round(value));
+
 /**
  * The messages a session actually stands on, cut at its revert boundary:
  * everything from the boundary message on never happened, and a boundary

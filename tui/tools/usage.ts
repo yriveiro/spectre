@@ -1,5 +1,7 @@
 import type { SessionMessageInfo } from "@opencode/client";
-import { activeMessages } from "../render.ts";
+import { activeMessages, formatTokens } from "../render.ts";
+
+export { formatTokens };
 
 /**
  * Tool-call accounting for one session, derived from its messages.
@@ -113,18 +115,5 @@ export const toolUsage = (
   return { tools, totals, prose };
 };
 
-const compact = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
-/** `8123` reads as `8.1K`; the columns are narrow and the exact number is one keypress away. */
-export const formatTokens = (value: number): string => compact.format(Math.round(value));
-
-/**
- * `spectre_brain_assert` reads as `brain_assert`. Another plugin's tool keeps
- * its full name: the cut is a courtesy for the plugin's own noisy namespace,
- * not a rule about names.
- */
 export const displayName = (name: string): string =>
   name.startsWith("spectre_") ? name.slice("spectre_".length) : name;
