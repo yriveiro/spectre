@@ -13,7 +13,22 @@ const toolCost = await json(".spectre/research/spectre-catalog/tool-cost.json")
 const usage = await json(".spectre/research/evaluation/usage-7d.json")
 const profileEval = await json(".spectre/research/evaluation/routing-eval/routing-eval.json")
 const routingText = await read(".spectre/research/evaluation/skill-routing.txt")
+const blindRoutingText = await read(".spectre/research/evaluation/skill-routing-blind.txt")
 const evidence = await read(".spectre/research/evaluation/evidence.md")
+
+const parseArms = (text: string) =>
+  text
+    .split("\n")
+    .filter((line) => /^\s{2}(overlap|name|bm25-desc|bm25-full|for-routed|random)\s/.test(line))
+    .map((line) => {
+      const parts = line.trim().split(/\s+/)
+      return { arm: parts[0], hit1: parts[1], hit2: parts[2], mrr: parts[3], auc: parts[4] }
+    })
+
+const armTableOf = (rows: ReturnType<typeof parseArms>) =>
+  rows
+    .map((row) => `<tr><td><code>${esc(row.arm)}</code></td><td>${esc(row.hit1 ?? "")}</td><td>${esc(row.hit2 ?? "")}</td><td>${esc(row.mrr ?? "")}</td><td>${esc(row.auc ?? "")}</td></tr>`)
+    .join("")
 
 const esc = (value: string) => Bun.escapeHTML(value)
 const num = (value: number) => value.toLocaleString("en-US")
@@ -30,13 +45,8 @@ const ourRows = perSkill.filter((row) => skillIds.has(row.id))
 const covered = ourRows.filter((row) => row.permitted > 0).length
 const uncovered = ourRows.length - covered
 
-const armRows = routingText
-  .split("\n")
-  .filter((line) => /^\s{2}(overlap|name|bm25-desc|bm25-full|for-routed|random)\s/.test(line))
-  .map((line) => {
-    const parts = line.trim().split(/\s+/)
-    return { arm: parts[0], hit1: parts[1], hit2: parts[2], mrr: parts[3], auc: parts[4] }
-  })
+const armRows = parseArms(routingText)
+const blindArmRows = parseArms(blindRoutingText)
 
 const kinds = ["new", "updated", "api", "removed", "breaking", "upgrade"]
 const colors: Record<string, string> = {
@@ -111,9 +121,8 @@ const breakingRows = api.changes
   )
   .join("")
 
-const armTable = armRows
-  .map((row) => `<tr><td><code>${esc(row.arm)}</code></td><td>${esc(row.hit1 ?? "")}</td><td>${esc(row.hit2 ?? "")}</td><td>${esc(row.mrr ?? "")}</td><td>${esc(row.auc ?? "")}</td></tr>`)
-  .join("")
+const armTable = armTableOf(armRows)
+const blindArmTable = armTableOf(blindArmRows)
 
 const profileArms = Object.entries(profileEval.arms as Record<string, any>)
   .map(
@@ -129,7 +138,8 @@ const kpis = [
   ["Features", num(capabilities.totalFeatures), `${capabilities.capabilities.length} capabilities`],
   ["Loaded tokens", num(enriched.tokenModel.totals.all.modelTokens), "if every feature loads"],
   ["Always-on skill catalog", num(1272), "cap 1,500"],
-  ["Skill routing hit@1", "84.2%", "221 rows, 85 skills"],
+  ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
+  ["Skill routing tuned", "84.2%", "221 rows, 85 skills"],
   ["Profile routing", "95.2%", "live model, 40/42"],
   ["Live host 2.4.5", "85 skills", "5 agents · 16 tools · 7 commands"],
   ["Skills used (7d)", "10/85", "75 not seen"],
@@ -217,8 +227,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   <div class="two">
     <section>
       <h2>Skill routing</h2>
+      <p><strong>Blind:</strong> 32 rows, 27 positive and 5 negative. The honest number is ${blindArmRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${blindArmRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}.</p>
+      <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${blindArmTable}</tbody></table>
+      <p style="margin-top:.8rem"><strong>Tuned:</strong> 221 rows, 85 skills. The 43 added coverage rows took the corpus to ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}. The original 178 rows scored 96.9%. This table is not blind.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${armTable}</tbody></table>
-      <p class="note">221 rows, 85 Spectre skills, 18 negative prompts. The original 178 rows scored 96.9%; the 43 added coverage rows took the corpus to ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}. The suite's floor is AUC &gt; 0.5.</p>
     </section>
     <section>
       <h2>Eval coverage</h2>

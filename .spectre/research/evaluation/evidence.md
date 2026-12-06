@@ -63,7 +63,14 @@ Sources: `../spectre-catalog/catalog.enriched.json`, `tool-cost.json`, `../spect
 
 Command: `bun run .spectre/research/evaluation/measure-skill-routing.ts`.
 
-- The original corpus had 178 rows: 160 positive + 18 negative. BM25 over descriptions: hit@1 96.9%, hit@2 99.4%, MRR 0.983, AUC 0.944.
+The honest slice is the blind one. Command: `bun run .spectre/research/evaluation/measure-skill-blind.ts`.
+
+- 32 blind rows: 27 positive + 5 negative.
+- BM25 over descriptions: hit@1 6/27 = 22.2%, hit@2 29.6%, MRR 0.344, AUC 0.704.
+- Overlap 3.7%, name 14.8%, full text 18.5%.
+- The 96.9% and 84.2% numbers below are tuned corpora. They are not blind and they do not support a claim that skill selection works.
+
+- The original tuned corpus had 178 rows: 160 positive + 18 negative. BM25 over descriptions: hit@1 96.9%, hit@2 99.4%, MRR 0.983, AUC 0.944.
 - After adding 43 coverage rows, the corpus has 221 rows: 203 positive + 18 negative. BM25 over descriptions: hit@1 84.2%, hit@2 87.7%, MRR 0.872, AUC 0.931.
 - BM25 over full text on 221 rows: hit@1 58.6%, MRR 0.695, AUC 0.856. Full text is worse than descriptions.
 - Judged-only hit@1 on 221 rows: 171/203 = 84.2%.
@@ -149,7 +156,7 @@ Source: `live-registration.txt`.
 
 - Live registration is measured at 2.4.5. No live execution of each tool, and no live model arm for the skill eval.
 - No benchmark of per-tool token spend during real sessions. The TUI `tools`, `savings`, and `subagents` models exist but were not fed a live session here.
-- The routing eval ran on the blind slice. The tuned slice was not run. The skill eval used `ripwire --eval-skills`, a lexical arm, and was not run against a live model.
+- The routing eval ran on the blind slice. The tuned slice was not run. The skill eval used `ripwire --eval-skills`, a lexical arm, and was not run against a live model. Blind skill routing is 22.2% hit@1.
 - The 43 new rows are tuned, not blind. No blind row covers those playbooks, design, stack, or writing skills.
 
 ## Useful source facts

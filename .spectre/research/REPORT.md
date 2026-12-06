@@ -7,7 +7,7 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: 84.2% hit@1, AUC 0.931 on 221 rows with all 85 skills covered. The original 178 rows scored 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+6. Two measured routing results. Skills: 22.2% hit@1 on the 32-row blind slice, AUC 0.704. The 221-row tuned corpus is 84.2% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
@@ -17,9 +17,9 @@
 
 Open the dashboard, then read the verdict table below.
 
-1. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1 on the 178-row corpus. The descriptions route at 96.9% on the same rows. This is the largest measured gap in the harness.
-2. Demote or delete the lexical judge arm. It routes 42.9% on blind rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
-3. Fix the weak skill descriptions: playbooks 15/33, verification 1/4, writing 3/6, domain-stack 3/5. Then add blind rows for the 43 skills now covered only by the tuned slice. The live-registration gap is closed.
+1. Improve the skill selection surface. Blind hit@1 is 22.2% (6/27). The push trigger block is 25.0% on 178 rows. Rewrite descriptions and triggers from the skill's outcome, then re-score the blind slice, not the tuned corpus.
+2. Demote or delete the lexical judge arm. It routes 42.9% on blind profile rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
+3. Add blind rows for the 43 skills now covered only by the tuned slice. The live-registration gap is closed.
 
 ## Method
 
@@ -72,9 +72,21 @@ The host's own skill listing would cost 13,882 always-on tokens for the 85 descr
 
 The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill bodies are not paid up front. Any claim that "the harness costs 141K tokens" is wrong. The honest statement is: "the harness costs 1,272 tokens always, plus the bodies actually loaded".
 
-## Finding 3: routing quality is real, but the eval does not cover most skills
+## Finding 3: skill routing is weak on the blind slice
 
-`ripwire --eval-skills` over 221 rows and 101 candidates:
+`bun run .spectre/research/evaluation/measure-skill-blind.ts` over 32 blind rows:
+
+| Arm | hit@1 | hit@2 | MRR | AUC |
+| --- | ---: | ---: | ---: | ---: |
+| overlap | 3.7% | 25.9% | 0.197 | 0.252 |
+| name | 14.8% | 22.2% | 0.246 | 0.474 |
+| bm25-desc | 22.2% | 29.6% | 0.344 | 0.704 |
+| bm25-full | 18.5% | 22.2% | 0.272 | 0.622 |
+| random | 1.0% | 2.0% | 0.051 | 0.500 |
+
+The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. A model arm on this slice has not run, so 22.2% is the lexical floor, not the whole system.
+
+The tuned corpus below is a different measurement and is not blind:
 
 | Arm | hit@1 | hit@2 | MRR | AUC |
 | --- | ---: | ---: | ---: | ---: |
@@ -85,9 +97,9 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 | for-routed | 53.7% | 68.0% | 0.662 | 0.900 |
 | random | 1.0% | 2.0% | 0.052 | 0.500 |
 
-Descriptions beat full text. The suite's only floor is AUC > 0.5, below the observed 0.931. The original 178-row corpus scored 96.9%. Adding 43 coverage rows, one per uncovered skill, took it to 221 rows and 84.2%. All 85 skills now have a row. The drop is the newly covered playbooks, design, stack, and writing skills: many are never selected. The 43 rows are tuned, not blind.
+Descriptions beat full text on tuned rows. The suite's only floor is AUC > 0.5. The original 178-row corpus scored 96.9%. Adding 43 coverage rows, one per uncovered skill, took it to 221 rows and 84.2%. All 85 skills now have a row, but the 43 added rows are tuned, not blind.
 
-The playbook rows are the weakest cluster: 15 wins in 33 permitted rows, and 18 playbook leaves never win. Verification is 1 of 4. Writing is 3 of 6. Domain-stack is 3 of 5. Design is 5 of 6. Principles are 119 of 125. These are description problems, not reasons to delete the leaves.
+The playbook rows are the weakest cluster: 15 wins in 33 permitted rows, and 18 playbook leaves never win. Verification is 1 of 4. Writing is 3 of 6. Domain-stack is 3 of 5. Design is 5 of 6. Principles are 119 of 125. These are description problems, not reasons to delete the leaves. The blind slice compounds the problem: only 6 of 27 blind prompts hit their skill.
 
 Profile routing now has a blind result. On 50 rows with 42 scored, `lex:match` routes 18/42 (42.9%) and fires on 7 of 8 negatives. `jev` routes 39/42 (92.9%) with one abstain and no negative fires. `model:opencode-go/deepseek-v4.1-flash#high` routes 40/42 (95.2%) with no negative fires. Both model arms miss the same two rows, both `worker -> refactor` on a decided restructure.
 
@@ -133,7 +145,7 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | --- | --- | --- | --- | --- |
 | mode | keep | 4,543 loaded · 23 always-on · communication won 6/6 · no host equivalent | `worker-1/decisions.json` | worker 1 |
 | routing | keep | live model 40/42 (95.2%) · JEV 39/42 (92.9%) · lexical 18/42 (42.9%) · delete the lexical arm | `routing-eval/routing-eval.json` | measured |
-| skills-system | keep | 2,780 tokens pushed+tool vs 13,882 host listing · ranker 88.1% hit@1, 81.3% held-out · 43 skills unmeasured | `worker-2/decisions.json` | worker 2 |
+| skills-system | redesign | blind skill routing 22.2% hit@1 · tuned ranker 88.1% · 2,780 tokens pushed+tool | blind eval | measured |
 | agent-system | keep | 1,193 tokens · registration and permission rules pinned by 7 tests · host supplies the seam | `worker-2/decisions.json` | worker 2 |
 | tool-system | keep | 30,756 loaded, 200 always-on · 39 no-pin/reachability tests · host owns registration and catalog | `worker-1/decisions.json` | worker 1 |
 | search | keep | 8,478 loaded · 6,701 of it the ripwire body · 348 tests · host has grep/glob but no index | `worker-2/decisions.json` | worker 2 |
@@ -183,7 +195,7 @@ The product dashboard stays in the TUI. The research evidence dashboard is an ar
 ## Gaps
 
 1. The routing eval ran on the blind slice. The tuned slice was not run.
-2. All 85 skills have a row, but the 43 added rows are tuned, not blind.
+2. All 85 skills have a row, but the 43 added rows are tuned, not blind. Blind skill routing is 22.2% hit@1.
 3. Live registration is measured. No live execution of each tool at 2.4.5.
 4. v2.0.0–v2.0.25 are commit-derived, not reviewed release notes.
 5. v2.0.0, v2.0.16, v2.0.18, and v2.1.1 have no catalogued entry · each is named in `catalog.json.gaps`.

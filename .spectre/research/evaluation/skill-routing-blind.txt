@@ -1,0 +1,240 @@
+ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 27 positive + 5 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-blind-38257/eval.tsv'; split test=32 dev=0)
+  arm           hit@1   hit@2     mrr   sep-auc   fire/abstain@ORACLE-th (upper bound)
+  overlap        3.7%   25.9%   0.197     0.252    18.8% (th=0.583)
+  name          14.8%   22.2%   0.246     0.474    28.1% (th=0.111)
+  bm25-desc     22.2%   29.6%   0.344     0.704    28.1% (th=9.894)
+  bm25-full     18.5%   22.2%   0.272     0.622    28.1% (th=13.810)
+  for-routed    18.5%   25.9%   0.311     0.807    28.1% (th=4.303)
+  random         1.0%    2.0%   0.051     0.500   <- floor (uniform-random ranking; auc 0.5 by definition)
+  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 6/27 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
+  judged-only hit@1 per arm: overlap 1/27, name 4/27, bm25-desc 6/27, bm25-full 5/27, for-routed 5/27
+  router-magnet: with ripwire-router ADMITTED as a candidate it takes top-1 on 0/27 positive prompts (bm25-desc arm) - why it is excluded above
+  per-skill (bm25-desc): name / permitted-rows / won / pos-fires / false-fires / neg-fires
+    architect                    0     0     0     0     0
+    arena                        0     0     0     0     0
+    automate-me                  0     0     0     0     0
+    blast-radius                 0     0     0     0     0
+    bro                          0     0     1     1     0
+    canvas                       0     0     1     1     0
+    code-hygiene                 1     0     0     0     0
+    communication                0     0     0     0     0
+    create-verification-skill    0     0     1     1     0
+    diagram                      0     0     0     0     0
+    effect-best-practices        0     0     1     1     0
+    elysia-best-practices        0     0     0     0     0
+    figure-it-out                0     0     0     0     0
+    grammar                      0     0     1     1     0
+    how                          0     0     1     1     0
+    interrogate                  0     0     0     0     0
+    look-first                   0     0     1     1     0
+    maintain-verification-skill   0     0     0     0     0
+    model-router                 0     0     0     0     0
+    opencode-platform            0     0     0     0     0
+    playbook                     0     0     0     0     0
+    playbook-authoring-a-skill   0     0     0     0     0
+    playbook-autonomous-run      0     0     1     1     0
+    playbook-autopilot-full      0     0     0     0     0
+    playbook-autopilot-stack     0     0     0     0     0
+    playbook-babysit             0     0     0     0     0
+    playbook-brain               0     0     0     0     0
+    playbook-bug-fix             0     0     0     0     0
+    playbook-eval                0     0     0     0     0
+    playbook-feature             0     0     0     0     0
+    playbook-hillclimb           1     0     0     0     0
+    playbook-investigation       0     0     0     0     0
+    playbook-multi-phase-plan    0     0     0     0     0
+    playbook-opening-a-pr        0     0     0     0     0
+    playbook-orchestrate         0     0     0     0     0
+    playbook-pause-safely        0     0     0     0     0
+    playbook-perf-issue          0     0     0     0     0
+    playbook-prototype           0     0     0     0     0
+    playbook-refactoring         0     0     0     0     0
+    playbook-runtime-forensics   0     0     0     0     0
+    playbook-session-pickup      0     0     0     0     0
+    playbook-shipping            0     0     0     0     0
+    playbook-trace-forensics     0     0     0     0     0
+    playbook-visual-parity       0     0     2     2     1
+    playbook-worktree-init       0     0     0     0     0
+    pr-canvas                    1     1     1     0     0
+    principle-attack-the-premise   1     0     0     0     0
+    principle-boundary-discipline   1     0     1     1     0
+    principle-build-the-lever    1     1     1     0     0
+    principle-encode-lessons-in-structure   1     0     0     0     0
+    principle-evidence           0     0     1     1     0
+    principle-exhaust-the-design-space   1     0     0     0     0
+    principle-experience-first   0     0     0     0     0
+    principle-fix-root-causes    1     0     0     0     0
+    principle-foundational-thinking   1     0     0     0     0
+    principle-guard-the-context-window   1     0     0     0     0
+    principle-hygiene            1     0     1     1     1
+    principle-laziness-protocol   1     0     0     0     0
+    principle-make-operations-idempotent   1     1     1     0     0
+    principle-make-states-unrepresentable   1     0     1     1     0
+    principle-migrate-callers-then-delete-legacy-apis   1     0     0     0     0
+    principle-minimize-reader-load   1     0     0     0     0
+    principle-model-the-domain   1     0     1     1     0
+    principle-never-block-on-the-human   0     0     0     0     0
+    principle-outcome-oriented-execution   0     0     0     0     0
+    principle-prove-it-works     1     1     1     0     0
+    principle-redesign-from-first-principles   1     1     1     0     0
+    principle-separate-before-serializing-shared-state   1     0     0     0     0
+    principle-sequence-verifiable-units   1     1     1     0     0
+    principle-subtract-before-you-add   1     0     0     0     0
+    principle-test-behavior-not-implementation   1     0     3     3     0
+    principle-test-for-truth     1     0     0     0     0
+    principle-type-system-discipline   1     0     0     0     1
+    principle-verification       1     0     0     0     0
+    ripwire                      0     0     0     0     0
+    ripwire-before-you-build     0     0     0     0     0
+    ripwire-change-check         0     0     0     0     0
+    ripwire-find-bug             0     0     0     0     0
+    ripwire-fresh-eyes           0     0     0     0     0
+    ripwire-graph-query          0     0     0     0     0
+    ripwire-handoff              0     0     0     0     0
+    ripwire-layers               0     0     0     0     0
+    ripwire-mcp                  0     0     0     0     0
+    ripwire-navigate             0     0     0     0     0
+    ripwire-opt-remarks          0     0     0     0     0
+    ripwire-orient               0     0     0     0     0
+    ripwire-perf-target          0     0     1     1     0
+    ripwire-quality-bar          0     0     0     0     0
+    ripwire-reuse-first          0     0     0     0     0
+    ripwire-security-scan        0     0     0     0     0
+    ripwire-write-tests          0     0     0     0     0
+    show-me-your-work            0     0     0     0     0
+    solidjs-best-practices       0     0     1     1     0
+    spectre-mode                 0     0     0     0     0
+    swarm                        0     0     0     0     1
+    tdd                          0     0     0     0     0
+    teach                        0     0     0     0     0
+    technical-writing            0     0     0     0     0
+    typescript-best-practices    0     0     1     1     1
+    why                          0     0     0     0     0
+    worktree-cleanup             0     0     0     0     0
+  misses (overlap):
+    line 1   want=code-hygiene got=technical-writing "leftover console.log statements are still sitting in the..."
+    line 2   want=principle-build-the-lever got=principle-model-the-domain "i keep retyping the same deploy check across three repos..."
+    line 3   want=principle-attack-the-premise got=code-hygiene "wait, who actually asked for a new date picker, the tick..."
+    line 4   want=principle-boundary-discipline got=playbook-eval "the new dropdown component is pulling in a dozen imports..."
+    line 5   want=principle-encode-lessons-in-structure got=blast-radius "the nightshift cron job keeps breaking when i touch the ..."
+    line 6   want=principle-exhaust-the-design-space got=arena "i'm still poking at three ways to shard the events table..."
+    line 7   want=principle-fix-root-causes got=principle-model-the-domain "the checkout api keeps 500ing on expired carts so we're ..."
+    line 8   want=principle-foundational-thinking got=principle-guard-the-context-window "the orders table keeps changing shape underneath us so i..."
+    line 9   want=principle-guard-the-context-window got=playbook-visual-parity "the design system index is eating my context and i still..."
+    line 10  want=principle-hygiene got=principle-laziness-protocol "the billing service still has that stale feature flag fr..."
+    line 11  want=principle-laziness-protocol got=principle-make-operations-idempotent "i'm not adding the retry and backoff logic to the ingest..."
+    line 12  want=principle-make-operations-idempotent got=principle-build-the-lever "the stripe webhook retry is charging customers twice aga..."
+    line 13  want=principle-make-states-unrepresentable got=principle-test-behavior-not-implementation "our tabs component still accepts both null and undefined..."
+    line 14  want=principle-migrate-callers-then-delete-legacy-apis got=principle-hygiene "every service still on the old v1 payments schema, so i'..."
+    line 15  want=principle-minimize-reader-load got=playbook-eval "i keep rereading the same three api docs to figure out w..."
+    line 16  want=principle-model-the-domain got=principle-make-states-unrepresentable "i keep adding one-off fields to the orders table instead..."
+    line 17  want=principle-prove-it-works got=principle-test-behavior-not-implementation "the airflow dag keeps failing on the staging cluster but..."
+    line 18  want=principle-redesign-from-first-principles got=code-hygiene "the payments service schema is wrong at the root, so i'm..."
+    line 19  want=principle-separate-before-serializing-shared-state got=playbook-pause-safely "the events table is still shared while the export job se..."
+    line 20  want=principle-sequence-verifiable-units got=principle-test-behavior-not-implementation "the design system PR is 900 lines, so im cutting it into..."
+    line 21  want=principle-subtract-before-you-add got=canvas "the payments schema keeps growing every week and nobody ..."
+    line 22  want=principle-test-behavior-not-implementation got=grammar "im writing a test for the billing sync job and i keep st..."
+    line 23  want=principle-test-for-truth got=principle-test-behavior-not-implementation "the checkout api returns 200 with an empty body so i'm a..."
+    line 24  want=principle-type-system-discipline got=principle-subtract-before-you-add "the billing service payloads are still untyped and i kee..."
+    line 25  want=principle-verification got=principle-evidence "before i land the dialog rewrite let me check the focus-..."
+    line 27  want=playbook-hillclimb got=principle-model-the-domain "the checkout service keeps timing out so im swapping the..."
+  misses (name):
+    line 1   want=code-hygiene got=playbook-opening-a-pr "leftover console.log statements are still sitting in the..."
+    line 2   want=principle-build-the-lever got=figure-it-out "i keep retyping the same deploy check across three repos..."
+    line 3   want=principle-attack-the-premise got=principle-never-block-on-the-human "wait, who actually asked for a new date picker, the tick..."
+    line 4   want=principle-boundary-discipline got=principle-attack-the-premise "the new dropdown component is pulling in a dozen imports..."
+    line 5   want=principle-encode-lessons-in-structure got=figure-it-out "the nightshift cron job keeps breaking when i touch the ..."
+    line 6   want=principle-exhaust-the-design-space got=principle-attack-the-premise "i'm still poking at three ways to shard the events table..."
+    line 7   want=principle-fix-root-causes got=principle-never-block-on-the-human "the checkout api keeps 500ing on expired carts so we're ..."
+    line 8   want=principle-foundational-thinking got=principle-attack-the-premise "the orders table keeps changing shape underneath us so i..."
+    line 9   want=principle-guard-the-context-window got=principle-exhaust-the-design-space "the design system index is eating my context and i still..."
+    line 10  want=principle-hygiene got=figure-it-out "the billing service still has that stale feature flag fr..."
+    line 11  want=principle-laziness-protocol got=principle-attack-the-premise "i'm not adding the retry and backoff logic to the ingest..."
+    line 12  want=principle-make-operations-idempotent got=principle-attack-the-premise "the stripe webhook retry is charging customers twice aga..."
+    line 13  want=principle-make-states-unrepresentable got=principle-never-block-on-the-human "our tabs component still accepts both null and undefined..."
+    line 15  want=principle-minimize-reader-load got=figure-it-out "i keep rereading the same three api docs to figure out w..."
+    line 17  want=principle-prove-it-works got=principle-never-block-on-the-human "the airflow dag keeps failing on the staging cluster but..."
+    line 18  want=principle-redesign-from-first-principles got=principle-model-the-domain "the payments service schema is wrong at the root, so i'm..."
+    line 20  want=principle-sequence-verifiable-units got=principle-exhaust-the-design-space "the design system PR is 900 lines, so im cutting it into..."
+    line 21  want=principle-subtract-before-you-add got=look-first "the payments schema keeps growing every week and nobody ..."
+    line 22  want=principle-test-behavior-not-implementation got=principle-test-for-truth "im writing a test for the billing sync job and i keep st..."
+    line 23  want=principle-test-for-truth got=figure-it-out "the checkout api returns 200 with an empty body so i'm a..."
+    line 24  want=principle-type-system-discipline got=playbook-runtime-forensics "the billing service payloads are still untyped and i kee..."
+    line 25  want=principle-verification got=automate-me "before i land the dialog rewrite let me check the focus-..."
+    line 27  want=playbook-hillclimb got=figure-it-out "the checkout service keeps timing out so im swapping the..."
+  misses (bm25-desc):
+    line 1   want=code-hygiene got=how "leftover console.log statements are still sitting in the..."
+    line 3   want=principle-attack-the-premise got=look-first "wait, who actually asked for a new date picker, the tick..."
+    line 4   want=principle-boundary-discipline got=playbook-visual-parity "the new dropdown component is pulling in a dozen imports..."
+    line 5   want=principle-encode-lessons-in-structure got=effect-best-practices "the nightshift cron job keeps breaking when i touch the ..."
+    line 6   want=principle-exhaust-the-design-space got=principle-test-behavior-not-implementation "i'm still poking at three ways to shard the events table..."
+    line 7   want=principle-fix-root-causes got=principle-model-the-domain "the checkout api keeps 500ing on expired carts so we're ..."
+    line 8   want=principle-foundational-thinking got=principle-test-behavior-not-implementation "the orders table keeps changing shape underneath us so i..."
+    line 9   want=principle-guard-the-context-window got=playbook-visual-parity "the design system index is eating my context and i still..."
+    line 10  want=principle-hygiene got=create-verification-skill "the billing service still has that stale feature flag fr..."
+    line 11  want=principle-laziness-protocol got=principle-boundary-discipline "i'm not adding the retry and backoff logic to the ingest..."
+    line 13  want=principle-make-states-unrepresentable got=typescript-best-practices "our tabs component still accepts both null and undefined..."
+    line 14  want=principle-migrate-callers-then-delete-legacy-apis got=principle-hygiene "every service still on the old v1 payments schema, so i'..."
+    line 15  want=principle-minimize-reader-load got=canvas "i keep rereading the same three api docs to figure out w..."
+    line 16  want=principle-model-the-domain got=principle-make-states-unrepresentable "i keep adding one-off fields to the orders table instead..."
+    line 19  want=principle-separate-before-serializing-shared-state got=solidjs-best-practices "the events table is still shared while the export job se..."
+    line 21  want=principle-subtract-before-you-add got=bro "the payments schema keeps growing every week and nobody ..."
+    line 22  want=principle-test-behavior-not-implementation got=grammar "im writing a test for the billing sync job and i keep st..."
+    line 23  want=principle-test-for-truth got=principle-test-behavior-not-implementation "the checkout api returns 200 with an empty body so i'm a..."
+    line 24  want=principle-type-system-discipline got=ripwire-perf-target "the billing service payloads are still untyped and i kee..."
+    line 25  want=principle-verification got=principle-evidence "before i land the dialog rewrite let me check the focus-..."
+    line 27  want=playbook-hillclimb got=playbook-autonomous-run "the checkout service keeps timing out so im swapping the..."
+  misses (bm25-full):
+    line 1   want=code-hygiene got=spectre-mode "leftover console.log statements are still sitting in the..."
+    line 2   want=principle-build-the-lever got=principle-attack-the-premise "i keep retyping the same deploy check across three repos..."
+    line 3   want=principle-attack-the-premise got=why "wait, who actually asked for a new date picker, the tick..."
+    line 4   want=principle-boundary-discipline got=solidjs-best-practices "the new dropdown component is pulling in a dozen imports..."
+    line 5   want=principle-encode-lessons-in-structure got=elysia-best-practices "the nightshift cron job keeps breaking when i touch the ..."
+    line 6   want=principle-exhaust-the-design-space got=technical-writing "i'm still poking at three ways to shard the events table..."
+    line 7   want=principle-fix-root-causes got=elysia-best-practices "the checkout api keeps 500ing on expired carts so we're ..."
+    line 8   want=principle-foundational-thinking got=principle-build-the-lever "the orders table keeps changing shape underneath us so i..."
+    line 9   want=principle-guard-the-context-window got=solidjs-best-practices "the design system index is eating my context and i still..."
+    line 10  want=principle-hygiene got=principle-experience-first "the billing service still has that stale feature flag fr..."
+    line 11  want=principle-laziness-protocol got=playbook-babysit "i'm not adding the retry and backoff logic to the ingest..."
+    line 14  want=principle-migrate-callers-then-delete-legacy-apis got=principle-redesign-from-first-principles "every service still on the old v1 payments schema, so i'..."
+    line 15  want=principle-minimize-reader-load got=canvas "i keep rereading the same three api docs to figure out w..."
+    line 16  want=principle-model-the-domain got=principle-make-states-unrepresentable "i keep adding one-off fields to the orders table instead..."
+    line 18  want=principle-redesign-from-first-principles got=effect-best-practices "the payments service schema is wrong at the root, so i'm..."
+    line 19  want=principle-separate-before-serializing-shared-state got=playbook-feature "the events table is still shared while the export job se..."
+    line 21  want=principle-subtract-before-you-add got=opencode-platform "the payments schema keeps growing every week and nobody ..."
+    line 22  want=principle-test-behavior-not-implementation got=principle-make-states-unrepresentable "im writing a test for the billing sync job and i keep st..."
+    line 23  want=principle-test-for-truth got=elysia-best-practices "the checkout api returns 200 with an empty body so i'm a..."
+    line 24  want=principle-type-system-discipline got=typescript-best-practices "the billing service payloads are still untyped and i kee..."
+    line 25  want=principle-verification got=principle-evidence "before i land the dialog rewrite let me check the focus-..."
+    line 27  want=playbook-hillclimb got=elysia-best-practices "the checkout service keeps timing out so im swapping the..."
+  misses (for-routed):
+    line 1   want=code-hygiene got=elysia-best-practices "leftover console.log statements are still sitting in the..."
+    line 2   want=principle-build-the-lever got=principle-attack-the-premise "i keep retyping the same deploy check across three repos..."
+    line 3   want=principle-attack-the-premise got=why "wait, who actually asked for a new date picker, the tick..."
+    line 4   want=principle-boundary-discipline got=playbook-visual-parity "the new dropdown component is pulling in a dozen imports..."
+    line 5   want=principle-encode-lessons-in-structure got=elysia-best-practices "the nightshift cron job keeps breaking when i touch the ..."
+    line 6   want=principle-exhaust-the-design-space got=technical-writing "i'm still poking at three ways to shard the events table..."
+    line 7   want=principle-fix-root-causes got=elysia-best-practices "the checkout api keeps 500ing on expired carts so we're ..."
+    line 8   want=principle-foundational-thinking got=principle-model-the-domain "the orders table keeps changing shape underneath us so i..."
+    line 9   want=principle-guard-the-context-window got=solidjs-best-practices "the design system index is eating my context and i still..."
+    line 10  want=principle-hygiene got=create-verification-skill "the billing service still has that stale feature flag fr..."
+    line 11  want=principle-laziness-protocol got=playbook-babysit "i'm not adding the retry and backoff logic to the ingest..."
+    line 14  want=principle-migrate-callers-then-delete-legacy-apis got=principle-hygiene "every service still on the old v1 payments schema, so i'..."
+    line 15  want=principle-minimize-reader-load got=opencode-platform "i keep rereading the same three api docs to figure out w..."
+    line 16  want=principle-model-the-domain got=principle-make-states-unrepresentable "i keep adding one-off fields to the orders table instead..."
+    line 18  want=principle-redesign-from-first-principles got=effect-best-practices "the payments service schema is wrong at the root, so i'm..."
+    line 19  want=principle-separate-before-serializing-shared-state got=playbook-feature "the events table is still shared while the export job se..."
+    line 21  want=principle-subtract-before-you-add got=principle-redesign-from-first-principles "the payments schema keeps growing every week and nobody ..."
+    line 22  want=principle-test-behavior-not-implementation got=principle-make-states-unrepresentable "im writing a test for the billing sync job and i keep st..."
+    line 23  want=principle-test-for-truth got=playbook-authoring-a-skill "the checkout api returns 200 with an empty body so i'm a..."
+    line 24  want=principle-type-system-discipline got=typescript-best-practices "the billing service payloads are still untyped and i kee..."
+    line 25  want=principle-verification got=principle-evidence "before i land the dialog rewrite let me check the focus-..."
+    line 27  want=playbook-hillclimb got=effect-best-practices "the checkout service keeps timing out so im swapping the..."
+  split=test (N=32: 27 positive + 5 negative):
+    split=test  overlap        3.7%   25.9%   0.197     0.252
+    split=test  name          14.8%   22.2%   0.246     0.474
+    split=test  bm25-desc     22.2%   29.6%   0.344     0.704
+    split=test  bm25-full     18.5%   22.2%   0.272     0.622
+    split=test  for-routed    18.5%   25.9%   0.311     0.807
+  split=dev (N=0: 0 positive + 0 negative):
+    split=dev (no positive rows in this split yet)
