@@ -14,7 +14,12 @@ This directory persists the evidence behind the harness review. A later run shou
 | `spectre-catalog/tool-cost.json` | Exact description + JSON Schema token estimate for all 16 tools, produced by importing the live definitions and `Schema.toJsonSchemaDocument`. | `bun run spectre-catalog/measure-tools.ts` |
 | `evaluation/capabilities.json` | The 24 capabilities that group the 118 features, with model tokens, source tokens, `ctx` domains, and feature lists. | `bun run evaluation/capabilities.ts` |
 | `evaluation/evidence.md` | The baseline: typecheck, 1,955 tests before the routing fix and 1,956 after, API audit, token economy, skill-routing numbers, and what is still unmeasured. | update when a measurement is re-run |
-| `evaluation/skill-routing.txt` | Raw `ripwire --eval-skills` output: 221 rows, 84.2% hit@1 for BM25 descriptions, per-skill coverage. The original 178 rows scored 96.9%. | `bun run evaluation/measure-skill-routing.ts` |
+| `evaluation/skill-routing.txt` | Raw `ripwire --eval-skills` output: 221 rows, 85.7% hit@1 for BM25 descriptions after the description rewrite. The original 178 rows scored 96.9%. | `bun run evaluation/measure-skill-routing.ts` |
+| `evaluation/skill-routing-blind.txt` | Frozen 32-row blind skill slice: 22.2% hit@1, AUC 0.704. | `bun run evaluation/measure-skill-blind.ts` |
+| `evaluation/skill-routing-blind2.txt` | Fresh 55-row batch after the rewrite: 16.4% hit@1, AUC 0.873. The batch is now tuned. | `bun run evaluation/measure-skill-blind2.ts` |
+| `evaluation/routing-eval/` | Blind profile eval: 50 rows, lexical 42.9%, JEV 92.9%, live model 95.2%, plus the scratch config. | `bun run eval:routing -- --blind` |
+| `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents, 85 skills, 16 tools, 7 commands, model replied `ok`. | rerun the command in the file |
+| `features/` | One architecture sketch per feature, merged from five workers. | `bun run features/merge.ts` |
 | `dashboard/index.html` | Self-contained evidence dashboard. Open it in a browser · no build step, no CDN. | `bun run dashboard/build.ts` |
 | `dashboard/screenshot.png` | Full-page render captured with Playwright. | Playwright against a local static server |
 
@@ -31,9 +36,9 @@ This directory persists the evidence behind the harness review. A later run shou
 
 - v2.0.0 is the V2 baseline. v2.0.16 and v2.1.1 have no catalogued items · v2.0.18 had no in-scope items. Each is recorded in `catalog.json.gaps`.
 - v2.0.0–v2.0.25 are reconstructed from git commits, not reviewed release notes. They are less precise than v2.0.26+.
-- The skill-routing eval covers 42 of 85 Spectre skills. 43 have no row, so their routing quality is unmeasured.
-- No live registration test ran in this worktree. Typecheck and tests prove compilation and unit contracts, not live host registration.
-- No live-model routing eval ran. The skill eval used the lexical `ripwire --eval-skills` arm.
+- All 85 skills have a row. 43 of them are tuned only, not blind. The frozen blind skill slice is 22.2% hit@1. The fresh 55-row batch moved from 10.9% to 16.4% after the rewrite, but that batch is now tuned.
+- Live registration is measured at 2.4.5. No live execution of each tool.
+- The blind profile eval has a live model arm at 95.2%. The skill eval has not run a live model arm.
 
 ## Updating for a new OpenCode release
 
