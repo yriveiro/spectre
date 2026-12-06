@@ -55,7 +55,7 @@ commands/definitions/<id>/prompt.md   prompt
 ```sh
 bun install
 bun run typecheck
-GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false bun test
+bun test
 ```
 
-The `GIT_CONFIG_*` override prevents hardware GPG prompts in git-committing tests. When testing a local checkout live in OpenCode, remove `"github:yriveiro/spectre"` from `~/.config/opencode/opencode.jsonc` first or the cached copy wins on duplicate plugin ID. See `VERSIONING.md` for live verification commands.
+The test preload points `GIT_CONFIG_GLOBAL` at a config with commit signing off. It also deletes inherited `GIT_CONFIG_*` variables, so git-committing tests do not prompt for a hardware key. When testing a local checkout live in OpenCode, remove `"github:yriveiro/spectre"` from `~/.config/opencode/opencode.jsonc` first or the cached copy wins on duplicate plugin ID. See `VERSIONING.md` for live verification commands.

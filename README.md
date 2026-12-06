@@ -173,7 +173,7 @@ export const comments = (directory: AbsolutePath): Tool.Info<typeof Input, typeo
 });
 ```
 
-Three of those `options` are load-bearing, and OpenCode's own type says so.
+Every option here is load-bearing, and OpenCode's own type says so.
 `Tool.Options` takes a boolean or an object, and omitting `codemode` means
 `true`:
 
@@ -209,6 +209,8 @@ export interface Options {
   suspend and run again on resume. Only read-only tools set it.
 - **`namespace: "spectre"`** is what makes the path `spectre.comments` rather
   than a bare top-level `comments`.
+- **`permission: "read"`** labels the action for the host catalog. It is a
+  visibility label, not a security boundary.
 
 `execute` returns a structured `output`, not a rendered report, and the schema is
 the contract: OpenCode validates the value against it before the sandbox sees
