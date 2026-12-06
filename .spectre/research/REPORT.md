@@ -17,7 +17,7 @@
 
 Open the dashboard, then read the verdict table below.
 
-1. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1. The descriptions route at 96.9%. This is the largest measured gap in the harness.
+1. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1 on the 178-row corpus. The descriptions route at 96.9% on the same rows. This is the largest measured gap in the harness.
 2. Demote or delete the lexical judge arm. It routes 42.9% on blind rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
 3. Fix the weak skill descriptions: playbooks 15/33, verification 1/4, writing 3/6, domain-stack 3/5. Then add blind rows for the 43 skills now covered only by the tuned slice. The live-registration gap is closed.
 
@@ -147,7 +147,7 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | pr-stack | redesign | 7,683 loaded · 76 tests · composer sound · stack treats UNKNOWN mergeability as ready | `worker-3/decisions.json` | worker 3 |
 | prose-comments | keep | 8,829 loaded · comments 12 calls, prose 4 in 7 days · grammar 5/5 rows · no host prose lint | `usage-7d.json`, `prose-comments-architecture.md` | main |
 | dashboard | keep | TUI panels cost 0 model tokens and 15,696 source · host stats lacks session scope and per-tool tokens · RPC has no renderer | `worker-5/decisions.json` | worker 5 |
-| principles | redesign | trigger block routes 25.0% hit@1 vs 96.9% descriptions · 22 of 32 leaves never win | `worker-6/decisions.json` | worker 6 |
+| principles | redesign | trigger block routes 25.0% hit@1 on 178 rows vs 96.9% descriptions · 22 of 32 leaves never win | `worker-6/decisions.json` | worker 6 |
 | playbooks | redesign | 36,308 loaded · 15/33 on expanded rows · 18 leaves never win · no host selector | expanded eval | measured |
 | design | keep | 7,734 loaded · 5/6 on expanded rows · arena loses | expanded eval | measured |
 | verification | redesign | 5,427 loaded · 1/4 on expanded rows · blast-radius, create-verification, tdd lose | expanded eval | measured |
