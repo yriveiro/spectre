@@ -11,6 +11,7 @@ const enriched = await json(".spectre/research/spectre-catalog/catalog.enriched.
 const api = await json(".spectre/research/opencode-changelog/api-diff.json")
 const toolCost = await json(".spectre/research/spectre-catalog/tool-cost.json")
 const usage = await json(".spectre/research/evaluation/usage-7d.json")
+const profileEval = await json(".spectre/research/evaluation/routing-eval/routing-eval.json")
 const routingText = await read(".spectre/research/evaluation/skill-routing.txt")
 const evidence = await read(".spectre/research/evaluation/evidence.md")
 
@@ -114,6 +115,13 @@ const armTable = armRows
   .map((row) => `<tr><td><code>${esc(row.arm)}</code></td><td>${esc(row.hit1 ?? "")}</td><td>${esc(row.hit2 ?? "")}</td><td>${esc(row.mrr ?? "")}</td><td>${esc(row.auc ?? "")}</td></tr>`)
   .join("")
 
+const profileArms = Object.entries(profileEval.arms as Record<string, any>)
+  .map(
+    ([name, arm]) =>
+      `<tr><td><code>${esc(name)}</code></td><td>${arm.hit}/${arm.scored}</td><td>${arm.rate}%</td><td>${arm.regret.toFixed(3)}</td><td>${arm.abstain}</td><td>${arm.fired}</td></tr>`,
+  )
+  .join("")
+
 const kpis = [
   ["Versions", "55", "v2.0.0 → v2.4.5"],
   ["Changes catalogued", num(catalog.totals.entries), `${catalog.totals.gaps} gaps named`],
@@ -122,6 +130,8 @@ const kpis = [
   ["Loaded tokens", num(enriched.tokenModel.totals.all.modelTokens), "if every feature loads"],
   ["Always-on skill catalog", num(1272), "cap 1,500"],
   ["Skill routing hit@1", "96.9%", "BM25 descriptions"],
+  ["Profile routing", "95.2%", "live model, 40/42"],
+  ["Live host 2.4.5", "85 skills", "5 agents · 16 tools · 7 commands"],
   ["Skills used (7d)", "10/85", "75 not seen"],
   ["Tests", "1,955", "0 fail"],
 ]
@@ -218,6 +228,18 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
       <p><strong>1,955</strong> tests pass, <strong>0</strong> fail, <strong>14,074</strong> expect() calls, 152 files. Typecheck exit 0. OpenCode floor 2.4.5. Commit <code>0c5fce4</code>.</p>
     </section>
   </div>
+
+  <section>
+    <h2>Live registration, OpenCode 2.4.5</h2>
+    <p>The local worktree plugin loaded at 2.4.5. It registered <strong>5 agents</strong>, <strong>85 skills</strong>, <strong>16 tools</strong>, and <strong>7 commands</strong>. The hooks for session return, brain injection, search context, search guard, search measurement, and Nocturna telemetry all registered. The model replied <code>ok</code>.</p>
+    <p class="note">Source: <code>live-registration.txt</code>. The host also listed the cached GitHub plugin with the same ID. The local source was first, and the watcher events name the local worktree. The duplicate is a test-config issue, not a registration failure.</p>
+  </section>
+
+  <section>
+    <h2>Profile routing, blind slice</h2>
+    <table><thead><tr><th>Arm</th><th>Hit</th><th>Rate</th><th>Regret</th><th>Abstain</th><th>Negative fires</th></tr></thead><tbody>${profileArms}</tbody></table>
+    <p class="note">50 blind rows, 42 scored, 8 negative, 7 profiles, 3 allowed models. The live model arm is <code>${esc(profileEval.modelArm)}</code>. The JEV judge is <code>${esc(profileEval.jevModel)}</code>. Both model arms miss the same two <code>worker → refactor</code> rows. The lexical arm is not a fallback worth keeping as a routing judge.</p>
+  </section>
 
   <section>
     <h2>API breaking changes, v2.0.0 → v2.4.5</h2>

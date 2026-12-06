@@ -7,18 +7,19 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. A measured routing result: 96.9% hit@1, AUC 0.944 on 178 eval rows · 43 of 85 skills have no eval row.
+6. Two measured routing results. Skills: 96.9% hit@1, AUC 0.944 on 178 eval rows, with 43 of 85 skills uncovered. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
+10. Live registration at OpenCode 2.4.5: 5 agents, 85 skills, 16 tools, 7 commands, and the model replied `ok`.
 
 ## Do this next
 
 Open the dashboard, then read the verdict table below.
 
-1. Run the routing eval that has never run: `bun run eval:routing -- --blind --no-model`, then the live arm. That is the only way to prove the JEV arm on the shipped file.
-2. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1. The descriptions route at 96.9%. This is the largest measured gap in the harness.
-3. Demote or delete the lexical judge arm, and register `experimental.model.resolve` for same-provider enforcement. The JEV arm is 92.9% on blind rows. The lexical arm is 42.9%.
+1. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1. The descriptions route at 96.9%. This is the largest measured gap in the harness.
+2. Demote or delete the lexical judge arm. It routes 42.9% on blind rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
+3. Add routing-eval rows for the 43 uncovered skills, then run the tuned slice. The live-registration gap is closed.
 
 ## Method
 
@@ -86,6 +87,8 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 
 Descriptions beat full text. The suite's only floor is AUC > 0.5, far below the observed 0.944. The eval corpus has rows for 42 of 85 Spectre skills. The other 43 have no row, including most playbooks, design, stack, and writing skills. Their routing quality is unmeasured even though the suite is green.
 
+Profile routing now has a blind result. On 50 rows with 42 scored, `lex:match` routes 18/42 (42.9%) and fires on 7 of 8 negatives. `jev` routes 39/42 (92.9%) with one abstain and no negative fires. `model:opencode-go/deepseek-v4.1-flash#high` routes 40/42 (95.2%) with no negative fires. Both model arms miss the same two rows, both `worker -> refactor` on a decided restructure.
+
 The always-on trigger block is a weaker surface than the descriptions. Over the same 178 rows, BM25 over the 1,272-token trigger block wins 10 of 124 permitted principle rows (25.0% hit@1). Another 22 of 32 leaves never win their own row. Descriptions win 118 of 124 (95.2%). The catalog is cheap, but it is not a substitute for the description. Redesign the triggers from description vocabulary before adding tokens.
 
 Worker 6 measured this with a script that renders the same trigger lines into the eval mirror. The result is in `swarms/challenge/worker-6/decisions.json` under `principles`.
@@ -127,7 +130,7 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | Capability | Verdict | Why | Evidence | Source |
 | --- | --- | --- | --- | --- |
 | mode | keep | 4,543 loaded · 23 always-on · communication won 6/6 · no host equivalent | `worker-1/decisions.json` | worker 1 |
-| routing | redesign | config decode and alias degradation fixed in `6e6ab2f` · lexical fallback 18/42 (42.9%) · `model.resolve` guard open | `worker-1/decisions.json` | worker 1 |
+| routing | keep | live model 40/42 (95.2%) · JEV 39/42 (92.9%) · lexical 18/42 (42.9%) · delete the lexical arm | `routing-eval/routing-eval.json` | measured |
 | skills-system | keep | 2,780 tokens pushed+tool vs 13,882 host listing · ranker 88.1% hit@1, 81.3% held-out · 43 skills unmeasured | `worker-2/decisions.json` | worker 2 |
 | agent-system | keep | 1,193 tokens · registration and permission rules pinned by 7 tests · host supplies the seam | `worker-2/decisions.json` | worker 2 |
 | tool-system | keep | 30,756 loaded, 200 always-on · 39 no-pin/reachability tests · host owns registration and catalog | `worker-1/decisions.json` | worker 1 |
@@ -177,9 +180,9 @@ The product dashboard stays in the TUI. The research evidence dashboard is an ar
 
 ## Gaps
 
-1. The routing eval has never run · no live-model routing number exists.
+1. The routing eval ran on the blind slice. The tuned slice was not run.
 2. 43 of 85 skills have no routing eval row.
-3. No live registration test ran in this worktree.
+3. Live registration is measured. No live execution of each tool at 2.4.5.
 4. v2.0.0–v2.0.25 are commit-derived, not reviewed release notes.
 5. v2.0.0, v2.0.16, v2.0.18, and v2.1.1 have no catalogued entry · each is named in `catalog.json.gaps`.
 6. The 7-day usage window is dominated by this review.

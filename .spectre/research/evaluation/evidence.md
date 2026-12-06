@@ -74,6 +74,31 @@ Command: `bun run .spectre/research/evaluation/measure-skill-routing.ts`.
 
 Source: `skill-routing.txt`.
 
+## Profile routing quality
+
+Commands, from `routing-eval/README.md`:
+
+```sh
+SPECTRE_ROUTING_PROJECT="$PWD/.spectre/research/evaluation/routing-eval/" \
+SPECTRE_ROUTING_PORT=4495 bun run eval:routing -- --blind --no-model
+
+SPECTRE_ROUTING_PROJECT="$PWD/.spectre/research/evaluation/routing-eval/" \
+SPECTRE_ROUTING_PORT=4496 \
+SPECTRE_ROUTING_MODEL=opencode-go/deepseek-v4.1-flash#high \
+bun run eval:routing -- --blind
+```
+
+- 50 blind rows, 42 scored, 8 negative, 7 profiles, 3 allowed models.
+- `lex:match`: 18/42 (42.9%), 7 negative fires, regret 4.282.
+- `jev`: 39/42 (92.9%), 1 abstain, 0 negative fires, regret 0.
+- `model:opencode-go/deepseek-v4.1-flash#high`: 40/42 (95.2%), 0 abstain, 0 negative fires, regret 0.
+- Both model arms miss the same two rows: `worker -> refactor` on "rename that setting everywhere it appears" and "move that helper into the shared folder".
+- The lexical arm is not a fallback worth keeping as a routing judge.
+
+The eval reads a scratch config in `routing-eval/`. A linked worktree otherwise resolves to main's `spectre.json`, which has no `match` lines. The scratch config keeps the worktree's seven profiles and JEV judge and swaps the aliases for three models the live catalogue has.
+
+Source: `routing-eval/routing-eval.json`.
+
 ## Actual usage, 7 days
 
 Command: `tools.spectre.nocturna({ action: "collect", days: 7, limit: 25 })`.
@@ -89,6 +114,28 @@ The window is dominated by this review's own sessions and subagents. It is evide
 
 Source: `usage-7d.json`.
 
+## Live registration at 2.4.5
+
+Command:
+
+```sh
+OPENCODE_CONFIG_DIR=<scratch>/config \
+opencode run --standalone --log-level info --print-logs --auto \
+-m opencode-go/subq-savant-1.4-free#max "reply with the single word: ok"
+```
+
+- The local worktree plugin loaded at OpenCode 2.4.5.
+- Registered 5 agents: spectre, operator, sicko, mnemonic, nocturna.
+- Registered 85 skills.
+- Registered 16 tools: comments, prose, routing, worktrees, stack, pr, history, canvas, brain, goal, solidjs, search, ripwire, skills, nocturna, papercuts.
+- Registered 7 commands: `/pr`, `/effect-align`, `/wt`, `/drive`, `/babysit`, `/brain`, `/session-dag`.
+- Registered hooks: session return, brain injection, search context, search guard, search measurement, Nocturna skill telemetry.
+- The model replied `ok`.
+
+The host also listed the cached GitHub plugin with the same ID. The local source was first, and the watcher events name the local worktree. The duplicate is a configuration issue for a live test, not a registration failure.
+
+Source: `live-registration.txt`.
+
 ## Challenge findings (workers 1, 2, 5, 6)
 
 - Routing: JEV judge 39/42 (92.9%) on blind rows, 0 negative fires. Lexical fallback 18/42 (42.9%), 7 of 8 negative fires. The tracked `spectre.json` decode failure and the whole-table alias abort are fixed in commit `6e6ab2f`. The lexical arm and the `model.resolve` guard remain. Source: `swarms/challenge/worker-1/decisions.json`.
@@ -100,9 +147,9 @@ Source: `usage-7d.json`.
 
 ## What is still unmeasured
 
-- No live end-to-end run of the plugin at 2.4.5 in this worktree. Typecheck and unit tests prove the code compiles and its unit contracts hold · they do not prove registration in a live host.
+- Live registration is measured at 2.4.5. No live execution of each tool, and no live model arm for the skill eval.
 - No benchmark of per-tool token spend during real sessions. The TUI `tools`, `savings`, and `subagents` models exist but were not fed a live session here.
-- The routing eval and skill eval were not run against a live model · the routing eval was not run at all. The skill eval used `ripwire --eval-skills`, a lexical arm.
+- The routing eval ran on the blind slice. The tuned slice was not run. The skill eval used `ripwire --eval-skills`, a lexical arm, and was not run against a live model.
 - No measurement of playbooks, design skills, stack skills, or writing skills on blind rows.
 
 ## Useful source facts
