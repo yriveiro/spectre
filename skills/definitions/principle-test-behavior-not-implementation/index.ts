@@ -10,7 +10,7 @@ export const principleTestBehaviorNotImplementation: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "tests mocking internals, pinning constants, or passing on undefined",
+    trigger: "a rename broke the tests — assert behavior, not internals",
   },
   path: anchor(import.meta.dir),
 };

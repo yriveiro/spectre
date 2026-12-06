@@ -88,7 +88,8 @@ describe("renderCatalog", () => {
       "- `principle-b`: second leaf moment",
     ]);
     expect(rendered).toContain("Playbooks (2) & pull skills (1 + 1 hubs):");
-    expect(rendered).toContain('tools.spectre.skills({ category: "playbook" })');
+    expect(rendered).toContain("or one by exact id:");
+    expect(rendered).toContain("`playbook-a`");
     expect(rendered).not.toContain("`playbook-a`:");
   });
 

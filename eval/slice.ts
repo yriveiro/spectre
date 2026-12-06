@@ -2,6 +2,16 @@ import type { Row } from "./fixture"
 
 type Json = Record<string, unknown>
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null
+
+/** The acceptable set a review or judge row carries. Both readers share it. */
+export const acceptableSkills = (value: unknown, index: number): ReadonlyArray<string> => {
+  if (!isObject(value)) throw new Error(`row ${index} is not an object`)
+  if (!Array.isArray(value.acceptable) || value.acceptable.length === 0)
+    throw new Error(`row ${index} has no acceptable skills`)
+  if (value.acceptable.some((id) => typeof id !== "string" || id.length === 0))
+    throw new Error(`row ${index} has a non-string skill id`)
+  return value.acceptable
+}
 const isRow = (value: unknown): value is Row => {
   if (!isObject(value)) return false
   return (
@@ -43,8 +53,29 @@ export const readSlice = async (path: string): Promise<ReadonlyArray<Row>> =>
 export type ReviewRow = {
   readonly prompt: string
   readonly acceptable: ReadonlyArray<string>
+  readonly ask?: string
+  readonly why?: string
 }
 export type Review = { readonly rows: ReadonlyArray<ReviewRow> }
+
+/** The row loop both readers share: object, acceptable set, unique key. */
+export const checkRows = (
+  rows: ReadonlyArray<unknown>,
+  check: {
+    readonly label: string
+    readonly key: (row: Json, index: number) => string
+    readonly repeat: (key: string) => string
+  },
+): void => {
+  const seen = new Set<string>()
+  for (const [index, row] of rows.entries()) {
+    if (!isObject(row)) throw new Error(`${check.label} row ${index} is not an object`)
+    const key = check.key(row, index)
+    acceptableSkills(row, index)
+    if (seen.has(key)) throw new Error(check.repeat(key))
+    seen.add(key)
+  }
+}
 
 /**
  * A review says which skills are acceptable for each prompt. It is written
@@ -55,18 +86,15 @@ export const parseReview = (value: unknown): Review => {
   if (!isObject(value)) throw new Error("review must be an object")
   const rows = value.rows
   if (!Array.isArray(rows)) throw new Error("review.rows must be an array")
-  const prompts = new Set<string>()
-  for (const [index, row] of rows.entries()) {
-    if (!isObject(row)) throw new Error(`review row ${index} is not an object`)
-    if (typeof row.prompt !== "string" || row.prompt.length === 0)
-      throw new Error(`review row ${index} has no prompt`)
-    if (!Array.isArray(row.acceptable) || row.acceptable.length === 0)
-      throw new Error(`review row ${index} has no acceptable skills`)
-    if (row.acceptable.some((id) => typeof id !== "string" || id.length === 0))
-      throw new Error(`review row ${index} has a non-string skill id`)
-    if (prompts.has(row.prompt)) throw new Error(`review repeats a prompt: ${row.prompt}`)
-    prompts.add(row.prompt)
-  }
+  checkRows(rows, {
+    label: "review",
+    key: (row, index) => {
+      if (typeof row.prompt !== "string" || row.prompt.length === 0)
+        throw new Error(`review row ${index} has no prompt`)
+      return row.prompt
+    },
+    repeat: (key) => `review repeats a prompt: ${key}`,
+  })
   return { rows: rows as ReviewRow[] }
 }
 

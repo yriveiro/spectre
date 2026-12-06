@@ -10,7 +10,7 @@ export const principleMakeStatesUnrepresentable: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "loading and error set together, synced booleans, raw string ids, any, casts",
+    trigger: "two flags can disagree and allow a nonsense state — make it impossible",
   },
   path: anchor(import.meta.dir),
 };

@@ -8,7 +8,7 @@
 // much of the first number comes from bad labels rather than bad routing.
 
 type Acceptable = {
-  rows: Array<{ n: number; ask: string; acceptable: string[]; why: string }>
+  rows: Array<{ prompt: string; acceptable: string[]; ask?: string; why?: string }>
 }
 type Slice = {
   rows: Array<{ prompt: string; label: string; provenance: string }>
@@ -19,9 +19,9 @@ type Run = {
   arms: Array<{ name: string; predictions: Prediction[] }>
 }
 
-const RUN = Bun.env.SPECTRE_SCORE_RUN ?? "eval/blind4-run2.json"
+const RUN = Bun.env.SPECTRE_SCORE_RUN ?? "eval/blind4-run3.json"
 const SLICE = Bun.env.SPECTRE_SCORE_SLICE ?? "eval/blind4.json"
-const ACCEPTABLE = Bun.env.SPECTRE_SCORE_ACCEPTABLE ?? ".spectre/research/evaluation/blind4-acceptable.json"
+const ACCEPTABLE = Bun.env.SPECTRE_SCORE_ACCEPTABLE ?? "eval/blind4.review.json"
 const ARM = Bun.env.SPECTRE_SCORE_ARM ?? "model:opencode-go/deepseek-v4.1-flash#high"
 
 const percent = (n: number, d: number) => (d === 0 ? "0.0%" : `${((100 * n) / d).toFixed(1)}%`)
@@ -31,18 +31,10 @@ const judge = (await Bun.file(ACCEPTABLE).json()) as Acceptable
 const run = (await Bun.file(RUN).json()) as Run
 const arm = run.arms.find((a) => a.name === ARM)
 if (arm === undefined) throw new Error(`run has no arm ${ARM}; has ${run.arms.map((a) => a.name).join(", ")}`)
-if (judge.rows.length !== slice.rows.length)
-  throw new Error(`judge has ${judge.rows.length} rows, slice has ${slice.rows.length}`)
 
 const byPrompt = new Map(arm.predictions.map((p) => [p.prompt, p.got]))
-const labelOf = new Map(slice.rows.map((r) => [r.prompt, r.label]))
-const allowedOf = new Map<number, Set<string>>()
-const promptAt = new Map<number, string>()
-for (const row of judge.rows) {
-  const prompt = slice.rows[row.n - 1]!.prompt
-  promptAt.set(row.n, prompt)
-  allowedOf.set(row.n, new Set(row.acceptable))
-}
+const allowedByPrompt = new Map(judge.rows.map((row) => [row.prompt, new Set(row.acceptable)]))
+if (allowedByPrompt.size !== judge.rows.length) throw new Error("review repeats a prompt")
 
 let exact = 0
 let validLabels = 0
@@ -53,10 +45,12 @@ let unpicked = 0
 const invalid: Array<{ n: number; prompt: string; label: string; acceptable: string[] }> = []
 const unfairMisses: Array<{ n: number; prompt: string; got: string; acceptable: string[]; label: string }> = []
 
-for (const [n, prompt] of promptAt) {
-  const label = labelOf.get(prompt)
-  if (label === undefined) throw new Error(`prompt ${n} is not in the slice`)
-  const allowed = allowedOf.get(n)!
+for (const [index, row] of slice.rows.entries()) {
+  const n = index + 1
+  const prompt = row.prompt
+  const label = row.label
+  const allowed = allowedByPrompt.get(prompt)
+  if (allowed === undefined) throw new Error(`no review row for prompt ${n}: ${prompt}`)
   const got = byPrompt.get(prompt) ?? "<missing>"
   const exactHit = got.split(",").map((s) => s.trim()).includes(label)
   const labelValid = allowed.has(label)
@@ -72,7 +66,7 @@ for (const [n, prompt] of promptAt) {
     unfairMisses.push({ n, prompt, got, acceptable: [...allowed], label })
 }
 
-const rows = judge.rows.length
+const rows = slice.rows.length
 console.log(
   JSON.stringify(
     {

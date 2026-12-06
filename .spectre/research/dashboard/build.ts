@@ -17,6 +17,8 @@ const spectreArm = skillModel.arms["spectre-agent"]
 const latestArm = skillModel.arms["spectre-agent-after-trigger-rewrite"]
 const blind4Arm = skillModel.arms["spectre-agent-blind4"]
 const review = skillModel.review
+const blind6Index = skillModel.arms["spectre-agent-blind6-index"]
+const blind6No = skillModel.arms["spectre-agent-blind6-noindex"]
 const defaultArm = skillModel.arms["default-agent"]
 const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
   ? await json(".spectre/research/features/feature-sketches.json")
@@ -154,10 +156,11 @@ const kpis = [
   ["Features", num(capabilities.totalFeatures), `${capabilities.capabilities.length} capabilities`],
   ["Feature sketches", sketches ? `${sketches.written}/118` : "pending", sketches ? "one per feature" : "fleet running"],
   ["Loaded tokens", num(enriched.tokenModel.totals.all.modelTokens), "if every feature loads"],
-  ["Always-on skill catalog", num(1272), "cap 1,500"],
+  ["Always-on skill catalog", num(1447), "cap 1,500 · +138 playbooks"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
+  ["Fresh blind6", "53.5%", "23/43 acceptable"],
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
-  ["Skill routing third batch", "18.2%", "fresh after rewrite"],
+  ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
   ["Profile routing", "95.2%", "live model, 40/42"],
   ["Live host 2.4.5", "85 skills", "5 agents · 16 tools · 7 commands"],
@@ -248,7 +251,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
       <h2>Skill routing</h2>
       <p><strong>Blind:</strong> 32 rows, 27 positive and 5 negative. The honest number is ${blindArmRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${blindArmRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${blindArmTable}</tbody></table>
-      <p class="note"><strong>Fresh blind4, reviewed:</strong> a blind judge read all ${review.rows} prompts against the 102-skill catalog and never saw the labels or the picks. ${review.invalidLabels} labels are off-scope, so ${(100 * review.invalidLabels / review.rows).toFixed(1)}% of the batch is noise. On the ${review.labelValid} fair rows the model is ${review.exactOnValid}/${review.labelValid} = ${(100 * review.exactOnValid / review.labelValid).toFixed(1)}% exact and ${review.acceptableOnValid}/${review.labelValid} = ${(100 * review.acceptableOnValid / review.labelValid).toFixed(1)}% acceptable. bm25-desc is ${review.bm25DescOnValid}% exact on the same rows. Raw arm: ${blind4Arm.hit1}/${blind4Arm.rows} = ${blind4Arm.rate}%, ${blind4Arm.offCatalogue} of ${blind4Arm.tool} skill tool calls off-catalogue, ${num(blind4Arm.tokens)} tokens. <strong>Frozen slice:</strong> ${spectreArm.hit1}/${spectreArm.rows} = ${spectreArm.rate}% before the playbook migration, 17/32 = 53.1% after it, and ${latestArm.hit1}/${latestArm.rows} = ${latestArm.rate}% after the trigger rewrite. That slice is tuned and the rewrite did not generalize. The default agent control is ${defaultArm.hit1}/${defaultArm.rows} = ${defaultArm.rate}%. A one-line preference rule was reverted.</p>
+      <p class="note"><strong>Fresh blind6, reviewed:</strong> 84 generated, 43 fair. With the playbook index the model is ${blind6Index.exactFair} = 34.9% exact and ${blind6Index.acceptableFair} = 53.5% acceptable. Without it: ${blind6No.exactFair} = 30.2% and ${blind6No.acceptableFair} = 51.2%. The index wins 9 rows and loses 8 on blind6, so the aggregate is not significant. On blind5 it won 12 and lost 4, almost all <code>none</code> → playbook. <strong>Blind4, reviewed:</strong> ${review.labelValid}/${review.rows} fair; ${review.exactOnValid}/${review.labelValid} = ${(100 * review.exactOnValid / review.labelValid).toFixed(1)}% exact and ${review.acceptableOnValid}/${review.labelValid} = ${(100 * review.acceptableOnValid / review.labelValid).toFixed(1)}% acceptable; bm25-desc ${review.bm25DescOnValid}%. <strong>Frozen slice:</strong> ${latestArm.hit1}/${latestArm.rows} = ${latestArm.rate}% after the trigger rewrite, but that slice is tuned. Old and new triggers both scored 12/49 on blind5, so trigger text is not the lever. The default agent control is ${defaultArm.hit1}/${defaultArm.rows} = ${defaultArm.rate}%.</p>
       <p class="note"><strong>Fresh batch:</strong> 55 rows generated before the rewrite. Description arm 10.9% → 16.4%, AUC 0.767 → 0.873. Skills ranker 18.2% → 27.3%, MRR 0.226 → 0.332. The batch is now tuned.</p>
       <p class="note"><strong>Third batch:</strong> 55 rows generated after the rewrite and not used for tuning. Description arm 18.2%, AUC 0.847. Skills ranker 21.8%, MRR 0.298. Some prompts are keyword collisions, so this is a lower bound.</p>
       <p style="margin-top:.8rem"><strong>Tuned:</strong> 221 rows, 85 skills. The 43 added coverage rows took the corpus to ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}. The original 178 rows scored 96.9%. This table is not blind.</p>

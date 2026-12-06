@@ -1,0 +1,509 @@
+{
+  "rubric": "scope covers the main ask; adjacent-only rejected; rivals allowed",
+  "rows": [
+    {
+      "n": 1,
+      "ask": "settle unclear boundaries across services",
+      "acceptable": ["architect", "ripwire-layers", "principle-foundational-thinking"],
+      "why": "module/service shape and dependency boundaries are the subject; architect settles the shape, layers audits it, foundational thinking fixes seams."
+    },
+    {
+      "n": 2,
+      "ask": "fix errors thrown by a new button variant",
+      "acceptable": ["playbook-bug-fix", "ripwire-find-bug", "tdd"],
+      "why": "a defect with an error; bug-fix owns the hunt, find-bug ranks candidates, tdd fixes it red-first."
+    },
+    {
+      "n": 3,
+      "ask": "fix a cron that keeps failing and needs manual reruns",
+      "acceptable": ["playbook-bug-fix", "principle-make-operations-idempotent", "principle-attack-the-premise"],
+      "why": "unexplained failure plus a re-entrant job; idempotency covers the manual reruns, attack-the-premise covers the third identical attempt."
+    },
+    {
+      "n": 4,
+      "ask": "assess fallout of an auth migration on other services",
+      "acceptable": ["blast-radius", "ripwire-change-check", "playbook-bug-fix"],
+      "why": "a landed change broke things elsewhere; blast-radius and change-check map the collateral, bug-fix handles the incident."
+    },
+    {
+      "n": 5,
+      "ask": "diagnose a dead ingestion job with stale dashboard",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics", "ripwire-find-bug"],
+      "why": "a live failure with no explanation; bug-fix owns it, runtime-forensics instruments the running job, find-bug ranks suspects."
+    },
+    {
+      "n": 6,
+      "ask": "debug a blank component in storybook",
+      "acceptable": ["playbook-bug-fix", "ripwire-find-bug"],
+      "why": "a rendering defect to reproduce and fix; bug-fix is the hunt, find-bug ranks causes."
+    },
+    {
+      "n": 7,
+      "ask": "get CI green on formatting in a migration branch",
+      "acceptable": ["playbook-babysit"],
+      "why": "a red check on a branch; babysit is the get-it-green, classify-a-red-check procedure."
+    },
+    {
+      "n": 8,
+      "ask": "find which ingestion source is down",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix", "ripwire-find-bug"],
+      "why": "live incident with unknown cause; runtime-forensics finds the cause, bug-fix and find-bug are the defect hunt."
+    },
+    {
+      "n": 9,
+      "ask": "build verification checks for the onboarding flow",
+      "acceptable": ["create-verification-skill", "principle-evidence"],
+      "why": "building proof a UI flow works; create-verification-skill owns the harness, evidence makes the checks able to fail."
+    },
+    {
+      "n": 10,
+      "ask": "update an out-of-date dependency diagram",
+      "acceptable": ["diagram", "canvas"],
+      "why": "the deliverable is a drawn diagram; diagram owns the figure, canvas can publish it as a page."
+    },
+    {
+      "n": 11,
+      "ask": "apply Effect idioms during a migration",
+      "acceptable": ["effect-best-practices"],
+      "why": "writing Effect code with error handling scattered is exactly the Effect spelling skill's scope."
+    },
+    {
+      "n": 12,
+      "ask": "fix 500s on an Elysia events route",
+      "acceptable": ["elysia-best-practices", "playbook-bug-fix", "ripwire-find-bug"],
+      "why": "changing an Elysia handler; elysia-best-practices maps routes/handlers, bug-fix and find-bug own the defect."
+    },
+    {
+      "n": 13,
+      "ask": "debug a focus ring that disappears on hover",
+      "acceptable": ["playbook-bug-fix", "tdd", "ripwire-find-bug"],
+      "why": "a reproducible component defect; bug-fix leads, tdd encodes it as a failing test, find-bug ranks causes."
+    },
+    {
+      "n": 14,
+      "ask": "fix a config parser rejecting new grammar",
+      "acceptable": ["principle-boundary-discipline", "playbook-bug-fix", "tdd"],
+      "why": "parsing external config at the edge is boundary discipline's scope; bug-fix and tdd handle the defect."
+    },
+    {
+      "n": 15,
+      "ask": "diagnose a stuck nightly ingestion job",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix", "ripwire-find-bug"],
+      "why": "a live job doing the wrong thing; runtime-forensics is the instrument, bug-fix and find-bug are the defect path."
+    },
+    {
+      "n": 16,
+      "ask": "diagnose payment failures from service logs",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix", "ripwire-find-bug"],
+      "why": "runtime evidence for a live failure; forensics reads the process, bug-fix owns the fix, find-bug ranks suspects."
+    },
+    {
+      "n": 17,
+      "ask": "check for an existing tooltip variant before adding one",
+      "acceptable": ["ripwire-reuse-first", "principle-laziness-protocol"],
+      "why": "reuse before reinventing is reuse-first's exact trigger; laziness-protocol refuses the unearned addition."
+    },
+    {
+      "n": 18,
+      "ask": "triage a failing nightly verification suite",
+      "acceptable": ["principle-test-for-truth", "maintain-verification-skill", "principle-evidence"],
+      "why": "a red needs triage; test-for-truth owns which tests earn their keep, maintain-verification-skill settles a drifted harness."
+    },
+    {
+      "n": 19,
+      "ask": "diagnose a classifier outage and latency spike",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix", "playbook-perf-issue"],
+      "why": "a live process wrong now; runtime-forensics finds the cause, bug-fix restores it, perf-issue owns the latency number."
+    },
+    {
+      "n": 20,
+      "ask": "fix OpenCode platform timeouts while building component docs",
+      "acceptable": ["opencode-platform", "playbook-bug-fix"],
+      "why": "work inside the OpenCode host; opencode-platform is the host contract, bug-fix covers the timeout defect."
+    },
+    {
+      "n": 21,
+      "ask": "model a nullable payments schema mid migration",
+      "acceptable": ["principle-make-states-unrepresentable", "principle-type-system-discipline", "principle-boundary-discipline"],
+      "why": "nulls everywhere mean invalid states are representable; the type and boundary leaves give the fix."
+    },
+    {
+      "n": 22,
+      "ask": "write ordered rollback steps for a deploy playbook",
+      "acceptable": ["figure-it-out", "principle-sequence-verifiable-units"],
+      "why": "no bundled procedure covers it, so write the runbook; sequence-verifiable-units fixes the step order."
+    },
+    {
+      "n": 23,
+      "ask": "explain an autonomously started backfill",
+      "acceptable": ["playbook-autonomous-run", "playbook-bug-fix"],
+      "why": "a self-continuing run started it; autonomous-run owns that loop, bug-fix covers the unintended trigger."
+    },
+    {
+      "n": 24,
+      "ask": "verify results of a week-long autopilot run",
+      "acceptable": ["playbook-autopilot-full", "playbook-autonomous-run", "principle-verification"],
+      "why": "unattended autopilot with unchecked results; autopilot-full owns the queue, verification owns the missing check."
+    },
+    {
+      "n": 25,
+      "ask": "prevent landing a migration before staging is verified",
+      "acceptable": ["playbook-shipping", "playbook-autopilot-stack", "principle-verification"],
+      "why": "a stack landed before verification; shipping verifies each PR, autopilot-stack stops before merge, verification owns the claim."
+    },
+    {
+      "n": 26,
+      "ask": "get storybook CI green without babysitting every push",
+      "acceptable": ["playbook-babysit", "playbook-bug-fix"],
+      "why": "babysit is the get-it-green procedure for a red check; bug-fix resolves the underlying crash."
+    },
+    {
+      "n": 27,
+      "ask": "fix lag after the runbook's restart failed twice",
+      "acceptable": ["principle-attack-the-premise", "playbook-bug-fix", "playbook-runtime-forensics"],
+      "why": "two fixes on one premise failed; attack-the-premise owns that, bug-fix and forensics find the real cause."
+    },
+    {
+      "n": 28,
+      "ask": "debug a dropdown that still closes on inside click",
+      "acceptable": ["playbook-bug-fix", "tdd", "ripwire-find-bug"],
+      "why": "a reproducible defect; bug-fix leads, tdd pins it red-first, find-bug ranks causes."
+    },
+    {
+      "n": 29,
+      "ask": "resume a stuck playbook eval",
+      "acceptable": ["playbook-eval", "playbook-session-pickup"],
+      "why": "an eval run is stuck; playbook-eval owns the blinded comparison, session-pickup resumes mid-flight work."
+    },
+    {
+      "n": 30,
+      "ask": "sequence a backfill step behind an unmerged migration",
+      "acceptable": ["playbook-autopilot-stack", "playbook-multi-phase-plan", "principle-sequence-verifiable-units"],
+      "why": "coupled PRs cannot land out of order; autopilot-stack owns the stack, multi-phase-plan the order, sequence-units the steps."
+    },
+    {
+      "n": 31,
+      "ask": "stop patching a playbook that keeps failing",
+      "acceptable": ["principle-attack-the-premise", "principle-encode-lessons-in-structure", "principle-fix-root-causes"],
+      "why": "repeated patches share one failed belief; attack-the-premise breaks it, encode-lessons removes the recurrence, root-causes fixes it."
+    },
+    {
+      "n": 32,
+      "ask": "diagnose a stale dashboard after following the runbook",
+      "acceptable": ["playbook-bug-fix", "principle-attack-the-premise", "playbook-runtime-forensics"],
+      "why": "the documented steps did not fix it; bug-fix and forensics find the cause, attack-the-premise questions the runbook's premise."
+    },
+    {
+      "n": 33,
+      "ask": "finish a migration that left payments on the old schema",
+      "acceptable": ["principle-outcome-oriented-execution", "principle-migrate-callers-then-delete-legacy-apis", "playbook-multi-phase-plan"],
+      "why": "a half-migrated state needs a named end; outcome-oriented owns that, migrate-callers finishes the path, multi-phase-plan orders it."
+    },
+    {
+      "n": 34,
+      "ask": "open the PR for the button refactor",
+      "acceptable": ["playbook-opening-a-pr"],
+      "why": "finished work waiting on a PR URL is exactly the opening-a-pr moment."
+    },
+    {
+      "n": 35,
+      "ask": "diagnose a stalled Airflow DAG blocking a runbook",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix", "ripwire-find-bug"],
+      "why": "a live stuck job with no stated cause; runtime-forensics instruments it, bug-fix and find-bug are the defect path."
+    },
+    {
+      "n": 36,
+      "ask": "resume a paused mid-cutover migration runbook",
+      "acceptable": ["playbook-session-pickup", "playbook-pause-safely"],
+      "why": "a half-finished runbook needs its resume point; session-pickup owns that, pause-safely owns the clean stop boundary."
+    },
+    {
+      "n": 37,
+      "ask": "handle a timeout case the runbook does not cover",
+      "acceptable": ["figure-it-out", "playbook-bug-fix", "playbook-runtime-forensics"],
+      "why": "the existing procedure does not fit, so write one; bug-fix and forensics handle the live timeout."
+    },
+    {
+      "n": 38,
+      "ask": "prototype button spacing tokens in storybook",
+      "acceptable": ["playbook-prototype", "principle-exhaust-the-design-space"],
+      "why": "a throwaway build to settle a visual decision; prototype is the procedure, design-space the competing-versions claim."
+    },
+    {
+      "n": 39,
+      "ask": "refactor an ingestion playbook while schema errors appear",
+      "acceptable": ["playbook-refactoring", "playbook-bug-fix"],
+      "why": "structure change with behaviour to hold; refactoring owns the shape, bug-fix handles the schema error."
+    },
+    {
+      "n": 40,
+      "ask": "handle 500s missing from the runbook",
+      "acceptable": ["figure-it-out", "playbook-bug-fix", "playbook-runtime-forensics"],
+      "why": "no runbook step exists, so write the procedure; the 500s still need bug-fix and forensics."
+    },
+    {
+      "n": 41,
+      "ask": "pick up a session mid migration playbook",
+      "acceptable": ["playbook-session-pickup"],
+      "why": "taking over in-flight work and naming the resume point is exactly session-pickup."
+    },
+    {
+      "n": 42,
+      "ask": "watch a shipping run that is going red",
+      "acceptable": ["playbook-shipping", "playbook-babysit"],
+      "why": "a shipping run is failing; shipping verifies then stops on red, babysit gets the stack green."
+    },
+    {
+      "n": 43,
+      "ask": "read a playwright trace to find a focus leak",
+      "acceptable": ["playbook-trace-forensics", "playbook-bug-fix"],
+      "why": "a capture already exists; trace-forensics reduces it to a cause, bug-fix ships the repair."
+    },
+    {
+      "n": 44,
+      "ask": "decide whether panel visual differences matter",
+      "acceptable": ["playbook-visual-parity"],
+      "why": "pixels against a baseline is visual parity's exact contract."
+    },
+    {
+      "n": 45,
+      "ask": "create a worktree for the auth service schema work",
+      "acceptable": ["playbook-worktree-init"],
+      "why": "starting isolated work in a fresh worktree is worktree-init's scope."
+    },
+    {
+      "n": 46,
+      "ask": "assess fallout of a canvas PR breaking staging",
+      "acceptable": ["blast-radius", "ripwire-change-check", "playbook-bug-fix"],
+      "why": "a merged diff broke elsewhere; blast-radius and change-check map the reach, bug-fix handles the incident."
+    },
+    {
+      "n": 47,
+      "ask": "reconcile a migration that assumes the old schema is gone",
+      "acceptable": ["principle-migrate-callers-then-delete-legacy-apis", "principle-outcome-oriented-execution", "blast-radius"],
+      "why": "two schema paths are live at once; migrate-callers owns the live-path invariant, outcome-oriented the end state, blast-radius what still writes."
+    },
+    {
+      "n": 48,
+      "ask": "fix a worker reading the wrong queue",
+      "acceptable": ["playbook-bug-fix", "ripwire-find-bug", "principle-fix-root-causes"],
+      "why": "a wrong-source defect; bug-fix and find-bug locate it, root-causes fixes the wiring instead of the symptom."
+    },
+    {
+      "n": 49,
+      "ask": "build a codemod for 40+ terraform modules",
+      "acceptable": ["principle-build-the-lever"],
+      "why": "hand-editing the same thing in file after file is exactly build-the-lever's trigger."
+    },
+    {
+      "n": 50,
+      "ask": "encode the raw-color mistake as a rule",
+      "acceptable": ["principle-encode-lessons-in-structure", "principle-type-system-discipline"],
+      "why": "third repetition of one review comment wants a lint/type rule; type-system-discipline locks the prop."
+    },
+    {
+      "n": 51,
+      "ask": "challenge a rollback that failed twice",
+      "acceptable": ["principle-attack-the-premise", "principle-evidence", "playbook-bug-fix"],
+      "why": "two failures against a stated premise; attack-the-premise breaks it, evidence makes the check fail, bug-fix repairs the rollback."
+    },
+    {
+      "n": 52,
+      "ask": "compare cutover strategies before committing",
+      "acceptable": ["principle-exhaust-the-design-space", "arena"],
+      "why": "no compared precedent for cutover; design-space builds competing options, arena compares several answers."
+    },
+    {
+      "n": 53,
+      "ask": "diagnose a three-hour backfill",
+      "acceptable": ["playbook-perf-issue", "playbook-runtime-forensics"],
+      "why": "a slow job with a duration to chase; perf-issue owns the measured slowdown, forensics finds where the time goes."
+    },
+    {
+      "n": 54,
+      "ask": "fix the recurring null pointer instead of restarting",
+      "acceptable": ["principle-fix-root-causes", "playbook-bug-fix", "principle-attack-the-premise"],
+      "why": "restarting is a workaround; root-causes owns the fix, bug-fix the hunt, attack-the-premise the repeated non-fix."
+    },
+    {
+      "n": 55,
+      "ask": "document undocumented schema assumptions",
+      "acceptable": ["show-me-your-work", "why"],
+      "why": "a decision trail is missing; show-me-your-work records decisions with evidence, why recovers the reason from history."
+    },
+    {
+      "n": 56,
+      "ask": "stop re-ingesting a large file every message",
+      "acceptable": ["principle-guard-the-context-window"],
+      "why": "a big file burning the session budget each turn is guard-the-context-window's exact case."
+    },
+    {
+      "n": 57,
+      "ask": "assess fallout of renaming staging tables",
+      "acceptable": ["blast-radius", "ripwire-change-check", "principle-migrate-callers-then-delete-legacy-apis"],
+      "why": "a rename already broke a downstream consumer; blast-radius and change-check map reach, migrate-callers plans the caller order."
+    },
+    {
+      "n": 58,
+      "ask": "fix eager catalog loading in a service",
+      "acceptable": ["playbook-perf-issue", "playbook-hillclimb", "playbook-bug-fix"],
+      "why": "a startup memory regression; perf-issue owns the measured cost, hillclimb tunes it, bug-fix reverts the disabled lazy load."
+    },
+    {
+      "n": 59,
+      "ask": "make a backfill idempotent after duplicate rows",
+      "acceptable": ["principle-make-operations-idempotent", "playbook-bug-fix"],
+      "why": "a re-entered job produced duplicates; idempotency is the exact principle, bug-fix handles the data damage."
+    },
+    {
+      "n": 60,
+      "ask": "make an invalid subscription state unrepresentable",
+      "acceptable": ["principle-make-states-unrepresentable", "principle-model-the-domain", "principle-type-system-discipline"],
+      "why": "suspended plus active is an impossible pair; make-states-unrepresentable is exact, model-the-domain and type-discipline give the shape."
+    },
+    {
+      "n": 61,
+      "ask": "migrate all callers then delete the old size API",
+      "acceptable": ["principle-migrate-callers-then-delete-legacy-apis", "principle-outcome-oriented-execution", "principle-build-the-lever"],
+      "why": "exactly the migrate-then-delete principle; outcome-oriented checks the end state, build-the-lever can codemod the callers."
+    },
+    {
+      "n": 62,
+      "ask": "understand what a pull request changes",
+      "acceptable": ["pr-canvas", "playbook-investigation"],
+      "why": "a named PR whose diff is unclear; pr-canvas builds the reviewer walkthrough, investigation explains it read-only."
+    },
+    {
+      "n": 63,
+      "ask": "model cart state instead of a json blob",
+      "acceptable": ["principle-model-the-domain", "principle-make-states-unrepresentable", "principle-redesign-from-first-principles"],
+      "why": "special cases piled on a blob is missing domain structure; model-the-domain owns it, make-states-unrepresentable and redesign shape it."
+    },
+    {
+      "n": 64,
+      "ask": "prepare a migration for an approval gate",
+      "acceptable": ["show-me-your-work", "interrogate", "principle-never-block-on-the-human"],
+      "why": "a run handed over for approval wants a decision trail; interrogate stress-tests the plan, never-block covers the bounded wait."
+    },
+    {
+      "n": 65,
+      "ask": "question what user problem the modal rewrite solves",
+      "acceptable": ["principle-experience-first", "principle-laziness-protocol"],
+      "why": "does the user feel the difference is experience-first's question; laziness-protocol refuses unearned additions."
+    },
+    {
+      "n": 66,
+      "ask": "verify the migration output table",
+      "acceptable": ["principle-prove-it-works", "principle-verification", "principle-evidence"],
+      "why": "the artifact itself is unchecked; prove-it-works checks the real output, verification gates the claim, evidence makes the check fail."
+    },
+    {
+      "n": 67,
+      "ask": "rebuild a service that breaks with every fix",
+      "acceptable": ["principle-redesign-from-first-principles", "principle-attack-the-premise", "ripwire-fresh-eyes"],
+      "why": "every fix lands as a bolt-on; redesign rebuilds from scratch, attack-the-premise breaks the failed belief, fresh-eyes assesses the rot."
+    },
+    {
+      "n": 68,
+      "ask": "separate shared config writers that clobber merges",
+      "acceptable": ["principle-separate-before-serializing-shared-state"],
+      "why": "two writers sharing one serialized blob is exactly the separate-before-serializing trigger."
+    },
+    {
+      "n": 69,
+      "ask": "diagnose tests that break only in the full suite",
+      "acceptable": ["principle-test-for-truth", "playbook-bug-fix"],
+      "why": "a red that needs triage and test-cost judgment; test-for-truth owns it, bug-fix handles the isolation defect."
+    },
+    {
+      "n": 70,
+      "ask": "delete old API endpoints after the traffic migration",
+      "acceptable": ["principle-migrate-callers-then-delete-legacy-apis", "principle-outcome-oriented-execution", "principle-hygiene"],
+      "why": "legacy path still live after migration; migrate-callers owns the deletion commit, outcome-oriented the end state, hygiene removal."
+    },
+    {
+      "n": 71,
+      "ask": "repair a refactor that reddened the test suite",
+      "acceptable": ["playbook-refactoring", "playbook-bug-fix"],
+      "why": "a behaviour-preserving change broke behaviour; refactoring restores the contract, bug-fix finds the break."
+    },
+    {
+      "n": 72,
+      "ask": "make checkout tests assert the total amount",
+      "acceptable": ["principle-test-behavior-not-implementation", "principle-test-for-truth", "principle-evidence"],
+      "why": "tests that assert nothing real are the exact test-behavior case; test-for-truth and evidence back it."
+    },
+    {
+      "n": 73,
+      "ask": "align types with a changed payment schema",
+      "acceptable": ["principle-type-system-discipline", "typescript-best-practices", "principle-make-states-unrepresentable"],
+      "why": "types did not follow the schema; type-discipline owns the narrowing, ts-best-practices the forms, states-unrepresentable the shape."
+    },
+    {
+      "n": 74,
+      "ask": "check card component against figma spacing",
+      "acceptable": ["playbook-visual-parity"],
+      "why": "comparing a component to a reference spec is visual-parity work."
+    },
+    {
+      "n": 75,
+      "ask": "verify foreign keys survived a migration",
+      "acceptable": ["principle-verification", "principle-prove-it-works", "principle-evidence"],
+      "why": "an unchecked claim about the data; verification gates it, prove-it-works checks the real table, evidence makes the check meaningful."
+    },
+    {
+      "n": 76,
+      "ask": "answer an oncall query when staging looks empty",
+      "acceptable": ["playbook-investigation", "principle-prove-it-works"],
+      "why": "a read-only question about the data; investigation frames the answer, prove-it-works reads the actual table."
+    },
+    {
+      "n": 77,
+      "ask": "fix SolidJS rows re-rendering on every metric tick",
+      "acceptable": ["solidjs-best-practices", "playbook-perf-issue"],
+      "why": "SolidJS reactivity is the skill's exact scope; perf-issue covers the re-render cost."
+    },
+    {
+      "n": 78,
+      "ask": "handle a PR swarm during an a11y audit",
+      "acceptable": ["playbook-autopilot-full", "swarm", "playbook-babysit"],
+      "why": "a queue of PRs to work in parallel; autopilot-full owns the queue, swarm fans out workers, babysit keeps them green."
+    },
+    {
+      "n": 79,
+      "ask": "write failing tests before the code",
+      "acceptable": ["tdd"],
+      "why": "red tests existing before implementation is precisely tdd's order."
+    },
+    {
+      "n": 80,
+      "ask": "walk a new hire through the billing service",
+      "acceptable": ["teach", "how", "why", "ripwire-handoff"],
+      "why": "teaching a person a subsystem; teach owns the walkthrough, how explains it, why recovers the retry rationale, handoff briefs the area."
+    },
+    {
+      "n": 81,
+      "ask": "write a README with a stable API table",
+      "acceptable": ["technical-writing", "grammar"],
+      "why": "the words are the deliverable and the structure drifts; technical-writing owns it, grammar fixes the sentences."
+    },
+    {
+      "n": 82,
+      "ask": "fix a red TypeScript build",
+      "acceptable": ["typescript-best-practices", "principle-type-system-discipline", "playbook-bug-fix"],
+      "why": "type errors in the build; ts-best-practices gives the forms, type-discipline the narrowing, bug-fix the repair loop."
+    },
+    {
+      "n": 83,
+      "ask": "explain why billing still writes the old schema",
+      "acceptable": ["why", "playbook-investigation", "playbook-bug-fix"],
+      "why": "recovering intent from history is why's job; investigation explains read-only, bug-fix if the writer is a defect."
+    },
+    {
+      "n": 84,
+      "ask": "clean up stale worktrees",
+      "acceptable": ["worktree-cleanup"],
+      "why": "abandoned worktrees from old branches is exactly worktree-cleanup's trigger."
+    }
+  ]
+}

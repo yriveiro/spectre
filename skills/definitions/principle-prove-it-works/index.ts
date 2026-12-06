@@ -10,7 +10,7 @@ export const principleProveItWorks: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "green build or mocks, but nobody has seen it work end to end",
+    trigger: "staging passes but production still fails — exercise the real artifact",
   },
   path: anchor(import.meta.dir),
 };
