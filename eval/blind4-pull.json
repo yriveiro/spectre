@@ -1,0 +1,135 @@
+{
+  "rows": [
+    {
+      "prompt": "i'm staring at the user service schema trying to figure out how to split it without breaking the billing job",
+      "label": "architect",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i renamed one prop on the Button component and now the whole dashboard broke",
+      "label": "blast-radius",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the verification suite keeps failing on the staging schema migration and I can't tell why",
+      "label": "create-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the effect pipeline in the billing service keeps failing on missing fields because the schema parse got skipped",
+      "label": "effect-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the elysia routes in the user service are all in one file and it's getting hard to review",
+      "label": "elysia-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the button component wondering how the focus ring actually gets applied",
+      "label": "how",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the great expectations suite on the orders table keeps breaking after every deploy",
+      "label": "maintain-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm stuck writing the runbook for the auth service because nobody agrees on the rollback steps",
+      "label": "playbook-authoring-a-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm babysitting the nightly etl job again because it keeps hanging on the customer events table",
+      "label": "playbook-babysit",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the checkout service is throwing 500s and i'm stepping through the oncall playbook",
+      "label": "playbook-investigation",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm three phases into the migration playbook and the button variants are still broken",
+      "label": "playbook-multi-phase-plan",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "just opened the pr for the ingestion fix, tests are green but waiting on review",
+      "label": "playbook-opening-a-pr",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the deploy playbook is halfway through and the auth service is still not responding",
+      "label": "playbook-orchestrate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through updating the button component variants and need to pause before the next publish step",
+      "label": "playbook-pause-safely",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly etl job for the events schema is taking three times longer than usual",
+      "label": "playbook-perf-issue",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the playbook runtime crashed mid-execution and the trace log only shows the last two steps",
+      "label": "playbook-runtime-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "picking up the button component refactor from where yesterday's session left off",
+      "label": "playbook-session-pickup",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we just merged the backfill playbook and the schema migration it references hasn't run yet",
+      "label": "playbook-shipping",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the trace from the last deploy doesn't match anything in the incident playbook",
+      "label": "playbook-trace-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the playbook dashboard still shows the old chart colors next to the new service output and i can't tell which is canonical",
+      "label": "playbook-visual-parity",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dashboard component keeps re-rendering in an infinite loop and solidjs reactivity is fighting me",
+      "label": "solidjs-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the datepicker tests are all red because i haven't written the component yet",
+      "label": "tdd",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm walking the new engineer through the ingestion pipeline and the cron job just failed again",
+      "label": "teach",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm stuck on how to describe the new endpoint in the readme",
+      "label": "technical-writing",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm fighting with the generic props on the modal component",
+      "label": "typescript-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "there's a bunch of stale worktrees from the backfill branch piling up and eating disk space on the build host",
+      "label": "worktree-cleanup",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": []
+}

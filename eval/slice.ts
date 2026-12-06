@@ -39,3 +39,48 @@ export const parseSlice = (value: unknown): ReadonlyArray<Row> => {
 
 export const readSlice = async (path: string): Promise<ReadonlyArray<Row>> =>
   parseSlice(await Bun.file(path).json())
+
+export type ReviewRow = {
+  readonly prompt: string
+  readonly acceptable: ReadonlyArray<string>
+}
+export type Review = { readonly rows: ReadonlyArray<ReviewRow> }
+
+/**
+ * A review says which skills are acceptable for each prompt. It is written
+ * without seeing the labels, so it can judge the writer's row instead of
+ * repeating it. Every set must name at least one skill, and no prompt may repeat.
+ */
+export const parseReview = (value: unknown): Review => {
+  if (!isObject(value)) throw new Error("review must be an object")
+  const rows = value.rows
+  if (!Array.isArray(rows)) throw new Error("review.rows must be an array")
+  const prompts = new Set<string>()
+  for (const [index, row] of rows.entries()) {
+    if (!isObject(row)) throw new Error(`review row ${index} is not an object`)
+    if (typeof row.prompt !== "string" || row.prompt.length === 0)
+      throw new Error(`review row ${index} has no prompt`)
+    if (!Array.isArray(row.acceptable) || row.acceptable.length === 0)
+      throw new Error(`review row ${index} has no acceptable skills`)
+    if (row.acceptable.some((id) => typeof id !== "string" || id.length === 0))
+      throw new Error(`review row ${index} has a non-string skill id`)
+    if (prompts.has(row.prompt)) throw new Error(`review repeats a prompt: ${row.prompt}`)
+    prompts.add(row.prompt)
+  }
+  return { rows: rows as ReviewRow[] }
+}
+
+/**
+ * The rows a review accepts. Every slice row must appear in the review, so a
+ * review that misses a prompt fails instead of silently shrinking the batch.
+ * A row whose label the review rejects is dropped: the writer produced a
+ * sentence for a different moment, and that row is noise in the denominator.
+ */
+export const reviewedRows = (rows: ReadonlyArray<Row>, review: Review): ReadonlyArray<Row> => {
+  const allowed = new Map(review.rows.map((row) => [row.prompt, new Set(row.acceptable)]))
+  return rows.filter((row) => {
+    const set = allowed.get(row.prompt)
+    if (set === undefined) throw new Error(`review has no row for prompt: ${row.prompt}`)
+    return set.has(row.label)
+  })
+}

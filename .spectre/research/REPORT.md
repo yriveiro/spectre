@@ -86,7 +86,9 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 | bm25-full | 18.5% | 22.2% | 0.272 | 0.622 |
 | random | 1.0% | 2.0% | 0.051 | 0.500 |
 
-The honest skill number is the fresh blind4 batch. The live model hits 14/60 = 23.3%. Descriptions hit 14.5%, and the ranker 21.8%. 36 of 51 skill tool calls named an off-catalogue skill, mostly ripwire's own. The run spent 1,299,375 tokens, or 92,813 per hit.
+The honest skill number is the fresh blind4 batch. Two runs of the same prompt scored 14/60 = 23.3% and 17/60 = 28.3%, so one 60-row run moves about 5 points. The two-run estimate is 24/110 = 21.8% on positive rows. Descriptions hit 14.5%, and the ranker 21.8%. Push rows score about 25.9%. Pull rows score about 17.3%, below bm25-full at 23.1%. Most off-catalogue picks are external `ripwire-*` skills, so this is a naming contest, not a discovery gap. A blind judge then reviewed all 55 blind4 rows without seeing the labels or the picks. It found 20 off-scope labels, so 36.4% of the batch is noise. On the 35 fair rows the model is 13/35 = 37.1% exact and 18/35 = 51.4% acceptable. bm25-desc is 22.9% exact on the same rows. The reviewed slice is now the mechanical product of the raw slice and its review, and a test refuses drift.
+
+Blind4 is 29 push and 26 pull. On the push rows the live model scores 7/29 (24.1%), and 20 of 28 skill tool calls pick an external `ripwire-*` skill. The failure is a head-to-head naming contest, not hidden discovery. The model prefers `ripwire-find-bug` and `ripwire-change-check` over the Spectre principles because their triggers name the symptom directly.
 
 The frozen 32-row slice scored 23/32 (71.9%) after the trigger rewrite, up from 17/32 (53.1%) after the playbook migration and 16/32 (50.0%) before it. That slice is tuned, and the rewrite did not generalize to blind4. Under the default agent, the same model hits 5/32 (15.6%) with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so that is the control. A one-line preference rule did not move the result and was reverted. Skill selection is not usable at this description quality.
 

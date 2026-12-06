@@ -1,0 +1,150 @@
+{
+  "rows": [
+    {
+      "prompt": "i'm cleaning up the unused imports in the ingestion service before the merge",
+      "label": "code-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the order service keeps rejecting payloads because the json schema grammar changed overnight",
+      "label": "grammar",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the model switcher component is rendering the fallback for every model",
+      "label": "model-router",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "wait why are we fixing the ingestion pipeline when the downstream dashboard is already deprecated",
+      "label": "principle-attack-the-premise",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service is reaching into the user schema directly again",
+      "label": "principle-boundary-discipline",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm copy-pasting the same variant props into every new component again",
+      "label": "principle-build-the-lever",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've sketched four different schemas for the events table and still can't pick one",
+      "label": "principle-exhaust-the-design-space",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dropdown feels slow to users but the benchmark suite says it is under budget",
+      "label": "principle-experience-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dedup job failed again and i've patched it three times this week",
+      "label": "principle-fix-root-causes",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i keep patching the auth service but i still don't understand how the token refresh flow actually works",
+      "label": "principle-foundational-thinking",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "my context window is filling up with the whole repo again",
+      "label": "principle-guard-the-context-window",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the notification service has inline sql scattered everywhere instead of using the repository layer",
+      "label": "principle-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingestion cron is running in lazy mode and skipped half the partitions",
+      "label": "principle-laziness-protocol",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly sync ran twice and now there are duplicate entries in the users table",
+      "label": "principle-make-operations-idempotent",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "our checkout form lets someone be both logged in and guest at the same time and now i'm tracing the bug",
+      "label": "principle-make-states-unrepresentable",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service still hits the old payments endpoint so I can't delete it yet",
+      "label": "principle-migrate-callers-then-delete-legacy-apis",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "this pull request touches 40 files and i can't follow the logic",
+      "label": "principle-minimize-reader-load",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the events pipeline is treating a refund like a payment again",
+      "label": "principle-model-the-domain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the design system pr has been open two days waiting on sarah's approval",
+      "label": "principle-never-block-on-the-human",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've been refactoring the modal for two hours and haven't run the visual regression suite yet",
+      "label": "principle-outcome-oriented-execution",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the staging run passed but production still shows nulls in the orders schema",
+      "label": "principle-prove-it-works",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service keeps breaking at the schema layer so i'm rebuilding it from scratch",
+      "label": "principle-redesign-from-first-principles",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm serializing the shared session state before splitting it out and everything's colliding",
+      "label": "principle-separate-before-serializing-shared-state",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm looking at a pr that changes eight components at once and the snapshot tests all fail together",
+      "label": "principle-sequence-verifiable-units",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the events table already has two duplicate user_id columns and i'm about to add a third",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the payments test suite broke because i renamed an internal helper method",
+      "label": "principle-test-behavior-not-implementation",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "this test is failing and i don't know if the component or the test is the source of truth",
+      "label": "principle-test-for-truth",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service just crashed because someone passed a string where the user id should be an int",
+      "label": "principle-type-system-discipline",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly backfill finished but the checksums on the events table don't match what the source reported",
+      "label": "principle-verification",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": []
+}
