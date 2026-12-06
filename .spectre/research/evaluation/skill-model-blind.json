@@ -1,24 +1,41 @@
 {
-  "command": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4489 bun run eval -- --blind",
+  "command": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4492 bun run eval -- --blind --agent=spectre",
   "slice": "blind",
   "rows": 32,
   "positiveRows": 27,
   "skills": 85,
   "model": "opencode-go/deepseek-v4.1-flash#high",
-  "modelArm": {
-    "hit1": 5,
-    "rows": 32,
-    "rate": 15.6,
-    "skill": 0,
-    "tool": 26,
-    "text": 6,
-    "silent": 0,
-    "offCatalogue": 25,
-    "tokens": 590711,
-    "cacheRead": 346752,
-    "cacheWrite": 0,
-    "tokensPerHit": 118142,
-    "cost": 0
+  "arms": {
+    "spectre-agent": {
+      "hit1": 16,
+      "rows": 32,
+      "rate": 50.0,
+      "skill": 0,
+      "tool": 28,
+      "text": 4,
+      "silent": 0,
+      "offCatalogue": 10,
+      "tokens": 720512,
+      "cacheRead": 420096,
+      "cacheWrite": 0,
+      "tokensPerHit": 45032,
+      "cost": 0
+    },
+    "default-agent": {
+      "hit1": 5,
+      "rows": 32,
+      "rate": 15.6,
+      "skill": 0,
+      "tool": 26,
+      "text": 6,
+      "silent": 0,
+      "offCatalogue": 25,
+      "tokens": 590711,
+      "cacheRead": 346752,
+      "cacheWrite": 0,
+      "tokensPerHit": 118142,
+      "cost": 0
+    }
   },
   "lexicalArms": {
     "bm25-desc": { "hit1": 7, "rows": 27, "rate": 25.9 },
@@ -33,8 +50,9 @@
     "ripwire-find-bug",
     "ripwire-orient",
     "ripwire-before-you-build",
+    "ripwire-fresh-eyes",
     "lavish",
-    "solidjs"
+    "motel-debug"
   ],
-  "reading": "The live model is worse than BM25 over descriptions. It answers in text and names ripwire's rival skills instead of Spectre's. Skill selection is not usable at this description quality. The 590,711 tokens for 5 hits is 118,142 tokens per hit."
+  "reading": "Under the Spectre agent, the live model hits 50.0% (16/32) on the frozen blind slice, better than BM25 descriptions at 25.9%. The default agent is a control that hides the push catalog and scores 15.6%. Half the rows still miss, and 10 of 28 text answers name an off-catalogue rival. The model names a skill in text and never calls the skill tool in this probe."
 }

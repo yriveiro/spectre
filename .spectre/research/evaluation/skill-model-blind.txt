@@ -33,3 +33,9 @@ Rows models miss (27 of 32), and what they answer instead:
   "i keep adding one-off fields to the orders table instead of modelling the domain properly" -> ripwire-before-you-build x1
   "the airflow dag keeps failing on the staging cluster but i still can't tell if the new schema actually works end to end" -> ripwire-find-bug x1
   "the payments service schema is wrong at the root, so i'm throwing out the old tables and rebuilding the model from scratch" -> ripwire-before-you-build x1
+
+Second run, under the Spectre agent:
+SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4492 bun run eval -- --blind --agent=spectre
+
+lex:bm25-desc                                25.9%     7/27                  0/0/0/0              0       -           -        -        -
+model:opencode-go/deepseek-v4.1-flash#high   50.0%    16/32                 0/28/4/0             10  720512    420096/0    45032  $0.0000
