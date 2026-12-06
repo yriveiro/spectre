@@ -10,7 +10,7 @@ export const lookFirst: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "orienting in an unfamiliar repo with no symbol or task query — rank churn first",
+    trigger: "where to look first in an unfamiliar repo or API — rank churn before reading",
   },
   path: anchor(import.meta.dir),
 };

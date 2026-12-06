@@ -10,7 +10,7 @@ export const principleSubtractBeforeYouAdd: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "adding to a module that still holds dead flags, options, or branches",
+    trigger: "adding to a module whose schema keeps growing, with dead flags or options still there",
   },
   path: anchor(import.meta.dir),
 };

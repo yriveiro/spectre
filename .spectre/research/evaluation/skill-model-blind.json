@@ -5,53 +5,6 @@
   "positiveRows": 27,
   "skills": 85,
   "model": "opencode-go/deepseek-v4.1-flash#high",
-  "arms": {
-    "spectre-agent": {
-      "hit1": 16,
-      "rows": 32,
-      "rate": 50,
-      "skill": 0,
-      "tool": 28,
-      "text": 4,
-      "silent": 0,
-      "offCatalogue": 10,
-      "tokens": 720512,
-      "cacheRead": 420096,
-      "cacheWrite": 0,
-      "tokensPerHit": 45032,
-      "cost": 0
-    },
-    "default-agent": {
-      "hit1": 5,
-      "rows": 32,
-      "rate": 15.6,
-      "skill": 0,
-      "tool": 26,
-      "text": 6,
-      "silent": 0,
-      "offCatalogue": 25,
-      "tokens": 590711,
-      "cacheRead": 346752,
-      "cacheWrite": 0,
-      "tokensPerHit": 118142,
-      "cost": 0
-    },
-    "spectre-agent-after-playbook-migration": {
-      "hit1": 17,
-      "rows": 32,
-      "rate": 53.1,
-      "skill": 0,
-      "tool": 28,
-      "text": 4,
-      "silent": 0,
-      "offCatalogue": 9,
-      "tokens": 722742,
-      "cacheRead": 503296,
-      "cacheWrite": 0,
-      "tokensPerHit": 42514,
-      "cost": 0
-    }
-  },
   "lexicalArms": {
     "bm25-desc": {
       "hit1": 7,
@@ -89,7 +42,7 @@
     "lavish",
     "motel-debug"
   ],
-  "reading": "Under the Spectre agent, the live model hits 50.0% before the playbook migration and 53.1% after it on the same frozen blind slice, better than BM25 at 25.9%. The default agent is a control at 15.6%. Half the rows still miss, and 9 of 28 skill tool calls in the latest run name an off-catalogue rival. The difference between 50.0% and 53.1% is model noise, not the doc migration.",
+  "reading": "The trigger rewrite is the largest measured gain. The live Spectre arm moved from 53.1% (17/32) to 71.9% (23/32), and off-catalogue skill tool calls fell from 9 to 4. BM25 descriptions are 25.9%. The default agent control is 15.6%. The fourth blind batch is ready but the live harness still runs the frozen 32-row slice.",
   "preferenceRuleTest": {
     "change": "When a Spectre skill matches the task, load it. Do not substitute a similarly named external skill.",
     "before": "16/32",
@@ -98,5 +51,12 @@
     "offCatalogueAfter": 11,
     "reverted": true
   },
-  "commandAfterPlaybookMigration": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4494 bun run eval -- --blind --agent=spectre"
+  "commandAfterPlaybookMigration": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4494 bun run eval -- --blind --agent=spectre",
+  "commandAfterTriggerRewrite": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4495 bun run eval -- --blind --agent=spectre",
+  "arms": {
+    "spectre-agent": {"hit1":16,"rows":32,"rate":50,"skill":0,"tool":28,"text":4,"silent":0,"offCatalogue":10,"tokens":720512,"cacheRead":420096,"cacheWrite":0,"tokensPerHit":45032,"cost":0},
+    "default-agent": {"hit1":5,"rows":32,"rate":15.6,"skill":0,"tool":26,"text":6,"silent":0,"offCatalogue":25,"tokens":590711,"cacheRead":346752,"cacheWrite":0,"tokensPerHit":118142,"cost":0},
+    "spectre-agent-after-playbook-migration": {"hit1":17,"rows":32,"rate":53.1,"skill":0,"tool":28,"text":4,"silent":0,"offCatalogue":9,"tokens":722742,"cacheRead":503296,"cacheWrite":0,"tokensPerHit":42514,"cost":0},
+    "spectre-agent-after-trigger-rewrite": {"hit1":23,"rows":32,"rate":71.9,"skill":0,"tool":26,"text":6,"silent":0,"offCatalogue":4,"tokens":698629,"cacheRead":431104,"cacheWrite":0,"tokensPerHit":30375,"cost":0}
+  }
 }

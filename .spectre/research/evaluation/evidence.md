@@ -87,6 +87,8 @@ Live model arm on the frozen blind slice:
 - 0 skill activations, 28 skill tool calls, 4 text answers. 10 of the 28 tool calls named an off-catalogue skill, mostly ripwire's own.
 - 720,512 tokens for 16 hits: 45,032 tokens per hit. Cost $0.0000 on the free Go tier.
 - After the playbook migration, the same run scored 17/32 = 53.1% with 9 of 28 tool calls off-catalogue, for 722,742 tokens. Treat the 50.0% to 53.1% difference as model noise, not the doc migration.
+- After the trigger rewrite, the same run scored 23/32 = 71.9% with 4 of 26 tool calls off-catalogue, for 698,629 tokens. This is the largest measured gain.
+- A fourth fresh batch (`eval/blind4.json`) is ready: description arm 14.5%, skills ranker 21.8%, MRR 0.284. The live harness still runs the frozen 32-row blind slice, so the 71.9% is the controlled A/B.
 - Under the default agent, the same model hit 5/32 = 15.6% with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so this is the control, not the harness result.
 - A one-line preference rule did not move the result. It asked the model to load the Spectre skill instead of a similarly named external one. The score stayed 16/32, with 11 off-catalogue after. Reverted.
 - Skill selection is better than lexical but still misses half the blind rows.

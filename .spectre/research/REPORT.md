@@ -7,7 +7,7 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. The live model arm under `--agent=spectre` is 50.0% (16/32), and 53.1% (17/32) after the playbook migration. Under the default agent it is 15.6%, which shows the push catalog matters. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. A third 55-row batch scored 18.2% on descriptions and 21.8% on the ranker. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. The live model arm under `--agent=spectre` is 71.9% (23/32) after the trigger rewrite, up from 53.1% (17/32) after the playbook migration and 50.0% before it. Off-catalogue picks fell from 9 to 4. Under the default agent it is 15.6%, which shows the push catalog matters. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. A third 55-row batch scored 18.2% on descriptions and 21.8% on the ranker. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
@@ -19,7 +19,7 @@
 
 Open the dashboard, then read the verdict table below.
 
-1. Improve the skill selection surface. The Spectre agent hits 50.0% on the frozen blind slice, so half the rows still miss. Rewrite more playbook and trigger descriptions, then generate a fourth batch.
+1. The trigger rewrite moved the Spectre agent to 71.9% on the frozen blind slice. The fourth batch is generated. Add live-model support for a named slice, then run it on `eval/blind4.json` and fix the 4 remaining off-catalogue picks.
 2. Demote or delete the lexical judge arm. It routes 42.9% on blind profile rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
 3. Run a live model arm on the fourth batch. The lexical floor is 18.2% to 22.2%, so the model arm is the only way to know whether skill selection is usable.
 
@@ -86,7 +86,7 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 | bm25-full | 18.5% | 22.2% | 0.272 | 0.622 |
 | random | 1.0% | 2.0% | 0.051 | 0.500 |
 
-The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. Under `--agent=spectre`, the live model hits 16/32 (50.0%), above BM25 at 25.9%. It made 0 skill activations, 28 skill tool calls and 4 text answers. 10 of the 28 tool calls named an off-catalogue skill. It spent 720,512 tokens for 16 hits, or 45,032 tokens per hit. After the playbook migration it hit 17/32 (53.1%) with 9 of 28 off-catalogue. The difference is model noise. Under the default agent, the same model hits 5/32 (15.6%) with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so that is the control. A one-line preference rule did not move the result: 16/32 before and after, so it was reverted. Skill selection is better than lexical but still misses half the blind rows.
+The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. Under `--agent=spectre`, the live model hits 23/32 (71.9%) after the trigger rewrite, above BM25 at 25.9%. It made 0 skill activations, 26 skill tool calls and 6 text answers. 4 of the 26 tool calls named an off-catalogue skill. It spent 698,629 tokens for 23 hits, or 30,375 tokens per hit. The same run was 17/32 (53.1%) after the playbook migration and 16/32 (50.0%) before it. Under the default agent, the same model hits 5/32 (15.6%) with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so that is the control. A one-line preference rule did not move the result and was reverted. Skill selection now misses 9 of 32 rows.
 
 A fresh 55-row batch was generated before any edit. Baseline: description arm 6/55 (10.9%), skills ranker 10/55 (18.2%). After rewriting 6 playbook descriptions and 6 trigger lines: description arm 9/55 (16.4%, AUC 0.873), skills ranker 15/55 (27.3%, MRR 0.332). The batch is now tuned. Treat the move as a development result, not a blind one.
 
@@ -142,7 +142,7 @@ The profile surface and the JEV arm earn their cost. The remaining redesign dele
 1. Worktrees assume the trunk is named `main`. `read.ts` matches only a branch named `main`, and `survey.ts` compares `origin/main`. A repository whose trunk is `master` returns an empty audit and refuses start. Worker 3 measured this on a temporary repository.
 2. The goal playbooks still name a removed host surface. Four playbooks and `/drive` tell the reader to use `tools.opencode.schedule_*` or `experimental.schedules`. At 2.4.5 the replacement is the automation namespace. The tool contract stays, but the wake path is stale.
 3. The stack classifier treats `UNKNOWN` mergeability as ready. On a real open PR it returned `clear` and `ready` while `gh` reported `UNKNOWN`. The same PR then read `CONFLICTING`/`DIRTY`. A fresh design types mergeability as `MERGEABLE`, `CONFLICTING`, or `UNKNOWN` and waits on `UNKNOWN`.
-4. The playbooks drifted from the host tool names. Commit `0238a8f` fixed 13 `todolist` references and 2 `gh pr create` calls. The 30 `schedule_*` or `experimental.schedules` references are now migrated to `tools.automation.create`, `.list`, `.pause`, and `.delete` with trigger, action, and expires. 0 remain. 41 playbook and command tests pass.
+4. The playbooks drifted from the host tool names. Commit `0238a8f` fixed 13 `todolist` references and 2 `gh pr create` calls. The 30 `schedule_*` or `experimental.schedules` references are now migrated to `tools.automation.create`, `.list`, `.pause`, and `.delete`. Each carries trigger, action, and expires. 0 remain. 41 playbook and command tests pass.
 
 ## Verdict table
 

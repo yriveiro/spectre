@@ -10,7 +10,7 @@ export const principleTestForTruth: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "triaging red tests, pricing coverage, or tempted to skip/edit checks",
+    trigger: "a red test, a coverage number, or an empty 200 response — assert the actual field",
   },
   path: anchor(import.meta.dir),
 };

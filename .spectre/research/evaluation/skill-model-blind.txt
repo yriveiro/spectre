@@ -45,3 +45,9 @@ SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SP
 
 lex:bm25-desc                                25.9%     7/27                  0/0/0/0              0       -           -        -        -
 model:opencode-go/deepseek-v4.1-flash#high   53.1%    17/32                 0/28/4/0              9  722742    503296/0    42514  $0.0000
+
+Fourth run, after the trigger rewrite, under the Spectre agent:
+SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4495 bun run eval -- --blind --agent=spectre
+
+lex:bm25-desc                                25.9%     7/27                  0/0/0/0              0       -           -        -        -
+model:opencode-go/deepseek-v4.1-flash#high   71.9%    23/32                 0/26/6/0              4  698629    431104/0    30375  $0.0000
