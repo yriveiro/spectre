@@ -7,7 +7,7 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: 22.2% hit@1 on the 32-row blind slice, AUC 0.704. The 221-row tuned corpus is 84.2% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
@@ -17,9 +17,9 @@
 
 Open the dashboard, then read the verdict table below.
 
-1. Improve the skill selection surface. Blind hit@1 is 22.2% (6/27). The push trigger block is 25.0% on 178 rows. Rewrite descriptions and triggers from the skill's outcome, then re-score the blind slice, not the tuned corpus.
+1. Generate a third fresh blind batch. The 12-description rewrite moved the fresh batch from 10.9% to 16.4% on descriptions. The skills ranker moved from 18.2% to 27.3%. That batch is now tuned.
 2. Demote or delete the lexical judge arm. It routes 42.9% on blind profile rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
-3. Add blind rows for the 43 skills now covered only by the tuned slice. The live-registration gap is closed.
+3. Run the model arm on the third batch. The lexical floor is between 10.9% and 22.2%, so the model arm is the only way to know whether skill selection is usable.
 
 ## Method
 
@@ -86,18 +86,20 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 
 The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. A model arm on this slice has not run, so 22.2% is the lexical floor, not the whole system.
 
+A fresh 55-row batch was generated before any edit. Baseline: description arm 6/55 (10.9%), skills ranker 10/55 (18.2%). After rewriting 6 playbook descriptions and 6 trigger lines: description arm 9/55 (16.4%, AUC 0.873), skills ranker 15/55 (27.3%, MRR 0.332). The batch is now tuned. Treat the move as a development result, not a blind one. A third batch is required before a blind claim.
+
 The tuned corpus below is a different measurement and is not blind:
 
 | Arm | hit@1 | hit@2 | MRR | AUC |
 | --- | ---: | ---: | ---: | ---: |
 | overlap | 66.0% | 77.8% | 0.746 | 0.770 |
 | name | 6.9% | 12.3% | 0.141 | 0.238 |
-| bm25-desc | 84.2% | 87.7% | 0.872 | 0.931 |
+| bm25-desc | 85.7% | 88.7% | 0.883 | 0.935 |
 | bm25-full | 58.6% | 71.4% | 0.695 | 0.856 |
 | for-routed | 53.7% | 68.0% | 0.662 | 0.900 |
 | random | 1.0% | 2.0% | 0.052 | 0.500 |
 
-Descriptions beat full text on tuned rows. The suite's only floor is AUC > 0.5. The original 178-row corpus scored 96.9%. Adding 43 coverage rows, one per uncovered skill, took it to 221 rows and 84.2%. All 85 skills now have a row, but the 43 added rows are tuned, not blind.
+Descriptions beat full text on tuned rows. The suite's only floor is AUC > 0.5. The original 178-row corpus scored 96.9%. Adding 43 coverage rows, one per uncovered skill, took it to 221 rows and 85.7% after the description rewrite. All 85 skills now have a row, but the 43 added rows are tuned, not blind.
 
 The playbook rows are the weakest cluster: 15 wins in 33 permitted rows, and 18 playbook leaves never win. Verification is 1 of 4. Writing is 3 of 6. Domain-stack is 3 of 5. Design is 5 of 6. Principles are 119 of 125. These are description problems, not reasons to delete the leaves. The blind slice compounds the problem: only 6 of 27 blind prompts hit their skill.
 

@@ -1,13 +1,13 @@
-ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 203 positive + 18 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-measure-30275/eval.tsv'; split test=221 dev=0)
+ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 203 positive + 18 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-measure-39809/eval.tsv'; split test=221 dev=0)
   arm           hit@1   hit@2     mrr   sep-auc   fire/abstain@ORACLE-th (upper bound)
-  overlap       66.0%   77.8%   0.746     0.770    63.3% (th=0.444)
+  overlap       66.0%   77.3%   0.748     0.771    63.3% (th=0.444)
   name           6.9%   12.3%   0.141     0.238     8.6% (th=0.250)
-  bm25-desc     84.2%   87.7%   0.872     0.931    82.4% (th=6.676)
-  bm25-full     58.6%   71.4%   0.695     0.856    57.0% (th=7.869)
-  for-routed    53.7%   68.0%   0.662     0.900    52.5% (th=2.668)
+  bm25-desc     85.7%   88.7%   0.883     0.935    83.7% (th=6.373)
+  bm25-full     59.1%   71.4%   0.698     0.857    57.5% (th=7.829)
+  for-routed    54.2%   68.0%   0.666     0.900    52.9% (th=2.667)
   random         1.0%    2.0%   0.052     0.500   <- floor (uniform-random ranking; auc 0.5 by definition)
-  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 171/203 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
-  judged-only hit@1 per arm: overlap 134/203, name 14/203, bm25-desc 171/203, bm25-full 119/203, for-routed 109/203
+  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 174/203 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
+  judged-only hit@1 per arm: overlap 134/203, name 14/203, bm25-desc 174/203, bm25-full 120/203, for-routed 110/203
   router-magnet: with ripwire-router ADMITTED as a candidate it takes top-1 on 0/203 positive prompts (bm25-desc arm) - why it is excluded above
   per-skill (bm25-desc): name / permitted-rows / won / pos-fires / false-fires / neg-fires
     architect                    1     1     1     0     0
@@ -17,13 +17,13 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     bro                          1     1     1     0     0
     canvas                       5     3     3     0     1
     code-hygiene                 3     2     2     0     0
-    communication                6     6     9     3     0
+    communication                6     6     7     1     0
     create-verification-skill    1     0     0     0     0
     diagram                      5     5     6     1     0
     effect-best-practices        1     1     4     3     0
     elysia-best-practices        1     1     1     0     0
     figure-it-out                1     1     1     0     0
-    grammar                      5     5     6     1     0
+    grammar                      5     5     5     0     0
     how                          1     1     1     0     0
     interrogate                  1     1     3     2     0
     look-first                   1     1     1     0     0
@@ -34,7 +34,7 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     playbook-authoring-a-skill   1     0     0     0     0
     playbook-autonomous-run      1     1     1     0     0
     playbook-autopilot-full      1     0     0     0     0
-    playbook-autopilot-stack     1     0     1     1     1
+    playbook-autopilot-stack     1     1     2     1     1
     playbook-babysit             1     0     1     1     0
     playbook-brain               3     3     3     0     0
     playbook-bug-fix             1     0     0     0     0
@@ -43,19 +43,19 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     playbook-hillclimb           3     3     3     0     0
     playbook-investigation       1     1     2     1     0
     playbook-multi-phase-plan    1     0     0     0     0
-    playbook-opening-a-pr        1     0     0     0     0
+    playbook-opening-a-pr        1     0     1     1     0
     playbook-orchestrate         1     0     0     0     1
-    playbook-pause-safely        1     0     1     1     0
+    playbook-pause-safely        1     0     0     0     0
     playbook-perf-issue          1     0     0     0     0
     playbook-prototype           1     0     0     0     0
     playbook-refactoring         3     3     3     0     0
     playbook-runtime-forensics   1     0     0     0     0
-    playbook-session-pickup      1     0     0     0     0
+    playbook-session-pickup      1     1     1     0     0
     playbook-shipping            1     0     1     1     0
     playbook-trace-forensics     1     0     0     0     0
-    playbook-visual-parity       1     0     4     4     0
+    playbook-visual-parity       1     1     6     5     0
     playbook-worktree-init       1     0     0     0     0
-    pr-canvas                    3     3     5     2     0
+    pr-canvas                    3     3     4     1     0
     principle-attack-the-premise   3     3     3     0     0
     principle-boundary-discipline   3     3     3     0     0
     principle-build-the-lever    3     3     3     0     0
@@ -115,7 +115,7 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 7   want=principle-evidence got=grammar "i cannot tell which of these two layouts is better and b..."
     line 15  want=principle-hygiene got=effect-best-practices "bump effect to the latest rc"
     line 17  want=principle-guard-the-context-window got=principle-evidence "this test file is 3000 lines, what do I do"
-    line 19  want=principle-guard-the-context-window got=pr-canvas "this log is 50000 lines, read it and tell me what broke"
+    line 19  want=principle-guard-the-context-window got=playbook-session-pickup "this log is 50000 lines, read it and tell me what broke"
     line 25  want=ripwire got=principle-evidence "is that test suite actually covering the routing change"
     line 27  want=code-hygiene got=principle-hygiene "delete the narration in the function I just wrote"
     line 36  want=communication got=canvas "give me the three ways we could do this and pick one"
@@ -129,8 +129,8 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 77  want=principle-never-block-on-the-human got=playbook-session-pickup "this is reversible, do i need your approval or can i jus..."
     line 83  want=principle-test-for-truth got=playbook-hillclimb "the suite takes twenty minutes to run, is that cost wort..."
     line 93  want=playbook-hillclimb got=figure-it-out "this endpoint takes 400ms and we want it under 100, driv..."
-    line 97  want=playbook-brain got=automate-me "record this gotcha, the billing webhook timed out last f..."
-    line 98  want=playbook-brain got=principle-subtract-before-you-add "what bit us last month with the auth module, is there a ..."
+    line 97  want=playbook-brain got=playbook-runtime-forensics "record this gotcha, the billing webhook timed out last f..."
+    line 98  want=playbook-brain got=playbook-session-pickup "what bit us last month with the auth module, is there a ..."
     line 99  want=principle-fix-root-causes got=playbook-eval "should i add a guard for this case or find the real bug"
     line 102 want=principle-attack-the-premise got=arena "i have tried three fixes for this and they all fail the ..."
     line 103 want=principle-attack-the-premise got=diagram "should i write another patch or is the whole idea wrong"
@@ -155,7 +155,7 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 163 want=playbook-bug-fix got=playbook-pause-safely "the billing service is throwing 500s again and the runbo..."
     line 164 want=playbook-feature got=playbook-autopilot-stack "we've agreed on the new behavior, build it and verify th..."
     line 166 want=playbook-multi-phase-plan got=principle-make-operations-idempotent "we're halfway through the backfill plan and the silver l..."
-    line 167 want=playbook-opening-a-pr got=communication "i just opened the pr for the billing-service retry logic..."
+    line 167 want=playbook-opening-a-pr got=playbook-shipping "i just opened the pr for the billing-service retry logic..."
     line 168 want=playbook-orchestrate got=communication "the release playbook is stuck waiting on the design toke..."
     line 169 want=playbook-pause-safely got=playbook "i'm pausing the rollout playbook for the payments servic..."
     line 170 want=playbook-perf-issue got=playbook-investigation "the nightly ingestion playbook is timing out on the stag..."
@@ -171,7 +171,7 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 180 want=swarm got=blast-radius "fan this work out to several agents and merge their repo..."
     line 181 want=tdd got=opencode-platform "i'm writing the tests for the ingestion validator before..."
     line 182 want=teach got=effect-best-practices "i'm walking through the color token schema with the new ..."
-    line 183 want=technical-writing got=principle-laziness-protocol "the auth service readme still says v1 but we shipped v2 ..."
+    line 183 want=technical-writing got=playbook-shipping "the auth service readme still says v1 but we shipped v2 ..."
     line 184 want=typescript-best-practices got=principle-make-states-unrepresentable "this type has three optional fields and a cast, how do i..."
     line 185 want=why got=show-me-your-work "why is this function shaped this way, check the git hist..."
     line 186 want=worktree-cleanup got=playbook-orchestrate "i'm cleaning up stale worktrees from the etl repo and th..."
@@ -380,21 +380,18 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 149 want=create-verification-skill got=playbook-autopilot-stack "i'm wiring up a verification step for the button compone..."
     line 158 want=playbook-authoring-a-skill got=playbook-visual-parity "i'm trying to write the onboarding playbook for the new ..."
     line 160 want=playbook-autopilot-full got=playbook-babysit "take this queue of prs and get them merge ready"
-    line 161 want=playbook-autopilot-stack got=playbook-shipping "build a verified stack of prs for me to review"
     line 162 want=playbook-babysit got=playbook-visual-parity "i'm babysitting the component library release playbook w..."
-    line 163 want=playbook-bug-fix got=playbook-pause-safely "the billing service is throwing 500s again and the runbo..."
+    line 163 want=playbook-bug-fix got=playbook-visual-parity "the billing service is throwing 500s again and the runbo..."
     line 164 want=playbook-feature got=interrogate "we've agreed on the new behavior, build it and verify th..."
     line 166 want=playbook-multi-phase-plan got=effect-best-practices "we're halfway through the backfill plan and the silver l..."
-    line 167 want=playbook-opening-a-pr got=pr-canvas "i just opened the pr for the billing-service retry logic..."
-    line 168 want=playbook-orchestrate got=communication "the release playbook is stuck waiting on the design toke..."
+    line 167 want=playbook-opening-a-pr got=playbook-shipping "i just opened the pr for the billing-service retry logic..."
+    line 168 want=playbook-orchestrate got=playbook-opening-a-pr "the release playbook is stuck waiting on the design toke..."
     line 169 want=playbook-pause-safely got=playbook-feature "i'm pausing the rollout playbook for the payments servic..."
     line 170 want=playbook-perf-issue got=playbook-investigation "the nightly ingestion playbook is timing out on the stag..."
     line 171 want=playbook-prototype got=playbook-visual-parity "i'm mocking up the button component states in storybook ..."
     line 172 want=playbook-runtime-forensics got=principle-make-operations-idempotent "the spark job died halfway and the runbook steps are not..."
-    line 173 want=playbook-session-pickup got=grammar "i just reopened the billing reconciliation runbook and h..."
     line 174 want=playbook-shipping got=playbook-visual-parity "i'm cutting the v2 release of the design system and the ..."
     line 175 want=playbook-trace-forensics got=principle-fix-root-causes "the checkout trace dies at the payments-service span and..."
-    line 176 want=playbook-visual-parity got=communication "the new dashboard doesn't match the playbook screenshots..."
     line 177 want=playbook-worktree-init got=ripwire-change-check "just initialized the migration worktree and the db schem..."
     line 179 want=solidjs-best-practices got=diagram "the profile page re-renders the whole list every time th..."
     line 181 want=tdd got=opencode-platform "i'm writing the tests for the ingestion validator before..."
@@ -422,7 +419,7 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 36  want=communication got=technical-writing "give me the three ways we could do this and pick one"
     line 45  want=model-router got=principle-make-states-unrepresentable "which model should handle this refactor"
     line 46  want=principle-verification,principle-laziness-protocol,ripwire got=playbook-authoring-a-skill "the readme is stale and the code is hard to follow"
-    line 49  want=principle-verification,ripwire got=communication "run the tests and tell me if i can ship"
+    line 49  want=principle-verification,ripwire got=playbook-session-pickup "run the tests and tell me if i can ship"
     line 58  want=principle-boundary-discipline got=principle-make-states-unrepresentable "where should this null check live"
     line 73  want=principle-subtract-before-you-add got=principle-laziness-protocol "i am extending this module, there is an unused flag and ..."
     line 75  want=principle-never-block-on-the-human got=playbook-visual-parity "should i ask you before i rewrite this file, it is easy ..."
@@ -456,7 +453,7 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 163 want=playbook-bug-fix got=create-verification-skill "the billing service is throwing 500s again and the runbo..."
     line 164 want=playbook-feature got=principle-redesign-from-first-principles "we've agreed on the new behavior, build it and verify th..."
     line 165 want=playbook-investigation got=maintain-verification-skill "answer this read-only question with cited code and histo..."
-    line 166 want=playbook-multi-phase-plan got=principle-make-operations-idempotent "we're halfway through the backfill plan and the silver l..."
+    line 166 want=playbook-multi-phase-plan got=effect-best-practices "we're halfway through the backfill plan and the silver l..."
     line 167 want=playbook-opening-a-pr got=playbook-babysit "i just opened the pr for the billing-service retry logic..."
     line 168 want=playbook-orchestrate got=playbook-trace-forensics "the release playbook is stuck waiting on the design toke..."
     line 169 want=playbook-pause-safely got=playbook-perf-issue "i'm pausing the rollout playbook for the payments servic..."
@@ -466,7 +463,6 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 173 want=playbook-session-pickup got=principle-make-operations-idempotent "i just reopened the billing reconciliation runbook and h..."
     line 174 want=playbook-shipping got=principle-experience-first "i'm cutting the v2 release of the design system and the ..."
     line 175 want=playbook-trace-forensics got=effect-best-practices "the checkout trace dies at the payments-service span and..."
-    line 176 want=playbook-visual-parity got=playbook "the new dashboard doesn't match the playbook screenshots..."
     line 177 want=playbook-worktree-init got=ripwire-change-check "just initialized the migration worktree and the db schem..."
     line 178 want=show-me-your-work got=playbook-investigation "keep a decision ledger with reasons and evidence as we g..."
     line 179 want=solidjs-best-practices got=diagram "the profile page re-renders the whole list every time th..."
@@ -555,7 +551,6 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 173 want=playbook-session-pickup got=principle-make-operations-idempotent "i just reopened the billing reconciliation runbook and h..."
     line 174 want=playbook-shipping got=grammar "i'm cutting the v2 release of the design system and the ..."
     line 175 want=playbook-trace-forensics got=effect-best-practices "the checkout trace dies at the payments-service span and..."
-    line 176 want=playbook-visual-parity got=playbook "the new dashboard doesn't match the playbook screenshots..."
     line 177 want=playbook-worktree-init got=ripwire-change-check "just initialized the migration worktree and the db schem..."
     line 178 want=show-me-your-work got=playbook-investigation "keep a decision ledger with reasons and evidence as we g..."
     line 179 want=solidjs-best-practices got=diagram "the profile page re-renders the whole list every time th..."
@@ -585,10 +580,10 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 214 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
     line 216 want=diagram got=canvas "diagram the publish flow for me"
   split=test (N=221: 203 positive + 18 negative):
-    split=test  overlap       66.0%   77.8%   0.746     0.770
+    split=test  overlap       66.0%   77.3%   0.748     0.771
     split=test  name           6.9%   12.3%   0.141     0.238
-    split=test  bm25-desc     84.2%   87.7%   0.872     0.931
-    split=test  bm25-full     58.6%   71.4%   0.695     0.856
-    split=test  for-routed    53.7%   68.0%   0.662     0.900
+    split=test  bm25-desc     85.7%   88.7%   0.883     0.935
+    split=test  bm25-full     59.1%   71.4%   0.698     0.857
+    split=test  for-routed    54.2%   68.0%   0.666     0.900
   split=dev (N=0: 0 positive + 0 negative):
     split=dev (no positive rows in this split yet)

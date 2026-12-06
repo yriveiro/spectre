@@ -139,7 +139,7 @@ const kpis = [
   ["Loaded tokens", num(enriched.tokenModel.totals.all.modelTokens), "if every feature loads"],
   ["Always-on skill catalog", num(1272), "cap 1,500"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
-  ["Skill routing tuned", "84.2%", "221 rows, 85 skills"],
+  ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
   ["Profile routing", "95.2%", "live model, 40/42"],
   ["Live host 2.4.5", "85 skills", "5 agents · 16 tools · 7 commands"],
   ["Skills used (7d)", "10/85", "75 not seen"],
@@ -229,6 +229,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
       <h2>Skill routing</h2>
       <p><strong>Blind:</strong> 32 rows, 27 positive and 5 negative. The honest number is ${blindArmRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${blindArmRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${blindArmTable}</tbody></table>
+      <p class="note"><strong>Fresh batch:</strong> 55 rows generated before the rewrite. Description arm 10.9% → 16.4%, AUC 0.767 → 0.873. Skills ranker 18.2% → 27.3%, MRR 0.226 → 0.332. The batch is now tuned.</p>
       <p style="margin-top:.8rem"><strong>Tuned:</strong> 221 rows, 85 skills. The 43 added coverage rows took the corpus to ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}. The original 178 rows scored 96.9%. This table is not blind.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${armTable}</tbody></table>
     </section>

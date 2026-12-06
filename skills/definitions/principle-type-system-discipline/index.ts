@@ -10,7 +10,7 @@ export const principleTypeSystemDiscipline: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "branded ids, unknown parsing at boundaries, and exhaustive matching",
+    trigger: "a string where a total belongs, branded ids, unknown parsing, exhaustive matching",
   },
   path: anchor(import.meta.dir),
 };
