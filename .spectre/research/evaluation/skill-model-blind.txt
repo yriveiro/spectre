@@ -1,0 +1,35 @@
+Command:
+SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4489 bun run eval -- --blind
+
+Output:
+  32 rows (all), 85 skills, 1 free model
+  32 requests: 1 model x 32 rows, concurrency 3
+  verified 85 skills, source: the log
+
+arm                                          hit@1     hits   skill/tool/text/silent  off-catalogue  tokens  cache(r/w)  tok/hit     cost
+lex:bm25-desc                                25.9%     7/27                  0/0/0/0              0       -           -        -        -
+lex:bm25-full                                18.5%     5/27                  0/0/0/0              0       -           -        -        -
+lex:overlap                                   3.7%     1/27                  0/0/0/0              0       -           -        -        -
+lex:for-routed                               18.5%     5/27                  0/0/0/0              0       -           -        -        -
+lex:random                                    1.0%     0/27                  0/0/0/0              0       -           -        -        -
+model:opencode-go/deepseek-v4.1-flash#high   15.6%     5/32                 0/26/6/0             25  590711    346752/0   118142  $0.0000
+
+Rows models miss (27 of 32), and what they answer instead:
+  "leftover console.log statements are still sitting in the checkout flow PR" -> ripwire-quality-bar x1
+  "i keep retyping the same deploy check across three repos, so i'm finally pulling it into one shared script" -> ripwire-reuse-first x1
+  "wait, who actually asked for a new date picker, the ticket only says the dropdown closes early on safari" -> ripwire-find-bug x1
+  "the new dropdown component is pulling in a dozen imports from the old form lib and i keep editing files i don't own" -> ripwire-reuse-first x1
+  "the nightshift cron job keeps breaking when i touch the schema, so im writing it down in the repo notes instead of my head" -> ripwire-orient x1
+  "i'm still poking at three ways to shard the events table before i commit to one" -> ripwire-before-you-build x1
+  "the checkout api keeps 500ing on expired carts so we're tracing the cart schema instead of patching the endpoint again" -> ripwire-find-bug x1
+  "the orders table keeps changing shape underneath us so i keep rewriting the same etl step before i touch anything downstream" -> ripwire-reuse-first x1
+  "the design system index is eating my context and i still need to finish the prop table for the button component" -> lavish x1
+  "the billing service still has that stale feature flag from the spring release and nobody has cleaned it out yet" -> ripwire-fresh-eyes x1
+  "i'm not adding the retry and backoff logic to the ingest worker until we actually see failed rows in prod" -> none x1
+  "the stripe webhook retry is charging customers twice again, so i need the payments endpoint to ignore duplicate event ids" -> ripwire-find-bug x1
+  "our tabs component still accepts both null and undefined for hidden panels so the type union never catches the duplicates" -> solidjs x1
+  "every service still on the old v1 payments schema, so i'm migrating callers first before deleting the legacy endpoint" -> ripwire-navigate x1
+  "i keep rereading the same three api docs to figure out where the checkout page actually pulls its pricing from" -> ripwire-orient x1
+  "i keep adding one-off fields to the orders table instead of modelling the domain properly" -> ripwire-before-you-build x1
+  "the airflow dag keeps failing on the staging cluster but i still can't tell if the new schema actually works end to end" -> ripwire-find-bug x1
+  "the payments service schema is wrong at the root, so i'm throwing out the old tables and rebuilding the model from scratch" -> ripwire-before-you-build x1

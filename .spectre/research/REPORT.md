@@ -7,7 +7,7 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. A third 55-row batch scored 18.2% on descriptions and 21.8% on the ranker. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. The live model arm on that slice is 15.6% (5/32), with 25 of 26 text answers naming off-catalogue skills. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. A third 55-row batch scored 18.2% on descriptions and 21.8% on the ranker. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
@@ -85,7 +85,7 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 | bm25-full | 18.5% | 22.2% | 0.272 | 0.622 |
 | random | 1.0% | 2.0% | 0.051 | 0.500 |
 
-The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. A model arm on this slice has not run, so 22.2% is the lexical floor, not the whole system.
+The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. A live model arm has now run: 5/32 (15.6%), below BM25 over descriptions. It made 0 skill-tool calls and 26 text answers, and 25 of the 26 text answers named an off-catalogue skill, mostly ripwire's own. It spent 590,711 tokens for 5 hits, or 118,142 tokens per hit. Skill selection is not usable at this description quality.
 
 A fresh 55-row batch was generated before any edit. Baseline: description arm 6/55 (10.9%), skills ranker 10/55 (18.2%). After rewriting 6 playbook descriptions and 6 trigger lines: description arm 9/55 (16.4%, AUC 0.873), skills ranker 15/55 (27.3%, MRR 0.332). The batch is now tuned. Treat the move as a development result, not a blind one.
 
@@ -141,6 +141,7 @@ The profile surface and the JEV arm earn their cost. The remaining redesign dele
 1. Worktrees assume the trunk is named `main`. `read.ts` matches only a branch named `main`, and `survey.ts` compares `origin/main`. A repository whose trunk is `master` returns an empty audit and refuses start. Worker 3 measured this on a temporary repository.
 2. The goal playbooks still name a removed host surface. Four playbooks and `/drive` tell the reader to use `tools.opencode.schedule_*` or `experimental.schedules`. At 2.4.5 the replacement is the automation namespace. The tool contract stays, but the wake path is stale.
 3. The stack classifier treats `UNKNOWN` mergeability as ready. On a real open PR it returned `clear` and `ready` while `gh` reported `UNKNOWN`. The same PR then read `CONFLICTING`/`DIRTY`. A fresh design types mergeability as `MERGEABLE`, `CONFLICTING`, or `UNKNOWN` and waits on `UNKNOWN`.
+4. The playbooks drifted from the host tool names. Commit `0238a8f` fixes 13 `todolist` references and 2 `gh pr create` calls. 30 `schedule_*` or `experimental.schedules` references remain in 10 files. The automation API at 2.4.5 uses `tools.automation.create` with a trigger and an action, not the old schedule shape, so a rename would be wrong.
 
 ## Verdict table
 

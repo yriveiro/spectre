@@ -1,0 +1,40 @@
+{
+  "command": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4489 bun run eval -- --blind",
+  "slice": "blind",
+  "rows": 32,
+  "positiveRows": 27,
+  "skills": 85,
+  "model": "opencode-go/deepseek-v4.1-flash#high",
+  "modelArm": {
+    "hit1": 5,
+    "rows": 32,
+    "rate": 15.6,
+    "skill": 0,
+    "tool": 26,
+    "text": 6,
+    "silent": 0,
+    "offCatalogue": 25,
+    "tokens": 590711,
+    "cacheRead": 346752,
+    "cacheWrite": 0,
+    "tokensPerHit": 118142,
+    "cost": 0
+  },
+  "lexicalArms": {
+    "bm25-desc": { "hit1": 7, "rows": 27, "rate": 25.9 },
+    "bm25-full": { "hit1": 5, "rows": 27, "rate": 18.5 },
+    "overlap": { "hit1": 1, "rows": 27, "rate": 3.7 },
+    "for-routed": { "hit1": 5, "rows": 27, "rate": 18.5 },
+    "random": { "hit1": 0, "rows": 27, "rate": 1.0 }
+  },
+  "offCatalogueExamples": [
+    "ripwire-quality-bar",
+    "ripwire-reuse-first",
+    "ripwire-find-bug",
+    "ripwire-orient",
+    "ripwire-before-you-build",
+    "lavish",
+    "solidjs"
+  ],
+  "reading": "The live model is worse than BM25 over descriptions. It answers in text and names ripwire's rival skills instead of Spectre's. Skill selection is not usable at this description quality. The 590,711 tokens for 5 hits is 118,142 tokens per hit."
+}

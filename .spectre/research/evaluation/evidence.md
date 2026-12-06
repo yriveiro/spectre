@@ -75,11 +75,18 @@ The honest slice is the blind one. Command: `bun run .spectre/research/evaluatio
 - A third 55-row batch was generated after the rewrite and was not used for tuning. Description arm: 10/55 = 18.2%, AUC 0.847. Skills ranker: 12/55 = 21.8%, MRR 0.298. The batch has some keyword collisions, so this is a lower bound.
 - After adding 43 coverage rows, the corpus has 221 rows: 203 positive + 18 negative. BM25 over descriptions after the rewrite: hit@1 85.7%, hit@2 88.7%, MRR 0.883, AUC 0.935.
 - BM25 over full text on 221 rows: hit@1 58.6%, MRR 0.695, AUC 0.856. Full text is worse than descriptions.
-- Judged-only hit@1 on 221 rows: 171/203 = 84.2%.
-- All 85 Spectre skills now have at least one row. The 43 added rows are tuned, not blind. The blind slice remains 50 rows and was not rescored.
-- The drop from 96.9% to 84.2% is the cost of covering the hard playbook, stack, and writing rows. The original 178-row number is no longer the whole picture.
-- The test floor is only `AUC > 0.5` (chance), far below the observed 0.931.
+- Judged-only hit@1 on 221 rows: 171/203 = 84.2% before the rewrite, 85.7% after it.
+- All 85 Spectre skills now have at least one row. The 43 added rows are tuned, not blind. The blind slice is 32 rows.
+- The drop from 96.9% to 85.7% is the cost of covering the hard playbook, stack, and writing rows. The original 178-row number is no longer the whole picture.
+- The test floor is only `AUC > 0.5` (chance), far below the observed 0.935.
 - `ripwire-router` is excluded as a candidate · as a rival it takes top-1 on 0/203 positive prompts.
+
+Live model arm on the frozen blind slice:
+
+- `model:opencode-go/deepseek-v4.1-flash#high` hit 5/32 = 15.6%. BM25 descriptions hit 7/27 = 25.9%. The model is worse than the lexical arm.
+- 0 skill-tool calls, 26 text answers, 6 silent. Of the 26 text answers, 25 named an off-catalogue skill. Most were ripwire's own: `ripwire-find-bug`, `ripwire-reuse-first`, `ripwire-before-you-build`, `ripwire-orient`.
+- 590,711 tokens for 5 hits: 118,142 tokens per hit. Cost $0.0000 on the free Go tier.
+- Skill selection is not usable at this description quality.
 
 Source: `skill-routing.txt`.
 
