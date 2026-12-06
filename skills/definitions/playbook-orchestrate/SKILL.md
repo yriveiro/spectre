@@ -1,10 +1,10 @@
 # Playbook orchestrate
 
 A standing programme handed to one coordinator: many units, countable, across
-days. Every run starts cold. On OpenCode 2.2.1+ with `experimental.schedules`, a
-native schedule wakes the session on the programme's cadence, so the run does not
-depend on a person coming back. Without schedules, the human is the cadence and a
-programme is a sequence of runs.
+days. Every run starts cold. When the host exposes automations, a native automation wakes
+the session on the programme's cadence, so the run does not depend on a person
+coming back. Without automations, the human is the cadence and a programme is a
+sequence of runs.
 
 ## Start
 
@@ -24,24 +24,27 @@ is outside the project directory, so the first write asks for permission, which 
 
 ## Native wake
 
-Create the audit tick with the native schedule tools:
+Create the audit tick with `tools.automation.create`:
 
 ```js
-await tools.opencode.schedule_create({
+await tools.automation.create({
   name: "orchestrate-audit",
-  when: { every: "30 minutes" },
-  ends: { after: "8 hours" },
-  prompt:
-    "Read the programme store and playbook-orchestrate. Drain the inbox, reconcile every owner against units.tsv and ledger.tsv, regenerate status.md, then spawn the next wave. Do not start a unit while preferences.md holds a stop order.",
+  trigger: { type: "every", every: "30 minutes" },
+  action: {
+    type: "prompt",
+    prompt:
+      "Read the programme store and playbook-orchestrate. Drain the inbox, reconcile every owner against units.tsv and ledger.tsv, regenerate status.md, then spawn the next wave. Do not start a unit while preferences.md holds a stop order.",
+  },
+  expires: "in 8 hours",
 })
 ```
 
-The schedule runs under `opencode serve`, so the server must be up when it is due.
-The prompt must stand alone, because the schedule wakes the session with no
-conversation around it. Set `ends` to the programme's budget or the working day, and
-create it again at the next run. `tools.opencode.schedule_list` shows the id and next
-run. `tools.opencode.schedule_pause` and `tools.opencode.schedule_delete` stop it. The
-schedule runs when `experimental.schedules` is on. Without it, ask for the next run.
+The automation runs under `opencode serve`, so the server must be up when it is due.
+The prompt must stand alone, because the automation wakes the session with no
+conversation around it. Set `expires` to the programme's budget or the working day, and
+create it again at the next run. `tools.automation.list` shows the id and next
+run. `tools.automation.pause` and `tools.automation.delete` stop it. The
+automation runs when the host exposes automations. Without them, ask for the next run.
 
 ## Phase A: Frame
 
@@ -143,9 +146,9 @@ Drain the final inbox and reconcile every spawned agent to a terminal row. Silen
 a missing child's work hides the wasted spend and the gap its result existed to close.
 Confirm the predicate on the real artifact and every landed PR's verdict for its current
 head SHA, then encode every correction you made twice as a numbered line in
-`preferences.md`. Find the audit schedule id with `tools.opencode.schedule_list`, then
-delete it with `tools.opencode.schedule_delete`, or pause it with
-`tools.opencode.schedule_pause` when the programme will resume. Leave the store intact;
+`preferences.md`. Find the audit automation id with `tools.automation.list`, then
+delete it with `tools.automation.delete`, or pause it with
+`tools.automation.pause` when the programme will resume. Leave the store intact;
 it is the postmortem for the next run.
 
 ## Outputs

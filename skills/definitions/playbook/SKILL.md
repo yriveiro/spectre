@@ -20,10 +20,9 @@ If none of those holds and the shape stays unclear, load `playbook-prototype` to
 
 `playbook-orchestrate`, `playbook-autopilot-full` and `playbook-autopilot-stack`
 are long programmes, and a session is one unit of one. Each writes its objective,
-its queue and its progress to a file. On OpenCode 2.2.1+ with
-`experimental.schedules`, create an audit schedule with
-`tools.opencode.schedule_create` and the programme wakes itself. Without schedules,
-ask for the next unit.
+its queue and its progress to a file. When the host exposes automations, create an audit
+automation with `tools.automation.create` and the programme wakes itself. Without
+automations, ask for the next unit.
 
 `playbook-autonomous-run` is the continuous case. Armed with `/drive`, the built-in
 goal loop re-enters the session until the exit predicate is met, and `/goal pause`

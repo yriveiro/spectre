@@ -86,6 +86,7 @@ Live model arm on the frozen blind slice:
 - Under `--agent=spectre`, `model:opencode-go/deepseek-v4.1-flash#high` hit 16/32 = 50.0%. BM25 descriptions hit 7/27 = 25.9%. The catalog helps.
 - 0 skill activations, 28 skill tool calls, 4 text answers. 10 of the 28 tool calls named an off-catalogue skill, mostly ripwire's own.
 - 720,512 tokens for 16 hits: 45,032 tokens per hit. Cost $0.0000 on the free Go tier.
+- After the playbook migration, the same run scored 17/32 = 53.1% with 9 of 28 tool calls off-catalogue, for 722,742 tokens. Treat the 50.0% to 53.1% difference as model noise, not the doc migration.
 - Under the default agent, the same model hit 5/32 = 15.6% with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so this is the control, not the harness result.
 - A one-line preference rule did not move the result. It asked the model to load the Spectre skill instead of a similarly named external one. The score stayed 16/32, with 11 off-catalogue after. Reverted.
 - Skill selection is better than lexical but still misses half the blind rows.
@@ -162,6 +163,13 @@ Source: `live-registration.txt`.
 - Canvas: 198 tests pass. Host artifacts store and serve, but do not compose layouts or a terminal gallery. Source: `swarms/challenge/worker-5/decisions.json`.
 - Dashboard: TUI panels cost 0 model tokens and 15,696 source. Host stats has no session scope and no per-tool tokens. RPC has no renderer. Keep TUI, artifact for session-dag. Source: `swarms/challenge/worker-5/decisions.json`.
 - Visual: the 4,700 skill-body tokens are the skill half of canvas-artifacts. Merge the capability entry. Source: `swarms/challenge/worker-5/decisions.json`.
+
+## Playbook migration
+
+- 0 `tools.opencode.schedule_*` or `experimental.schedules` references remain in `skills/definitions` or `commands`.
+- The 10 affected files use `tools.automation.create`, `.list`, `.pause`, `.delete` with trigger, action, and expires.
+- 41 playbook and command tests pass after the migration.
+- The live blind arm after the migration is 17/32 = 53.1%, with 9 of 28 skill tool calls off-catalogue.
 
 ## What is still unmeasured
 

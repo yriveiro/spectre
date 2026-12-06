@@ -28,20 +28,25 @@ await shell({ command: "gh pr checks <pr> --watch", background: true })
 ```
 
 Say which check it is, and end the turn. The goal wakes this session when the shell
-finishes. Without a goal and with `experimental.schedules` on, create a one-shot
-native schedule:
+finishes. Without a goal, when the host exposes automations, create a one-minute check
+that stops itself:
 
 ```js
-await tools.opencode.schedule_create({
-  until: {
-    run: "gh pr checks <pr> --json bucket --jq '[.[] | select(.bucket == \"pending\")] | length' || true",
-    is: "0",
+await tools.automation.create({
+  name: "wait-for-pr-checks",
+  trigger: { type: "every", every: "1 minute" },
+  action: {
+    type: "code",
+    code: `const out = await tools.spectre.stack({});
+if (out.output.stack !== "clear") return;
+return { done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit." } };`,
   },
-  prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit.",
+  expires: "in 2 hours",
 })
 ```
 
-Without schedules, say which check you are waiting for and stop.
+The code action runs with no model call. It returns `done` when the stack is clear.
+Without automations, say which check you are waiting for and stop.
 
 `/babysit` arms that goal through `tools.spectre.goal`, with the `stack` verdict
 as the predicate and one `tools.spectre.stack` call as the check. The loop is the
@@ -51,7 +56,7 @@ host's. This procedure is the review. A goal never authorizes a merge.
 
 Use the host's tools. `todowrite` holds the phase list when the host exposes it. `question` asks the owner a
 decision when they are present. `shell({ background: true })` starts the wait a goal
-can see. `tools.opencode.schedule_create` starts a wait no goal is holding. `subagent` isolates noisy CI
+can see. `tools.automation.create` starts a wait no goal is holding. `subagent` isolates noisy CI
 log reads inside a read-only `operator` child. The Spectre tools stay for `stack`,
 `worktrees`, `routing`, and the goal contract.
 

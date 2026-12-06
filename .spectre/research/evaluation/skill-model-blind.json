@@ -35,6 +35,21 @@
       "cacheWrite": 0,
       "tokensPerHit": 118142,
       "cost": 0
+    },
+    "spectre-agent-after-playbook-migration": {
+      "hit1": 17,
+      "rows": 32,
+      "rate": 53.1,
+      "skill": 0,
+      "tool": 28,
+      "text": 4,
+      "silent": 0,
+      "offCatalogue": 9,
+      "tokens": 722742,
+      "cacheRead": 503296,
+      "cacheWrite": 0,
+      "tokensPerHit": 42514,
+      "cost": 0
     }
   },
   "lexicalArms": {
@@ -74,7 +89,7 @@
     "lavish",
     "motel-debug"
   ],
-  "reading": "Under the Spectre agent, the live model hits 50.0% (16/32) on the frozen blind slice, better than BM25 descriptions at 25.9%. The default agent is a control that hides the push catalog and scores 15.6%. Half the rows still miss, and 10 of 28 skill tool calls name an off-catalogue rival. The model calls the skill tool 28 times but records 0 activations.",
+  "reading": "Under the Spectre agent, the live model hits 50.0% before the playbook migration and 53.1% after it on the same frozen blind slice, better than BM25 at 25.9%. The default agent is a control at 15.6%. Half the rows still miss, and 9 of 28 skill tool calls in the latest run name an off-catalogue rival. The difference between 50.0% and 53.1% is model noise, not the doc migration.",
   "preferenceRuleTest": {
     "change": "When a Spectre skill matches the task, load it. Do not substitute a similarly named external skill.",
     "before": "16/32",
@@ -82,5 +97,6 @@
     "offCatalogueBefore": 10,
     "offCatalogueAfter": 11,
     "reverted": true
-  }
+  },
+  "commandAfterPlaybookMigration": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4494 bun run eval -- --blind --agent=spectre"
 }

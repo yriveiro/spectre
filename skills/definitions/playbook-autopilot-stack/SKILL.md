@@ -19,23 +19,26 @@ the objective down.
 
 ## Native wake
 
-Create the audit tick with the native schedule tools:
+Create the audit tick with `tools.automation.create`:
 
 ```js
-await tools.opencode.schedule_create({
+await tools.automation.create({
   name: "autopilot-stack-audit",
-  when: { every: "30 minutes" },
-  ends: { after: "8 hours" },
-  prompt:
-    "Read .spectre/autopilot-stack.md and playbook-autopilot-stack. Probe every owner, count side effects since the last tick, re-check the chain with tools.spectre.stack, and append the rows. Do not rebase or append while an owner is mid-push.",
+  trigger: { type: "every", every: "30 minutes" },
+  action: {
+    type: "prompt",
+    prompt:
+      "Read .spectre/autopilot-stack.md and playbook-autopilot-stack. Probe every owner, count side effects since the last tick, re-check the chain with tools.spectre.stack, and append the rows. Do not rebase or append while an owner is mid-push.",
+  },
+  expires: "in 8 hours",
 })
 ```
 
-The schedule runs under `opencode serve`, so the server must be up when it is due.
-The prompt must stand alone. Set `ends` to the run's budget or the working day, and
-create it again at the next run. `tools.opencode.schedule_list` shows the id and next
-run. `tools.opencode.schedule_pause` and `tools.opencode.schedule_delete` stop it. The
-schedule runs when `experimental.schedules` is on. Without it, run the tick when you
+The automation runs under `opencode serve`, so the server must be up when it is due.
+The prompt must stand alone. Set `expires` to the run's budget or the working day, and
+create it again at the next run. `tools.automation.list` shows the id and next
+run. `tools.automation.pause` and `tools.automation.delete` stop it. The
+automation runs when the host exposes automations. Without them, run the tick when you
 are next in the room.
 
 ## Phase A: Take the go, write the objective down
@@ -111,12 +114,12 @@ forge, every link carrying its verdict in the PR body or a comment. The operator
 and lands it, with their own clicks.
 
 The audit tick runs from `autopilot-stack-audit`, or when the human returns without
-schedules. Re-read this file from trunk and the objective in
+automations. Re-read this file from trunk and the objective in
 `.spectre/autopilot-stack.md`, and probe every owner. Count only side effects as
 progress — commits, pushes, PR or check deltas, reports — and treat an owner that passed
 its expected runtime with none of those as stuck. The operator's stop is a zero-writes
-order. Delete the audit schedule with `tools.opencode.schedule_delete` when the chain
-is delivered, or pause it with `tools.opencode.schedule_pause` when the operator is
+order. Delete the audit automation with `tools.automation.delete` when the chain
+is delivered, or pause it with `tools.automation.pause` when the operator is
 still landing it.
 
 ## Outputs

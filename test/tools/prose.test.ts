@@ -309,9 +309,11 @@ describe("the set's own prose", () => {
   }, 30_000);
 
   test("the debt is on the books, and the semicolons are paid", async () => {
-    // The whole repo, not a chosen list of it, so a new file cannot add to the debt
-    // quietly. The 150 semicolons are gone: each one was read in its paragraph and
-    // rewritten, most as a full stop, four clusters as the list they were.
+    // The whole product surface, not a chosen list of it, so a new file cannot add
+    // to the debt quietly. `.spectre/research` is excluded because it is raw
+    // evidence, including quoted changelog prose, not product prose. The 150
+    // semicolons are gone: each one was read in its paragraph and rewritten, most
+    // as a full stop, four clusters as the list they were.
     //
     // What is left is not a debt to pay. The nine marketing adjectives are the ban
     // list in `grammar`, which names the words the rule bans. The passive voice is
@@ -322,7 +324,10 @@ describe("the set's own prose", () => {
     //
     // The rule counts per line, so rewrapping a paragraph without changing a word can
     // move this number. Read it as a count of lines, not of sentences.
-    const out = await call(["."]);
+    const productDocs = [...new Bun.Glob("**/*.{md,mdx}").scanSync({ cwd: process.cwd() })].filter(
+      (path) => !path.startsWith(".spectre/") && !path.startsWith("node_modules/"),
+    );
+    const out = await call(productDocs);
     const byRule: Record<string, number> = {};
     for (const f of out.findings) byRule[f.rule] = (byRule[f.rule] ?? 0) + 1;
     expect({

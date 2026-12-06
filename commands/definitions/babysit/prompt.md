@@ -14,7 +14,23 @@ When the user names numbers, use them. When the line is absent, call `tools.spec
 - Check: `tools.spectre.stack({ prs: [...] })`, one call per round. Read `stack`, `blocker` and `problems`.
 - Never make "merged" the predicate. This procedure does not authorize a merge, an auto-merge, or a merge-when-ready arm.
 - If the verdict is `waiting` and a goal is armed, start the native background shell: `shell({ command: "gh pr checks <pr> --watch", background: true })`. Say which check it is, and end the turn. The goal's reviewer may answer `wait`, and the shell's completion wakes the session. Never poll, never sleep, never hold the turn open.
-- Without a goal and with `experimental.schedules` on, use `tools.opencode.schedule_create({ until: { run: "gh pr checks <pr> --json bucket --jq '[.[] | select(.bucket == \"pending\")] | length' || true", is: "0" }, prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit." })`. Without schedules, say which check you are waiting for and stop.
+- Without a goal, when the host exposes automations, create a one-minute check that stops itself:
+
+  ```js
+  await tools.automation.create({
+    name: "wait-for-pr-checks",
+    trigger: { type: "every", every: "1 minute" },
+    action: {
+      type: "code",
+      code: `const out = await tools.spectre.stack({});
+if (out.output.stack !== "clear") return;
+return { done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit." } };`,
+    },
+    expires: "in 2 hours",
+  })
+  ```
+
+  The code action runs with no model call. Without automations, say which check you are waiting for and stop.
 
 ## 3. Arm the goal
 
