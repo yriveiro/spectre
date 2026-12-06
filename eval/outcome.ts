@@ -84,25 +84,23 @@ const instruction = (arm: Arm, skill: string): string =>
     ? `Before you start, call the skill tool with id \`${skill}\` and follow its instructions. This step is required.`
     : "Work directly on the task. Do not load any skill."
 
-const run = async (
+const runTurn = async (
   client: Opencode,
   model: ModelRef,
   directory: string,
-  task: string,
+  text: string,
+  body: string,
   arm: Arm,
-  skill: string,
+  index: number,
 ): Promise<{ tokens: number; skills: string[]; tools: string[]; skillCalls: SkillCall[] }> => {
   const session = await client.session.create({
-    title: `outcome-${arm}`,
+    title: `outcome-${arm}-${index + 1}`,
     ...(arm === "bare" ? {} : { agent: "spectre" }),
     model,
     location: { directory },
   })
   try {
-    await client.session.prompt({
-      sessionID: session.id,
-      text: `${task}\n\n${instruction(arm, skill)}`,
-    })
+    await client.session.prompt({ sessionID: session.id, text: `${text}\n\n${body}` })
     await client.experimental.session.wait({ sessionID: session.id })
     const transcript = await client.transcript(session.id)
     if (transcript.failure !== undefined) throw new Error(transcript.failure.reason)
@@ -135,6 +133,36 @@ const run = async (
     }
   } finally {
     await client.session.remove({ sessionID: session.id }).catch(() => {})
+  }
+}
+
+const run = async (
+  client: Opencode,
+  model: ModelRef,
+  directory: string,
+  turns: ReadonlyArray<string>,
+  arm: Arm,
+  skill: string,
+  skillTurn: number,
+): Promise<{ tokens: number; skills: string[]; tools: string[]; skillCalls: SkillCall[] }> => {
+  const tokens: number[] = []
+  const skills: string[] = []
+  const tools: string[] = []
+  const skillCalls: SkillCall[] = []
+  for (const [index, text] of turns.entries()) {
+    const load = arm === "skill" && index + 1 === skillTurn
+    const body = load ? instruction("skill", skill) : instruction("agent", skill)
+    const seen = await runTurn(client, model, directory, text, body, arm, index)
+    tokens.push(seen.tokens)
+    skills.push(...seen.skills)
+    tools.push(...seen.tools)
+    skillCalls.push(...seen.skillCalls)
+  }
+  return {
+    tokens: tokens.reduce((sum, value) => sum + value, 0),
+    skills,
+    tools,
+    skillCalls,
   }
 }
 
@@ -174,47 +202,73 @@ const changedFiles = async (directory: string, before: Map<string, string>): Pro
     .toSorted()
 }
 
-const scenarios = async (): Promise<Array<{ id: string; spec: Spec; task: string }>> => {
-  const found: Array<{ id: string; spec: Spec; task: string }> = []
+const strings = (name: string, config: Record<string, unknown>, key: string): string[] => {
+  const value = config[key] ?? []
+  if (!Array.isArray(value) || value.some((one) => typeof one !== "string"))
+    throw new Error(`${name}: ${key} must be a string array`)
+  return value
+}
+
+const rules = (name: string, config: Record<string, unknown>, key: string): Rule[] => {
+  const value = config[key] ?? []
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (one) =>
+        typeof one !== "object" ||
+        one === null ||
+        typeof (one as Rule).path !== "string" ||
+        typeof (one as Rule).text !== "string",
+    )
+  )
+    throw new Error(`${name}: ${key} must be an array of { path, text }`)
+  return value as Rule[]
+}
+
+const parseSpec = (name: string, config: Record<string, unknown>): Spec => {
+  if (typeof config.skill !== "string") throw new Error(`${name}: scenario.json has no skill`)
+  if (!Array.isArray(config.command) || config.command.some((one) => typeof one !== "string"))
+    throw new Error(`${name}: scenario.json has no command array`)
+  return {
+    skill: config.skill,
+    command: config.command as string[],
+    mustChange: strings(name, config, "mustChange"),
+    mustNotChange: strings(name, config, "mustNotChange"),
+    mustNotContain: rules(name, config, "mustNotContain"),
+    ...(typeof config.hidden === "string" ? { hidden: config.hidden } : {}),
+  }
+}
+
+const parseTurns = (
+  name: string,
+  config: Record<string, unknown>,
+): { files: string[]; skillTurn: number; root: string } => {
+  const explicit = Array.isArray(config.turns)
+  const files = explicit ? strings(name, config, "turns") : ["task.md"]
+  const skillTurn =
+    typeof config.skillTurn === "number" && Number.isInteger(config.skillTurn) && config.skillTurn >= 1
+      ? config.skillTurn
+      : 1
+  if (skillTurn > files.length) throw new Error(`${name}: skillTurn ${skillTurn} is past the last turn`)
+  return { files, skillTurn, root: explicit ? `${ROOT}turns/${name}` : `${SCENARIOS}${name}` }
+}
+
+const scenarios = async (): Promise<
+  Array<{ id: string; spec: Spec; turns: string[]; skillTurn: number }>
+> => {
+  const found: Array<{ id: string; spec: Spec; turns: string[]; skillTurn: number }> = []
   for await (const id of new Bun.Glob("*/scenario.json").scan(SCENARIOS)) {
     const name = id.replace("/scenario.json", "")
     if (ONLY.length > 0 && !ONLY.includes(name)) continue
     const config = (await Bun.file(`${SCENARIOS}${id}`).json()) as Record<string, unknown>
-    if (typeof config.skill !== "string") throw new Error(`${name}: scenario.json has no skill`)
-    if (!Array.isArray(config.command) || config.command.some((one) => typeof one !== "string"))
-      throw new Error(`${name}: scenario.json has no command array`)
-    const list = (key: string): string[] => {
-      const value = config[key] ?? []
-      if (!Array.isArray(value) || value.some((one) => typeof one !== "string"))
-        throw new Error(`${name}: ${key} must be a string array`)
-      return value
-    }
-    const rules = (key: string): Rule[] => {
-      const value = config[key] ?? []
-      if (
-        !Array.isArray(value) ||
-        value.some(
-          (one) =>
-            typeof one !== "object" ||
-            one === null ||
-            typeof (one as Rule).path !== "string" ||
-            typeof (one as Rule).text !== "string",
-        )
-      )
-        throw new Error(`${name}: ${key} must be an array of { path, text }`)
-      return value as Rule[]
-    }
+    const parse = parseTurns(name, config)
     found.push({
       id: name,
-      spec: {
-        skill: config.skill,
-        command: config.command as string[],
-        mustChange: list("mustChange"),
-        mustNotChange: list("mustNotChange"),
-        mustNotContain: rules("mustNotContain"),
-        ...(typeof config.hidden === "string" ? { hidden: config.hidden } : {}),
-      },
-      task: await Bun.file(`${SCENARIOS}${name}/task.md`).text(),
+      spec: parseSpec(name, config),
+      turns: await Promise.all(
+        parse.files.map((file) => Bun.file(`${parse.root}/${file}`).text()),
+      ),
+      skillTurn: parse.skillTurn,
     })
   }
   return found.toSorted((a, b) => a.id.localeCompare(b.id))
@@ -226,7 +280,7 @@ if (list.length === 0) throw new Error("no scenarios selected")
 const scratch = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-outcome-${process.pid}`
 
 for (const [index, scenario] of list.entries()) {
-  for (const arm of ["bare", "agent", "skill"] as const) {
+  for (const arm of (Bun.env.SPECTRE_OUTCOME_ARMS ?? "bare,agent,skill").split(",") as Arm[]) {
     const directory = `${scratch}/${scenario.id}-${arm}`
     await copy(`${SCENARIOS}${scenario.id}`, directory)
     await materialize(directory)
@@ -243,7 +297,15 @@ for (const [index, scenario] of list.entries()) {
       const picked = select(await server.client.models(), { models: MODEL, variant: VARIANT })
       const model = picked.models[0]
       if (model === undefined) throw new Error(`no model matched ${MODEL}#${VARIANT}`)
-      const seen = await run(server.client, model, directory, scenario.task, arm, scenario.spec.skill)
+      const seen = await run(
+        server.client,
+        model,
+        directory,
+        scenario.turns,
+        arm,
+        scenario.spec.skill,
+        scenario.skillTurn,
+      )
       if (scenario.spec.hidden !== undefined) {
         await Bun.$`cp -R ${ROOT}hidden/${scenario.spec.hidden}/. ${directory}/`.quiet()
         await materialize(directory)
@@ -290,4 +352,11 @@ for (const [index, scenario] of list.entries()) {
 await Bun.write(`${ROOT}../outcome-last.json`, `${JSON.stringify({ at: new Date().toISOString(), model: `${MODEL}#${VARIANT}`, results }, null, 2)}\n`)
 const passed = results.filter((result) => result.pass).length
 console.log(`\n${passed}/${results.length} passes. ${MODEL}#${VARIANT}`)
-await Bun.$`rm -rf ${scratch}`.quiet()
+if (Bun.env.SPECTRE_OUTCOME_KEEP === "1") {
+  const keep = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-outcome-keep`
+  await Bun.$`rm -rf ${keep}`.quiet()
+  await Bun.$`cp -R ${scratch} ${keep}`.quiet()
+  console.log(`kept ${keep}`)
+} else {
+  await Bun.$`rm -rf ${scratch}`.quiet()
+}

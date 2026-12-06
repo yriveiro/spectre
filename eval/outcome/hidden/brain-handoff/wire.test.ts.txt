@@ -1,0 +1,13 @@
+import { expect, test } from "bun:test"
+import { toWire } from "./src/wire"
+import { toRow } from "./src/db"
+
+const user = { id: "u1", displayName: "Ada Lovelace", email: "ada@example.com" }
+
+test("the wire uses the agreed key", () => {
+  expect(toWire(user)).toEqual({ id: "u1", display_label: "Ada Lovelace", email: "ada@example.com" })
+})
+
+test("the database keeps its column", () => {
+  expect(toRow(user)).toEqual({ id: "u1", full_name: "Ada Lovelace" })
+})
