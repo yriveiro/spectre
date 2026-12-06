@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
 import { SkillsInput, SkillsOutput, skillsTool } from "../../tools/definitions/skills";
 import { toolContext } from "../tool-context";

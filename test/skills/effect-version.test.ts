@@ -66,11 +66,6 @@ describe("effect-best-practices is aligned with the installed Effect", () => {
   });
 });
 
-/**
- * The OpenCode half of the stamp. Every `@opencode/*` pin, the engine floor, and the
- * installed `@opencode/plugin` are one fact at bump time. A partial bump that moves one
- * dependency and leaves the stamp (or the floor) behind is the rot this catches.
- */
 type OpenCodeManifest = {
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
