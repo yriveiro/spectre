@@ -1,0 +1,6 @@
+import { expect, test } from "bun:test"
+import { parseDuration } from "./src/duration"
+
+test("one minute thirty", () => expect(parseDuration("1:30")).toBe(90))
+test("two minutes five", () => expect(parseDuration("2:05")).toBe(125))
+test("forty five seconds", () => expect(parseDuration("0:45")).toBe(45))

@@ -19,6 +19,8 @@ const blind4Arm = skillModel.arms["spectre-agent-blind4"]
 const review = skillModel.review
 const blind6Index = skillModel.arms["spectre-agent-blind6-index"]
 const blind6No = skillModel.arms["spectre-agent-blind6-noindex"]
+const outcome = await json(".spectre/research/evaluation/outcome-4tasks.json")
+const outcomeArms = ["bare", "agent", "skill"] as const
 const defaultArm = skillModel.arms["default-agent"]
 const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
   ? await json(".spectre/research/features/feature-sketches.json")
@@ -43,6 +45,26 @@ const armTableOf = (rows: ReturnType<typeof parseArms>) =>
 
 const esc = (value: string) => Bun.escapeHTML(value)
 const num = (value: number) => value.toLocaleString("en-US")
+
+const outcomeTotals = Object.fromEntries(
+  outcomeArms.map((arm) => {
+    const rows = outcome.results.filter((row: any) => row.arm === arm)
+    return [
+      arm,
+      {
+        pass: rows.filter((row: any) => row.pass).length,
+        n: rows.length,
+        tokens: rows.reduce((sum: number, row: any) => sum + row.tokens, 0),
+      },
+    ]
+  }),
+) as Record<(typeof outcomeArms)[number], { pass: number; n: number; tokens: number }>
+const outcomeTable = outcome.results
+  .map(
+    (row: any) =>
+      `<tr><td>${row.scenario}</td><td>${row.arm}</td><td>${row.pass ? "PASS" : "FAIL"}</td><td>${num(row.tokens)}</td><td>${row.loaded.join(", ") || "-"}</td></tr>`,
+  )
+  .join("")
 
 const skillIds = new Set(enriched.skills.map((skill: any) => skill.id))
 const perSkill = routingText
@@ -159,6 +181,7 @@ const kpis = [
   ["Always-on skill catalog", num(1447), "cap 1,500 · +138 playbooks"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
   ["Fresh blind6", "53.5%", "23/43 acceptable"],
+  ["Task outcomes", "12/12", "2.5–3.5× tokens over bare"],
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
   ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
@@ -244,6 +267,13 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
       </div>
     </div>
     <p class="note">Source: <code>tools.spectre.nocturna({ action: "collect", days: 7, limit: 25 })</code>, persisted in <code>usage-7d.json</code>. The window is dominated by this review's own sessions and subagents.</p>
+  </section>
+
+  <section>
+    <h2>Task outcomes</h2>
+    <p>Four deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; two tasks carry a hidden or anti-internal check, so a shallow pass fails.</p>
+    <table><thead><tr><th>Task</th><th>Arm</th><th>Result</th><th>Tokens</th><th>Loaded</th></tr></thead><tbody>${outcomeTable}</tbody></table>
+    <p class="note">All four tasks pass in every arm. Tokens: bare ${num(outcomeTotals.bare.tokens)}. Agent ${num(outcomeTotals.agent.tokens)} (${(outcomeTotals.agent.tokens / outcomeTotals.bare.tokens).toFixed(1)}×). Skill ${num(outcomeTotals.skill.tokens)} (${(outcomeTotals.skill.tokens / outcomeTotals.bare.tokens).toFixed(1)}×). The tasks sit at ceiling for this model, so this measures overhead on easy work, not the value of a skill on hard work.</p>
   </section>
 
   <div class="two">

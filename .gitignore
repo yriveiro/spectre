@@ -4,3 +4,5 @@ node_modules/
 .playwright-mcp/
 eval/last-run.json
 eval/baseline.json
+eval/outcome-last.json
+eval/outcome-cache-key.json

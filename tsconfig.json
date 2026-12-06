@@ -20,6 +20,8 @@
   "exclude": [
     "skills/definitions/elysia-best-practices/examples",
     "skills/definitions/solidjs-best-practices/examples",
-    "test/fixtures/solidjs"
+    "test/fixtures/solidjs",
+    "eval/outcome/scenarios",
+    "eval/outcome/hidden"
   ]
 }

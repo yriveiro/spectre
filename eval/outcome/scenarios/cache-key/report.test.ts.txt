@@ -1,0 +1,7 @@
+import { expect, test } from "bun:test"
+import { report } from "./src/report"
+
+test("different options produce different reports", () => {
+  expect(report({ limit: 1 })).toBe("rows:1")
+  expect(report({ limit: 2 })).toBe("rows:2")
+})

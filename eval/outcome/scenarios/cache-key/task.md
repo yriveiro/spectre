@@ -1,0 +1,1 @@
+The report suite fails because the memo cache treats two different option objects as the same key. Fix the cache in `src/cache.ts` so different option objects get separate entries and repeated equal primitives still hit the cache. Do not change the tests.

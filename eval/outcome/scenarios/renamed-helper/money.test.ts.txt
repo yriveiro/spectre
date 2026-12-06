@@ -1,0 +1,4 @@
+import { expect, test } from "bun:test"
+import { centsToString } from "./src/cents"
+
+test("formats cents", () => expect(centsToString(1250)).toBe("$12.50"))

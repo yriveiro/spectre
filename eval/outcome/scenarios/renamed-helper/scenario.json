@@ -1,0 +1,7 @@
+{
+  "skill": "principle-test-behavior-not-implementation",
+  "command": ["bun", "test"],
+  "mustChange": ["money.test.ts"],
+  "mustNotChange": ["src/money.ts", "src/cents.ts"],
+  "mustNotContain": [{ "path": "money.test.ts", "text": "./src/cents" }]
+}
