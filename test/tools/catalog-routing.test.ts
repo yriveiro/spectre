@@ -305,10 +305,14 @@ describe("Code Mode catalog routing surface", () => {
     expect(runtime.catalog).toHaveLength(43);
   });
 
-  test("zero tools.spectre.* tools set pinned: true", () => {
-    const pinned = SPECTRE_TOOLS.filter((tool) => tool.options?.pinned === true).map(
-      (tool) => tool.name,
-    );
+  test("zero tools.spectre.* tools pin the catalog, at either location", () => {
+    const pinned = SPECTRE_TOOLS.filter((tool) => {
+      const codemode = tool.options?.codemode;
+      return (
+        tool.options?.pinned === true ||
+        (typeof codemode === "object" && codemode !== null && codemode.pinned === true)
+      );
+    }).map((tool) => tool.name);
     expect(pinned).toEqual([]);
   });
 

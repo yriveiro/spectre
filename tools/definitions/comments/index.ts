@@ -183,6 +183,6 @@ export const comments = (directory: AbsolutePath): Tool.Info<typeof Input, typeo
   description: DESCRIPTION,
   input: Input,
   output: Output,
-  options: { namespace: "spectre", codemode: true, permission: "read" },
+  options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
   execute: (input) => Effect.promise(async () => ({ output: await inventory(directory, input) })),
 });

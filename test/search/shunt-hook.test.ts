@@ -419,7 +419,7 @@ describe("shunt hook integration", () => {
     });
   });
 
-  test("v2.4.2 truncated ReadTool payload reads full >50KB JSON from disk, strips output.next and metadata.truncated, and fails open above 2MB", async () => {
+  test("truncated ReadTool payload reads full >50KB JSON from disk, strips output.next and metadata.truncated, and fails open above 2MB", async () => {
     const dir = tempDir();
     const hooks = await captureHooks(dir);
     const session = "ses_shunt_v242";

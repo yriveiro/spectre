@@ -237,7 +237,7 @@ export const skillsTool = (): Tool.Info<typeof SkillsInput, typeof SkillsOutput>
   description: DESCRIPTION,
   input: SkillsInput,
   output: SkillsOutput,
-  options: { namespace: "spectre", codemode: true, permission: "read" },
+  options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
   execute: (input) =>
     Effect.gen(function* () {
       const all = yield* load();

@@ -2,14 +2,9 @@ import { describe, expect, test } from "bun:test";
 import type { Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
 import { SkillsInput, SkillsOutput, skillsTool } from "../../tools/definitions/skills";
+import { toolContext } from "../tool-context";
 
-const context = {
-  sessionID: "ses_test" as never,
-  agent: "spectre" as never,
-  messageID: "msg_test" as never,
-  id: "call_test" as never,
-  progress: () => Effect.void,
-} as Tool.Context;
+const context = toolContext("ses_test");
 
 const run = async (input: typeof SkillsInput.Type) => {
   const result = await Effect.runPromise(skillsTool().execute(input, context));

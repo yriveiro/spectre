@@ -65,3 +65,73 @@ describe("effect-best-practices is aligned with the installed Effect", () => {
     expect(tsconfig).toContain('"skills"');
   });
 });
+
+/**
+ * The OpenCode half of the stamp. Every `@opencode/*` pin, the engine floor, and the
+ * installed `@opencode/plugin` are one fact at bump time. A partial bump that moves one
+ * dependency and leaves the stamp (or the floor) behind is the rot this catches.
+ */
+type OpenCodeManifest = {
+  readonly dependencies?: Readonly<Record<string, string>>;
+  readonly devDependencies?: Readonly<Record<string, string>>;
+  readonly engines?: { readonly opencode?: string };
+};
+
+const openCodePins = (manifest: OpenCodeManifest): ReadonlyArray<readonly [string, string]> =>
+  [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {})].filter(
+    ([name]) => name.startsWith("@opencode/"),
+  );
+
+const openCodeFindings = (
+  manifest: OpenCodeManifest,
+  stamp: string,
+  installed: string,
+): ReadonlyArray<string> => {
+  const findings = openCodePins(manifest)
+    .filter(([, version]) => version !== stamp)
+    .map(([name, version]) => `${name} is ${version}, stamp is ${stamp}`);
+  if (manifest.engines?.opencode !== `>=${stamp}`) {
+    findings.push(`engines.opencode is ${manifest.engines?.opencode ?? "absent"}, floor is >=${stamp}`);
+  }
+  if (installed !== stamp) findings.push(`installed @opencode/plugin is ${installed}, stamp is ${stamp}`);
+  return findings;
+};
+
+describe("effect-best-practices is aligned with the installed OpenCode", () => {
+  test("the real manifest and installed plugin agree with the stamp", async () => {
+    const manifest = (await Bun.file(PIN).json()) as OpenCodeManifest;
+    const installedPlugin = (await Bun.file("node_modules/@opencode/plugin/package.json").json()) as {
+      version: string;
+    };
+    expect(openCodeFindings(manifest, VERIFIED.opencode, installedPlugin.version)).toEqual([]);
+  });
+
+  test("a stale stamp is reported", () => {
+    const manifest: OpenCodeManifest = {
+      dependencies: { "@opencode/plugin": "2.4.5" },
+      engines: { opencode: ">=2.4.5" },
+    };
+    expect(openCodeFindings(manifest, "2.4.2", "2.4.5")).not.toEqual([]);
+  });
+
+  test("one @opencode pin left behind is reported", () => {
+    const manifest: OpenCodeManifest = {
+      dependencies: { "@opencode/plugin": "2.4.5" },
+      devDependencies: { "@opencode/client": "2.4.4" },
+      engines: { opencode: ">=2.4.5" },
+    };
+    expect(openCodeFindings(manifest, "2.4.5", "2.4.5")).toEqual([
+      "@opencode/client is 2.4.4, stamp is 2.4.5",
+    ]);
+  });
+
+  test("an engine floor below the stamp is reported", () => {
+    const manifest: OpenCodeManifest = {
+      dependencies: { "@opencode/plugin": "2.4.5" },
+      engines: { opencode: ">=2.4.4" },
+    };
+    expect(openCodeFindings(manifest, "2.4.5", "2.4.5")).toEqual([
+      "engines.opencode is >=2.4.4, floor is >=2.4.5",
+    ]);
+  });
+});

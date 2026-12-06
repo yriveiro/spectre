@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { prose } from "../../tools/definitions/prose";
+import { toolContext } from "../tool-context";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
 
 /**
@@ -257,13 +258,7 @@ describe("the tool", () => {
     // tool.d.ts:75, and this tool never reads it, so the fields are stand-ins.
     const rejected = tool.execute(
       { targets: ["README.md"], disable: ["no-such-rule"] },
-      {
-        sessionID: "ses_test" as never,
-        agent: "build" as never,
-        messageID: "msg_test" as never,
-        id: "call_test" as never,
-        progress: () => Effect.void,
-      },
+      toolContext("ses_test"),
     );
     await expect(Effect.runPromise(rejected)).rejects.toThrow(/unknown rule: no-such-rule/);
   });
@@ -275,13 +270,7 @@ describe("the set's own prose", () => {
     const result = await Effect.runPromise(
       tool.execute(
         { targets, disable },
-        {
-          sessionID: "ses_test" as never,
-          agent: "build" as never,
-          messageID: "msg_test" as never,
-          id: "call_test" as never,
-          progress: () => Effect.void,
-        },
+        toolContext("ses_test"),
       ),
     );
     // `output` is optional on Tool.Info, so a tool that declared none would arrive
@@ -384,6 +373,9 @@ describe("the set's own prose", () => {
     // advisory on every file they touch: 347 to 337.
     //
     // Compacting `spectre-mode`, trimming `ripwire` and `grammar` history, and folding the four legacy principles cut 36 passive lines: 337 to 301.
+    //
+    // The OpenCode 2.4.5 upgrade rewrote the README catalog bullet in active voice,
+    // taking one passive with it: 276 to 275.
     const out = await call(["."]);
     const byRule: Record<string, number> = {};
     for (const f of out.findings) byRule[f.rule] = (byRule[f.rule] ?? 0) + 1;
@@ -413,7 +405,7 @@ describe("the set's own prose", () => {
       presentPerfect: 0,
       longSentences: 0,
       marketingAdjectives: 9,
-      passiveVoice: 276,
+      passiveVoice: 275,
       otherRules: [],
     });
   }, 120_000);
@@ -424,13 +416,7 @@ describe("with no dictionary configured", () => {
 
   const call = async (input: Parameters<typeof bare.execute>[0]) => {
     const result = await Effect.runPromise(
-      bare.execute(input, {
-        sessionID: "ses_test" as never,
-        agent: "build" as never,
-        messageID: "msg_test" as never,
-        id: "call_test" as never,
-        progress: () => Effect.void,
-      }),
+      bare.execute(input, toolContext("ses_test")),
     );
     if (result.output === undefined) throw new Error("the tool returned no output");
     return result.output;

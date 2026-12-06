@@ -60,7 +60,7 @@ export const stack = (directory: string): Tool.Info<typeof Input, typeof Output>
   description: DESCRIPTION,
   input: Input,
   output: Output,
-  options: { namespace: "spectre", codemode: true, permission: "read" },
+  options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
   execute: (input) =>
     Effect.gen(function* () {
       const allowDraft = input.allowDraft ?? false;

@@ -145,7 +145,7 @@ export const solidjs = (directory: AbsolutePath): Tool.Info<typeof Input, typeof
   description: DESCRIPTION,
   input: Input,
   output: Output,
-  options: { namespace: "spectre", codemode: true, permission: "read" },
+  options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
   execute: (input) =>
     Effect.promise(async () => {
       const asked = input.target ?? ".";
