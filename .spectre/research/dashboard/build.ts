@@ -12,6 +12,9 @@ const api = await json(".spectre/research/opencode-changelog/api-diff.json")
 const toolCost = await json(".spectre/research/spectre-catalog/tool-cost.json")
 const usage = await json(".spectre/research/evaluation/usage-7d.json")
 const profileEval = await json(".spectre/research/evaluation/routing-eval/routing-eval.json")
+const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
+  ? await json(".spectre/research/features/feature-sketches.json")
+  : null
 const routingText = await read(".spectre/research/evaluation/skill-routing.txt")
 const blindRoutingText = await read(".spectre/research/evaluation/skill-routing-blind.txt")
 const evidence = await read(".spectre/research/evaluation/evidence.md")
@@ -131,14 +134,23 @@ const profileArms = Object.entries(profileEval.arms as Record<string, any>)
   )
   .join("")
 
+const sketchRows = sketches
+  ? Object.entries(sketches.byFit as Record<string, number>).map(([fit, count]) => `<tr><td><code>${esc(fit)}</code></td><td>${count}</td></tr>`).join("")
+  : ""
+const sketchSection = sketches
+  ? `<section><h2>Per-feature architecture</h2><p>${sketches.written} of ${sketches.expected} features have a sketch. Gaps: ${sketches.gaps.length}.</p><table><thead><tr><th>Fit</th><th>Features</th></tr></thead><tbody>${sketchRows}</tbody></table><p class="note">Source: <code>features/feature-sketches.json</code>. Each sketch states usage, data, seam, modules, rationale, fit, and evidence.</p></section>`
+  : `<section><h2>Per-feature architecture</h2><p>Pending. The five sketch workers write <code>features/feature-sketches.json</code>.</p></section>`
+
 const kpis = [
   ["Versions", "55", "v2.0.0 → v2.4.5"],
   ["Changes catalogued", num(catalog.totals.entries), `${catalog.totals.gaps} gaps named`],
   ["API changes", num(api.changes.length), `${api.changes.filter((c: any) => c.breaking).length} breaking`],
   ["Features", num(capabilities.totalFeatures), `${capabilities.capabilities.length} capabilities`],
+  ["Feature sketches", sketches ? `${sketches.written}/118` : "pending", sketches ? "one per feature" : "fleet running"],
   ["Loaded tokens", num(enriched.tokenModel.totals.all.modelTokens), "if every feature loads"],
   ["Always-on skill catalog", num(1272), "cap 1,500"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
+  ["Skill routing third batch", "18.2%", "fresh after rewrite"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
   ["Profile routing", "95.2%", "live model, 40/42"],
   ["Live host 2.4.5", "85 skills", "5 agents · 16 tools · 7 commands"],
@@ -230,6 +242,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
       <p><strong>Blind:</strong> 32 rows, 27 positive and 5 negative. The honest number is ${blindArmRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${blindArmRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${blindArmTable}</tbody></table>
       <p class="note"><strong>Fresh batch:</strong> 55 rows generated before the rewrite. Description arm 10.9% → 16.4%, AUC 0.767 → 0.873. Skills ranker 18.2% → 27.3%, MRR 0.226 → 0.332. The batch is now tuned.</p>
+      <p class="note"><strong>Third batch:</strong> 55 rows generated after the rewrite and not used for tuning. Description arm 18.2%, AUC 0.847. Skills ranker 21.8%, MRR 0.298. Some prompts are keyword collisions, so this is a lower bound.</p>
       <p style="margin-top:.8rem"><strong>Tuned:</strong> 221 rows, 85 skills. The 43 added coverage rows took the corpus to ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}. The original 178 rows scored 96.9%. This table is not blind.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${armTable}</tbody></table>
     </section>
@@ -259,6 +272,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
     <table><thead><tr><th>Symbol</th><th>Change</th><th>Path</th><th>After</th></tr></thead><tbody>${breakingRows}</tbody></table>
     <p class="note">Source: <code>.spectre/research/opencode-changelog/api-diff.json</code>, read at both tags. Spectre source search found no use of a removed symbol. The risk is not compile breakage; it is missing a cheaper host seam.</p>
   </section>
+
+  ${sketchSection}
 
   <section>
     <h2>Capabilities</h2>

@@ -7,19 +7,20 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. A third 55-row batch scored 18.2% on descriptions and 21.8% on the ranker. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
 10. Live registration at OpenCode 2.4.5: 5 agents, 85 skills, 16 tools, 7 commands, and the model replied `ok`.
+11. One architecture sketch per feature: 118 of 118, no gaps. 60 keep, 51 redesign, 7 measure-first.
 
 ## Do this next
 
 Open the dashboard, then read the verdict table below.
 
-1. Generate a third fresh blind batch. The 12-description rewrite moved the fresh batch from 10.9% to 16.4% on descriptions. The skills ranker moved from 18.2% to 27.3%. That batch is now tuned.
+1. Improve the skill selection surface. The third batch is a lower bound at 18.2% descriptions and 21.8% ranker. Rewrite more playbook and trigger descriptions, then generate a fourth batch.
 2. Demote or delete the lexical judge arm. It routes 42.9% on blind profile rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
-3. Run the model arm on the third batch. The lexical floor is between 10.9% and 22.2%, so the model arm is the only way to know whether skill selection is usable.
+3. Run a live model arm on the fourth batch. The lexical floor is 18.2% to 22.2%, so the model arm is the only way to know whether skill selection is usable.
 
 ## Method
 
@@ -86,7 +87,9 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 
 The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. A model arm on this slice has not run, so 22.2% is the lexical floor, not the whole system.
 
-A fresh 55-row batch was generated before any edit. Baseline: description arm 6/55 (10.9%), skills ranker 10/55 (18.2%). After rewriting 6 playbook descriptions and 6 trigger lines: description arm 9/55 (16.4%, AUC 0.873), skills ranker 15/55 (27.3%, MRR 0.332). The batch is now tuned. Treat the move as a development result, not a blind one. A third batch is required before a blind claim.
+A fresh 55-row batch was generated before any edit. Baseline: description arm 6/55 (10.9%), skills ranker 10/55 (18.2%). After rewriting 6 playbook descriptions and 6 trigger lines: description arm 9/55 (16.4%, AUC 0.873), skills ranker 15/55 (27.3%, MRR 0.332). The batch is now tuned. Treat the move as a development result, not a blind one.
+
+A third 55-row batch was generated after the rewrite and was not used for tuning. It scored 10/55 (18.2%, AUC 0.847) on descriptions and 12/55 (21.8%, MRR 0.298) on the skills ranker. The batch has some keyword collisions, so this is a lower bound. Skill selection is still weak: roughly one prompt in five reaches the right skill.
 
 The tuned corpus below is a different measurement and is not blind:
 
@@ -172,6 +175,10 @@ The challenge fleet finished with six workers. The table below is the merged ver
 
 Capabilities overlap where one feature serves two jobs. The unique total is 178,643 tokens. The three workflow capabilities share `playbook-autopilot-stack` (1,671), so their union is 19,844, not 21,515. The capability map now records `sharedFeatures` for every row.
 
+## Per-feature sketches
+
+All 118 features have a sketch in `features/feature-sketches.json` and `feature-sketches.md`. The fit split is 60 keep, 51 redesign, and 7 measure-first. The redesign count is driven by 30 principle triggers, 14 domain descriptions, and five workflow tools/commands. Each sketch states two usages, the data it owns, the OpenCode seam, its modules, one alternative that lost, and its evidence.
+
 ## Architecture rule
 
 The harness already has the right host seams for the capabilities that survive:
@@ -216,6 +223,8 @@ The product dashboard stays in the TUI. The research evidence dashboard is an ar
 | `.spectre/research/evaluation/evidence.md` | frozen measurements and gaps |
 | `.spectre/research/challenge/worker-1..6/decisions.json` | six challenge verdicts, measurements, host overlap, API risk |
 | `.spectre/research/challenge/worker-*/architecture.md` | six-part architecture sketches per capability |
+| `.spectre/research/features/feature-sketches.json` | one sketch per feature: usage, data, seam, modules, rationale, fit, evidence |
+| `.spectre/research/features/feature-sketches.md` | the same sketches in readable form |
 | `.spectre/research/challenge/worker-*/report.md` | exact commands and outputs behind each verdict |
 | `.spectre/research/evaluation/prose-comments-architecture.md` | the one sketch the fleet did not cover |
 | `.spectre/research/evaluation/skill-routing.txt` | raw routing table |

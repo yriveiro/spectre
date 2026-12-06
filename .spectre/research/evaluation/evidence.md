@@ -72,6 +72,7 @@ The honest slice is the blind one. Command: `bun run .spectre/research/evaluatio
 
 - The original tuned corpus had 178 rows: 160 positive + 18 negative. BM25 over descriptions: hit@1 96.9%, hit@2 99.4%, MRR 0.983, AUC 0.944.
 - A fresh 55-row batch (`eval/blind2.json`) was generated before any description edit. Baseline: description arm 6/55 (10.9%), skills ranker 10/55 (18.2%). After rewriting 6 playbook descriptions and 6 trigger lines: description arm 9/55 (16.4%, AUC 0.873), skills ranker 15/55 (27.3%, MRR 0.332). The batch is now tuned. A third fresh batch is needed for a blind claim.
+- A third 55-row batch was generated after the rewrite and was not used for tuning. Description arm: 10/55 = 18.2%, AUC 0.847. Skills ranker: 12/55 = 21.8%, MRR 0.298. The batch has some keyword collisions, so this is a lower bound.
 - After adding 43 coverage rows, the corpus has 221 rows: 203 positive + 18 negative. BM25 over descriptions after the rewrite: hit@1 85.7%, hit@2 88.7%, MRR 0.883, AUC 0.935.
 - BM25 over full text on 221 rows: hit@1 58.6%, MRR 0.695, AUC 0.856. Full text is worse than descriptions.
 - Judged-only hit@1 on 221 rows: 171/203 = 84.2%.
