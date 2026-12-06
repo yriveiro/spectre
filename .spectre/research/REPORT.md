@@ -1,0 +1,205 @@
+# OpenCode v2.0.0 → v2.4.5 and the Spectre harness
+
+## What now works
+
+1. A persisted catalog of every release from v2.0.0 to v2.4.5: 55 versions, 967 feature/API/removal entries, 27 named gaps.
+2. A persisted catalog of Spectre: 118 features, 24 capabilities, model-facing token costs, and OpenCode API dependencies.
+3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
+4. A measured baseline: typecheck clean, 1,955 tests pass, 0 fail.
+5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
+6. A measured routing result: 96.9% hit@1, AUC 0.944 on 178 eval rows · 43 of 85 skills have no eval row.
+7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
+8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
+
+## Do this next
+
+Open the dashboard, then read the verdict table below.
+
+1. Fix the routing config. Remove `judge.endpoint` and `judge.key` from `spectre.json`, degrade per alias instead of failing the whole table, and delete or demote the lexical fallback judge. The tracked config currently fails decode, so the guard stops enforcing.
+2. Run the routing eval that has never run: `bun run eval:routing -- --blind --no-model`, then the live arm. That is the only way to prove the JEV arm on the shipped file.
+3. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1. The descriptions route at 96.9%. This is the largest measured gap in the harness.
+
+## Method
+
+- Step 1 ran four changelog workers and one source-level API worker. Each wrote JSON and a report under `~/.local/share/spectre/opencode-v2-deep-dive/swarms/changelog/worker-*`. The merged result is in `.spectre/research/opencode-changelog/catalog.json`.
+- Step 2 ran no model fleet: the inventory is deterministic. `spectre-catalog/build.ts` parses every declaration, `measure-tools.ts` imports the live tools and measures JSON Schema, and `evaluation/enrich.ts` separates model-facing tokens from source size.
+- Step 3 ran six challenge workers, one per capability group. Each had the same evidence pack, the API diff, the capability map, and the source tree. This report uses their verdicts when they land · the table marks anything still pending.
+- Every number in this report comes from a file in `.spectre/research/` or a command quoted in it. A claim without a measurement is marked `unmeasured`.
+
+## Finding 1: the API is compatible · the risk is missed seams
+
+The repo pins OpenCode 2.4.5. `bun run typecheck` exits 0 and `bun test` passes 1,955 tests. The API diff shows 15 breaking changes, including `Context.catalog` removal, `SessionDomain.rename`, `VcsDomain.branches`, `Skill.Info.location`, and required `projectID` on worktree create/remove. Spectre source does not use any removed symbol · the only matches are in the research corpus.
+
+Two full runs passed 1,955/0 here. Worker 4 saw one failure in `eval/ablation/tests/loopback.test.ts`. That test passed in isolation and on a full rerun. Treat it as flaky, not a red baseline.
+
+The missed seams are more important than the breakage:
+
+| Host seam at 2.4.5 | Spectre use | Consequence |
+| --- | --- | --- |
+| `ctx.session.instructions.entry` | used by brain and effect watch | good · no prompt-cache churn |
+| `ctx.model.list/default` | used by routing | good · keep |
+| `ctx.permission.assert` | used by search, canvas, nocturna | good · keep |
+| `ctx.worktree.create/remove` | used by `worktrees` | good · keep |
+| `ctx.experimental.generate.decisions` | used by the routing judge | good · keep |
+| `ctx.experimental.artifact` | not used directly · canvas calls `artifact_*` tools | works, but the provider seam is untested |
+| `ctx.session.form` | unused | questions still use prose |
+| `ctx.session.wait/interrupt` | unused | no live control of child work |
+| `ctx.tool.call` | unused | tools re-implement host calls |
+| `ctx.experimental.automation` | unused | Nocturna scheduling is manual |
+| `ctx.experimental.push` | unused | no phone notification path |
+| `ctx.provider`, `ctx.vcs` | unused | host data is read through config or `gh` |
+
+Dev-only changes after v2.4.5 add a `classify` tool for decision models, a stateful Code Mode REPL, and a `PluginHost` base-context refactor. None ships in 2.4.5. The `classify` tool overlaps the routing judge · track it, do not target it yet.
+
+## Finding 2: token cost is lazy, not small
+
+| Surface | Loaded tokens | Always-on | Note |
+| --- | ---: | ---: | --- |
+| Skill bodies, 85 | 141,051 | 0 | only when chosen |
+| Push skill bodies, 33 | 52,861 | 0 | 32 leaves + communication |
+| Push catalog block | — | 1,272 | cap 1,500 |
+| Pull skill bodies, 49 | 79,056 | 0 | hubs + pull |
+| Tool definitions, 16 | 30,756 | 200 | description + JSON Schema |
+| Commands, 7 | 3,427 | 0 | prompts |
+| Agents, 5 | 3,409 | 0 | systems |
+| TUI, 5 | 0 | 0 | source only |
+
+The Code Mode catalog is 200 tokens because nothing is pinned and the namespace description names the tools. The 30,756 tool tokens are paid only when a tool definition is loaded. The five heaviest tools are `canvas` 7,916, `nocturna` 3,406, `brain` 2,603, `papercuts` 2,384, and `routing` 2,353.
+
+The host's own skill listing would cost 13,882 always-on tokens for the 85 descriptions. The pushed catalog plus the on-demand skills tool costs 2,780. That is the measured reason the catalog is not a host listing. Source: worker 2, `decisions.json`.
+
+The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill bodies are not paid up front. Any claim that "the harness costs 141K tokens" is wrong. The honest statement is: "the harness costs 1,272 tokens always, plus the bodies actually loaded".
+
+## Finding 3: routing quality is real, but the eval does not cover most skills
+
+`ripwire --eval-skills` over 178 rows and 101 candidates:
+
+| Arm | hit@1 | hit@2 | MRR | AUC |
+| --- | ---: | ---: | ---: | ---: |
+| overlap | 76.9% | 88.1% | 0.846 | 0.833 |
+| name | 5.6% | 8.8% | 0.118 | 0.234 |
+| bm25-desc | 96.9% | 99.4% | 0.983 | 0.944 |
+| bm25-full | 67.5% | 80.0% | 0.779 | 0.844 |
+| for-routed | 60.6% | 74.4% | 0.726 | 0.893 |
+| random | 1.0% | 2.1% | 0.053 | 0.500 |
+
+Descriptions beat full text. The suite's only floor is AUC > 0.5, far below the observed 0.944. The eval corpus has rows for 42 of 85 Spectre skills. The other 43 have no row, including most playbooks, design, stack, and writing skills. Their routing quality is unmeasured even though the suite is green.
+
+The always-on trigger block is a weaker surface than the descriptions. Over the same 178 rows, BM25 over the 1,272-token trigger block wins 10 of 124 permitted principle rows (25.0% hit@1). Another 22 of 32 leaves never win their own row. Descriptions win 118 of 124 (95.2%). The catalog is cheap, but it is not a substitute for the description. Redesign the triggers from description vocabulary before adding tokens.
+
+Worker 6 measured this with a script that renders the same trigger lines into the eval mirror. The result is in `swarms/challenge/worker-6/decisions.json` under `principles`.
+
+## Finding 4: actual usage is thin and visibility is incomplete
+
+`tools.spectre.nocturna({ action: "collect", days: 7, limit: 25 })`:
+
+- 13 sessions, 644 tool calls, 2 errors, 1 compaction.
+- 4.31M input, 160.6K output, 312.3K reasoning, 72.56M cache read.
+- Top tools: `shell` 507, `read` 50, `execute` 27, `spectre.comments` 12, `subagent` 12, `edit` 7, `skill` 5.
+- Next: `spectre.ripwire` 5, `spectre.prose` 4, `spectre.routing` 4, `spectre.worktrees` 4, `spectre.pr` 2.
+- 10 distinct skills loaded. 75 of 85 did not load.
+- Telemetry coverage: 2 live, 1 partial, 11 none.
+
+The window is dominated by this review's own sessions and subagents. It shows what this harness did in one week, not a population estimate. The zero rows mean "not seen", not "unused by everyone".
+
+## Finding 5: the routing config is invalid, and the fallback judge is weak
+
+Worker 1 ran the routing path and found four defects:
+
+1. The tracked `spectre.json` does not decode. `judge.endpoint` and `judge.key` are excess properties under the strict `Config` decode. A fresh clone gets `status: "problems"`, and `guard.ts` stops enforcing. The code never reads either key.
+2. One stale alias aborts the whole table. `opencode-go/beam-free` is absent from the live catalogue. `kept.missing.length === 0` gates `modelsValid`, so a single missing alias returns `problems` instead of degrading to the profiles that resolve.
+3. The lexical fallback judge is weak. It routes 18 of 42 blind rows (42.9%) and fires on 7 of 8 negative prompts. The JEV primary routes 39 of 42 (92.9%) and fires on 0 negatives.
+4. The linked worktree reads main's `spectre.json`, which has no `match` lines, so neither judge can choose a profile.
+
+The profile surface and the JEV arm earn their cost. The failure policy does not. The redesign removes the dead keys, degrades per profile, deletes or demotes the lexical arm, and registers `experimental.model.resolve` for same-provider enforcement.
+
+## Finding 6: three workflow defects
+
+1. Worktrees assume the trunk is named `main`. `read.ts` matches only a branch named `main`, and `survey.ts` compares `origin/main`. A repository whose trunk is `master` returns an empty audit and refuses start. Worker 3 measured this on a temporary repository.
+2. The goal playbooks still name a removed host surface. Four playbooks and `/drive` tell the reader to use `tools.opencode.schedule_*` or `experimental.schedules`. At 2.4.5 the replacement is the automation namespace. The tool contract stays, but the wake path is stale.
+3. The stack classifier treats `UNKNOWN` mergeability as ready. On a real open PR it returned `clear` and `ready` while `gh` reported `UNKNOWN`. The same PR then read `CONFLICTING`/`DIRTY`. A fresh design types mergeability as `MERGEABLE`, `CONFLICTING`, or `UNKNOWN` and waits on `UNKNOWN`.
+
+## Verdict table
+
+The challenge fleet finished with six workers. The table below is the merged verdict. Every row has at least one measurement or one named gap. All six architecture drafts are in `.spectre/research/challenge/`.
+
+| Capability | Verdict | Why | Evidence | Source |
+| --- | --- | --- | --- | --- |
+| mode | keep | 4,543 loaded · 23 always-on · communication won 6/6 · no host equivalent | `worker-1/decisions.json` | worker 1 |
+| routing | redesign | JEV judge 39/42 (92.9%) · lexical fallback 18/42 (42.9%) · tracked config fails decode · one stale alias aborts the table | `worker-1/decisions.json` | worker 1 |
+| skills-system | keep | 2,780 tokens pushed+tool vs 13,882 host listing · ranker 88.1% hit@1, 81.3% held-out · 43 skills unmeasured | `worker-2/decisions.json` | worker 2 |
+| agent-system | keep | 1,193 tokens · registration and permission rules pinned by 7 tests · host supplies the seam | `worker-2/decisions.json` | worker 2 |
+| tool-system | keep | 30,756 loaded, 200 always-on · 39 no-pin/reachability tests · host owns registration and catalog | `worker-1/decisions.json` | worker 1 |
+| search | keep | 8,478 loaded · 6,701 of it the ripwire body · 348 tests · host has grep/glob but no index | `worker-2/decisions.json` | worker 2 |
+| worktrees | keep | 3,790 loaded · 93 tests · host covers create/remove, not state classification or session move · trunk bug | `worker-3/decisions.json` | worker 3 |
+| goal-autonomy | redesign | 10,042 loaded · 33 tests · host `/goal` owns the loop · four playbooks name a removed schedule surface | `worker-3/decisions.json` | worker 3 |
+| brain-memory | keep | 4,308 loaded · 96 tests · 593 root / 246 worker injected tokens on a 56-claim brain | `worker-4/decisions.json` | worker 4 |
+| nocturna-audit | keep | 5,115 loaded · 27 tests · host `Session.Info` covers totals, not per-message tally | `worker-4/decisions.json` | worker 4 |
+| papercuts-friction | keep | 2,384 loaded · 18 tests · `ctx.storage` spans projects, host has no dedup/grouping | `worker-4/decisions.json` | worker 4 |
+| history | keep | 2,440 loaded · 26 tests · real file: 9 commits, 8 bodies, blame, 0 problems | `worker-4/decisions.json` | worker 4 |
+| canvas-artifacts | keep | 12,616 loaded · 198 tests · host artifacts store and serve, but do not compose layouts or a terminal gallery | `worker-5/decisions.json` | worker 5 |
+| pr-stack | redesign | 7,683 loaded · 76 tests · composer sound · stack treats UNKNOWN mergeability as ready | `worker-3/decisions.json` | worker 3 |
+| prose-comments | keep | 8,829 loaded · comments 12 calls, prose 4 in 7 days · grammar 5/5 rows · no host prose lint | `usage-7d.json`, `prose-comments-architecture.md` | main |
+| dashboard | keep | TUI panels cost 0 model tokens and 15,696 source · host stats lacks session scope and per-tool tokens · RPC has no renderer | `worker-5/decisions.json` | worker 5 |
+| principles | redesign | trigger block routes 25.0% hit@1 vs 96.9% descriptions · 22 of 32 leaves never win | `worker-6/decisions.json` | worker 6 |
+| playbooks | keep | 36,308 loaded · 5 of 26 features covered · 15/15 wins · no host selector | `worker-6/decisions.json` | worker 6 |
+| design | measure-first | 7,734 bodies · zero positive rows · arena and swarm fire on negative prompts | `worker-6/decisions.json` | worker 6 |
+| verification | measure-first | 5,427 bodies · zero rows · tdd ablation harness exists, live run not recorded | `worker-6/decisions.json` | worker 6 |
+| domain-stack | measure-first | 21,375 bodies · zero rows · opencode-platform is 7,489 · drift tests pass | `worker-6/decisions.json` | worker 6 |
+| writing | measure-first | 6,928 bodies · zero positive rows · 4 negative fires | `worker-6/decisions.json` | worker 6 |
+| visual | merge | 4,700 bodies are the skill half of canvas-artifacts; a separate capability double-counts them | `worker-5/decisions.json` | worker 5 |
+| evals | redesign | 1,203 tokens · playbook says no transcript store, host has `session.context` · typed Choice/Score questions fit the judge · harness green on rerun | `worker-4/decisions.json` | worker 4 |
+
+Capabilities overlap where one feature serves two jobs. The unique total is 178,643 tokens. The three workflow capabilities share `playbook-autopilot-stack` (1,671), so their union is 19,844, not 21,515. The capability map now records `sharedFeatures` for every row.
+
+## Architecture rule
+
+The harness already has the right host seams for the capabilities that survive:
+
+- A skill is a `Skill.Info` registered through `ctx.skill.transform` · its body loads on demand. The catalog is a prompt block, not a tool schema.
+- A tool is a `Tool.Info` registered through `ctx.tool.transform` · it joins Code Mode unless `codemode: false`. Unpinned tools are found with `search`, not listed inline.
+- A persistent instruction is `ctx.session.instructions.entry`, not a system-prompt edit.
+- A model policy is `ctx.model` plus `spectre.json`, not a model id in a skill body.
+- A worktree is `ctx.worktree`, not a second git implementation.
+- A published page is `ctx.experimental.artifact`, not a second artifact server.
+- A metrics snapshot is an artifact plus the TUI's existing `SessionMessageInfo` readers, not an RPC method until a metric must stream or mutate.
+
+## Dashboard decision
+
+The product dashboard stays in the TUI. The research evidence dashboard is an artifact.
+
+- The three TUI panels derive per-tool and per-profile usage from `SessionMessageInfo` (`tui/tools/usage.ts`, `tui/subagents/usage.ts`, `tui/savings/usage.ts`). They cost 0 model tokens and 15,696 source tokens.
+- The host stats endpoint has no session scope and its per-tool record has no token field. A static artifact cannot replace the panels for per-session attribution.
+- `session-dag` stays an artifact because a zoomable graph has no TUI renderer. `tools.spectre.canvas` already publishes through the host `artifact_*` tools.
+- RPC has no metrics consumer and no renderer. Add RPC only when a metric must update while a run is in flight without a new tool call, or must change configuration.
+- The research dashboard in this directory is separate: it is a static evidence page for this review, not a product feature. A real browser rendered it with 0 console errors.
+
+## Gaps
+
+1. The routing eval has never run · no live-model routing number exists.
+2. 43 of 85 skills have no routing eval row.
+3. No live registration test ran in this worktree.
+4. v2.0.0–v2.0.25 are commit-derived, not reviewed release notes.
+5. v2.0.0, v2.0.16, v2.0.18, and v2.1.1 have no catalogued entry · each is named in `catalog.json.gaps`.
+6. The 7-day usage window is dominated by this review.
+7. Dev-only changes after v2.4.5 (classify tool, stateful Code Mode REPL, PluginHost base context) are noted but not targeted.
+8. The ripwire skill body is 6,701 tokens, 79% of the search capability, and no measurement shows it beats `ripwire --help`.
+
+## Files
+
+| File | Use |
+| --- | --- |
+| `.spectre/research/opencode-changelog/catalog.json` | 967 changes by version, kind, area, impact |
+| `.spectre/research/opencode-changelog/api-diff.json` | 100 API changes, 15 breaking |
+| `.spectre/research/spectre-catalog/catalog.enriched.json` | 118 features, model and source tokens |
+| `.spectre/research/evaluation/capabilities.json` | 24 capabilities with feature lists and costs |
+| `.spectre/research/evaluation/evidence.md` | frozen measurements and gaps |
+| `.spectre/research/challenge/worker-1..6/decisions.json` | six challenge verdicts, measurements, host overlap, API risk |
+| `.spectre/research/challenge/worker-*/architecture.md` | six-part architecture sketches per capability |
+| `.spectre/research/challenge/worker-*/report.md` | exact commands and outputs behind each verdict |
+| `.spectre/research/evaluation/prose-comments-architecture.md` | the one sketch the fleet did not cover |
+| `.spectre/research/evaluation/skill-routing.txt` | raw routing table |
+| `.spectre/research/evaluation/usage-7d.json` | 7-day usage snapshot |
+| `.spectre/research/dashboard/index.html` | evidence dashboard |
+| `.spectre/research/dashboard/screenshot.png` | full-page render |
+| `.spectre/research/README.md` | how to regenerate everything |

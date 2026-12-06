@@ -1,0 +1,324 @@
+{
+  "worker": 1,
+  "capabilities": [
+    {
+      "id": "routing",
+      "verdict": "redesign",
+      "outcome": "A subagent task runs on the model and agent the configured profile prescribes, chosen from the allowlist, with a second opinion when the profile asks for one.",
+      "currentCost": { "modelTokens": 6083, "sourceTokens": 46732, "features": 4 },
+      "hostOverlap": [
+        {
+          "host": "ctx.model.list / ctx.model.default",
+          "source": "packages/plugin/src/effect/model.ts:25-28 and packages/client/src/effect/api/api.ts:1503-1519 at v2.4.5",
+          "covered": "part",
+          "note": "Returns the live Model.Info list and the default model for a directory; routing reads both. It does not rank, filter by an allowlist, resolve effort, or choose an agent."
+        },
+        {
+          "host": "opencode models tool",
+          "source": "packages/core/src/tool/plugin/opencode.ts:245-300 at v2.4.5",
+          "covered": "part",
+          "note": "The host lists provider/model, variants, cost and status, so a model can look up a ref without Spectre. It has no profile, priority, crosscheck-family rule, judge, or config file."
+        },
+        {
+          "host": "subagent model input",
+          "source": "packages/core/src/tool/plugin/subagent.ts:33-47 and :126 at v2.4.5",
+          "covered": "part",
+          "note": "Accepts any provider/model#variant for a child session, which is the only seam that crosses providers. The host description says never set it unless the user explicitly asks; Spectre rewrites that description through the context hook. The host has no allowlist."
+        },
+        {
+          "host": "SessionHooks[\"experimental.model.resolve\"]",
+          "source": "packages/plugin/src/effect/session.ts:209-217 and packages/core/src/session/runner/model.ts:124-135 at v2.4.5",
+          "covered": "part",
+          "note": "Per-request override before the request is built; the host rejects a different provider, so it can redirect within a provider and cannot replace cross-provider subagent routing. Spectre does not register it."
+        },
+        {
+          "host": "Agent.Info.model",
+          "source": "packages/schema/src/agent.ts:29-46 at v2.4.5",
+          "covered": "part",
+          "note": "Pins one model per agent at registration. That covers static routing, not a per-task choice among profiles."
+        },
+        {
+          "host": "TUI ui.model and ui.slot/dialog/router",
+          "source": "packages/plugin/src/tui/context.ts:170-212 and :495-547 at v2.4.5",
+          "covered": "part",
+          "note": "The TUI exposes the selected model and its variant, and the slots, dialogs, router pages and panels the routing page uses. It has no profile, allowlist, judge or spectre.json editor."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Context.catalog removed (breaking); Context.model added",
+          "source": "packages/plugin/src/effect/plugin.ts: Context.catalog v2.0.0:31, Context.model v2.4.5:49",
+          "used": true,
+          "note": "Routing reads ctx.model.list and ctx.model.default. The evidence pack finds no source use of the removed ctx.catalog, so the host replacement is adopted."
+        },
+        {
+          "change": "Context.experimental.generate added",
+          "source": "packages/plugin/src/effect/plugin.ts: v2.4.5:40",
+          "used": true,
+          "note": "The JEV arm calls ctx.experimental.generate.decisions; the judge depends on this 2.4.5 surface."
+        },
+        {
+          "change": "SessionHooks[\"experimental.model.resolve\"] and SessionModelResolve added",
+          "source": "packages/plugin/src/effect/session.ts: v2.4.5:71-82, :209, :215",
+          "used": false,
+          "note": "The closest host absorber for enforcement, limited to the same provider per request. Routing does not register it."
+        },
+        {
+          "change": "ToolHooks[\"execute.before\"] and [\"execute.after\"] gained info and codemode",
+          "source": "packages/plugin/src/effect/tool.ts: v2.4.5:26-44",
+          "used": true,
+          "note": "The routing guard registers both hooks and reads only tool, agent, sessionID, input, status, so the additive change is safe."
+        },
+        {
+          "change": "Context.provider added",
+          "source": "packages/plugin/src/effect/plugin.ts: v2.4.5:54",
+          "used": false,
+          "note": "Provider inventory is available but routing reads provider data through Model.Info; no behavior depends on ctx.provider."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The four routing features hold their unit contracts.",
+          "command": "bun test test/routing test/skills/model-router.test.ts test/skills/routing.test.ts test/tools/catalog-routing.test.ts test/tui/routing-blade.test.ts test/tui/routing-history.test.ts",
+          "result": "386 pass, 0 fail, 1018 expect() calls, 17 files, 2.05 s",
+          "kind": "measured"
+        },
+        {
+          "claim": "Loaded model cost of the four routing features.",
+          "command": "bun -e 'const e=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); console.log(\"routing model tokens\", e.skills.find(s=>s.id===\"model-router\").modelTokens + e.tools.find(t=>t.id===\"routing\").modelTokens + e.agents.find(a=>a.id===\"spectre\").modelTokens + e.tui.find(t=>t.id===\"routing\").modelTokens)'",
+          "result": "routing model tokens 6083",
+          "kind": "measured"
+        },
+        {
+          "claim": "The JEV judge, the shipped primary path, routes 39 of 42 blind scored rows correctly and stays quiet on the eight negatives.",
+          "command": "SPECTRE_ROUTING_PROJECT=<temp copy of branch spectre.json with beam-free replaced by beam-contributor and judge.endpoint/key removed> SPECTRE_ROUTING_PORT=4495 bun run eval/routing/run.ts --no-model",
+          "result": "jev 39/42 92.9% 0.000 0.000 1 0 (hit/rate/regret/regret-per-row/abstain/fired); lex:match 18/42 42.9% 4.282 0.102 0 7",
+          "kind": "measured"
+        },
+        {
+          "claim": "The lexical fallback judge misroutes blind rows and fires on seven of eight negative prompts.",
+          "command": "SPECTRE_ROUTING_PROJECT=<the same temp config with judge removed> SPECTRE_ROUTING_PORT=4491 bun run eval/routing/run.ts --no-model",
+          "result": "lex:match 18/42 42.9% 4.282 0.102 0 7",
+          "kind": "measured"
+        },
+        {
+          "claim": "The checked-in branch spectre.json is rejected by the routing loader.",
+          "command": "bun -e 'import { decode } from \"./tools/definitions/routing/load.ts\"; const p=process.cwd()+\"/spectre.json\"; console.log(JSON.stringify(decode(p, await Bun.file(p).text()).problem))'",
+          "result": "\"/Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive/spectre.json: judge.endpoint: Expected no excess property\"",
+          "kind": "measured"
+        },
+        {
+          "claim": "One alias absent from the live catalogue turns the whole routing table into status problems instead of degrading to the aliases that resolve.",
+          "command": "bun /private/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T/spectre-routing-probe/probe.ts (script pasted in report.md)",
+          "result": "{\"status\":\"problems\",\"problems\":\"models.gone: acme/gone is not a model this session can see. Allowed: here (acme/here)\"}",
+          "kind": "measured"
+        },
+        {
+          "claim": "The eval cannot run the shipped branch config against the live catalogue: one of four aliases names an unavailable model.",
+          "command": "opencode models | grep -c '^opencode-go/beam-free$'",
+          "result": "0 (beam-contributor returns 1)",
+          "kind": "measured"
+        },
+        {
+          "claim": "The config the tool actually reads from this linked worktree is main's, and it has no match line, so neither judge arm can choose a profile.",
+          "command": "SPECTRE_ROUTING_PROJECT=/Users/yriveiro/Development/github/spectre-worktrees/main/ SPECTRE_ROUTING_PORT=4493 bun run eval/routing/run.ts --no-model",
+          "result": "REFUSING no profile carries a match line, so there is no surface to rank",
+          "kind": "measured"
+        }
+      ],
+      "gaps": [
+        "The JEV result above used a temp config because the branch file does not decode; it was not run from the checked-in file. Exact command after removing judge.endpoint/judge.key and replacing opencode-go/beam-free with an available model: SPECTRE_ROUTING_PROJECT=$PWD/ SPECTRE_ROUTING_PORT=4495 bun run eval/routing/run.ts --no-model.",
+        "No live session at 2.4.5: the tool, guard and hooks are unit-tested, not observed registering in a host; the brain notes the cached install can mask worktree code.",
+        "The experimental.model.resolve redesign was read at v2.4.5, not exercised; its same-provider limit is from packages/core/src/session/runner/model.ts:124-135 and no test shows how a plugin hook behaves under it.",
+        "No measurement of the TUI page's 46,732 source tokens: which of its 5,889 lines are used in real sessions is unknown."
+      ],
+      "rationale": "The primary judge is measured at 39/42 (92.9%) on blind rows, so the profile surface and the JEV arm earn their cost, but the shipped path does not run: the branch spectre.json fails decode on judge.endpoint, one of four aliases is absent from the live catalogue, and the config this worktree actually reads has no match lines. The fallback lexical judge is measured at 18/42 (42.9%) and fires on seven of eight negatives, and one stale alias returns status problems for the whole table, which also disables the guard. Redesign the failure policy to per-profile degradation, delete the lexical arm, and register experimental.model.resolve for same-provider enforcement while keeping the subagent input for cross-provider choice."
+    },
+    {
+      "id": "mode",
+      "verdict": "keep",
+      "outcome": "The agent adopts Spectre's operating disposition and reporting shape when the work calls for it, without paying for the text in every session.",
+      "currentCost": { "modelTokens": 4543, "sourceTokens": 0, "features": 2 },
+      "hostOverlap": [
+        {
+          "host": "Agent.Info.system and Agent.Info.instructions",
+          "source": "packages/schema/src/agent.ts:29-46 at v2.4.5",
+          "covered": "part",
+          "note": "The host can carry a disposition in the agent system prompt or in selected/unselected instructions. That makes the text always-on; it does not supply the content."
+        },
+        {
+          "host": "ctx.agent.transform / AgentEditor",
+          "source": "packages/plugin/src/effect/agent.ts:5-19 at v2.4.5",
+          "covered": "all",
+          "note": "The registration mechanism for the spectre agent and the other four agents. Spectre uses it; no host change is needed."
+        },
+        {
+          "host": "ctx.skill.transform / Skill.Info.path",
+          "source": "packages/plugin/src/effect/skill.ts:7-17 and packages/schema/src/skill.ts:32 at v2.4.5",
+          "covered": "all",
+          "note": "The host registers a skill by absolute path and loads the body on demand. It does not decide the body text or the push-catalog trigger line."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts: v2.0.0:33, v2.4.5:32",
+          "used": true,
+          "note": "Both skill definitions register path: anchor(import.meta.dir); no source use of the removed location field."
+        },
+        {
+          "change": "Skill.Info.slash removed",
+          "source": "packages/schema/src/skill.ts: v2.0.0:31",
+          "used": false,
+          "note": "The two definitions set no slash field."
+        },
+        {
+          "change": "Agent.Info.instructions added",
+          "source": "packages/schema/src/agent.ts: v2.4.5:39-46",
+          "used": false,
+          "note": "The spectre agent uses system only. Instructions are the host seam that could carry mode text without a skill, and the design rejects it because it makes the text always-on."
+        },
+        {
+          "change": "Agent.Info.default permission removed (breaking)",
+          "source": "packages/schema/src/agent.ts: v2.0.0:48",
+          "used": false,
+          "note": "Mode owns no permissions; the agents module pushes its own rulesets."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "Loaded model cost of the two mode skills.",
+          "command": "bun -e 'const e=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); console.log(\"mode model tokens\", e.skills.find(s=>s.id===\"spectre-mode\").modelTokens + e.skills.find(s=>s.id===\"communication\").modelTokens)'",
+          "result": "mode model tokens 4543",
+          "kind": "measured"
+        },
+        {
+          "claim": "The recorded lexical skill-routing eval picks communication and model-router on every permitted row, and spectre-mode on its one row while also firing on one negative.",
+          "command": "grep -n \"communication\\|model-router\\|spectre-mode\" .spectre/research/evaluation/skill-routing.txt",
+          "result": "communication 6 6 6 0 0; model-router 3 3 3 0 0; spectre-mode 1 1 1 0 1 (name/permitted/won/pos-fires/false-fires/neg-fires)",
+          "kind": "cited"
+        },
+        {
+          "claim": "The push trigger line for communication is the only always-on mode cost.",
+          "command": "bun -e 'const e=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); const s=e.skills.find(s=>s.id===\"spectre-mode\"), c=e.skills.find(s=>s.id===\"communication\"); console.log(s.triggerTokens, c.triggerTokens)'",
+          "result": "0 23",
+          "kind": "measured"
+        }
+      ],
+      "gaps": [
+        "spectre-mode has one positive eval row (1/1) and one fire on a negative row; the body's quality on live tasks is unmeasured.",
+        "No live session at 2.4.5: skill registration and path resolution are unit-tested, not observed in a host.",
+        "No measurement that moving the disposition into Agent.Info.system is worse; 4,543 is the catalog estimate for the bodies, not a live provider tokenizer count."
+      ],
+      "rationale": "The two skills cost 4,543 tokens only when loaded and 23 always-on through the communication trigger, and the recorded lexical eval won every permitted row (communication 6/6, spectre-mode 1/1). The host can only move the text into Agent.Info.system or instructions, which would make all 4,543 always-on and would not change the content. Keep the on-demand shape and fix spectre-mode's single negative-row fire separately."
+    },
+    {
+      "id": "tool-system",
+      "verdict": "keep",
+      "outcome": "Every Spectre tool is registered once under the spectre namespace, reachable from Code Mode or directly, and its description and schema are paid only when the tool is loaded.",
+      "currentCost": { "modelTokens": 30756, "sourceTokens": 0, "features": 16 },
+      "hostOverlap": [
+        {
+          "host": "ctx.tool.transform / ToolEditor.add and namespace",
+          "source": "packages/plugin/src/effect/tool.ts:11-24 at v2.4.5",
+          "covered": "all",
+          "note": "The host owns registration, namespacing, update and removal. Spectre supplies 16 definitions and one namespace description."
+        },
+        {
+          "host": "Tool.Options codemode",
+          "source": "packages/schema/src/tool.ts:69-90 at v2.4.5",
+          "covered": "part",
+          "note": "The host accepts true/false or an object with pinned, description, input, output and idempotent. Spectre uses true and idempotent; the CM input/output/description overrides are unused."
+        },
+        {
+          "host": "Code Mode catalog and search",
+          "source": "packages/core/src/tool.ts:927-1012 and packages/core/src/tool/runtime.ts:25-44 at v2.4.5",
+          "covered": "all",
+          "note": "The host builds the catalog, honors the codemode overrides, and leaves unpinned tools to search(). Spectre pins none."
+        },
+        {
+          "host": "ToolHooks execute.before/after",
+          "source": "packages/plugin/src/effect/tool.ts:26-62 at v2.4.5",
+          "covered": "all",
+          "note": "The hook surface is host-owned; the routing guard is its only Spectre consumer."
+        },
+        {
+          "host": "Tool.Context.tool / Calls",
+          "source": "packages/schema/src/tool.ts:40-62 at v2.4.5",
+          "covered": "part",
+          "note": "One tool can call another with the same checks and hooks. Spectre defines no tool that calls another."
+        },
+        {
+          "host": "idempotent / durable",
+          "source": "packages/schema/src/tool.ts:167-238 at v2.4.5",
+          "covered": "part",
+          "note": "Six read-only tools use codemode.idempotent; no tool uses durable start/wait/cancel."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Tool.Options changed; pinned deprecated; codemode gained an object form",
+          "source": "packages/schema/src/tool.ts: v2.0.0:30-43 to v2.4.5:69-90",
+          "used": true,
+          "note": "All 16 tools set codemode; six use { idempotent: true }; none sets pinned. The no-pin contract is tested."
+        },
+        {
+          "change": "Tool.Context.tool added (breaking, required) and Calls added",
+          "source": "packages/schema/src/tool.ts: v2.4.5:40-62",
+          "used": false,
+          "note": "No Spectre tool reads context.tool or calls another tool."
+        },
+        {
+          "change": "ToolEditor.add generics changed for CMInput/CMOutput",
+          "source": "packages/plugin/src/effect/tool.ts: v2.0.0:12-14 to v2.4.5:12-19",
+          "used": true,
+          "note": "tools/index.ts adds every definition through editor.add; the extra generic parameters default and do not change the calls."
+        },
+        {
+          "change": "Tool.Info.execute widened to Execute<Input|CMInput, Output|CMOutput>",
+          "source": "packages/schema/src/tool.ts: v2.0.0:100 to v2.4.5:152-153",
+          "used": true,
+          "note": "Every definition compiles against the widened execute type."
+        },
+        {
+          "change": "ToolDomain.list added",
+          "source": "packages/plugin/src/effect/tool.ts: v2.4.5:66-67",
+          "used": false,
+          "note": "No Spectre code lists registered tools at runtime."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The registry holds 16 tools, 15 in Code Mode, and the always-on namespace description is 200 tokens.",
+          "command": "bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/tool-cost.json\").json(); console.log(\"tools\", c.tools.length, \"sum\", c.tools.reduce((n,t)=>n+t.totalTokens,0), \"namespace\", c.namespaceDescriptionTokens); console.log(\"codemode\", c.tools.filter(t=>t.codemode).length, \"direct\", c.tools.filter(t=>!t.codemode).map(t=>t.name))'",
+          "result": "tools 16 sum 30756 namespace 200; codemode 15 direct [search]",
+          "kind": "measured"
+        },
+        {
+          "claim": "The no-pin and namespace inventory contracts hold.",
+          "command": "bun test test/tools/reachable.test.ts test/tools/catalog-routing.test.ts",
+          "result": "39 pass, 0 fail, 131 expect() calls",
+          "kind": "measured"
+        },
+        {
+          "claim": "Six tools carry the host's idempotent marker and none carries a pinned option.",
+          "command": "bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/tool-cost.json\").json(); console.log(c.tools.filter(t=>typeof t.codemode===\"object\").map(t=>t.name).join(\",\")); console.log(\"pinned\", c.tools.filter(t=>t.codemode && typeof t.codemode===\"object\" && t.codemode.pinned).length)'",
+          "result": "comments,history,prose,skills,solidjs,stack; pinned 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "The whole suite is green at the audited commit.",
+          "command": "bun test",
+          "result": "1,955 pass, 0 fail, 14,074 expect() calls, 152 files, 90.89 s (evidence.md baseline, commit 0c5fce4)",
+          "kind": "cited"
+        }
+      ],
+      "gaps": [
+        "The 30,756 loaded tokens and 200 always-on tokens are UTF-8/4 estimates, not provider tokenizer counts, and no live Code Mode session was measured.",
+        "The host's codemode.input/output/description overrides are unused and unmeasured; there is no A/B proving a narrower CM schema would cut the 21,090 schema tokens.",
+        "No per-tool spend measurement during real sessions; the TUI tools model exists but was not fed a live session here."
+      ],
+      "rationale": "The host owns registration, the namespace and the Code Mode catalog; Spectre supplies 16 definitions, pins none, and pays 200 always-on tokens for the inventory. The 30,756 loaded tokens are paid only when a tool is loaded, 21,090 of them schema, and 39 catalog/reachability tests hold the no-pin contract. The only unused host lever is the 2.4.5 codemode input/output/description override, and no measurement shows the loaded cost falls under it, so keep the shape and measure that lever before changing it."
+    }
+  ]
+}

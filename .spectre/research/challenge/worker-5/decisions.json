@@ -1,0 +1,252 @@
+{
+  "worker": 5,
+  "capabilities": [
+    {
+      "id": "canvas-artifacts",
+      "verdict": "keep",
+      "outcome": "A user can ask for an HTML report, a diagram, or a visual PR walkthrough and get a persistent artifact they can open, revisit, and update from the terminal.",
+      "currentCost": {
+        "modelTokens": 12616,
+        "sourceTokens": 26127,
+        "features": 5
+      },
+      "hostOverlap": [
+        {
+          "host": "Artifact provider domain and artifact_* tools",
+          "source": "packages/plugin/src/effect/artifact.ts",
+          "covered": "part",
+          "note": "The host registers providers, stores, serves, lists, updates, and deletes artifact files through the artifact tools at packages/core/src/tool/plugin/artifact.ts; the built-in local provider serves them over HTTP. It does not compose the canvas HTML, run the diagram or PR layouts, or browse artifacts in the TUI."
+        },
+        {
+          "host": "Artifact HTTP endpoints",
+          "source": "packages/protocol/src/groups/artifact.ts",
+          "covered": "part",
+          "note": "providers/list/create/get/update/delete/view cover storage and file serving, including /view/*. The host serves them but ships no TUI surface that reads them at v2.4.5, so Spectre's dialog and gallery add the terminal path."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Context.experimental.artifact added (ExperimentalArtifactDomain, ArtifactEditor, ArtifactProviderDefinition)",
+          "source": "packages/plugin/src/effect/plugin.ts",
+          "used": false,
+          "note": "The provider-registration path exists and Spectre does not use it; canvas resolves artifact_create/read/update through ctx.tool.list instead. A provider API change does not break canvas, but a custom provider would depend on it."
+        },
+        {
+          "change": "ToolDomain.list added",
+          "source": "packages/plugin/src/effect/tool.ts",
+          "used": true,
+          "note": "tools/definitions/canvas/publish.ts resolves the artifact tools from ctx.tool.list() at call time; removing or reshaping the registry breaks publishing."
+        },
+        {
+          "change": "@opentui/core / @opentui/solid peer range raised to >=0.8.0",
+          "source": "packages/plugin/package.json",
+          "used": true,
+          "note": "tui/artifacts and the blade helpers compile against the host OpenTUI peers; the floor moved from 0.5.10 to 0.8.0 in the diff and 0.9.4 per the v2.4.0 changelog entry."
+        },
+        {
+          "change": "Skill.Info.location removed, Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "Spectre definitions already declare path (skills/definitions/canvas/index.ts); no source match for Skill.Info.location."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "Canvas composition, publishing, reading, and the artifact TUI pass their tests.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/canvas test/tui/artifacts.test.ts",
+          "result": "198 pass, 0 fail, 737 expect() calls, 17 files, 750.00 ms",
+          "kind": "measured"
+        },
+        {
+          "claim": "The capability loads 12,616 model tokens: the three skill bodies cost 4,700 and the canvas tool definition costs 7,916 (6,272 input schema, 1,511 output schema, 133 description); the TUI gallery is 26,127 source tokens and 0 model tokens.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); for (const s of c.skills) if ([\"canvas\",\"diagram\",\"pr-canvas\"].includes(s.id)) console.log(s.id,s.modelTokens); const t=c.tools.find(x=>x.id===\"canvas\"); console.log(\"canvas tool\",t.modelTokens,\"input\",t.inputSchemaTokens,\"output\",t.outputSchemaTokens); const a=c.tui.find(x=>x.id===\"artifacts\"); console.log(\"artifacts tui\",a.sourceTokens); const skills=c.skills.filter(s=>[\"canvas\",\"diagram\",\"pr-canvas\"].includes(s.id)).reduce((n,s)=>n+s.modelTokens,0); console.log(\"skills total\",skills); console.log(\"capability total\",skills+t.modelTokens);'",
+          "result": "canvas 1559\ndiagram 1675\npr-canvas 1466\ncanvas tool 7916 input 6272 output 1511\nartifacts tui 26127\nskills total 4700\ncapability total 12616",
+          "kind": "cited"
+        },
+        {
+          "claim": "The host TUI has no artifact UI at v2.4.5.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev grep -c -i artifact v2.4.5 -- packages/tui/src | wc -l",
+          "result": "0",
+          "kind": "measured"
+        },
+        {
+          "claim": "Artifacts are on by default only in local and dev builds; release builds need experimental.artifacts or OPENCODE_FLAGS=artifacts.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/schema/src/config/flag.ts | sed -n '5,9p'",
+          "result": "Flags default to on in local and dev builds and off in releases, except for optInOnly flags, which must be named explicitly in experimental.<key> or OPENCODE_FLAGS.",
+          "kind": "cited"
+        }
+      ],
+      "gaps": [
+        "No live artifact publish/read/gallery run at 2.4.5 in this worktree; evidence.md records no live end-to-end run of the plugin. Run the local checkout per VERSIONING.md steps 1-5 with OPENCODE_FLAGS=artifacts, invoke /session-dag, and confirm the returned art_ id and URL open; unmeasured.",
+        "The canvas tool costs 6,272 input schema tokens when loaded; no session measurement shows a request that could avoid loading it or a split schema that would cost less.",
+        "No use measurement: whether users open the TUI dialog or the artifact URL is not instrumented."
+      ],
+      "rationale": "The artifact channel is the outcome: the user gets a persistent HTML page, and the host only stores and serves the files. TUI cannot render the composed page and RPC has no renderer. The 198 passing tests cover composition and publication; the 12,616 loaded tokens are on demand, not always-on, and the host's new provider API duplicates storage but not the canvas layouts or the terminal gallery."
+    },
+    {
+      "id": "dashboard",
+      "verdict": "keep",
+      "outcome": "Inside a running session, a user can see which tools and subagents spent tokens and what the token-saving tools saved, live and without spending model tokens; when a graph is needed, the session structure is published as an artifact.",
+      "currentCost": {
+        "modelTokens": 142,
+        "sourceTokens": 15696,
+        "features": 4
+      },
+      "hostOverlap": [
+        {
+          "host": "/stats page and client.experimental.session.stats",
+          "source": "packages/tui/src/feature-plugins/system/stats.tsx",
+          "covered": "part",
+          "note": "The page reads client.experimental.session.stats, backed by the SessionStats.Info schema at packages/schema/src/session-stats.ts. It returns time-range tokens, cost, sessions, subagents, prompts, steps, per-model usage, active days, streak, activity, and per-tool call counts with durationP50; an optional project filter exists. It takes from/to/project/timezone/tools, not a sessionID, and ToolUsage has no token fields, so it cannot answer per-session per-tool token attribution."
+        },
+        {
+          "host": "Built-in sidebar context panel",
+          "source": "packages/tui/src/feature-plugins/sidebar/context.tsx",
+          "covered": "part",
+          "note": "Shows current context tokens, percent used, and family cost from data.session.cost(sessionID). It gives one cost line, not the main/profile/compaction partition, per-run prompts, or savings."
+        },
+        {
+          "host": "TUI plugin slots and data domain",
+          "source": "packages/plugin/src/tui/context.ts",
+          "covered": "part",
+          "note": "Provides sidebar.content, session.panel, ui.panel, ui.router, and the session/message data the panels read. It is the surface and data source, not the accounting."
+        },
+        {
+          "host": "Plugin RPC",
+          "source": "packages/plugin/src/effect/rpc.ts",
+          "covered": "none",
+          "note": "Registers a portable contract and handlers; it renders nothing. Spectre has no RPC registration call and no GUI export (package.json exports only . and ./tui), so a metrics RPC would have no consumer."
+        },
+        {
+          "host": "Artifact provider",
+          "source": "packages/plugin/src/effect/artifact.ts",
+          "covered": "none",
+          "note": "An artifact is a static page that needs a model turn and the artifacts flag; it cannot update on every tool call the way the panels do."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "@opentui/core / @opentui/solid peer range raised to >=0.8.0",
+          "source": "packages/plugin/package.json",
+          "used": true,
+          "note": "All three panels and the shared blade/sidebar renderers compile against the host OpenTUI peers; a peer-floor change is a build break for the whole dashboard."
+        },
+        {
+          "change": "Context.experimental.artifact added",
+          "source": "packages/plugin/src/effect/plugin.ts",
+          "used": false,
+          "note": "The artifact dashboard alternative is registered under an experimental domain and is off in release builds; the TUI channel does not depend on it."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "Tools, savings, and subagents accounting and blades pass their tests.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/tui/tools-usage.test.ts test/tui/tools-blade.test.ts test/tui/tools-sidebar.test.ts test/tui/savings-usage.test.ts test/tui/savings-blade.test.ts test/tui/savings-sidebar.test.ts test/tui/subagents-blade.test.ts",
+          "result": "37 pass, 0 fail, 218 expect() calls, 7 files, 602.00 ms",
+          "kind": "measured"
+        },
+        {
+          "claim": "The host stats input has no session scope.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/client/src/effect/api/api.ts | sed -n '490,497p'",
+          "result": "export type ExperimentalSessionStatsInput = {\n  readonly from?: number | undefined\n  readonly to?: number | undefined\n  readonly project?: Project.ID | undefined\n  readonly timezone?: string | undefined\n  readonly tools?: \"none\" | \"summary\" | \"detail\" | undefined\n}\nNo sessionID.",
+          "kind": "cited"
+        },
+        {
+          "claim": "The host stats per-tool record has no token field.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/schema/src/session-stats.ts | sed -n '24,31p'",
+          "result": "export const ToolUsage = Schema.Struct({\n  name: Schema.String,\n  calls: NonNegativeInt,\n  succeeded: NonNegativeInt,\n  failed: NonNegativeInt,\n  unfinished: NonNegativeInt,\n  durationP50: Schema.Finite.pipe(optional),\n}).annotate({ identifier: \"SessionStats.ToolUsage\" })\nNo tokens field.",
+          "kind": "cited"
+        },
+        {
+          "claim": "The host already computes family cost for a root session.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/client/src/solid/data.ts | sed -n '1806,1817p'",
+          "result": "      cost(sessionID: string) {\n        const session = store.session.info[sessionID]\n        if (!session) return 0\n        if (session.parentID) return session.cost\n        return (store.session.family[sessionID] ?? [sessionID]).reduce(\n          (total, id) => total + (store.session.info[id]?.cost ?? 0),\n          0,\n        )\n      },",
+          "kind": "cited"
+        },
+        {
+          "claim": "Spectre registers no RPC contract, so RPC has no metrics consumer.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && grep -rn \"ctx.rpc.register\" tools tui commands agents index.ts | wc -l",
+          "result": "1 (the only match is the documentation sentence at agents/definitions/nocturna.ts:28; no call site)",
+          "kind": "measured"
+        },
+        {
+          "claim": "The dashboard costs 142 loaded model tokens (the session-dag prompt only); the three TUI panels cost 0 model tokens and 15,696 source tokens (2,439 + 7,595 + 5,662).",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const caps=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const d=caps.capabilities.find(x=>x.id===\"dashboard\"); console.log(d.featureCount,d.modelTokens,d.sourceTokens); const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); const t=Object.fromEntries(c.tui.map(x=>[x.id,x.sourceTokens])); console.log(t.tools,t.subagents,t.savings,t.tools+t.subagents+t.savings);'",
+          "result": "4 142 15696\n2439 7595 5662 15696",
+          "kind": "cited"
+        },
+        {
+          "claim": "The session-dag command itself is untested; only its registration is asserted, and the canvas session renderer has a separate test.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && grep -rln \"session-dag\" test",
+          "result": "test/canvas/session.test.ts (renderer) and test/commands/pr.test.ts (registration list only).",
+          "kind": "measured"
+        }
+      ],
+      "gaps": [
+        "No live session has fed the three panels at 2.4.5; evidence.md records this gap. Run the local checkout per VERSIONING.md steps 1-5, run a session with tool calls and a subagent, then open each panel (see tools statistics, see session statistics, savings); unmeasured.",
+        "Sidebar crowding is unmeasured: each compactSidebar renders a header, up to COMPACT_ROWS = 5 rows, a spacer, and an action line, so three open panels occupy up to 24 sidebar rows before the host's own Context, todo, and MCP panels.",
+        "The panels sum message.cost themselves; no test compares that sum with the host's data.session.cost, so a disagreement between the dashboard footer and the host context line is unknown.",
+        "Per-tool tokens are pro-rated across tool parts in one assistant message (tui/tools/usage.ts); the error against provider-reported per-tool usage is unmeasured."
+      ],
+      "rationale": "The outcome is live per-session attribution; only the TUI renders it without a model turn. The host /stats page aggregates by time range (optionally one project) and reports per-tool calls but no per-tool tokens, and the sidebar gives one context and cost line, so neither replaces the three panels. Artifact is a static page behind a release-off flag; RPC registers a contract with no renderer and Spectre has no GUI entrypoint. Keep the TUI channel; session-dag is the one artifact feature because a zoomable graph has no TUI renderer."
+    },
+    {
+      "id": "visual",
+      "verdict": "merge",
+      "outcome": "The model can turn a request into an HTML page or diagram by loading a skill body on demand, without those bodies sitting in the always-on catalog.",
+      "currentCost": {
+        "modelTokens": 4700,
+        "sourceTokens": 0,
+        "features": 3
+      },
+      "hostOverlap": [
+        {
+          "host": "Skill domain",
+          "source": "packages/plugin/src/effect/skill.ts",
+          "covered": "none",
+          "note": "The host registers skill bodies and their metadata; it ships no canvas, diagram, or PR walkthrough skill, so the content is Spectre's."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed, Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "Spectre skill definitions already declare path; grep found no Skill.Info.location use."
+        },
+        {
+          "change": "Skill.Info.slash removed",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "No Spectre skill definition declares slash."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "visual's three features are exactly the three skill features inside canvas-artifacts, and its token count is exactly the skill half of that capability.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const c=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const by=Object.fromEntries(c.capabilities.map(x=>[x.id,x])); const v=by.visual, a=by[\"canvas-artifacts\"]; console.log([...v.features].every(x=>a.features.includes(x)), v.modelTokens, a.modelTokens, a.modelTokens-v.modelTokens);'",
+          "result": "true 4700 12616 7916; 4,700 skill-body tokens + 7,916 canvas-tool tokens = 12,616.",
+          "kind": "cited"
+        },
+        {
+          "claim": "The skills test suite passes; no test in it names the three visual skills.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/skills && grep -rln \"canvas\\|diagram\\|pr-canvas\" test/skills | wc -l",
+          "result": "113 pass, 0 fail, 611 expect() calls, 14 files, 803.00 ms; 0 skill-test files name the three skills.",
+          "kind": "measured"
+        },
+        {
+          "claim": "The skill bodies cost 4,700 model tokens in total.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); for (const s of c.skills) if ([\"canvas\",\"diagram\",\"pr-canvas\"].includes(s.id)) console.log(s.id,s.modelTokens);'",
+          "result": "canvas 1559 / diagram 1675 / pr-canvas 1466",
+          "kind": "cited"
+        }
+      ],
+      "gaps": [
+        "No blind eval of canvas, diagram, or pr-canvas: evidence.md records no routing-eval rows for them. Add the three prompts to the 178-row corpus and run bun run .spectre/research/evaluation/measure-skill-routing.ts; unmeasured.",
+        "No measurement that the skill bodies improve output over the model writing HTML unaided; no ablation exists.",
+        "The visual capability's 0 source tokens says nothing about skill quality; the bodies are 4,700 model tokens and have no dedicated test."
+      ],
+      "rationale": "The three skills are already three of the five features under canvas-artifacts; 1,559 + 1,675 + 1,466 = 4,700, and 4,700 + 7,916 = 12,616, so a separate visual capability double-counts 4,700 model tokens in any total. Merge the capability entry into canvas-artifacts and leave the skill folders in place. The host has no equivalent visual skill content."
+    }
+  ]
+}

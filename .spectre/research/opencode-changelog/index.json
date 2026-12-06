@@ -1,0 +1,387 @@
+[
+  {
+    "version": "v2.0.0",
+    "date": "2026-09-11",
+    "source": "baseline",
+    "path": "versions/v2.0.0.md",
+    "items": 0
+  },
+  {
+    "version": "v2.0.1",
+    "date": "2026-09-12",
+    "source": "commits",
+    "path": "versions/v2.0.1.md",
+    "items": 7
+  },
+  {
+    "version": "v2.0.2",
+    "date": "2026-09-12",
+    "source": "commits",
+    "path": "versions/v2.0.2.md",
+    "items": 11
+  },
+  {
+    "version": "v2.0.3",
+    "date": "2026-09-12",
+    "source": "commits",
+    "path": "versions/v2.0.3.md",
+    "items": 9
+  },
+  {
+    "version": "v2.0.4",
+    "date": "2026-09-16",
+    "source": "commits",
+    "path": "versions/v2.0.4.md",
+    "items": 92
+  },
+  {
+    "version": "v2.0.5",
+    "date": "2026-09-16",
+    "source": "commits",
+    "path": "versions/v2.0.5.md",
+    "items": 13
+  },
+  {
+    "version": "v2.0.6",
+    "date": "2026-09-17",
+    "source": "commits",
+    "path": "versions/v2.0.6.md",
+    "items": 32
+  },
+  {
+    "version": "v2.0.7",
+    "date": "2026-09-17",
+    "source": "commits",
+    "path": "versions/v2.0.7.md",
+    "items": 13
+  },
+  {
+    "version": "v2.0.8",
+    "date": "2026-09-18",
+    "source": "commits",
+    "path": "versions/v2.0.8.md",
+    "items": 15
+  },
+  {
+    "version": "v2.0.9",
+    "date": "2026-09-19",
+    "source": "commits",
+    "path": "versions/v2.0.9.md",
+    "items": 47
+  },
+  {
+    "version": "v2.0.10",
+    "date": "2026-09-19",
+    "source": "commits",
+    "path": "versions/v2.0.10.md",
+    "items": 2
+  },
+  {
+    "version": "v2.0.11",
+    "date": "2026-09-20",
+    "source": "commits",
+    "path": "versions/v2.0.11.md",
+    "items": 24
+  },
+  {
+    "version": "v2.0.12",
+    "date": "2026-09-21",
+    "source": "commits",
+    "path": "versions/v2.0.12.md",
+    "items": 12
+  },
+  {
+    "version": "v2.0.13",
+    "date": "2026-09-22",
+    "source": "commits",
+    "path": "versions/v2.0.13.md",
+    "items": 32
+  },
+  {
+    "version": "v2.0.14",
+    "date": "2026-09-22",
+    "source": "commits",
+    "path": "versions/v2.0.14.md",
+    "items": 2
+  },
+  {
+    "version": "v2.0.15",
+    "date": "2026-09-23",
+    "source": "commits",
+    "path": "versions/v2.0.15.md",
+    "items": 30
+  },
+  {
+    "version": "v2.0.16",
+    "date": "2026-09-24",
+    "source": "commits",
+    "path": "versions/v2.0.16.md",
+    "items": 0
+  },
+  {
+    "version": "v2.0.17",
+    "date": "2026-09-25",
+    "source": "commits",
+    "path": "versions/v2.0.17.md",
+    "items": 455
+  },
+  {
+    "version": "v2.0.18",
+    "date": "2026-09-25",
+    "source": "commits",
+    "path": "versions/v2.0.18.md",
+    "items": 2
+  },
+  {
+    "version": "v2.0.19",
+    "date": "2026-09-29",
+    "source": "commits",
+    "path": "versions/v2.0.19.md",
+    "items": 35
+  },
+  {
+    "version": "v2.0.20",
+    "date": "2026-09-29",
+    "source": "commits",
+    "path": "versions/v2.0.20.md",
+    "items": 25
+  },
+  {
+    "version": "v2.0.21",
+    "date": "2026-09-30",
+    "source": "commits",
+    "path": "versions/v2.0.21.md",
+    "items": 21
+  },
+  {
+    "version": "v2.0.22",
+    "date": "2026-10-02",
+    "source": "commits",
+    "path": "versions/v2.0.22.md",
+    "items": 59
+  },
+  {
+    "version": "v2.0.23",
+    "date": "2026-10-05",
+    "source": "commits",
+    "path": "versions/v2.0.23.md",
+    "items": 99
+  },
+  {
+    "version": "v2.0.24",
+    "date": "2026-10-06",
+    "source": "commits",
+    "path": "versions/v2.0.24.md",
+    "items": 43
+  },
+  {
+    "version": "v2.0.25",
+    "date": "2026-10-08",
+    "source": "commits",
+    "path": "versions/v2.0.25.md",
+    "items": 76
+  },
+  {
+    "version": "v2.0.26",
+    "date": "2026-10-08",
+    "source": "changelog",
+    "path": "versions/v2.0.26.md",
+    "items": 15
+  },
+  {
+    "version": "v2.0.27",
+    "date": "2026-10-12",
+    "source": "changelog",
+    "path": "versions/v2.0.27.md",
+    "items": 36
+  },
+  {
+    "version": "v2.0.28",
+    "date": "2026-10-13",
+    "source": "changelog",
+    "path": "versions/v2.0.28.md",
+    "items": 33
+  },
+  {
+    "version": "v2.0.29",
+    "date": "2026-10-14",
+    "source": "changelog",
+    "path": "versions/v2.0.29.md",
+    "items": 28
+  },
+  {
+    "version": "v2.0.30",
+    "date": "2026-10-15",
+    "source": "changelog",
+    "path": "versions/v2.0.30.md",
+    "items": 23
+  },
+  {
+    "version": "v2.0.31",
+    "date": "2026-10-16",
+    "source": "commits",
+    "path": "versions/v2.0.31.md",
+    "items": 27
+  },
+  {
+    "version": "v2.0.32",
+    "date": "2026-10-16",
+    "source": "changelog",
+    "path": "versions/v2.0.32.md",
+    "items": 8
+  },
+  {
+    "version": "v2.1.0",
+    "date": "2026-10-20",
+    "source": "changelog",
+    "path": "versions/v2.1.0.md",
+    "items": 45
+  },
+  {
+    "version": "v2.1.1",
+    "date": "2026-10-20",
+    "source": "commits",
+    "path": "versions/v2.1.1.md",
+    "items": 0
+  },
+  {
+    "version": "v2.1.2",
+    "date": "2026-10-21",
+    "source": "changelog",
+    "path": "versions/v2.1.2.md",
+    "items": 19
+  },
+  {
+    "version": "v2.1.3",
+    "date": "2026-10-22",
+    "source": "changelog",
+    "path": "versions/v2.1.3.md",
+    "items": 20
+  },
+  {
+    "version": "v2.1.4",
+    "date": "2026-10-23",
+    "source": "changelog",
+    "path": "versions/v2.1.4.md",
+    "items": 24
+  },
+  {
+    "version": "v2.2.0",
+    "date": "2026-10-27",
+    "source": "changelog",
+    "path": "versions/v2.2.0.md",
+    "items": 226
+  },
+  {
+    "version": "v2.2.1",
+    "date": "2026-10-29",
+    "source": "changelog",
+    "path": "versions/v2.2.1.md",
+    "items": 48
+  },
+  {
+    "version": "v2.2.2",
+    "date": "2026-10-29",
+    "source": "changelog",
+    "path": "versions/v2.2.2.md",
+    "items": 34
+  },
+  {
+    "version": "v2.2.3",
+    "date": "2026-10-30",
+    "source": "changelog",
+    "path": "versions/v2.2.3.md",
+    "items": 52
+  },
+  {
+    "version": "v2.2.4",
+    "date": "2026-10-30",
+    "source": "changelog",
+    "path": "versions/v2.2.4.md",
+    "items": 24
+  },
+  {
+    "version": "v2.2.5",
+    "date": "2026-10-30",
+    "source": "changelog",
+    "path": "versions/v2.2.5.md",
+    "items": 18
+  },
+  {
+    "version": "v2.2.6",
+    "date": "2026-11-06",
+    "source": "changelog",
+    "path": "versions/v2.2.6.md",
+    "items": 60
+  },
+  {
+    "version": "v2.2.7",
+    "date": "2026-11-10",
+    "source": "changelog",
+    "path": "versions/v2.2.7.md",
+    "items": 56
+  },
+  {
+    "version": "v2.3.0",
+    "date": "2026-11-13",
+    "source": "changelog",
+    "path": "versions/v2.3.0.md",
+    "items": 72
+  },
+  {
+    "version": "v2.3.1",
+    "date": "2026-11-17",
+    "source": "changelog",
+    "path": "versions/v2.3.1.md",
+    "items": 82
+  },
+  {
+    "version": "v2.3.2",
+    "date": "2026-11-18",
+    "source": "changelog",
+    "path": "versions/v2.3.2.md",
+    "items": 3
+  },
+  {
+    "version": "v2.4.0",
+    "date": "2026-11-23",
+    "source": "changelog",
+    "path": "versions/v2.4.0.md",
+    "items": 133
+  },
+  {
+    "version": "v2.4.1",
+    "date": "2026-11-23",
+    "source": "changelog",
+    "path": "versions/v2.4.1.md",
+    "items": 18
+  },
+  {
+    "version": "v2.4.2",
+    "date": "2026-11-25",
+    "source": "changelog",
+    "path": "versions/v2.4.2.md",
+    "items": 46
+  },
+  {
+    "version": "v2.4.3",
+    "date": "2026-11-29",
+    "source": "changelog",
+    "path": "versions/v2.4.3.md",
+    "items": 35
+  },
+  {
+    "version": "v2.4.4",
+    "date": "2026-12-02",
+    "source": "changelog",
+    "path": "versions/v2.4.4.md",
+    "items": 32
+  },
+  {
+    "version": "v2.4.5",
+    "date": "2026-12-04",
+    "source": "changelog",
+    "path": "versions/v2.4.5.md",
+    "items": 63
+  }
+]

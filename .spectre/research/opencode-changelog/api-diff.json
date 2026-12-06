@@ -1,0 +1,1254 @@
+{
+  "from": "v2.0.0",
+  "to": "v2.4.5",
+  "changes": [
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.0.0:31",
+      "symbol": "Context.catalog",
+      "change": "removed",
+      "before": "readonly catalog: CatalogDomain",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "routing",
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.0.0:39 -> v2.4.5:50-51",
+      "symbol": "Context.generate",
+      "change": "changed",
+      "before": "readonly generate: GenerateApi<unknown>",
+      "after": "/** @deprecated Use `experimental.generate.text`. */\nreadonly generate: Pick<ExperimentalGenerateApi<unknown>, \"text\">",
+      "breaking": false,
+      "impact": [
+        "routing"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.4.5:35",
+      "symbol": "Context.credential",
+      "change": "added",
+      "before": "",
+      "after": "readonly credential: Pick<CredentialApi<unknown>, \"activate\">",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.4.5:49",
+      "symbol": "Context.model",
+      "change": "added",
+      "before": "",
+      "after": "readonly model: ModelDomain",
+      "breaking": false,
+      "impact": [
+        "routing"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.4.5:54",
+      "symbol": "Context.provider",
+      "change": "added",
+      "before": "",
+      "after": "readonly provider: ProviderDomain",
+      "breaking": false,
+      "impact": [
+        "providers",
+        "routing"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.4.5:40",
+      "symbol": "Context.experimental.generate",
+      "change": "added",
+      "before": "",
+      "after": "readonly generate: Omit<ExperimentalGenerateApi<unknown>, \"video\">",
+      "breaking": false,
+      "impact": [
+        "routing"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.4.5:41",
+      "symbol": "Context.experimental.artifact",
+      "change": "added",
+      "before": "",
+      "after": "readonly artifact: ExperimentalArtifactDomain",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.4.5:43",
+      "symbol": "Context.experimental.automation",
+      "change": "added",
+      "before": "",
+      "after": "readonly automation: Pick<ExperimentalApi<unknown>[\"automation\"], \"create\" | \"list\" | \"delete\">",
+      "breaking": false,
+      "impact": [
+        "automation"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/plugin.ts",
+      "lines": "v2.4.5:45",
+      "symbol": "Context.experimental.push",
+      "change": "added",
+      "before": "",
+      "after": "readonly push: ExperimentalPushDomain",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/index.ts",
+      "lines": "v2.4.5:5",
+      "symbol": "Artifact (re-export from @opencode/schema/artifact)",
+      "change": "added",
+      "before": "",
+      "after": "export { Artifact } from \"@opencode/schema/artifact\"",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/index.ts",
+      "lines": "v2.4.5:18",
+      "symbol": "Tool (re-export from @opencode/schema/tool)",
+      "change": "added",
+      "before": "",
+      "after": "export { Tool } from \"@opencode/schema/tool\"",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/event.ts",
+      "lines": "v2.0.0:3 -> v2.4.5:6-10",
+      "symbol": "EventDomain.subscribe",
+      "change": "changed",
+      "before": "export interface EventDomain extends Pick<EventApi<unknown>, \"subscribe\"> {}\n// subscribe: () => Stream.Stream<OpenCodeEvent, E>",
+      "after": "readonly subscribe: <Type extends EventType = EventType>(input?: { readonly types?: ReadonlyArray<Type> }) => Stream.Stream<SelectedEvent<EventSubscribeOutput, Type>, unknown>",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/permission.ts",
+      "lines": "v2.0.0:23",
+      "symbol": "PermissionDomain.rules",
+      "change": "removed",
+      "before": "readonly rules: PermissionRulesOperation<E> (PermissionDomain picks \"rules\" from PermissionApi)",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "permissions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/permission.ts",
+      "lines": "v2.4.5:27-32",
+      "symbol": "PermissionDomain.assert",
+      "change": "added",
+      "before": "",
+      "after": "readonly assert: (input: AssertInput) => Effect.Effect<void, Tool.Error>",
+      "breaking": false,
+      "impact": [
+        "permissions",
+        "tools"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/permission.ts",
+      "lines": "v2.4.5:5-14 (new file)",
+      "symbol": "AssertInput",
+      "change": "added",
+      "before": "",
+      "after": "AssertInput { sessionID: Permission.Request.sessionID; agent?: Agent.ID; action; resources; save; metadata; source }",
+      "breaking": false,
+      "impact": [
+        "permissions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:25-26",
+      "symbol": "SessionRequestMessage",
+      "change": "added",
+      "before": "",
+      "after": "export type SessionRequestMessage = Message & { readonly metadata?: Record<string, unknown> }",
+      "breaking": false,
+      "impact": [
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.0.0:29 -> v2.4.5:36",
+      "symbol": "SessionRequest.messages",
+      "change": "changed",
+      "before": "messages: Array<Message>",
+      "after": "messages: Array<SessionRequestMessage>",
+      "breaking": false,
+      "impact": [
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.0.0:40",
+      "symbol": "SessionCompactionResult.providerState",
+      "change": "removed",
+      "before": "providerState?: SessionMessage.ProviderState",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "sessions",
+        "skills"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:47-48",
+      "symbol": "SessionCompactionResult.native",
+      "change": "added",
+      "before": "",
+      "after": "native?: SessionMessage.Native",
+      "breaking": false,
+      "impact": [
+        "sessions",
+        "skills"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:71-82",
+      "symbol": "SessionModelResolve",
+      "change": "added",
+      "before": "",
+      "after": "SessionModelResolve { sessionID: Session.ID; agent: Agent.ID; kind: SessionRequestKind; model: Model.Ref }",
+      "breaking": false,
+      "impact": [
+        "routing",
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:215",
+      "symbol": "SessionHooks[\"experimental.model.resolve\"]",
+      "change": "added",
+      "before": "",
+      "after": "readonly \"experimental.model.resolve\": SessionModelResolve",
+      "breaking": false,
+      "impact": [
+        "routing",
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:99",
+      "symbol": "SessionHttpRequest.response",
+      "change": "added",
+      "before": "",
+      "after": "response?: Response",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:111-122",
+      "symbol": "SessionWebSocketHandshake",
+      "change": "added",
+      "before": "",
+      "after": "SessionWebSocketHandshake { sessionID; agent; model; kind; url: string; headers: Record<string, string> }",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:124-135",
+      "symbol": "SessionWebSocketSend",
+      "change": "added",
+      "before": "",
+      "after": "SessionWebSocketSend { sessionID; agent; model; kind; frame: string }",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:137-147",
+      "symbol": "SessionWebSocketReceive",
+      "change": "added",
+      "before": "",
+      "after": "SessionWebSocketReceive { sessionID; agent; model; kind; frame: string }",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:219-221",
+      "symbol": "SessionHooks[\"experimental.ws.*\"]",
+      "change": "added",
+      "before": "",
+      "after": "readonly \"experimental.ws.handshake\": SessionWebSocketHandshake\nreadonly \"experimental.ws.send\": SessionWebSocketSend\nreadonly \"experimental.ws.receive\": SessionWebSocketReceive",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:160-189",
+      "symbol": "SessionIdleBackground",
+      "change": "added",
+      "before": "",
+      "after": "union of { kind: \"codemode\"; sessionID; jobID } | { kind: \"shell\"; sessionID; shellID; command } | { kind: \"subagent\"; sessionID; childSessionID; agent; description } | { kind: \"image\"; sessionID; path; model } | { kind: \"video\"; sessionID; path }",
+      "breaking": false,
+      "impact": [
+        "sessions",
+        "subagents"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:191-206",
+      "symbol": "SessionIdle",
+      "change": "added",
+      "before": "",
+      "after": "SessionIdle { sessionID: Session.ID; background: ReadonlyArray<SessionIdleBackground> }",
+      "breaking": false,
+      "impact": [
+        "sessions",
+        "subagents",
+        "goal"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:223",
+      "symbol": "SessionHooks[\"experimental.idle\"]",
+      "change": "added",
+      "before": "",
+      "after": "readonly \"experimental.idle\": SessionIdle",
+      "breaking": false,
+      "impact": [
+        "sessions",
+        "subagents",
+        "goal"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:209",
+      "symbol": "SessionHooks.fork",
+      "change": "added",
+      "before": "",
+      "after": "readonly fork: { readonly sessionID: Session.ID }",
+      "breaking": false,
+      "impact": [
+        "sessions",
+        "subagents"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.0.0:123",
+      "symbol": "SessionDomain.rename",
+      "change": "removed",
+      "before": "| \"rename\"",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:240",
+      "symbol": "SessionDomain.update",
+      "change": "added",
+      "before": "",
+      "after": "| \"update\"",
+      "breaking": false,
+      "impact": [
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:228",
+      "symbol": "SessionDomain.list",
+      "change": "added",
+      "before": "",
+      "after": "| \"list\"",
+      "breaking": false,
+      "impact": [
+        "nocturna",
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:231",
+      "symbol": "SessionDomain.remove",
+      "change": "added",
+      "before": "",
+      "after": "| \"remove\"",
+      "breaking": false,
+      "impact": [
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:237",
+      "symbol": "SessionDomain.compact",
+      "change": "added",
+      "before": "",
+      "after": "| \"compact\"",
+      "breaking": false,
+      "impact": [
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:243",
+      "symbol": "SessionDomain.form",
+      "change": "added",
+      "before": "",
+      "after": "| \"form\"",
+      "breaking": false,
+      "impact": [
+        "sessions"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/session.ts",
+      "lines": "v2.4.5:245",
+      "symbol": "SessionDomain.instructions",
+      "change": "added",
+      "before": "",
+      "after": "Pick<ExperimentalSessionApi<unknown>, \"wait\" | \"instructions\"> (ctx.session.instructions.entry)",
+      "breaking": false,
+      "impact": [
+        "brain",
+        "skills"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/tool.ts",
+      "lines": "v2.0.0:12-14 -> v2.4.5:12-19",
+      "symbol": "ToolEditor.add",
+      "change": "changed",
+      "before": "add<Input extends Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined>(tool: Tool.Info<Input, Output>): void",
+      "after": "add<Input extends Tool.ValueSchema<any>, Output extends Tool.ValueSchema<any> | undefined = undefined, CMInput extends Tool.ValueSchema<any> = Input, CMOutput extends Tool.ValueSchema<any> | undefined = Output>(tool: Tool.Info<Input, Output, CMInput, CMOutput>): void",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/tool.ts",
+      "lines": "v2.4.5:26-35",
+      "symbol": "ToolHooks[\"execute.before\"]",
+      "change": "changed",
+      "before": "readonly execute.before: { tool: string; sessionID; agent; messageID; id; input: unknown }",
+      "after": "readonly \"execute.before\": { tool: string; info?: Tool.Info; codemode: boolean; sessionID; agent; messageID; id; input: unknown }",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/tool.ts",
+      "lines": "v2.4.5:36-44",
+      "symbol": "ToolHooks[\"execute.after\"]",
+      "change": "changed",
+      "before": "readonly \"execute.after\": { tool: string; sessionID; agent; messageID; id; input: unknown } & (completed | error)",
+      "after": "readonly \"execute.after\": { tool: string; info?: Tool.Info; codemode: boolean; sessionID; agent; messageID; id; input: unknown } & (completed | error)",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/tool.ts",
+      "lines": "v2.4.5:66-67",
+      "symbol": "ToolDomain.list",
+      "change": "added",
+      "before": "",
+      "after": "readonly list: () => Effect.Effect<readonly (Tool.Info & { readonly id: string })[]>",
+      "breaking": false,
+      "impact": [
+        "artifacts",
+        "tools"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/vcs.ts",
+      "lines": "v2.4.5:24",
+      "symbol": "VcsDiffInput.untracked",
+      "change": "added",
+      "before": "",
+      "after": "readonly untracked?: Vcs.Untracked",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/vcs.ts",
+      "lines": "v2.4.5:30",
+      "symbol": "VcsDefinition.init",
+      "change": "added",
+      "before": "",
+      "after": "readonly init?: (input: VcsScope) => Effect.Effect<void, unknown>",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/vcs.ts",
+      "lines": "v2.0.0 client API :2083 -> v2.4.5 client API :3082",
+      "symbol": "VcsDomain.branches",
+      "change": "removed",
+      "before": "readonly branches: VcsBranchesOperation<E> (inherited from VcsApi)",
+      "after": "",
+      "breaking": true,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/vcs.ts",
+      "lines": "v2.4.5 client API :3082",
+      "symbol": "VcsDomain.branch",
+      "change": "added",
+      "before": "",
+      "after": "readonly branch: { readonly list: VcsBranchListOperation<E> } (inherited from VcsApi)",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/vcs.ts",
+      "lines": "v2.4.5:38",
+      "symbol": "VcsDomain",
+      "change": "changed",
+      "before": "export interface VcsDomain extends VcsApi<unknown>",
+      "after": "export interface VcsDomain extends Omit<VcsApi<unknown>, \"init\"> (no ctx.vcs.init)",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/integration.ts",
+      "lines": "v2.4.5:31-36",
+      "symbol": "IntegrationExternalMethod",
+      "change": "added",
+      "before": "",
+      "after": "IntegrationExternalMethod { id: string; type: \"external\"; label: string; form?: Form.Fields }",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/integration.ts",
+      "lines": "v2.4.5:58-62",
+      "symbol": "IntegrationOAuthAuthorization (auto).submit",
+      "change": "added",
+      "before": "",
+      "after": "readonly submit?: (redirect: string) => Effect.Effect<void, unknown>",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/integration.ts",
+      "lines": "v2.4.5:74-75",
+      "symbol": "IntegrationOAuthMethodRegistration.revoke",
+      "change": "added",
+      "before": "",
+      "after": "readonly revoke?: (credential: Credential.OAuth) => Effect.Effect<void, unknown>",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/integration.ts",
+      "lines": "v2.4.5:115-120",
+      "symbol": "IntegrationDomain.connection.status",
+      "change": "added",
+      "before": "",
+      "after": "readonly status: (input: { integrationID: string; connection: ConnectionInfo; status: Connection.Status | undefined }) => Effect.Effect<void>",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:12-25",
+      "symbol": "Freeform",
+      "change": "added",
+      "before": "",
+      "after": "Schema.Union([{ type: \"text\", field }, { type: \"regex\", pattern, field }, { type: \"lark\", grammar, field }])",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:27-29",
+      "symbol": "FreeformFormat",
+      "change": "added",
+      "before": "",
+      "after": "Schema.Literals([\"text\", \"regex\", \"lark\"])",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:40-44",
+      "symbol": "Context.cancel",
+      "change": "added",
+      "before": "",
+      "after": "readonly cancel?: Effect.Effect<void>",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:45-46",
+      "symbol": "Context.codemode",
+      "change": "added",
+      "before": "",
+      "after": "readonly codemode?: boolean",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:47-51",
+      "symbol": "Context.automation",
+      "change": "added",
+      "before": "",
+      "after": "readonly automation?: { readonly id: Automation.ID }",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "automation"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:52-53",
+      "symbol": "Context.tool",
+      "change": "added",
+      "before": "",
+      "after": "readonly tool: Calls (required)",
+      "breaking": true,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:56-62",
+      "symbol": "Calls",
+      "change": "added",
+      "before": "",
+      "after": "readonly call: (name: string, input: unknown) => Effect.Effect<Result, Error>",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.0.0:30-43 -> v2.4.5:69-90",
+      "symbol": "Options",
+      "change": "changed",
+      "before": "interface BaseOptions { namespace?; permission? }\ntype Options = BaseOptions & ({ codemode?: true; pinned?: boolean } | { codemode: boolean; pinned?: never })",
+      "after": "interface Options<CMInput, CMOutput> { namespace?; permission?; codemode?: boolean | { pinned?; description?; input?: CMInput; output?: CMOutput; idempotent?: boolean }; /** @deprecated */ pinned?: boolean }",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:142-147",
+      "symbol": "Info",
+      "change": "changed",
+      "before": "Info<Input extends ValueSchema<any>, Output extends ValueSchema<any> | undefined>",
+      "after": "Info<Input extends ValueSchema<any>, Output extends ValueSchema<any> | undefined, CMInput extends ValueSchema<any> = Input, CMOutput extends ValueSchema<any> | undefined = Output>",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:150",
+      "symbol": "Info.freeform",
+      "change": "added",
+      "before": "",
+      "after": "readonly freeform?: Freeform",
+      "breaking": false,
+      "impact": [
+        "tools"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.0.0:100 -> v2.4.5:152-153",
+      "symbol": "Info.execute",
+      "change": "changed",
+      "before": "readonly execute: (input: InputValue<Input>, context: Context) => Effect.Effect<Result<Output>, Error>",
+      "after": "readonly execute: Execute<InputValue<Input> | InputValue<CMInput>, Output | CMOutput>",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:158-162",
+      "symbol": "Execute",
+      "change": "added",
+      "before": "",
+      "after": "export type Execute<Input = any, Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined> = (input: Input, context: Context) => Effect.Effect<Result<Output>, Error>",
+      "breaking": false,
+      "impact": [
+        "tools"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:167-171",
+      "symbol": "Idempotent",
+      "change": "added",
+      "before": "",
+      "after": "export type Idempotent<Input, Output> = Execute<Input, Output> & { readonly [IdempotentKey]: true }",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:173-185",
+      "symbol": "DurableOptions",
+      "change": "added",
+      "before": "",
+      "after": "interface DurableOptions<Input, Output, Data extends Schema.Json> { start: (input, context) => Effect<Data, Error>; wait: (data, context) => Effect<Result<Output>, Error>; cancel: (data, context) => Effect<void, Error> }",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:187-192",
+      "symbol": "Durable",
+      "change": "added",
+      "before": "",
+      "after": "export type Durable<Input, Output, Data> = Execute<Input, Output> & { readonly [DurableKey]: DurableOptions<Input, Output, Data> }",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:194-200",
+      "symbol": "idempotent",
+      "change": "added",
+      "before": "",
+      "after": "export const idempotent = <Input, Output>(execute: Execute<Input, Output> & { readonly [DurableKey]?: never }): Idempotent<Input, Output>",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:202-229",
+      "symbol": "durable",
+      "change": "added",
+      "before": "",
+      "after": "export const durable = <Input, Output, Data extends Schema.Json>(options: DurableOptions<Input, Output, Data>): Durable<Input, Output, Data>",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:231-232",
+      "symbol": "isIdempotent",
+      "change": "added",
+      "before": "",
+      "after": "export const isIdempotent = (execute: unknown): boolean",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/tool.ts",
+      "lines": "v2.4.5:234-238",
+      "symbol": "durablePhases",
+      "change": "added",
+      "before": "",
+      "after": "export const durablePhases = (execute: unknown): DurableOptions<unknown> | undefined",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    },
+    {
+      "path": "packages/schema/src/agent.ts",
+      "lines": "v2.4.5:29-37",
+      "symbol": "Agent.Info.instructions",
+      "change": "added",
+      "before": "",
+      "after": "instructions?: string | { selected: string; unselected: string }",
+      "breaking": false,
+      "impact": [
+        "agents",
+        "context"
+      ]
+    },
+    {
+      "path": "packages/schema/src/agent.ts",
+      "lines": "v2.0.0:48",
+      "symbol": "Agent.Info.default permissions[external_directory]",
+      "change": "removed",
+      "before": "{ action: \"external_directory\", resource: \"*\", effect: \"ask\" }",
+      "after": "(rule absent)",
+      "breaking": true,
+      "impact": [
+        "permissions",
+        "agents"
+      ],
+      "note": "Agent.Info.default still exists at v2.4.5. Only its default external_directory ask rule was removed."
+    },
+    {
+      "path": "packages/schema/src/skill.ts",
+      "lines": "v2.0.0:33",
+      "symbol": "Skill.Info.location",
+      "change": "removed",
+      "before": "location: AbsolutePath",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "skills"
+      ]
+    },
+    {
+      "path": "packages/schema/src/skill.ts",
+      "lines": "v2.4.5:32",
+      "symbol": "Skill.Info.path",
+      "change": "added",
+      "before": "",
+      "after": "path: AbsolutePath",
+      "breaking": false,
+      "impact": [
+        "skills"
+      ]
+    },
+    {
+      "path": "packages/schema/src/skill.ts",
+      "lines": "v2.0.0:31",
+      "symbol": "Skill.Info.slash",
+      "change": "removed",
+      "before": "slash: Schema.Boolean.pipe(optional)",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "skills"
+      ]
+    },
+    {
+      "path": "packages/schema/src/vcs.ts",
+      "lines": "v2.4.5:13",
+      "symbol": "Vcs.Info.provider",
+      "change": "added",
+      "before": "",
+      "after": "provider?: string",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/schema/src/vcs.ts",
+      "lines": "v2.4.5:31-33",
+      "symbol": "Vcs.Untracked",
+      "change": "added",
+      "before": "",
+      "after": "Schema.Literals([\"files\", \"folders\"])",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/schema/src/worktree.ts",
+      "lines": "v2.4.5:12",
+      "symbol": "Worktree.CreateInput.projectID",
+      "change": "added",
+      "before": "",
+      "after": "projectID: Project.ID (required)",
+      "breaking": true,
+      "impact": [
+        "worktrees"
+      ]
+    },
+    {
+      "path": "packages/schema/src/worktree.ts",
+      "lines": "v2.0.0:12",
+      "symbol": "Worktree.CreateInput.strategy",
+      "change": "removed",
+      "before": "strategy: optional(StrategyID)",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "worktrees"
+      ]
+    },
+    {
+      "path": "packages/schema/src/worktree.ts",
+      "lines": "v2.4.5:24",
+      "symbol": "Worktree.RemoveInput.projectID",
+      "change": "added",
+      "before": "",
+      "after": "projectID: Project.ID (required)",
+      "breaking": true,
+      "impact": [
+        "worktrees"
+      ]
+    },
+    {
+      "path": "packages/schema/src/artifact.ts",
+      "lines": "v2.4.5:9-16",
+      "symbol": "Artifact.ID",
+      "change": "added",
+      "before": "",
+      "after": "branded string starting with \"art_\"",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/schema/src/artifact.ts",
+      "lines": "v2.4.5:24-27",
+      "symbol": "Artifact.Capability",
+      "change": "added",
+      "before": "",
+      "after": "Schema.Literals([\"static\", \"server-code\", \"sqlite\", \"durable-objects\"])",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/schema/src/artifact.ts",
+      "lines": "v2.4.5:30-35",
+      "symbol": "Artifact.Provider",
+      "change": "added",
+      "before": "",
+      "after": "Provider { id; name; capabilities: Capability[]; default: boolean }",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/schema/src/artifact.ts",
+      "lines": "v2.4.5:44-52",
+      "symbol": "Artifact.Info",
+      "change": "added",
+      "before": "",
+      "after": "Info { id; provider; sessionID?; title; entry; url; time }",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/schema/src/artifact.ts",
+      "lines": "v2.4.5:61-67",
+      "symbol": "Artifact.CreateInput",
+      "change": "added",
+      "before": "",
+      "after": "CreateInput { title; files; entry?; provider?; sessionID? }",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/schema/src/artifact.ts",
+      "lines": "v2.4.5:70-75",
+      "symbol": "Artifact.UpdateInput",
+      "change": "added",
+      "before": "",
+      "after": "UpdateInput { title?; files; entry?; sessionID? }",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/artifact.ts",
+      "lines": "v2.4.5:48-51 (new file)",
+      "symbol": "ExperimentalArtifactDomain",
+      "change": "added",
+      "before": "",
+      "after": "ExperimentalArtifactDomain { transform: Transform<ArtifactEditor>; reload: () => Effect<void> }",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/artifact.ts",
+      "lines": "v2.4.5:39-46",
+      "symbol": "ArtifactEditor",
+      "change": "added",
+      "before": "",
+      "after": "ArtifactEditor { add(definition); remove(id); default: { get(); set(providerID | undefined) } }",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/artifact.ts",
+      "lines": "v2.4.5:25-37",
+      "symbol": "ArtifactProviderDefinition",
+      "change": "added",
+      "before": "",
+      "after": "ArtifactProviderDefinition { id; name; capabilities; prompt; create(input); read(id); update(id, input); delete(id) }",
+      "breaking": false,
+      "impact": [
+        "artifacts"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/model.ts",
+      "lines": "v2.4.5:25-28 (new file)",
+      "symbol": "ModelDomain",
+      "change": "added",
+      "before": "",
+      "after": "ModelDomain extends ModelApi<unknown> { transform: Transform<ModelEditor>; reload: () => Effect<void> }",
+      "breaking": false,
+      "impact": [
+        "routing"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/provider.ts",
+      "lines": "v2.4.5:30-33 (new file)",
+      "symbol": "ProviderDomain",
+      "change": "added",
+      "before": "",
+      "after": "ProviderDomain extends ProviderApi<unknown> { transform: Transform<ProviderEditor>; reload: () => Effect<void> }",
+      "breaking": false,
+      "impact": [
+        "providers",
+        "routing"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/provider.ts",
+      "lines": "v2.4.5:15-28",
+      "symbol": "ProviderEditor",
+      "change": "added",
+      "before": "",
+      "after": "ProviderEditor { list; get; add({ info, models, sourceConnection? }); update; remove; models: { set; update; remove } }",
+      "breaking": false,
+      "impact": [
+        "providers",
+        "routing"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/provider.ts",
+      "lines": "v2.4.5:9-13",
+      "symbol": "ProviderRecord",
+      "change": "added",
+      "before": "",
+      "after": "ProviderRecord { provider: Provider.Info; models: ReadonlyMap<string, Model.Info>; sourceConnection?: ConnectionInfo }",
+      "breaking": false,
+      "impact": [
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/src/effect/push.ts",
+      "lines": "v2.4.5:50-56 (new file)",
+      "symbol": "ExperimentalPushDomain",
+      "change": "added",
+      "before": "",
+      "after": "ExperimentalPushDomain { hook: Hooks<PushHooks>; send(notification); clear(ids) }",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/push.ts",
+      "lines": "v2.4.5:33-35",
+      "symbol": "PushHooks",
+      "change": "added",
+      "before": "",
+      "after": "PushHooks { send: PushSend }",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/push.ts",
+      "lines": "v2.4.5:38-48",
+      "symbol": "PushNotification",
+      "change": "added",
+      "before": "",
+      "after": "PushNotification { id; sessionID; title?; body; attention? }",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/push.ts",
+      "lines": "v2.4.5:10-31",
+      "symbol": "PushSend",
+      "change": "added",
+      "before": "",
+      "after": "PushSend { id; type; sessionID; directory; time; attention; data; title; body; skip }",
+      "breaking": false,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/effect/catalog.ts",
+      "lines": "v2.0.0:30-33",
+      "symbol": "CatalogDomain",
+      "change": "removed",
+      "before": "CatalogDomain extends CatalogApi<unknown> { transform: Transform<CatalogEditor>; reload: () => Effect<void> }",
+      "after": "",
+      "breaking": true,
+      "impact": [
+        "routing",
+        "providers"
+      ]
+    },
+    {
+      "path": "packages/plugin/package.json",
+      "lines": "v2.0.0 peerDependencies -> v2.4.5 peerDependencies",
+      "symbol": "@opentui/core / @opentui/solid peer range",
+      "change": "changed",
+      "before": "\"@opentui/core\": \">=0.5.10\", \"@opentui/solid\": \">=0.5.10\"",
+      "after": "\"@opentui/core\": \">=0.8.0\", \"@opentui/solid\": \">=0.8.0\"",
+      "breaking": true,
+      "impact": [
+        "tui"
+      ]
+    },
+    {
+      "path": "packages/ai/package.json",
+      "lines": "v2.0.0 exports -> v2.4.5 exports",
+      "symbol": "@opencode/ai exports",
+      "change": "changed",
+      "before": "\".\": \"./src/index.ts\", \"./testing\": \"./src/testing.ts\", \"./*\": \"./src/*.ts\"",
+      "after": "\".\": \"./src/index.ts\" (Promise API: export const ai / AI), \"./effect\": \"./src/effect.ts\", explicit provider subpaths, no \"./*\" wildcard",
+      "breaking": true,
+      "impact": []
+    },
+    {
+      "path": "packages/plugin/src/promise/tool.ts",
+      "lines": "v2.4.5:9-24",
+      "symbol": "ToolContext.signal",
+      "change": "added",
+      "before": "",
+      "after": "readonly signal: AbortSignal",
+      "breaking": false,
+      "impact": [
+        "tools",
+        "codemode"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "claim": "Managed policy actions mcp.use, skill.use, plugin.use (v2.2.3) and experimental.tool.auto, experimental.permission.save (v2.4.4).",
+      "source": "changelog v2.2.3, v2.4.4",
+      "reason": "No Action enum is exported from packages/schema/src/permission.ts at either tag. The policy action surface lives outside the surveyed plugin/SDK files, so it is not verified here."
+    },
+    {
+      "claim": "GUI plugin APIs for toasts, dialogs, notifications, tabs, composer controls, custom icons, Browser.experimental.open/close, System.open (v2.2.0, v2.4.0).",
+      "source": "changelog v2.2.0, v2.4.0",
+      "reason": "GUI plugin entry points are outside packages/plugin/src/effect and packages/schema/src; not surveyed. No corresponding change is asserted."
+    },
+    {
+      "claim": "The SDK experimental.push.relays option and OPENCODE_EXPERIMENTAL_PUSH_RELAYS were removed (v2.4.5).",
+      "source": "changelog v2.4.5",
+      "reason": "packages/schema/src/push.ts does not exist at v2.0.0 and is new at v2.4.5; the client option surface was not part of the surveyed files. Only the new plugin Push domain is recorded."
+    },
+    {
+      "claim": "TUI renderable changes in OpenTUI 0.7 and 0.8 (renderBefore/onLifecyclePass in constructors, ScrollBox facades, RenderContext.clock/onAnimationTick).",
+      "source": "changelog v2.2.0, v2.2.3",
+      "reason": "Only the @opentui peer range change is visible in the OpenCode tree (recorded). The renderable API itself ships in @opentui/*, which is not in this repository."
+    },
+    {
+      "claim": "The Effect API moved from @opencode/ai root to @opencode/ai/effect, and @opencode/ai/promise is removed (v2.2.0).",
+      "source": "changelog v2.2.0",
+      "reason": "The exports map and root Promise API are verified and recorded. v2.0.0 had no packages/ai/src/promise.ts; its './*' wildcard never resolved '@opencode/ai/promise', so the removal half of the claim is not observable between these two tags."
+    },
+    {
+      "claim": "The Code Mode catalog now lists namespaces and pinned tools (v2.4.5).",
+      "source": "changelog v2.4.5",
+      "reason": "Tool.Namespace and Options.codemode.pinned exist at v2.4.5, but no distinct catalog API or payload is visible in the target files. Treated as runtime behavior, not an API change."
+    }
+  ]
+}

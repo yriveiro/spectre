@@ -1,0 +1,425 @@
+{
+  "worker": 6,
+  "capabilities": [
+    {
+      "id": "principles",
+      "verdict": "redesign",
+      "outcome": "When a task matches a named discipline, the agent loads the one-page rule and applies its checklist instead of rediscovering it.",
+      "currentCost": { "modelTokens": 50149, "sourceTokens": 0, "features": 32 },
+      "hostOverlap": [
+        {
+          "host": "skill tool (Skill.Service.resolve)",
+          "source": "packages/core/src/tool/plugin/skill.ts",
+          "covered": "part",
+          "note": "Resolves any registered skill by id and returns its body plus its files. It does not choose which principle applies to the task."
+        },
+        {
+          "host": "SkillInstructions system-prompt listing",
+          "source": "packages/core/src/skill/instructions.ts",
+          "covered": "part",
+          "note": "Renders id, name and description for every skill whose autoinvoke is not false. 84 of Spectre's 85 skills register with autoinvoke:false, so the host lists only ripwire (149 description tokens); the other 84 are routed by the hand-rendered 1,272-token catalog. Enabling the 32 leaves would add 6,244 description tokens to every session."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": true,
+          "note": "toSkillInfo sets path from anchor(import.meta.dir). The removed location field has no source reference."
+        },
+        {
+          "change": "Skill.Info.slash removed",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "No source reference; the skill tool input carries the id."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability costs 50,149 loaded model tokens across 32 features and 0 source tokens.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const c=d.capabilities.find(x=>x.id===\"principles\"); console.log(c.featureCount,c.modelTokens,c.sourceTokens,c.triggerTokens)'",
+          "result": "32 50149 0 837",
+          "kind": "measured"
+        },
+        {
+          "claim": "The always-on push catalog renders 5,105 bytes = 1,272 tokens, inside the 1,500 cap.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'import {Effect} from \"effect\"; import {load} from \"./skills/definitions\"; import {renderCatalog,catalogTokens} from \"./skills/catalog\"; const s=await Effect.runPromise(load()); const t=renderCatalog(s); console.log(JSON.stringify({bytes:Buffer.byteLength(t),tokens:catalogTokens(t),skills:s.length,push:s.filter(x=>x.catalog.tier===\"push\").length}))'",
+          "result": "{\"bytes\":5105,\"tokens\":1272,\"skills\":85,\"push\":33}",
+          "kind": "measured"
+        },
+        {
+          "claim": "Routing over skill descriptions wins 118 of 124 permitted rows; 31 of 32 leaves have a judged row.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const t=await Bun.file(\".spectre/research/evaluation/skill-routing.txt\").text(); const rows={}; for(const l of t.split(\"\\n\")){const s=l.split(\"<-\")[0]; const m=s.match(/^\\s{4}([a-z0-9-]+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s*$/); if(m)rows[m[1]]={p:+m[2],w:+m[3]}} const ids=Object.keys(rows).filter(k=>k.startsWith(\"principle-\")||[\"code-hygiene\",\"grammar\",\"look-first\",\"model-router\"].includes(k)); console.log(ids.length, ids.filter(k=>rows[k].p).length, ids.reduce((a,k)=>a+rows[k].p,0), ids.reduce((a,k)=>a+rows[k].w,0))'",
+          "result": "32 31 124 118 (95.2% of permitted rows won)",
+          "kind": "measured"
+        },
+        {
+          "claim": "Routing over the rendered 120-char trigger lines wins 10 of 124 permitted rows, 22 leaves never win their own row, and aggregate bm25-desc hit@1 falls from 96.9% to 25.0%.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun /tmp/push-surface-worker6.ts  # script in report.md Appendix A",
+          "result": "bm25-desc 25.0% hit@1, judged 40/160; principles permitted=124 won=10 neverWins=22",
+          "kind": "measured"
+        },
+        {
+          "claim": "The host-native listing alternative costs 6,244 description tokens for the 32 leaves, 4.9x the 1,272-token catalog.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); const leaves=d.skills.filter(s=>s.catalog?.tier===\"push\"&&s.catalog?.group===\"leaf\"); let b=0; for(const s of leaves){const t=await Bun.file(s.source).text(); const m=t.match(/description:\\s*(\"(?:[^\"\\\\\\\\]|\\\\\\\\.)*\")/s); if(m)b+=Buffer.byteLength(JSON.parse(m[1]))} console.log(leaves.length, Math.ceil(b/4))'",
+          "result": "32 6244",
+          "kind": "measured"
+        },
+        {
+          "claim": "The catalog invariant test passes (partition, 120-char triggers, token cap, blind-slice leak).",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/skills/catalog.test.ts",
+          "result": "8 pass, 0 fail, 35 expect() calls",
+          "kind": "measured"
+        }
+      ],
+      "gaps": [
+        "The 25.0% and 10/124 figures are BM25 over the rendered text, not a model choosing a principle. No model arm has been run against the trigger surface.",
+        "No ablation proves that loading a principle changes an outcome. The only behavioural harness in the repo targets tdd.",
+        "look-first has no judged row, so its trigger is unmeasured even on the description surface.",
+        "No live end-to-end run of the plugin at 2.4.5 in this worktree."
+      ],
+      "rationale": "The 32 bodies cost 50,149 tokens only when loaded, and the choice among them is made from 1,272 tokens of 120-char triggers. The eval scores the long description (118/124 rows won); the same lexical arm over the rendered trigger wins 10/124, and 22 leaves never win their own row. Redesign makes the trigger the measured surface and rewrites the weakest triggers from description vocabulary under the existing cap. The host list is not the cheaper path: enabling autoinvoke adds 6,244 tokens to every session."
+    },
+    {
+      "id": "playbooks",
+      "verdict": "keep",
+      "outcome": "When the order of steps decides the result, the agent follows one named procedure with phases, exit checks and stop boundaries.",
+      "currentCost": { "modelTokens": 36308, "sourceTokens": 0, "features": 26 },
+      "hostOverlap": [
+        {
+          "host": "commands",
+          "source": "packages/core/src/plugin/command.ts",
+          "covered": "part",
+          "note": "Commands are user-invoked prompt bodies with arguments; Spectre registers seven. The host has no primitive the model can select by task shape and follow for several phases."
+        },
+        {
+          "host": "subagent and agent definitions",
+          "source": "packages/core/src/tool/plugin/subagent.ts",
+          "covered": "part",
+          "note": "An agent carries a system prompt and model, not phases, exit checks and stop boundaries."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": true,
+          "note": "Every playbook registers through SkillEditor.add with path from anchor()."
+        },
+        {
+          "change": "Skill.Info.slash removed",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "No source reference."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability costs 36,308 loaded model tokens across 26 features and 0 source tokens.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const c=d.capabilities.find(x=>x.id===\"playbooks\"); console.log(c.featureCount,c.modelTokens,c.sourceTokens)'",
+          "result": "26 36308 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "Judged routing covers 5 of 26 features (the hub and 4 leaves) and wins all 15 permitted rows; 21 leaves have no row.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const t=await Bun.file(\".spectre/research/evaluation/skill-routing.txt\").text(); const rows={}; for(const l of t.split(\"\\n\")){const s=l.split(\"<-\")[0]; const m=s.match(/^\\s{4}([a-z0-9-]+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s*$/); if(m)rows[m[1]]={p:+m[2],w:+m[3]}} const ids=Object.keys(rows).filter(k=>k.startsWith(\"playbook\")||k===\"worktree-cleanup\"); console.log(ids.length, ids.filter(k=>rows[k].p).length, ids.reduce((a,k)=>a+rows[k].p,0), ids.reduce((a,k)=>a+rows[k].w,0))'",
+          "result": "26 5 15 15",
+          "kind": "measured"
+        },
+        {
+          "claim": "The playbook contract tests pass.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/skills/playbook-contracts.test.ts",
+          "result": "6 pass, 0 fail, 68 expect() calls",
+          "kind": "measured"
+        },
+        {
+          "claim": "/babysit loads the 839-token command plus the 2,445-token playbook, and the command states it delegates to that playbook.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); console.log(d.commands.find(c=>c.id===\"babysit\").modelTokens, d.skills.find(s=>s.id===\"playbook-babysit\").modelTokens)'",
+          "result": "839 2445",
+          "kind": "measured"
+        }
+      ],
+      "gaps": [
+        "21 of 25 playbook leaves have no judged row, so their selection is unmeasured.",
+        "No measurement that following a procedure beats free-form execution on a real task.",
+        "No live end-to-end run at 2.4.5 in this worktree."
+      ],
+      "rationale": "The capability costs 36,308 loaded tokens and zero always-on tokens; the hub plus tools.spectre.skills chooses among 25 procedures. Judged rows cover the hub and 4 leaves at 15/15, and no host primitive selects an ordered procedure. Keep, and add rows for the 21 uncovered leaves before changing the shape. The /babysit command is an adapter that names its playbook, not a second procedure of equal cost."
+    },
+    {
+      "id": "design",
+      "verdict": "measure-first",
+      "outcome": "Before building, the agent compares designs, gets an adversarial read, and records the decision with its evidence.",
+      "currentCost": { "modelTokens": 7734, "sourceTokens": 0, "features": 6 },
+      "hostOverlap": [
+        {
+          "host": "subagent tool (parallel child sessions)",
+          "source": "packages/core/src/tool/plugin/subagent.ts",
+          "covered": "part",
+          "note": "The host spawns child sessions, including several in one turn, which is swarm's mechanism. It does not supply decomposition, model choice or a comparison rubric."
+        },
+        {
+          "host": "ctx.model and ctx.provider",
+          "source": "packages/plugin/src/effect/plugin.ts",
+          "covered": "part",
+          "note": "The host lists models and defaults. arena and interrogate decide when a different family is used; that decision is prose, not a host policy."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": true,
+          "note": "The six definitions register through the shared toSkillInfo path field."
+        },
+        {
+          "change": "Skill.Info.slash removed",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "No source reference."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability costs 7,734 loaded model tokens across 6 features and 0 source tokens.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const c=d.capabilities.find(x=>x.id===\"design\"); console.log(c.featureCount,c.modelTokens,c.sourceTokens)'",
+          "result": "6 7734 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "The 178-row eval corpus has no positive row for any of the six design skills, and the lexical arm fires on two negative prompts (arena, swarm).",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const f=await import(\"./eval/fixture.ts\"); const ids=[\"architect\",\"arena\",\"figure-it-out\",\"interrogate\",\"show-me-your-work\",\"swarm\"]; let pos=0; for(const r of f.rows) for(const l of r.label.split(\",\")) if(ids.includes(l)) pos++; console.log(\"positiveRows\",pos)'",
+          "result": "positiveRows 0; per-skill table negFires: arena 1, swarm 1",
+          "kind": "measured"
+        },
+        {
+          "claim": "A quality measurement exists but has not been run for these six.",
+          "command": "add three judged rows per design skill to eval/fixture.ts, then: cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun run eval -- --held-out",
+          "result": "not run",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No judged row, model arm or ablation covers any of the six design skills; their selection and their effect are unmeasured.",
+        "No live end-to-end run at 2.4.5 in this worktree."
+      ],
+      "rationale": "7,734 tokens with zero judged rows and two negative-prompt fires (arena, swarm). The host subagent tool supplies the parallel spawn that swarm wraps, but the decomposition and rubric are Spectre prose. Measure first: add judged rows for the six, run the held-out slice, and compare a present arm against a stripped arm before deleting or merging anything."
+    },
+    {
+      "id": "verification",
+      "verdict": "measure-first",
+      "outcome": "A defect gets a failing check before the fix, and a change gets its impact established before anyone judges it.",
+      "currentCost": { "modelTokens": 5427, "sourceTokens": 0, "features": 4 },
+      "hostOverlap": [
+        {
+          "host": "shell tool",
+          "source": "packages/core/src/tool/plugin/shell.ts",
+          "covered": "none",
+          "note": "Runs a command and returns its output. The host has no failing-test-first ordering, impact analysis or coverage reasoning."
+        },
+        {
+          "host": "skill tool",
+          "source": "packages/core/src/tool/plugin/skill.ts",
+          "covered": "part",
+          "note": "Loads a verification skill by id; the choice and the procedure are Spectre's."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": true,
+          "note": "All four definitions register through the shared toSkillInfo path field."
+        },
+        {
+          "change": "Skill.Info.slash removed",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "No source reference."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability costs 5,427 loaded model tokens across 4 features and 0 source tokens.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const c=d.capabilities.find(x=>x.id===\"verification\"); console.log(c.featureCount,c.modelTokens,c.sourceTokens)'",
+          "result": "4 5427 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "None of the four has a judged routing row.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const f=await import(\"./eval/fixture.ts\"); const ids=[\"blast-radius\",\"create-verification-skill\",\"maintain-verification-skill\",\"tdd\"]; let n=0; for(const r of f.rows) for(const l of r.label.split(\",\")) if(ids.includes(l)) n++; console.log(\"positiveRows\",n)'",
+          "result": "positiveRows 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "The tdd ablation harness exists, passes its zero-LLM self-test and every validity gate, but no live trial result is recorded.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun run eval:ablation -- --self-test",
+          "result": "Validity Gates: PASS (staged_audit_passed, host_registration_verified, blinding_verified, cross_family_judge_verified, zero_systemic_failures); fault-injection checks all PASS",
+          "kind": "measured"
+        },
+        {
+          "claim": "The live quality measurement that would settle tdd has not been run.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun run eval:ablation -- --live --trials=3 --model=opencode-go/kimi-k3",
+          "result": "not run",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No live ablation result for tdd: the harness is built and self-tested, but the present/stripped comparison has not been run.",
+        "blast-radius, create-verification-skill and maintain-verification-skill have no harness at all.",
+        "No live end-to-end run at 2.4.5 in this worktree."
+      ],
+      "rationale": "5,427 tokens with zero judged routing rows. The repo already contains a live ablation harness built for exactly this question (tdd present/stripped/replicate), and its zero-LLM self-test passes; no live result is recorded. Run that harness before changing the capability. blast-radius has no equivalent and needs one scenario before its tokens are judged."
+    },
+    {
+      "id": "domain-stack",
+      "verdict": "measure-first",
+      "outcome": "Code that targets Effect, Elysia, SolidJS, TypeScript or OpenCode is written against the installed version's contract, and Solid version drift is detected mechanically.",
+      "currentCost": { "modelTokens": 21375, "sourceTokens": 0, "features": 7 },
+      "hostOverlap": [
+        {
+          "host": "built-in opencode skill",
+          "source": "packages/core/src/plugin/skill.ts",
+          "covered": "part",
+          "note": "The host ships a 6,937-byte index of OpenCode concepts that points at opencode.ai docs, plus per-endpoint API files under the opencode_api flag. It is not a v2.4.5 source-verified contract. Measured 5-gram overlap with opencode-platform: 0."
+        },
+        {
+          "host": "ctx.tool transform and Tool.Info",
+          "source": "packages/plugin/src/effect/tool.ts",
+          "covered": "part",
+          "note": "Supplies tool registration and Code Mode plumbing for the solidjs tool. It has no Solid version detection or reactivity audit."
+        },
+        {
+          "host": "ctx.session.instructions",
+          "source": "packages/plugin/src/effect/session.ts",
+          "covered": "part",
+          "note": "The durable reminder channel that the effect-best-practices watcher writes to. The host carries the message; it does not know the Effect pin."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": true,
+          "note": "All five stack definitions register through the shared toSkillInfo path field."
+        },
+        {
+          "change": "Tool re-exported from @opencode/plugin/effect",
+          "source": "packages/plugin/src/effect/index.ts",
+          "used": true,
+          "note": "tools/definitions/solidjs/index.ts imports type { Tool } from @opencode/plugin/effect."
+        },
+        {
+          "change": "SessionDomain.instructions added",
+          "source": "packages/plugin/src/effect/session.ts",
+          "used": true,
+          "note": "skills/definitions/effect-best-practices/watch.ts writes ctx.session.instructions.entry."
+        },
+        {
+          "change": "Tool.Context.tool added (breaking)",
+          "source": "packages/schema/src/tool.ts",
+          "used": false,
+          "note": "No slice tool reads context.tool; Spectre registers through ctx.tool.transform."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability costs 21,375 loaded model tokens across 7 features and 0 source tokens; opencode-platform is 7,489 of them.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const c=d.capabilities.find(x=>x.id===\"domain-stack\"); console.log(c.featureCount,c.modelTokens,c.sourceTokens); const e=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); console.log(e.skills.find(s=>s.id===\"opencode-platform\").modelTokens)'",
+          "result": "7 21375 0; opencode-platform 7489",
+          "kind": "measured"
+        },
+        {
+          "claim": "None of the five stack skills has a judged routing row.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const f=await import(\"./eval/fixture.ts\"); const ids=[\"effect-best-practices\",\"elysia-best-practices\",\"opencode-platform\",\"solidjs-best-practices\",\"typescript-best-practices\"]; let n=0; for(const r of f.rows) for(const l of r.label.split(\",\")) if(ids.includes(l)) n++; console.log(\"positiveRows\",n)'",
+          "result": "positiveRows 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "The host's own opencode skill shares no 5-word run with opencode-platform, so merging is not a text saving.",
+          "command": "cd /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev && git show v2.4.5:packages/core/src/plugin/skill/opencode.md > /tmp/host-opencode.md && cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const a=await Bun.file(\"/tmp/host-opencode.md\").text(); const b=await Bun.file(\"skills/definitions/opencode-platform/SKILL.md\").text(); const w=t=>t.toLowerCase().replace(/[^a-z0-9 ]+/g,\" \").split(/\\s+/).filter(Boolean); const g=(x,n)=>{const s=new Set(); for(let i=0;i+n<=x.length;i++)s.add(x.slice(i,i+n).join(\" \")); return s}; const A=g(w(a),5),B=g(w(b),5); let i=0; for(const x of B) if(A.has(x)) i++; console.log(\"hostWords\",w(a).length,\"platformWords\",w(b).length,\"shared5\",i)'",
+          "result": "hostWords 1045 platformWords 4368 shared5 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "The drift tests pass: effect stamp, Solid 1/2 detection and the solidjs tool.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/skills/effect-version.test.ts test/skills/solidjs-best-practices.test.ts test/tools/solidjs.test.ts",
+          "result": "40 pass, 0 fail, 225 expect() calls",
+          "kind": "measured"
+        },
+        {
+          "claim": "No task-level measurement shows the stack skills improve output.",
+          "command": "add judged rows for 'what does API X return at 2.4.5' plus one present/stripped task, then: cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun run eval -- --held-out",
+          "result": "not run",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No judged row, model arm or ablation covers the five stack skills; usefulness is unmeasured.",
+        "The drift tests prove that a stale stamp fails, not that the body teaches the right thing.",
+        "No live end-to-end run at 2.4.5 in this worktree."
+      ],
+      "rationale": "21,375 tokens with zero judged rows. opencode-platform is 7,489 of those tokens, and the host's own skill is a docs pointer with zero shared 5-grams, so merging them saves no text. The drift tests pass but test staleness, not usefulness. Measure first: judged API rows plus one present/stripped task before trimming or merging the stack."
+    },
+    {
+      "id": "writing",
+      "verdict": "measure-first",
+      "outcome": "A change is explained in the shape the reader needs: walkthrough, rationale, lesson, document or plain restatement.",
+      "currentCost": { "modelTokens": 6928, "sourceTokens": 0, "features": 6 },
+      "hostOverlap": [
+        {
+          "host": "Agent.Info.instructions",
+          "source": "packages/schema/src/agent.ts",
+          "covered": "none",
+          "note": "An agent can carry extra instructions. The host has no primitive that selects a writing shape or restates a diff."
+        },
+        {
+          "host": "skill tool",
+          "source": "packages/core/src/tool/plugin/skill.ts",
+          "covered": "part",
+          "note": "Loads a writing skill by id; the rendering rules and the choice are Spectre's."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "packages/schema/src/skill.ts",
+          "used": true,
+          "note": "All six definitions register through the shared toSkillInfo path field."
+        },
+        {
+          "change": "Skill.Info.slash removed",
+          "source": "packages/schema/src/skill.ts",
+          "used": false,
+          "note": "No source reference."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability costs 6,928 loaded model tokens across 6 features and 0 source tokens.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const d=await Bun.file(\".spectre/research/evaluation/capabilities.json\").json(); const c=d.capabilities.find(x=>x.id===\"writing\"); console.log(c.featureCount,c.modelTokens,c.sourceTokens)'",
+          "result": "6 6928 0",
+          "kind": "measured"
+        },
+        {
+          "claim": "The corpus has no positive row for any of the six writing skills, and the lexical arm fires on four negative prompts (teach 1, technical-writing 1, why 2).",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const f=await import(\"./eval/fixture.ts\"); const ids=[\"automate-me\",\"bro\",\"how\",\"teach\",\"technical-writing\",\"why\"]; let n=0; for(const r of f.rows) for(const l of r.label.split(\",\")) if(ids.includes(l)) n++; console.log(\"positiveRows\",n); const t=await Bun.file(\".spectre/research/evaluation/skill-routing.txt\").text(); for(const id of ids){for(const line of t.split(\"\\n\")){const s=line.split(\"<-\")[0]; const m=s.match(/^\\s{4}([a-z0-9-]+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s*$/); if(m&&m[1]===id) console.log(id,\"neg\",m[6])}}'",
+          "result": "positiveRows 0; teach neg 1; technical-writing neg 1; why neg 2",
+          "kind": "measured"
+        },
+        {
+          "claim": "No quality measurement exists for the writing shapes.",
+          "command": "add judged rows for the six writing shapes to eval/fixture.ts, then: cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun run eval -- --held-out",
+          "result": "not run",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No judged row, model arm or rubric covers the six writing skills.",
+        "The only measured signal is over-triggering: four negative-prompt fires with zero positive rows.",
+        "No live end-to-end run at 2.4.5 in this worktree."
+      ],
+      "rationale": "6,928 tokens with zero judged rows and four negative-prompt fires (teach, technical-writing, why twice). The only measured signal is over-triggering, which is a reason to measure, not yet a reason to delete. Measure first: judged rows for the six shapes and a blind slice; bro is already 204 tokens and is not the cost problem."
+    }
+  ]
+}

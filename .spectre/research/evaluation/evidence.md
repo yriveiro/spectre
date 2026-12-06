@@ -1,0 +1,118 @@
+# Evidence pack
+
+Everything below was measured in this worktree on 2026-12-06. A verdict needs one of these numbers or a command quoted beside it. Without that, it is a hypothesis and must be labelled as one.
+
+## Baseline
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Typecheck | `bun run typecheck` | exit 0, no diagnostics |
+| Tests | `bun test` | 1,955 pass, 0 fail, 14,074 expect() calls, 152 files, 90.89 s |
+| Runtime | `bun --version` | 1.4.5 |
+| OpenCode floor | `package.json` | `>=2.4.5` |
+| Commit | `git rev-parse HEAD` | `0c5fce43340a91ecd73851c937fe882a2c90e86d` |
+
+## Changelog corpus
+
+- 55 version sections from v2.0.0 to v2.4.5.
+- 2,415 reviewed/changelog items extracted before merging.
+- 967 catalog entries after the five workers merged: 210 new, 516 updated, 184 API, 24 removed, 16 breaking, 17 upgrade.
+- 27 recorded gaps. v2.0.0 is the V2 baseline · v2.0.16 and v2.1.1 have no items · v2.0.18 had no in-scope items.
+- Source: `../opencode-changelog/catalog.json` and `catalog.md`.
+- Per-version files: `../opencode-changelog/versions/`.
+- Merge is reproducible with `bun run ../opencode-changelog/merge.ts`.
+
+## API surface, v2.0.0 → v2.4.5
+
+Source: `../opencode-changelog/worker-5/api-diff.json` and `api-diff.md`, read with `git show` at both tags.
+
+- 100 changes: 78 added, 10 removed, 12 changed. 15 breaking.
+- Removed: `Context.catalog`, `CatalogDomain`, `PermissionDomain.rules`, `SessionDomain.rename`, `Skill.Info.slash`, `Worktree.CreateInput.strategy`.
+- Renamed: `SessionCompactionResult.providerState` → `native`, `VcsDomain.branches` → `branch.list`, `Skill.Info.location` → `path`.
+- Now required: `Worktree.CreateInput.projectID` and `RemoveInput.projectID`.
+- Added: `ctx.model`, `ctx.provider`, `ctx.credential`, `ctx.experimental.artifact`, `ctx.experimental.automation`, `ctx.experimental.push`, `ctx.experimental.generate`, `Tool.Context.tool`, `Tool`, `Artifact`, `@opencode/ai/effect`.
+- Spectre source search found no use of a removed symbol. The only matches for `ctx.catalog`, `permission.rules`, `ctx.vcs.branches`, `session.rename`, `providerState`, and `ctx.generate` are in the research corpus itself.
+- Deprecated `ctx.generate` is unused. Top-level `Tool.Options.pinned` is unused · `test/tools/reachable.test.ts` and `catalog-routing.test.ts` assert it stays absent.
+
+## Token economy
+
+All counts are UTF-8 bytes / 4, the same estimator the repo uses in `skills/catalog.ts`. They are estimates, not provider tokenizer counts.
+
+| Surface | Loaded model tokens | Always-on tokens | Notes |
+| --- | ---: | ---: | --- |
+| All 85 skill bodies | 141,051 | 0 | loaded only when the skill is chosen |
+| Push skill bodies | 52,861 | 0 | 32 leaves + communication · bodies are on demand |
+| Push catalog block | — | 1,272 | `renderCatalog(definitions)` · cap 1,500 |
+| Per-leaf trigger lines | 860 | — | the remainder is headers and SDLC gates |
+| Pull skill bodies | 79,056 | 0 | 49 skills · hub and pull |
+| All 16 tool definitions | 30,756 | 200 | full = description + input/output JSON Schema |
+| Tool descriptions only | 9,666 | — | schema is the other 21,090 |
+| 7 commands | 3,427 | 0 | prompt bodies |
+| 5 agent systems | 3,409 | 0 | system prompts |
+| 5 TUI features | 0 | 0 | source only · 88,555 source bytes / 4 |
+
+Heaviest tool definitions: `canvas` 7,916 · `nocturna` 3,406 · `brain` 2,603 · `papercuts` 2,384 · `routing` 2,353.
+The next five are `solidjs` 1,889 · `pr` 1,585 · `skills` 1,508 · `worktrees` 1,383 · `prose` 1,054.
+
+The Code Mode catalog itself costs 200 tokens because the namespace description names the tools and nothing is pinned. The 30,756 is paid only when a tool definition is actually loaded.
+
+Sources: `../spectre-catalog/catalog.enriched.json`, `tool-cost.json`, `../spectre-catalog/inventory.md`.
+
+## Skill routing quality
+
+Command: `bun run .spectre/research/evaluation/measure-skill-routing.ts`.
+
+- 178 eval rows: 160 positive prompts + 18 negative prompts.
+- 101 candidate skills (85 Spectre + ripwire's own skills, router excluded).
+- BM25 over descriptions: hit@1 96.9%, hit@2 99.4%, MRR 0.983, separation AUC 0.944.
+- BM25 over full text: hit@1 67.5%, MRR 0.779, AUC 0.844. Full text is worse than descriptions.
+- Judged-only hit@1: 155/160 = 96.9%.
+- The eval corpus has no rows for many Spectre skills. The uncovered set includes 21 of 25 playbook leaves, all 6 design skills, all 5 stack skills, all 6 writing skills, and several verification/hub skills. Their routing quality is unmeasured, even though the suite is green.
+- The test floor is only `AUC > 0.5` (chance), not the observed 0.944.
+- `ripwire-router` is excluded as a candidate · as a rival it takes top-1 on 0/160 positive prompts.
+
+Source: `skill-routing.txt`.
+
+## Actual usage, 7 days
+
+Command: `tools.spectre.nocturna({ action: "collect", days: 7, limit: 25 })`.
+
+- 13 sessions, 644 tool calls, 2 tool errors, 1 compaction. 4.31M input, 160.6K output, 312.3K reasoning, 72.56M cache read.
+- Top tools: `shell` 507, `read` 50, `execute` 27, `spectre.comments` 12, `subagent` 12, `edit` 7, `skill` 5.
+- Next: `spectre.ripwire` 5, `spectre.prose` 4, `spectre.routing` 4, `spectre.worktrees` 4, `spectre.pr` 2.
+- 10 distinct skills loaded: communication, spectre-mode, worktree-cleanup, architect, code-hygiene, interrogate, model-router, playbook-opening-a-pr, principle-hygiene, tdd.
+- 75 of 85 skills did not load in this window.
+- Telemetry coverage: 2 live, 1 partial, 11 none.
+
+The window is dominated by this review's own sessions and subagents. It is evidence of what the harness did in one week, not a population estimate. A zero is "not seen", not "unused by everyone".
+
+Source: `usage-7d.json`.
+
+## Challenge findings (workers 1, 2, 5, 6)
+
+- Routing: JEV judge 39/42 (92.9%) on blind rows, 0 negative fires. Lexical fallback 18/42 (42.9%), 7 of 8 negative fires. The tracked `spectre.json` fails decode because of `judge.endpoint` and `judge.key` · one stale alias aborts the whole table. Source: `swarms/challenge/worker-1/decisions.json`.
+- Skills: host listing all 85 descriptions costs 13,882 always-on tokens. The pushed catalog plus the on-demand tool costs 2,780. Ranker 88.1% hit@1, 81.3% held-out. Source: `swarms/challenge/worker-2/decisions.json`.
+- Principles: descriptions route 118/124 rows · the rendered trigger block routes 10/124 (25.0% hit@1), and 22 of 32 leaves never win. Source: `swarms/challenge/worker-6/decisions.json`.
+- Canvas: 198 tests pass. Host artifacts store and serve, but do not compose layouts or a terminal gallery. Source: `swarms/challenge/worker-5/decisions.json`.
+- Dashboard: TUI panels cost 0 model tokens and 15,696 source. Host stats has no session scope and no per-tool tokens. RPC has no renderer. Keep TUI, artifact for session-dag. Source: `swarms/challenge/worker-5/decisions.json`.
+- Visual: the 4,700 skill-body tokens are the skill half of canvas-artifacts. Merge the capability entry. Source: `swarms/challenge/worker-5/decisions.json`.
+
+## What is still unmeasured
+
+- No live end-to-end run of the plugin at 2.4.5 in this worktree. Typecheck and unit tests prove the code compiles and its unit contracts hold · they do not prove registration in a live host.
+- No benchmark of per-tool token spend during real sessions. The TUI `tools`, `savings`, and `subagents` models exist but were not fed a live session here.
+- The routing eval and skill eval were not run against a live model · the routing eval was not run at all. The skill eval used `ripwire --eval-skills`, a lexical arm.
+- No measurement of playbooks, design skills, stack skills, or writing skills on blind rows.
+
+## Useful source facts
+
+- Push catalog is rendered into the `spectre` agent system prompt by `agents/definitions/spectre.ts` via `renderCatalog(definitions)`.
+- `skills/catalog.ts` holds `CATALOG_TOKEN_CAP = 1_500`. The 120-character line limit is enforced in `test/skills/catalog.test.ts`.
+- `tools/FOR_AGENTS.md` documents the 2.4.5 Code Mode rules: `INLINE_BUDGET = 0`, no pinning, namespace `spectre` on every tool, 120-character first line, 30–95 word description.
+- `ctx.session.instructions.entry` is used by `skills/definitions/effect-best-practices/watch.ts` and `tools/definitions/brain/inject.ts`.
+- `ctx.model.list/default` is used by `tools/definitions/routing/host.ts` and `guard.ts`.
+- `ctx.permission.assert` is used by `tools/definitions/search`, `canvas`, and `nocturna`.
+- `ctx.storage` is used by `search`, `papercuts`, and `nocturna`.
+- `ctx.worktree.create/remove` is used by `tools/definitions/worktrees/index.ts`.
+- `ctx.rpc(Goal.Definition).get` is used by `goal` and `worktrees` · this is a host RPC, not a plugin registration.
+- No use of `ctx.experimental.artifact`, `ctx.experimental.automation`, `ctx.experimental.push`, `ctx.session.form`, `ctx.session.wait`, `ctx.session.interrupt`, `ctx.tool.call`, `ctx.vcs`, or `ctx.provider`.

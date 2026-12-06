@@ -1,0 +1,772 @@
+{
+  "generatedFrom": "/Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive",
+  "catalogCommit": "0c5fce43340a91ecd73851c937fe882a2c90e86d",
+  "totalFeatures": 118,
+  "assigned": 118,
+  "unmatched": [],
+  "note": "tool-system and skills-system overlap other capabilities on purpose: they name the cross-cutting surface, not a second copy of the work. Model tokens are paid only when a feature is loaded; the push trigger block is always present but is 1,272 tokens, not the sum of per-leaf lines.",
+  "totals": {
+    "features": 118,
+    "modelTokens": 178643,
+    "sourceTokens": 88555,
+    "triggerTokens": 860
+  },
+  "capabilities": [
+    {
+      "id": "mode",
+      "label": "Spectre mode disposition and communication",
+      "overlaps": false,
+      "sharedFeatures": [],
+      "featureCount": 2,
+      "modelTokens": 4543,
+      "sourceTokens": 0,
+      "triggerTokens": 23,
+      "features": [
+        "skill:spectre-mode",
+        "skill:communication"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "routing",
+      "label": "Model routing, profiles, effort resolution",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:model-router",
+        "tool:routing",
+        "agent:spectre"
+      ],
+      "featureCount": 4,
+      "modelTokens": 6083,
+      "sourceTokens": 46732,
+      "triggerTokens": 29,
+      "features": [
+        "skill:model-router",
+        "tool:routing",
+        "agent:spectre",
+        "tui:routing"
+      ],
+      "ctx": [
+        "experimental",
+        "location",
+        "model",
+        "session",
+        "tool"
+      ],
+      "imports": [
+        "@opencode/client",
+        "@opencode/plugin/effect",
+        "@opencode/plugin/tui",
+        "@opencode/plugin/tui/context",
+        "@opencode/schema/instruction-entry",
+        "@opencode/schema/session",
+        "@opencode/theme/tui",
+        "@opentui/core",
+        "@opentui/solid",
+        "effect",
+        "solid-js"
+      ]
+    },
+    {
+      "id": "skills-system",
+      "label": "Skill catalog, search, preload, registration",
+      "overlaps": true,
+      "sharedFeatures": [
+        "tool:skills"
+      ],
+      "featureCount": 2,
+      "modelTokens": 2110,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:playbook",
+        "tool:skills"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect",
+        "effect"
+      ]
+    },
+    {
+      "id": "agent-system",
+      "label": "Agent definitions, permissions, subagent boundaries",
+      "overlaps": true,
+      "sharedFeatures": [
+        "agent:spectre",
+        "agent:sicko"
+      ],
+      "featureCount": 3,
+      "modelTokens": 1193,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "agent:spectre",
+        "agent:sicko",
+        "agent:operator"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "tool-system",
+      "label": "Tool registry, namespace, Code Mode exposure",
+      "overlaps": true,
+      "sharedFeatures": [
+        "tool:comments",
+        "tool:solidjs",
+        "tool:canvas",
+        "tool:search",
+        "tool:ripwire",
+        "tool:pr",
+        "tool:worktrees",
+        "tool:history",
+        "tool:brain",
+        "tool:skills",
+        "tool:papercuts",
+        "tool:routing",
+        "tool:stack",
+        "tool:nocturna",
+        "tool:prose",
+        "tool:goal"
+      ],
+      "featureCount": 16,
+      "modelTokens": 30756,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "tool:comments",
+        "tool:solidjs",
+        "tool:canvas",
+        "tool:search",
+        "tool:ripwire",
+        "tool:pr",
+        "tool:worktrees",
+        "tool:history",
+        "tool:brain",
+        "tool:skills",
+        "tool:papercuts",
+        "tool:routing",
+        "tool:stack",
+        "tool:nocturna",
+        "tool:prose",
+        "tool:goal"
+      ],
+      "ctx": [
+        "agent",
+        "app",
+        "event",
+        "experimental",
+        "location",
+        "model",
+        "permission",
+        "rpc",
+        "session",
+        "skill",
+        "storage",
+        "tool",
+        "worktree"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/goal",
+        "@opencode/schema/instruction-entry",
+        "@opencode/schema/prompt-input",
+        "@opencode/schema/schema",
+        "@opencode/schema/session",
+        "@opencode/schema/session-message",
+        "effect"
+      ]
+    },
+    {
+      "id": "search",
+      "label": "Code search, ripwire gate, lookup",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:look-first",
+        "tool:search",
+        "tool:ripwire"
+      ],
+      "featureCount": 4,
+      "modelTokens": 8478,
+      "sourceTokens": 0,
+      "triggerTokens": 25,
+      "features": [
+        "skill:ripwire",
+        "skill:look-first",
+        "tool:search",
+        "tool:ripwire"
+      ],
+      "ctx": [
+        "location",
+        "permission",
+        "session",
+        "storage",
+        "tool"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/instruction-entry",
+        "@opencode/schema/session",
+        "@opencode/schema/session-message",
+        "effect"
+      ]
+    },
+    {
+      "id": "worktrees",
+      "label": "Worktree isolation, session move, cleanup",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:playbook-worktree-init",
+        "skill:worktree-cleanup",
+        "tool:worktrees"
+      ],
+      "featureCount": 4,
+      "modelTokens": 3790,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:playbook-worktree-init",
+        "skill:worktree-cleanup",
+        "tool:worktrees",
+        "command:wt"
+      ],
+      "ctx": [
+        "location",
+        "rpc",
+        "session",
+        "tool",
+        "worktree"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/goal",
+        "@opencode/schema/schema",
+        "@opencode/schema/session",
+        "effect"
+      ]
+    },
+    {
+      "id": "goal-autonomy",
+      "label": "Goal contract, drive loop, autonomous runs",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:playbook-autonomous-run",
+        "skill:playbook-autopilot-full",
+        "skill:playbook-autopilot-stack",
+        "skill:playbook-babysit",
+        "tool:goal"
+      ],
+      "featureCount": 6,
+      "modelTokens": 10042,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:playbook-autonomous-run",
+        "skill:playbook-autopilot-full",
+        "skill:playbook-autopilot-stack",
+        "skill:playbook-babysit",
+        "tool:goal",
+        "command:drive"
+      ],
+      "ctx": [
+        "rpc",
+        "session"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/goal",
+        "@opencode/schema/session",
+        "effect"
+      ]
+    },
+    {
+      "id": "brain-memory",
+      "label": "Project memory, neurons, recall",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:playbook-brain",
+        "tool:brain"
+      ],
+      "featureCount": 4,
+      "modelTokens": 4308,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:playbook-brain",
+        "tool:brain",
+        "command:brain",
+        "agent:mnemonic"
+      ],
+      "ctx": [
+        "location",
+        "session"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/instruction-entry",
+        "@opencode/schema/prompt-input",
+        "@opencode/schema/schema",
+        "effect"
+      ]
+    },
+    {
+      "id": "nocturna-audit",
+      "label": "Session audit, telemetry, digests",
+      "overlaps": true,
+      "sharedFeatures": [
+        "tool:nocturna"
+      ],
+      "featureCount": 2,
+      "modelTokens": 5115,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "tool:nocturna",
+        "agent:nocturna"
+      ],
+      "ctx": [
+        "agent",
+        "event",
+        "location",
+        "permission",
+        "rpc",
+        "session",
+        "shell",
+        "skill",
+        "storage",
+        "tool"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/session",
+        "@opencode/schema/session-message",
+        "effect"
+      ]
+    },
+    {
+      "id": "papercuts-friction",
+      "label": "Cross-project friction log",
+      "overlaps": true,
+      "sharedFeatures": [
+        "tool:papercuts"
+      ],
+      "featureCount": 1,
+      "modelTokens": 2384,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "tool:papercuts"
+      ],
+      "ctx": [
+        "app",
+        "location",
+        "storage"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "effect"
+      ]
+    },
+    {
+      "id": "history",
+      "label": "Git blame, pickaxe, commit rationale",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:why",
+        "tool:history"
+      ],
+      "featureCount": 2,
+      "modelTokens": 2440,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:why",
+        "tool:history"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect",
+        "effect"
+      ]
+    },
+    {
+      "id": "canvas-artifacts",
+      "label": "HTML artifacts, diagrams, PR walkthroughs",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:canvas",
+        "skill:diagram",
+        "skill:pr-canvas",
+        "tool:canvas"
+      ],
+      "featureCount": 5,
+      "modelTokens": 12616,
+      "sourceTokens": 26127,
+      "triggerTokens": 0,
+      "features": [
+        "skill:canvas",
+        "skill:diagram",
+        "skill:pr-canvas",
+        "tool:canvas",
+        "tui:artifacts"
+      ],
+      "ctx": [
+        "location",
+        "permission",
+        "session",
+        "tool"
+      ],
+      "imports": [
+        "@opencode/client",
+        "@opencode/plugin/effect",
+        "@opencode/plugin/tui/context",
+        "@opencode/schema/schema",
+        "effect"
+      ]
+    },
+    {
+      "id": "pr-stack",
+      "label": "PR composition, stacks, landing order",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:playbook-autopilot-stack",
+        "skill:playbook-opening-a-pr",
+        "skill:playbook-shipping",
+        "tool:pr",
+        "tool:stack"
+      ],
+      "featureCount": 6,
+      "modelTokens": 7683,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:playbook-autopilot-stack",
+        "skill:playbook-opening-a-pr",
+        "skill:playbook-shipping",
+        "tool:pr",
+        "tool:stack",
+        "command:pr"
+      ],
+      "ctx": [
+        "location",
+        "session"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "effect"
+      ]
+    },
+    {
+      "id": "prose-comments",
+      "label": "ASD-STE100 prose, comments, suppressions",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:code-hygiene",
+        "skill:grammar",
+        "tool:comments",
+        "tool:prose",
+        "agent:sicko"
+      ],
+      "featureCount": 5,
+      "modelTokens": 8829,
+      "sourceTokens": 0,
+      "triggerTokens": 45,
+      "features": [
+        "skill:code-hygiene",
+        "skill:grammar",
+        "tool:comments",
+        "tool:prose",
+        "agent:sicko"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/schema",
+        "effect"
+      ]
+    },
+    {
+      "id": "dashboard",
+      "label": "Metrics visibility: TUI panels, artifact, RPC",
+      "overlaps": false,
+      "sharedFeatures": [],
+      "featureCount": 4,
+      "modelTokens": 142,
+      "sourceTokens": 15696,
+      "triggerTokens": 0,
+      "features": [
+        "command:session-dag",
+        "tui:tools",
+        "tui:subagents",
+        "tui:savings"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/client",
+        "@opencode/plugin/effect",
+        "@opencode/plugin/tui",
+        "@opentui/solid",
+        "effect",
+        "solid-js"
+      ]
+    },
+    {
+      "id": "principles",
+      "label": "Push principle leaves and checks",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:code-hygiene",
+        "skill:grammar",
+        "skill:look-first",
+        "skill:model-router"
+      ],
+      "featureCount": 32,
+      "modelTokens": 50149,
+      "sourceTokens": 0,
+      "triggerTokens": 837,
+      "features": [
+        "skill:code-hygiene",
+        "skill:grammar",
+        "skill:look-first",
+        "skill:model-router",
+        "skill:principle-attack-the-premise",
+        "skill:principle-boundary-discipline",
+        "skill:principle-build-the-lever",
+        "skill:principle-encode-lessons-in-structure",
+        "skill:principle-evidence",
+        "skill:principle-exhaust-the-design-space",
+        "skill:principle-experience-first",
+        "skill:principle-fix-root-causes",
+        "skill:principle-foundational-thinking",
+        "skill:principle-guard-the-context-window",
+        "skill:principle-hygiene",
+        "skill:principle-laziness-protocol",
+        "skill:principle-make-operations-idempotent",
+        "skill:principle-make-states-unrepresentable",
+        "skill:principle-migrate-callers-then-delete-legacy-apis",
+        "skill:principle-minimize-reader-load",
+        "skill:principle-model-the-domain",
+        "skill:principle-never-block-on-the-human",
+        "skill:principle-outcome-oriented-execution",
+        "skill:principle-prove-it-works",
+        "skill:principle-redesign-from-first-principles",
+        "skill:principle-separate-before-serializing-shared-state",
+        "skill:principle-sequence-verifiable-units",
+        "skill:principle-subtract-before-you-add",
+        "skill:principle-test-behavior-not-implementation",
+        "skill:principle-test-for-truth",
+        "skill:principle-type-system-discipline",
+        "skill:principle-verification"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "playbooks",
+      "label": "Ordered procedure skills",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:playbook-autonomous-run",
+        "skill:playbook-autopilot-full",
+        "skill:playbook-autopilot-stack",
+        "skill:playbook-babysit",
+        "skill:playbook-brain",
+        "skill:playbook-eval",
+        "skill:playbook-opening-a-pr",
+        "skill:playbook-shipping",
+        "skill:playbook-worktree-init",
+        "skill:worktree-cleanup"
+      ],
+      "featureCount": 26,
+      "modelTokens": 36308,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:playbook-authoring-a-skill",
+        "skill:playbook-autonomous-run",
+        "skill:playbook-autopilot-full",
+        "skill:playbook-autopilot-stack",
+        "skill:playbook-babysit",
+        "skill:playbook-brain",
+        "skill:playbook-bug-fix",
+        "skill:playbook-eval",
+        "skill:playbook-feature",
+        "skill:playbook-hillclimb",
+        "skill:playbook-investigation",
+        "skill:playbook-multi-phase-plan",
+        "skill:playbook-opening-a-pr",
+        "skill:playbook-orchestrate",
+        "skill:playbook-pause-safely",
+        "skill:playbook-perf-issue",
+        "skill:playbook-prototype",
+        "skill:playbook-refactoring",
+        "skill:playbook-runtime-forensics",
+        "skill:playbook-session-pickup",
+        "skill:playbook-shipping",
+        "skill:playbook-trace-forensics",
+        "skill:playbook-visual-parity",
+        "skill:playbook-worktree-init",
+        "skill:worktree-cleanup",
+        "command:babysit"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "design",
+      "label": "Architecture, arena, adversarial review, planning",
+      "overlaps": false,
+      "sharedFeatures": [],
+      "featureCount": 6,
+      "modelTokens": 7734,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:architect",
+        "skill:arena",
+        "skill:figure-it-out",
+        "skill:interrogate",
+        "skill:show-me-your-work",
+        "skill:swarm"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "verification",
+      "label": "TDD, blast radius, app verification",
+      "overlaps": false,
+      "sharedFeatures": [],
+      "featureCount": 4,
+      "modelTokens": 5427,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:blast-radius",
+        "skill:create-verification-skill",
+        "skill:maintain-verification-skill",
+        "skill:tdd"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "domain-stack",
+      "label": "Effect, Elysia, SolidJS, TypeScript, OpenCode platform",
+      "overlaps": true,
+      "sharedFeatures": [
+        "tool:solidjs"
+      ],
+      "featureCount": 7,
+      "modelTokens": 21375,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:effect-best-practices",
+        "skill:elysia-best-practices",
+        "skill:opencode-platform",
+        "skill:solidjs-best-practices",
+        "skill:typescript-best-practices",
+        "tool:solidjs",
+        "command:effect-align"
+      ],
+      "ctx": [
+        "app",
+        "event",
+        "experimental",
+        "location",
+        "rpc",
+        "session",
+        "shell",
+        "tool"
+      ],
+      "imports": [
+        "@opencode/plugin/effect",
+        "@opencode/schema/instruction-entry",
+        "@opencode/schema/schema",
+        "effect",
+        "solid-js"
+      ]
+    },
+    {
+      "id": "writing",
+      "label": "Walkthroughs, rationale, docs, teaching, plain restatement",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:why"
+      ],
+      "featureCount": 6,
+      "modelTokens": 6928,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:automate-me",
+        "skill:bro",
+        "skill:how",
+        "skill:teach",
+        "skill:technical-writing",
+        "skill:why"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "visual",
+      "label": "HTML pages and charts as skills",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:canvas",
+        "skill:diagram",
+        "skill:pr-canvas"
+      ],
+      "featureCount": 3,
+      "modelTokens": 4700,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:canvas",
+        "skill:diagram",
+        "skill:pr-canvas"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    },
+    {
+      "id": "evals",
+      "label": "Skill and routing evaluation harnesses",
+      "overlaps": true,
+      "sharedFeatures": [
+        "skill:playbook-eval"
+      ],
+      "featureCount": 1,
+      "modelTokens": 1203,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "features": [
+        "skill:playbook-eval"
+      ],
+      "ctx": [],
+      "imports": [
+        "@opencode/plugin/effect"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "source": "tools.spectre.nocturna({ action: \"collect\", days: 7, limit: 25 })",
+  "collectedAt": "2026-12-06",
+  "project": "b801096af2e139104e97753e5576a86bce7eafec",
+  "windowDays": 7,
+  "scannedInWindow": 13,
+  "skippedAnalyzed": 0,
+  "remainingUnanalyzed": 0,
+  "truncated": false,
+  "totals": {
+    "cost": 0,
+    "input": 4314732,
+    "output": 160581,
+    "reasoning": 312335,
+    "cacheRead": 72557514,
+    "cacheWrite": 0,
+    "toolCalls": 644,
+    "toolErrors": 2,
+    "retries": 0,
+    "compactions": 1
+  },
+  "topTools": [
+    ["shell", 507],
+    ["read", 50],
+    ["execute", 27],
+    ["spectre.comments", 12],
+    ["edit", 7],
+    ["skill", 5],
+    ["spectre.ripwire", 5],
+    ["spectre.prose", 4],
+    ["spectre.routing", 4],
+    ["spectre.worktrees", 4],
+    ["spectre.pr", 2],
+    ["todowrite", 2],
+    ["subagent", 12]
+  ],
+  "subagentCalls": 12,
+  "subagentErrors": 2,
+  "skillsUsed": [
+    "communication",
+    "spectre-mode",
+    "worktree-cleanup",
+    "architect",
+    "code-hygiene",
+    "interrogate",
+    "model-router",
+    "playbook-opening-a-pr",
+    "principle-hygiene",
+    "tdd"
+  ],
+  "distinctSkillsUsed": 10,
+  "registeredSkills": 85,
+  "unusedSkills": 75,
+  "skillInvocations": {
+    "communication": 2,
+    "spectre-mode": 2,
+    "worktree-cleanup": 2,
+    "architect": 2,
+    "code-hygiene": 1,
+    "interrogate": 1,
+    "model-router": 3,
+    "playbook-opening-a-pr": 1,
+    "principle-hygiene": 1,
+    "tdd": 1
+  },
+  "telemetryCoverage": {
+    "live": 2,
+    "partial": 1,
+    "none": 11
+  },
+  "limit": "The window is dominated by this review's own sessions and subagents. It shows what the harness did in one week, not a population of users. Treat the zero rows as 'not seen', not 'unused by everyone'."
+}
