@@ -19,7 +19,7 @@ const blind4Arm = skillModel.arms["spectre-agent-blind4"]
 const review = skillModel.review
 const blind6Index = skillModel.arms["spectre-agent-blind6-index"]
 const blind6No = skillModel.arms["spectre-agent-blind6-noindex"]
-const outcome = await json(".spectre/research/evaluation/outcome-4tasks.json")
+const outcome = await json(".spectre/research/evaluation/outcome-5tasks.json")
 const outcomeArms = ["bare", "agent", "skill"] as const
 const defaultArm = skillModel.arms["default-agent"]
 const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
@@ -181,7 +181,7 @@ const kpis = [
   ["Always-on skill catalog", num(1447), "cap 1,500 · +138 playbooks"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
   ["Fresh blind6", "53.5%", "23/43 acceptable"],
-  ["Task outcomes", "12/12", "2.5–3.5× tokens over bare"],
+  ["Task outcomes", "15/15", "2.3–3.4× tokens over bare"],
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
   ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
@@ -271,7 +271,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
 
   <section>
     <h2>Task outcomes</h2>
-    <p>Four deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; two tasks carry a hidden or anti-internal check, so a shallow pass fails.</p>
+    <p>Five deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; three tasks carry a hidden check, so a shallow pass fails.</p>
     <table><thead><tr><th>Task</th><th>Arm</th><th>Result</th><th>Tokens</th><th>Loaded</th></tr></thead><tbody>${outcomeTable}</tbody></table>
     <p class="note">All four tasks pass in every arm. Tokens: bare ${num(outcomeTotals.bare.tokens)}. Agent ${num(outcomeTotals.agent.tokens)} (${(outcomeTotals.agent.tokens / outcomeTotals.bare.tokens).toFixed(1)}×). Skill ${num(outcomeTotals.skill.tokens)} (${(outcomeTotals.skill.tokens / outcomeTotals.bare.tokens).toFixed(1)}×). The tasks sit at ceiling for this model, so this measures overhead on easy work, not the value of a skill on hard work.</p>
   </section>

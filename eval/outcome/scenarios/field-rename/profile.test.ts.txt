@@ -1,0 +1,6 @@
+import { expect, test } from "bun:test"
+import { profileName } from "./src/profile"
+
+test("profile shows the name", () => {
+  expect(profileName({ id: "u1", fullName: "Ada", email: "ada@example.com" })).toBe("Ada")
+})

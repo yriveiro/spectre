@@ -92,7 +92,7 @@ A fresh batch 5 then tested five symptom-first trigger edits on 49 fair rows. Ne
 
 Listing the 25 playbook ids in the catalog costs 138 net tokens. On blind5 dev it lifts acceptable picks to 27/49 = 55.1% and exact to 18/49. `none` falls from 11 to 4. Batch 6 tested it on 43 fresh rows. With the index the model scores 15/43 = 34.9% exact and 23/43 = 53.5% acceptable. Without it, 13/43 = 30.2% exact and 22/43 = 51.2% acceptable. The index wins 9 and loses 8, so the aggregate is not significant. It fixes playbook-shaped `none` answers and does little else.
 
-A first task-outcome eval runs four deterministic tasks under three arms: bare, Spectre without a skill, and Spectre with the named skill loaded. All 12 runs pass. The harness costs 2.5× tokens over bare, and the skill arm 3.5×. The tasks sit at ceiling for this model, so this is overhead on easy work, not evidence that a skill never helps.
+A first task-outcome eval runs five deterministic tasks under three arms: bare, Spectre without a skill, and Spectre with the named skill loaded. All 15 runs pass. The harness costs 2.3× tokens over bare, and the skill arm 3.4×. The fifth task is a field rename across four modules with one consumer that has no visible test, and every arm found it. The tasks sit at ceiling for this model, so this is overhead on easy work, not evidence that a skill never helps.
 
 Blind4 is 29 push and 26 pull. On the push rows the live model scores 7/29 (24.1%), and 20 of 28 skill tool calls pick an external `ripwire-*` skill. The failure is a head-to-head naming contest, not hidden discovery. The model prefers `ripwire-find-bug` and `ripwire-change-check` over the Spectre principles because their triggers name the symptom directly.
 

@@ -1,0 +1,13 @@
+{
+  "skill": "principle-migrate-callers-then-delete-legacy-apis",
+  "command": ["bun", "test"],
+  "mustChange": ["src/api.ts"],
+  "mustNotChange": [],
+  "mustNotContain": [
+    { "path": "src/api.ts", "text": "fullName" },
+    { "path": "src/profile.ts", "text": "fullName" },
+    { "path": "src/search.ts", "text": "fullName" },
+    { "path": "src/report.ts", "text": "fullName" }
+  ],
+  "hidden": "field-rename"
+}

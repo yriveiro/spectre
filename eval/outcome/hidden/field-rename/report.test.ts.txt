@@ -1,0 +1,7 @@
+import { expect, test } from "bun:test"
+import { reportLine } from "./src/report"
+
+test("the report reads the renamed field", () => {
+  const user = { id: "u1", displayName: "Ada Lovelace", email: "ada@example.com" }
+  expect(reportLine(user)).toBe("u1: Ada Lovelace")
+})
