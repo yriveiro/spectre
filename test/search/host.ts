@@ -271,10 +271,4 @@ export const failedEvent = (tool: string, input: unknown, session: string, id: s
   error: new Tool.Error({ message: "the tool failed" }),
 });
 
-export const toolContext = (session: string, id: string = "call_report_rows"): Tool.Context => ({
-  sessionID: Session.ID.make(session),
-  agent: "build" as Tool.Context["agent"],
-  messageID: "msg_report_rows" as Tool.Context["messageID"],
-  id: Tool.CallID.make(id),
-  progress: () => Effect.void,
-});
+export { toolContext } from "../tool-context";

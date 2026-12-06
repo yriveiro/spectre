@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { prose } from "../../tools/definitions/prose";
+import { toolContext } from "../tool-context";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
 
 /**
@@ -257,13 +258,7 @@ describe("the tool", () => {
     // tool.d.ts:75, and this tool never reads it, so the fields are stand-ins.
     const rejected = tool.execute(
       { targets: ["README.md"], disable: ["no-such-rule"] },
-      {
-        sessionID: "ses_test" as never,
-        agent: "build" as never,
-        messageID: "msg_test" as never,
-        id: "call_test" as never,
-        progress: () => Effect.void,
-      },
+      toolContext("ses_test"),
     );
     await expect(Effect.runPromise(rejected)).rejects.toThrow(/unknown rule: no-such-rule/);
   });
@@ -275,13 +270,7 @@ describe("the set's own prose", () => {
     const result = await Effect.runPromise(
       tool.execute(
         { targets, disable },
-        {
-          sessionID: "ses_test" as never,
-          agent: "build" as never,
-          messageID: "msg_test" as never,
-          id: "call_test" as never,
-          progress: () => Effect.void,
-        },
+        toolContext("ses_test"),
       ),
     );
     // `output` is optional on Tool.Info, so a tool that declared none would arrive
@@ -331,59 +320,8 @@ describe("the set's own prose", () => {
     // passive is correct there. Both counts are held so a change to either is a
     // decision someone made rather than a drift nobody saw.
     //
-    // The passive count rose from 321 to 344 with `features/brain.md` and
-    // `playbook-brain`, which state what the format does rather than who does it:
-    // "the frontmatter is the index", "a claim is minted once". Naming the actor
-    // there would say less, so the house style applies and the number moved.
-    //
-    // The elysia port (`skills/definitions/elysia-best-practices`) booked 24 passive
-    // findings. A follow-up pass took every one to the active voice, naming the actor
-    // each sentence already had, so the count fell by 24 to 343. That folder now
-    // reports nothing under the seven rules.
-    //
-    // The ripwire map's routing paragraph was rewritten with the numbers ripwire
-    // 0.6.8 measured, and the rewrite took two passives with it: 343 to 341.
-    //
-    // The task list lost its second blocked row when the seven principles without
-    // rows got them, and the sentence that named the two took one passive with it:
-    // 341 to 340.
-    //
-    // The eval's README lost its stale figures with the sentence that carried them:
-    // 340 to 339.
-    //
-    // The last TODO row landed and the Next section closed with it, and the
-    // closing sentence carries no passive where "nothing is left unplanned" did:
-    // 339 to 338.
-    //
     // The rule counts per line, so rewrapping a paragraph without changing a word can
-    // move this number. Splitting "must match" across a line break cost one finding
-    // in `AGENTS.md` on its own. Read this number as a count of lines, not of sentences.
-    //
-    // The 2.1.1 bump added the `Tool.Error` identity note to `tools/FOR_AGENTS.md`
-    // and rewrote the enumeration claim in `features/session-return.md`: 338 to 340
-    // with a semicolon, then 339 once the semicolon was split and the note's own
-    // passives were rewritten.
-    //
-    // The solidjs `node:path` row rewrap moved one passive onto its own line: 339 to 340.
-    //
-    // The 2.2.7 bump rewrote `tools/FOR_AGENTS.md:5` in active voice ("is
-    // rejected at call time" to "fails"), and the rule counts lines: 340 to 339.
-    //
-    // The `model-router` audit moved its reference material into `references/`
-    // and rewrote the body in active voice, so the one passive line in that
-    // skill is gone: 339 to 338.
-    //
-    // The goal integration added eight passive lines in the `/drive` and
-    // `/babysit` prompts and the goal-mode sections, where the actor is the host
-    // or the tool and the sentence states what the run is told: 338 to 346. The
-    // native-tool rewrite added two in the autopilot schedule prose, and the review
-    // pass took one back: 346 to 347.
-    //
-    // The ripwire-first contract and design slice rewrote the passive voice out of the
-    // two playbooks and `features/README.md`, because E13 and E14 require 0 hard and 0
-    // advisory on every file they touch: 347 to 337.
-    //
-    // Compacting `spectre-mode`, trimming `ripwire` and `grammar` history, and folding the four legacy principles cut 36 passive lines: 337 to 301.
+    // move this number. Read it as a count of lines, not of sentences.
     const out = await call(["."]);
     const byRule: Record<string, number> = {};
     for (const f of out.findings) byRule[f.rule] = (byRule[f.rule] ?? 0) + 1;
@@ -413,7 +351,7 @@ describe("the set's own prose", () => {
       presentPerfect: 0,
       longSentences: 0,
       marketingAdjectives: 9,
-      passiveVoice: 276,
+      passiveVoice: 275,
       otherRules: [],
     });
   }, 120_000);
@@ -424,13 +362,7 @@ describe("with no dictionary configured", () => {
 
   const call = async (input: Parameters<typeof bare.execute>[0]) => {
     const result = await Effect.runPromise(
-      bare.execute(input, {
-        sessionID: "ses_test" as never,
-        agent: "build" as never,
-        messageID: "msg_test" as never,
-        id: "call_test" as never,
-        progress: () => Effect.void,
-      }),
+      bare.execute(input, toolContext("ses_test")),
     );
     if (result.output === undefined) throw new Error("the tool returned no output");
     return result.output;

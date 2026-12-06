@@ -22,9 +22,9 @@ const set = (name: string): string | undefined => {
  * cannot name one. Never guesses a path it was not given.
  *
  * No plugin context domain names this directory, so the host's precedence is
- * repeated here, read at `v2.4.2`:
- *   - `util/src/global.ts:79` — `OPENCODE_CONFIG_DIR ?? Path.config`
- *   - `util/src/global-roots.ts:7` — `XDG_CONFIG_HOME || home/.config`, and
+ * repeated here, read at `v2.4.5`:
+ *   - `packages/util/src/global.ts:79` — `OPENCODE_CONFIG_DIR ?? Path.config`
+ *   - `packages/util/src/global-roots.ts:7` — `XDG_CONFIG_HOME || home/.config`, and
  *     `roots(app)` joins that with `"opencode"` at line 15
  */
 const globalConfigDir: Effect.Effect<string | undefined> = Effect.sync((): string | undefined => {

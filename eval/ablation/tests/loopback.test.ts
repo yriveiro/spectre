@@ -150,8 +150,8 @@ afterAll(async () => {
   }
 }, 30_000);
 
-describe("pinned OpenCode v2.4.2 loopback smoke (zero LLM, no Docker)", () => {
-  test("verifies present and stripped arms, real v2.4.2 wire decoding, and plugin-less judge session.generate", async () => {
+describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
+  test("verifies present and stripped arms, real host wire decoding, and plugin-less judge session.generate", async () => {
     const scenario = await loadScenario(`${import.meta.dir}/../scenarios/tdd-bugfix.json`);
     const root = join(
       Bun.env.TMPDIR ?? "/tmp",

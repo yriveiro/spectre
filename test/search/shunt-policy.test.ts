@@ -68,7 +68,7 @@ describe("decodeReadInput", () => {
 });
 
 describe("inspectReadResult", () => {
-  test("recognizes OpenCode v2.4.2 directory and media outputs", () => {
+  test("recognizes host directory and media read outputs", () => {
     expect(inspectReadResult({ output: { type: "directory" } }).kind).toBe("directory");
     expect(inspectReadResult({ output: { type: "media" } }).kind).toBe("media");
   });

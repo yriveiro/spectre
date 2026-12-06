@@ -20,9 +20,9 @@ curl -s https://registry.npmjs.org/@opencode/cli | grep -o '"latest":"[^"]*"'
 
 ## Version pins in `package.json`
 
-- `engines.opencode` documents the minimum floor (`>=2.4.2`). Neither npm nor OpenCode enforces it.
+- `engines.opencode` documents the minimum floor (`>=2.4.5`). Neither npm nor OpenCode enforces it.
 - `@opencode/ai`, `@opencode/plugin`, and `@opencode/schema` are exact runtime pins. `@opencode/schema` matches `@opencode/plugin` so branded types such as `AbsolutePath` never split across two copies.
-- `@opencode/client`, `@opencode/codemode`, and `@opencode/theme` are exact dev pins. `@opencode/theme` is also an optional peer (`>=2.4.2`).
+- `@opencode/client`, `@opencode/codemode`, and `@opencode/theme` are exact dev pins. `@opencode/theme` is also an optional peer (`>=2.4.5`).
 - `effect` is a `^4.0.0` peer dependency plus an exact dev pin (`4.1.0`) matching OpenCode's catalog at the target tag. OpenCode redirects `effect` and `@opencode/plugin` to its own runtime and refuses a plugin-local copy (`packages/plugin/src/runtime.ts`, `ensurePluginRuntime`).
 - `d3` uses a `^7.9.2` caret because it is a bundled page asset rather than a host contract. Run `bun run d3.check` to check for updates.
 
@@ -49,10 +49,10 @@ Four files hold `skills/definitions/effect-best-practices/` to the pinned `effec
 | ---- | ---- |
 | `skills/definitions/effect-best-practices/verified.ts` | Records the verified `opencode` and `effect` versions |
 | `skills/definitions/effect-best-practices/probe.ts` | Compiles every Effect symbol named in the skill body |
-| `test/skills/effect-version.test.ts` | Checks `VERIFIED.effect` against `package.json` and `node_modules` |
+| `test/skills/effect-version.test.ts` | Checks the `effect` stamp against `package.json` and `node_modules`, and the `opencode` stamp against every `@opencode/*` pin, `engines.opencode`, and the installed `@opencode/plugin` |
 | `skills/definitions/effect-best-practices/watch.ts` | Nudges a session when the pin moves ahead of the stamp |
 
-Run `/effect-align` after an `effect` bump. Keep `probe.ts` in `tsconfig.json`'s `include` and update `VERIFIED.opencode` by hand because the test checks `VERIFIED.effect` only.
+Run `/effect-align` after an `effect` bump. Keep `probe.ts` in `tsconfig.json`'s `include`. A partial OpenCode bump fails `effect-version.test.ts`. The test names the one `@opencode/*` pin, the engine floor, or the installed `@opencode/plugin` that disagrees with `VERIFIED.opencode`.
 
 ## Bun runtime notes
 

@@ -6,11 +6,11 @@ Working notes for anyone (human or agent) changing this repository.
 
 Spectre is an OpenCode plugin. `index.ts` at the repository root default-exports `Plugin.define({ id, effect })`, and OpenCode calls `effect` once per project instance to register skills, agents, tools, and commands.
 
-Minimum supported OpenCode version is **2.4.2** (`engines.opencode` in `package.json`). Ship TypeScript source as-is. Do not add a build step, a bundler, a `prepare` script, or a `dist/` directory.
+Minimum supported OpenCode version is **2.4.5** (`engines.opencode` in `package.json`). Ship TypeScript source as-is. Do not add a build step, a bundler, a `prepare` script, or a `dist/` directory.
 
 ## Runtime: Bun first
 
-OpenCode ships as a Bun standalone executable (`1.4.4` at `2.4.2`). Use Bun APIs (`Bun.file`, `Bun.write`, `Bun.Glob`, `Bun.spawn`, `Bun.$`, `Bun.JSONC.parse`, `bun:test`) before `node:*` modules or npm packages.
+OpenCode ships as a Bun standalone executable (`1.4.4` at `2.4.5`). Use Bun APIs (`Bun.file`, `Bun.write`, `Bun.Glob`, `Bun.spawn`, `Bun.$`, `Bun.JSONC.parse`, `bun:test`) before `node:*` modules or npm packages.
 
 `test/runtime-exceptions.test.ts` approves only two `node:*` imports in source code:
 
@@ -55,7 +55,7 @@ commands/definitions/<id>/prompt.md   prompt
 ```sh
 bun install
 bun run typecheck
-GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false bun test
+bun test
 ```
 
-The `GIT_CONFIG_*` override prevents hardware GPG prompts in git-committing tests. When testing a local checkout live in OpenCode, remove `"github:yriveiro/spectre"` from `~/.config/opencode/opencode.jsonc` first or the cached copy wins on duplicate plugin ID. See `VERSIONING.md` for live verification commands.
+The test preload points `GIT_CONFIG_GLOBAL` at a config with commit signing off. It also deletes inherited `GIT_CONFIG_*` variables, so git-committing tests do not prompt for a hardware key. When testing a local checkout live in OpenCode, remove `"github:yriveiro/spectre"` from `~/.config/opencode/opencode.jsonc` first or the cached copy wins on duplicate plugin ID. See `VERSIONING.md` for live verification commands.

@@ -15,9 +15,11 @@ const rescue = (ctx: Plugin.Context, asked: Standing, sessionID: Session.ID) =>
 
     if (verdict.kind !== "held" && asked.main.kind === "found") {
       // `SessionMove` validates the destination and, when the session's own directory
-      // is gone, publishes `SessionEvent.Moved` directly rather than through the inbox
-      // — `packages/core/src/session/move.ts` at v2.1.1. A failure here is not fatal:
-      // the caller still tells the session what happened.
+      // is gone or it is idle, publishes `SessionEvent.Moved` directly rather than
+      // through the runner. It also cancels that session's pending inbox items; the
+      // prompt being prepared is not one of them, because preparation finishes before
+      // admission. `packages/core/src/session/move.ts` at v2.4.5. A failure here is
+      // not fatal: the caller still tells the session what happened.
       yield* Effect.result(ctx.session.move({ sessionID, directory: asked.main.directory }));
     }
     return say(asked);
@@ -36,7 +38,7 @@ export const update = (ctx: Plugin.Context) =>
         if (line !== undefined) event.prompt.text = `${line}\n\n${event.prompt.text}`;
       }).pipe(
         // Session hooks are declared `NoFailures` (`packages/core/src/plugin/hooks.ts`
-        // at v2.1.1), so this callback has to be total: a prompt must not fail
+        // at v2.4.5), so this callback has to be total: a prompt must not fail
         // because a rescue could not be measured.
         Effect.catchCause((cause) =>
           Effect.logWarning("session return could not be measured", {

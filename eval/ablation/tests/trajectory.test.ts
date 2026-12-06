@@ -92,7 +92,7 @@ const makeTranscript = (
   messages,
 });
 
-describe("v2.4.2 wire decoding and causal trajectory grading", () => {
+describe("host wire decoding and causal trajectory grading", () => {
   test("decodes structured Code Mode execute metadata.toolCalls and shell metadata.exit / output.exitCode", async () => {
     const scenario = await loadScenario(SCENARIO_PATH);
     const parent = makeTranscript(

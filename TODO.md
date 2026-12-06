@@ -36,6 +36,8 @@ because that file's rules put them there, not because they were planned.
 | ---- | --------------- |
 | Adopt `ctx.session.list` (new in OpenCode 2.1.1) | `features/session-return.md` records it and keeps the rescue pull-based. Open: which surface, if any, earns a proactive scan — none has a trigger today |
 | Leverage the host `todowrite` tool (new in OpenCode 2.1.1, behind `experimental.todo`) | skills order `todolist` use in 20+ places. Open: state the flag where `communication` mandates it |
+| Adopt `Tool.durable` for the long-running mutating tools (new in OpenCode 2.4.3) | `Tool.durable({ start, wait, cancel })` survives a Code Mode suspend by reconnecting through JSON `data`; without it a suspended `worktrees`, `pr`, `nocturna audit`, or `ripwire check` is dropped, not resumed. `ripwire` is idempotent but `check` records a completed check, so it does not take `codemode.idempotent`. Open: split each tool into `start`/`wait`/`cancel` around a job registry, then TDD each split against a synthetic suspend and resume |
+| Lint the Code Mode namespace inventory against the registered tools | `NAMESPACE_DESCRIPTION` is the only always-visible catalog entry at `INLINE_BUDGET = 0`, and it is hand-written. `catalog-routing.test.ts` pins the count and paths but not the prose. Open: diff-lint each line against the tool's description after registration, keeping the BM25-tuned wording as an overlay |
 
 ## Deliberately not ported
 

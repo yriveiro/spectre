@@ -5,7 +5,7 @@ as an OpenCode plugin.
 
 ## Requirements
 
-- OpenCode `>= 2.4.2`
+- OpenCode `>= 2.4.5`
 - `experimental.todo: true` in `opencode.jsonc` when you want the skills'
   multi-step tracking. OpenCode 2.1.1 ships the `todowrite` tool behind that
   flag, and twenty playbooks open a todolist with one entry per phase. Without
@@ -168,33 +168,49 @@ export const comments = (directory: AbsolutePath): Tool.Info<typeof Input, typeo
   description: DESCRIPTION,
   input: Input,
   output: Output,
-  options: { namespace: "spectre", codemode: true, pinned: true, permission: "read" },
+  options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
   execute: (input) => Effect.promise(async () => ({ output: await inventory(directory, input) })),
 });
 ```
 
-Three of those `options` are load-bearing, and OpenCode's own type says so.
-`Tool.Options` is a union in which omitting `codemode` means `true`:
+Every option here is load-bearing, and OpenCode's own type says so.
+`Tool.Options` takes a boolean or an object, and omitting `codemode` means
+`true`:
 
 ```ts
-export type Options = BaseOptions & (
-  | { readonly codemode?: true; readonly pinned?: boolean }
-  | { readonly codemode: boolean; readonly pinned?: never }
-)
+export interface Options {
+  readonly namespace?: string;
+  readonly permission?: string;
+  readonly codemode?: boolean | {
+    readonly pinned?: boolean;
+    readonly description?: string;
+    readonly input?: CMInput;
+    readonly output?: CMOutput;
+    readonly idempotent?: boolean;
+  };
+  /** @deprecated Use `codemode.pinned` instead. Removed in the next minor. */
+  readonly pinned?: boolean;
+}
 ```
 
-- **`codemode: true`** puts the tool in the Code Mode catalog and keeps it out of
-  the model's direct tool list. It is reachable only as
+- **`codemode`** puts the tool in the Code Mode catalog and keeps it out of the
+  model's direct tool list. It is reachable only as
   `tools.spectre.comments(...)` from inside `execute`, which is the point: the
   inventory is a few hundred structured hits, and a script can filter them down
   to the handful worth reading before any of it reaches the context. Set
   `codemode: false` instead and the same tool becomes an ordinary call whose
   whole output lands in the transcript.
-- **`pinned: true`** hoists the signature to the top of the catalog. The catalog
-  is budgeted and partial, so an unpinned tool can be reachable only through
-  `tools.$codemode.search`.
+- **`codemode.pinned`** hoists the signature into a partial catalog. Since
+  OpenCode 2.4.5 the default catalog lists only namespaces and pinned tools, so
+  an unpinned tool is reachable through the global `search(...)` function. No
+  Spectre tool pins, and the `spectre` namespace description carries the
+  inventory instead.
+- **`codemode.idempotent`** marks a tool safe to interrupt at a Code Mode
+  suspend and run again on resume. Only read-only tools set it.
 - **`namespace: "spectre"`** is what makes the path `spectre.comments` rather
   than a bare top-level `comments`.
+- **`permission: "read"`** labels the action for the host catalog. It is a
+  visibility label, not a security boundary.
 
 `execute` returns a structured `output`, not a rendered report, and the schema is
 the contract: OpenCode validates the value against it before the sandbox sees

@@ -77,7 +77,7 @@ export const historyTool = (directory: string): Tool.Info<typeof Input, typeof O
   description: DESCRIPTION,
   input: Input,
   output: Output,
-  options: { namespace: "spectre", codemode: true, permission: "read" },
+  options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
   execute: (input) =>
     Effect.promise(async () => {
       const { problems, introducedBy, blame, first, last, ownership, ...rest } = await history(

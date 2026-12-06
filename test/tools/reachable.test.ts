@@ -68,7 +68,19 @@ describe("every registered tool is reachable from some skill", () => {
     // `test/search/tool.test.ts`, which asserts `codemode: false`.
     expect(registered.map((tool) => tool.options?.namespace)).toEqual(TOOLS.map(() => "spectre"));
     expect(registered).toHaveLength(TOOLS.length);
-    expect(registered.every((tool) => tool.options?.codemode === true)).toBe(true);
-    expect((await import("../../tools/definitions/search")).ripwire(ctx).options?.pinned).toBeUndefined();
+    expect(
+      registered.every((tool) => {
+        const codemode = tool.options?.codemode;
+        return codemode === true || (typeof codemode === "object" && codemode !== null);
+      }),
+    ).toBe(true);
+    const pinned = registered.filter((tool) => {
+      const codemode = tool.options?.codemode;
+      return (
+        tool.options?.pinned === true ||
+        (typeof codemode === "object" && codemode !== null && codemode.pinned === true)
+      );
+    });
+    expect(pinned.map((tool) => tool.name)).toEqual([]);
   });
 });

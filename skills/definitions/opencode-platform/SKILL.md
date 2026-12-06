@@ -2,7 +2,7 @@
 
 ## What this is
 
-The host contract that Spectre code targets, at OpenCode 2.4.2. Read it before you write a plugin `effect`. Read it before any `ctx.*` call, hook, tool, command, agent, skill, MCP transform, session prompt, or RPC method. Every fact below comes from the tag `v2.4.2` of `anomalyco/opencode`, not from the `dev` checkout. A doc path is relative to `services/site/src/docs/content/build/`. A source path keeps its `packages/` prefix. Where a doc page and the tag disagree, this skill follows the tag and names the stale page.
+The host contract that Spectre code targets, at OpenCode 2.4.5. Read it before you write a plugin `effect`. Read it before any `ctx.*` call, hook, tool, command, agent, skill, MCP transform, session prompt, or RPC method. Every fact below comes from the tag `v2.4.5` of `anomalyco/opencode`, not from the `dev` checkout. A doc path is relative to `services/site/src/docs/content/build/`. A source path keeps its `packages/` prefix. Where a doc page and the tag disagree, this skill follows the tag and names the stale page.
 
 ## The plugin shape
 
@@ -21,9 +21,9 @@ export default Plugin.define({
 });
 ```
 
-`effect` is a peer dependency plus a dev pin. `@opencode/plugin` is a runtime dependency (`plugins/effect.mdx`, Publish). OpenCode redirects `effect`, every public `effect/*` subpath, and `@opencode/plugin` plus every public `@opencode/plugin/*` subpath to the host's runtime instances. The redirect covers imports from the plugin's own `node_modules` too, so fibers, loggers, and `Schema` parsers share one copy (`plugins/effect.mdx`, Publish). The doc page prints `effect@4.0.1`. The tag's catalog pins `4.1.0`, and that is the build the host ships (`package.json` at `v2.4.2` → `workspaces.catalog.effect`).
+`effect` is a peer dependency plus a dev pin. `@opencode/plugin` is a runtime dependency (`plugins/effect.mdx`, Publish). OpenCode redirects `effect`, every public `effect/*` subpath, and `@opencode/plugin` plus every public `@opencode/plugin/*` subpath to the host's runtime instances. The redirect covers imports from the plugin's own `node_modules` too, so fibers, loggers, and `Schema` parsers share one copy (`plugins/effect.mdx`, Publish). The doc page prints `effect@4.0.1`. The tag's catalog pins `4.1.0`, and that is the build the host ships (`package.json` at `v2.4.5` → `workspaces.catalog.effect`).
 
-Resolution has two paths. `.opencode/plugins/<name>/` loads automatically (`plugins/index.mdx`, Load). A configured local path must name a directory. OpenCode skips a configured `./plugin/local.ts` file with a warning (`plugins/migrate-v1.mdx`). A local directory with `package.json` `name` and `exports` resolves through them. Without them it uses file names at its root: `server` (else `index`), `tui`, and `rpc`. Each carries a `.ts`, `.tsx`, or `.js` extension (`plugins/index.mdx`, Load). The exports map at the tag is `.`, `./effect`, `./host`, `./runtime`, `./tui`, and the `./gui` entrypoints. It carries no explicit `./rpc` entry, so that name resolves only through the `./*` fallback to `src/*.ts` (`packages/plugin/package.json`). A local directory without `name` and `exports` probes `server` else `index`, then `tui`, then `rpc`. It also probes `gui-experimental.cjs` or `.js` for the GUI part (`packages/plugin/src/host.ts`). A plugin's GUI part is `./gui-experimental` in its own package: one prebuilt CommonJS file (`plugins/gui/index.mdx`, Package). Local discovery is `.opencode/plugins/` (plural). A TUI-only package belongs in `cli.json`, and the desktop app loads GUI parts from the global config (`plugins/index.mdx`, Load).
+Resolution has two paths. `.opencode/plugins/<name>/` loads automatically (`plugins/index.mdx`, Load). A configured local path must name a directory. OpenCode skips a configured `./plugin/local.ts` file with a warning (`plugins/migrate-v1.mdx`). A local directory with `package.json` `name` and `exports` resolves through them. Without them it uses file names at its root: `server` (else `index`), `tui`, and `rpc`. Each carries a `.ts`, `.tsx`, or `.js` extension (`plugins/index.mdx`, Load). The exports map at the tag has two groups. The core entries are `.`, `./effect`, `./host`, `./runtime`, and `./tui`. The GUI entries are `./gui`, `./gui/main`, `./gui/host`, `./gui/builtin`, `./gui/file`, `./gui/review`, `./gui/browser`, `./gui/updater`, and `./gui/vite`. Any other `./gui/*` path is null. It carries no explicit `./rpc` entry, so that name resolves only through the `./*` fallback to `src/*.ts` (`packages/plugin/package.json`). A local directory without `name` and `exports` probes `server` else `index`, then `tui`, then `rpc`. It also probes `gui-experimental.cjs` or `.js` for the GUI part (`packages/plugin/src/host.ts`). A plugin's GUI part is `./gui-experimental` in its own package: one prebuilt CommonJS file (`plugins/gui/index.mdx`, Package). Local discovery is `.opencode/plugins/` (plural). Since 2.4.5 the global config directory is also a discovery root, so `~/.config/opencode/.opencode/plugins/<name>/` loads (`packages/core/src/config/discovery.ts`, `packages/core/src/config/plugin/source.ts`, #68342). A TUI-only package belongs in `cli.json`, and the desktop app loads GUI parts from the global config (`plugins/index.mdx`, Load).
 
 ### The Promise API
 
@@ -48,7 +48,7 @@ One row per domain of the `Context` interface. An **editor** registers a synchro
 | `command` | `list`, add-only `transform`, `reload` | editor | `packages/plugin/src/effect/command.ts` |
 | `credential` | `activate` | write | `packages/plugin/src/effect/plugin.ts` |
 | `event` | `subscribe({ types })`, which returns a `Stream` | stream | `packages/plugin/src/effect/event.ts` |
-| `experimental` | `terminal.read`, `generate` (`text`, `image`, `decisions`, omits `video`), `artifact.transform`, `automation` (`create`, `list`, `delete`) | mixed | `packages/plugin/src/effect/{plugin,artifact}.ts` |
+| `experimental` | `terminal.read`, `generate` (`text`, `image`, `decisions`, omits `video`), `artifact.transform`, `automation` (`create`, `list`, `delete`), `push` (`hook("send")`, `send`, `clear`) | mixed | `packages/plugin/src/effect/{plugin,artifact,push}.ts` |
 | `generate` (deprecated) | `text` only; use `experimental.generate.text` | read | `packages/plugin/src/effect/plugin.ts` |
 | `integration` | the API minus deprecated `wellknown`, `transform`, `reload`, and `connection.active`/`resolve`/`status` | editor | `packages/plugin/src/effect/integration.ts` |
 | `mcp` | `list`, `transform`, `reload` | editor | `packages/plugin/src/effect/mcp.ts` |
@@ -58,7 +58,7 @@ One row per domain of the `Context` interface. An **editor** registers a synchro
 | `provider` | `list`, `get`, `transform`, `reload` | editor | `packages/plugin/src/effect/provider.ts` |
 | `reference` | `list`, `transform`, `reload` (`get` is editor-only) | editor | `packages/plugin/src/effect/reference.ts` |
 | `rpc` | `register(definition, handlers)`, then `ctx.rpc(Definition)` | write | `packages/plugin/src/effect/rpc.ts` |
-| `session` | the operations in "Sessions and prompts", plus `hook` | mixed | `packages/plugin/src/effect/session.ts` |
+| `session` | the operations in "Sessions and prompts", including `form`, plus `hook` | mixed | `packages/plugin/src/effect/session.ts` |
 | `shell` | `hook("create.before")`, and no client method at this tag | hook | `packages/plugin/src/effect/shell.ts` |
 | `skill` | `list`, `transform`, `reload` | editor | `packages/plugin/src/effect/skill.ts` |
 | `storage` | `get`, `set`, `remove`, `scan`, keyed to the plugin id | read/write | `packages/plugin/src/effect/storage.ts` |
@@ -68,6 +68,12 @@ One row per domain of the `Context` interface. An **editor** registers a synchro
 | `worktree` | the API, `transform`, `reload` | editor | `packages/plugin/src/effect/worktree.ts` |
 
 The context carries no OpenCode Core service (`plugins/effect.mdx`, Context). Two corrections against that page: its `Context` listing omits `credential` and `experimental.artifact`. The tag declares both (`packages/plugin/src/effect/plugin.ts`).
+
+## TUI plugins
+
+A TUI plugin is a separate entry: `Plugin.define({ id, setup })` from `@opencode/plugin/tui`, where `setup(context)` returns a cleanup or nothing (`packages/plugin/src/tui/plugin.ts`). The context type is `@opencode/plugin/tui/context`. `usePlugin` and `PluginContextProvider` come from `@opencode/plugin/tui` (`packages/plugin/src/tui/solid.ts`). Its `data`, `ui.router`, `ui.dialog`, `ui.toast`, `ui.slot`, `keymap`, and `storage.store` are the surfaces Spectre's TUI uses.
+
+`@opencode/plugin` 2.4.5 declares `@opentui/core` and `@opentui/solid` at `>=0.8.0`. `@opencode/theme` 2.4.5 depends on `@opentui/core` 0.9.13, and Spectre pins 0.9.13. `context.markdown.registerCodeBlockRenderer(language, render)` draws fenced code. Since 2.4.5 `context.markdown.registerInlineMathRenderer(render)` draws `$…$` and `\(…\)`. `$$…$$` and `\[…\]` still reach the `math` code-block renderer. The last registration wins, and the returned function unregisters it (`packages/plugin/src/tui/context.ts`, #68341). The theme gained `text.selection` and `background.selection` in 2.4.3. It also gained `find.text.current`, `find.background.match`, and `find.background.current` at that tag (`@opencode/theme` `ResolvedTheme`).
 
 ## Hooks
 
@@ -90,7 +96,9 @@ OpenCode accepts the optional third argument `{ providerID }` wherever the event
 | `experimental.idle` | when model work ends and no input is pending | nothing. It reads `background` (includes `codemode` and `video` kinds) |
 | `fork` | after OpenCode copies the history into a fork, before the fork call returns | nothing. It reads the new `sessionID` |
 
-Three of those rows need more than a cell. `prompt` does not run for synthetic, shell, compaction, or move items. Its edits become the persisted input (`packages/plugin/src/effect/session.ts`, `plugins/server.mdx`, Prompt admission). Native bodies are one-shot streams, so clone a body before you read it (`packages/plugin/src/effect/session.ts`). `decision` is `{ retry: false }` or `{ retry: true, delay }`. Attempt `1` is the first request. A delay of `NaN`, infinity, or a negative number falls back to the computed one (`packages/plugin/src/effect/session.ts`).
+`ctx.experimental.push.hook("send", ...)` is not a session hook. It runs just before a phone notification is sent, and may change `title`, `body`, `attention`, `data`, and `skip`. `ctx.experimental.push.send` and `.clear` send and retract notifications (`packages/plugin/src/effect/push.ts`, new in 2.4.4 with no changelog line).
+
+Three of those rows need more than a cell. `prompt` does not run for synthetic, shell, compaction, or move items. Its edits become the persisted input (`packages/plugin/src/effect/session.ts`, `plugins/server.mdx`, Prompt admission). Native bodies are one-shot streams, so clone a body before you read it (`packages/plugin/src/effect/session.ts`). Since 2.4.4 a `session.http.request` hook may answer the request itself by setting `response`. The provider request is then not sent (`packages/plugin/src/effect/session.ts`, #67635). `decision` is `{ retry: false }` or `{ retry: true, delay }`. Attempt `1` is the first request. A delay of `NaN`, infinity, or a negative number falls back to the computed one (`packages/plugin/src/effect/session.ts`).
 
 The context event carries these fields (`packages/plugin/src/effect/session.ts`):
 
@@ -144,11 +152,13 @@ type ToolAfter = {
 
 `ctx.tool.transform((editor) => { ... })` registers tools. The callback is synchronous. It returns nothing, not an `Effect` or a `Promise`, so load external data before you register or reload (`plugins/effect.mdx`, Tools). The editor offers `add`, `update`, `remove`, `namespace`, `list`, and `get` (`packages/plugin/src/effect/tool.ts`). `add` needs `name`, `description`, and `execute`, plus `input` for a typed tool. Core defaults a missing `input` to `{}` for a JS plugin (`packages/core/src/tool.ts`). `update` and `remove` take an effective name and ignore a missing one (`packages/plugin/src/effect/tool.ts`, `packages/core/src/tool.ts`).
 
-`execute(input, context)` returns `Effect<Result<Output>, Tool.Error>`. `Result` is `{ output?, content?, metadata? }`, and the context is `{ sessionID, agent, messageID, id, progress, cancel? }` (`packages/schema/src/tool.ts`). `cancel` is an `Effect<void>` that completes when the user asks the call to stop. A tool that awaits it can stop its work and fail with what it has. A tool that ignores it is interrupted. A call nested inside Code Mode always gets `cancel: undefined`, because the stop belongs to the `execute` call (`packages/core/src/codemode/tool.ts`). `input` and `output` are a `Tool.ValueSchema`: an Effect `Schema.Codec`, a Standard Schema, or a JSON Schema. The decoded value and the declared type then come from one place (`packages/schema/src/tool.ts`). A tool that declares `output` must return it. A tool that returns an undeclared `output` dies (`packages/core/src/tool/runtime.ts`).
+`execute(input, context)` returns `Effect<Result<Output>, Tool.Error>`. `Result` is `{ output?, content?, metadata? }`, and the context is `{ sessionID, agent, messageID, id, progress, cancel?, tool }` (`packages/schema/src/tool.ts`). `ctx.tool.call(name, input)` runs another registered tool with the same input checks, `execute` hooks, and permission rules, with any prompt shown on this call; it fails with the called tool's error (`packages/schema/src/tool.ts`, `Calls`, new in 2.4.3). `cancel` is an `Effect<void>` that completes when the user asks the call to stop. A tool that awaits it can stop its work and fail with what it has. A tool that ignores it is interrupted. A call nested inside Code Mode always gets `cancel: undefined`, because the stop belongs to the `execute` call (`packages/core/src/codemode/tool.ts`). `input` and `output` are a `Tool.ValueSchema`: an Effect `Schema.Codec`, a Standard Schema, or a JSON Schema. The decoded value and the declared type then come from one place (`packages/schema/src/tool.ts`). A tool that declares `output` must return it. A tool that returns an undeclared `output` dies (`packages/core/src/tool/runtime.ts`).
 
 `Tool` is exported from `@opencode/plugin/effect` at this tag, beside `Agent`, `Model`, `Skill`, `Vcs`, `Worktree` and the other schema namespaces (`packages/plugin/src/effect/index.ts`). Import a schema from the barrel whenever the barrel exports it. The redirect makes the barrel's `Tool.Error` the host's class, so the host's `instanceof Tool.Error` holds and `metadata` survives. A `Tool.Error` built from a plugin-local `@opencode/schema/tool` fails that test, and the host re-wraps it with the message only (`packages/core/src/tool/runtime.ts`).
 
-`options.codemode` defaults to true. It accepts a boolean or `{ pinned?, description?, input?, output? }`. Only `codemode: false` keeps a tool on the provider's native tool list. Every other tool is reachable solely through the `execute` tool (`packages/core/src/tool.ts`, `packages/schema/src/tool.ts`). When a permission disables the `execute` tool, OpenCode exposes the code-mode tools as direct tools instead. The default is therefore not a silent hiding (`packages/core/src/tool.ts`). `options.codemode.pinned: true` keeps a tool in a partial catalog. The schema deprecates top-level `options.pinned`, and the type allows it only while `codemode` is not `false` (`packages/schema/src/tool.ts`, `packages/core/src/codemode/catalog.ts`).
+`options.codemode` defaults to true. It accepts a boolean or `{ pinned?, description?, input?, output?, idempotent? }`. Only `codemode: false` keeps a tool on the provider's native tool list. Every other tool is reachable solely through the `execute` tool (`packages/core/src/tool.ts`, `packages/schema/src/tool.ts`). When a permission disables the `execute` tool, OpenCode exposes the code-mode tools as direct tools instead. The default is therefore not a silent hiding (`packages/core/src/tool.ts`).
+
+Since 2.4.5 the catalog default is `INLINE_BUDGET = 0`. It lists every namespace and every pinned tool, and leaves every unpinned tool to the global `search(...)` function (`packages/core/src/codemode/catalog.ts`, #68086). `options.codemode.pinned: true` therefore spends tokens to keep one signature visible. The schema deprecates top-level `options.pinned` in favour of `codemode.pinned`, and removes the top-level key in the next minor (`packages/schema/src/tool.ts`). `options.codemode.idempotent: true` marks a call safe to interrupt at a Code Mode suspend and run again on resume with the same key. Set it only when the work has no side effects, or repeating it is harmless (`packages/schema/src/tool.ts`). `Tool.idempotent(fn)` and `Tool.durable({ start, wait, cancel })` are the execute-side forms. A durable call keeps running across a suspend and reconnects through JSON `data` (`packages/schema/src/tool.ts`, `@opencode/codemode`).
 
 The effective name is `namespace.replaceAll(".", "_") + "_" + name.replace(/[^a-zA-Z0-9_-]/g, "_")`. `get`, `update`, and `remove` all take it, as in `acme_greeting` rather than `greeting` (`packages/core/src/tool/runtime.ts`). An update preserves the name and the namespace. OpenCode logs an invalid update and leaves the previous definition in place (`packages/core/src/tool.ts`).
 
@@ -166,18 +176,19 @@ The MCP editor uses `set` to add or replace a server, `update` to edit one, and 
 
 ## Sessions and prompts
 
-`SessionDomain` holds `list`, `create`, `get`, `remove`, `switchAgent`, `switchModel`, `prompt`, `generate`, `command`, `compact`, `synthetic`, `interrupt`, `update`, `move`, and `context`, plus the experimental `wait` and `instructions` (`packages/plugin/src/effect/session.ts`).
+`SessionDomain` holds `list`, `create`, `get`, `remove`, `switchAgent`, `switchModel`, `prompt`, `generate`, `command`, `compact`, `synthetic`, `interrupt`, `update`, `move`, `context`, and `form`, plus the experimental `wait` and `instructions` (`packages/plugin/src/effect/session.ts`).
 
 - `prompt({ sessionID, text, delivery?, resume? })` durably admits one input and schedules the loop unless `resume` is false. `delivery` is `"steer" | "queue"`, and steer is the default (`packages/protocol/src/groups/session.ts`, `packages/schema/src/session-inbox.ts`).
 - `generate({ sessionID, prompt })` returns `{ text, tokens, cost }` from the current context and mutates no history (`packages/protocol/src/groups/session.ts`).
 - `synthetic({ sessionID, text, resume? })` admits text that no user sent (`packages/protocol/src/groups/session.ts`).
 - `compact({ sessionID, delivery? })` returns the admitted inbox item, not a finished summary. Compaction steers by default, so it runs at the next step boundary and does not wait behind queued prompts (`packages/protocol/src/groups/session.ts`).
-- `wait({ sessionID })` waits for the loop to become idle. `context({ sessionID })` returns the messages after the last compaction. `interrupt({ sessionID })` returns `{ interrupted }`, and its `resume` query resumes pending steering and control items. `move({ directory, delivery? })` moves the session at a delivery boundary (`packages/protocol/src/groups/session.ts`).
+- `wait({ sessionID })` waits for the loop to become idle. `context({ sessionID })` returns the messages after the last compaction. `interrupt({ sessionID })` returns `{ interrupted }`, and its `resume` query resumes pending steering and control items. `move({ directory, delivery? })` moves the session and its children at a delivery boundary, and since 2.4.5 an idle move no longer wakes it (`packages/protocol/src/groups/session.ts`, `packages/core/src/session/move.ts`, #68090). Since 2.4.5 `remove` and `move` cancel the session's pending forms and permission requests (`packages/core/src/location-lifecycle.ts`, `packages/core/src/session/interaction-settlement.ts`, #68080). Since 2.4.4 a prompt, command, skill, or shell call no longer unarchives an archived session. The 2.4.2 protocol descriptions said it did, and the 2.4.5 ones drop the sentence (`packages/protocol/src/groups/session.ts`, #67365).
+- `form.list`, `.create`, `.get`, `.reply`, and `.cancel` list, create, read, answer, and drop session forms (`packages/protocol/src/groups/session.ts`, `SessionForm*` operations). The changelog says "answer"; the method is `reply`.
 - `instructions.entry.put({ sessionID, key, value })`, `.list`, and `.remove` write durable instruction entries. They render as `<context key="...">` blocks and announce at the next step boundary without queueing a turn (`plugins/effect.mdx`, Sessions, and `packages/protocol/src/groups/session.ts`).
 
 ## The API and SDK
 
-The HTTP surface is one group file per family under `packages/protocol/src/groups/`. The reference is 188 operations over 152 paths and 542 schemas at `v2.4.2`.
+The HTTP surface is one group file per family under `packages/protocol/src/groups/`. The reference is 205 operations over 166 paths and 579 schemas at `v2.4.5`.
 
 Server is `/api/info` and `/api/pair`, plus `GET /auth/connect/:code` for pairing. Location, agent, plugin, session, model, provider, integration, and credential own a first path segment. So do project, permission, command, skill, rpc, event, pty, shell, worktree, vcs, reference, form, and config.
 
@@ -185,7 +196,7 @@ Server is `/api/info` and `/api/pair`, plus `GET /auth/connect/:code` for pairin
 
 Filesystem lives at `/api/fs/*` plus `/api/experimental/fs/*`. Generation lives at `/api/experimental/generate` plus `/text`, `/image`, and `/decisions`. MCP lives at `/api/mcp`, `/api/mcp/resource`, `/api/experimental/mcp/:server/*`, and `/api/experimental/client-mcp/*`.
 
-Artifact, job, media, migration, persistent-pty, schedule, usage, and voice live under `/api/experimental/`. Project, config, fs, pty, shell (beyond the hook), voice, usage, debug, and migration are reachable only through the raw client. So are job, schedule, media, message, and form. No `ctx` domain covers them. The OpenAPI document is `packages/protocol/openapi.json`.
+Artifact, job, media, migration, persistent-pty, schedule, usage, and voice live under `/api/experimental/`. Project, config, fs, pty, shell (beyond the hook), voice, usage, debug, and migration are reachable only through the raw client. So are job, schedule, media, and message. The top-level `/api/form` route also has no `ctx` domain. The session-nested form lives on `ctx.session.form`. The OpenAPI document is `packages/protocol/openapi.json`.
 
 A plugin uses `ctx`. That context is the Effect client for the connected server, plus the plugin-only transforms and hooks (`plugins/effect.mdx`, Context). A separate application uses `@opencode/client`. Its Promise client is `OpenCode.make({ baseUrl })` over the network (`client/index.mdx`). The Effect client is `@opencode/client/effect`, the same surface as Effects and Streams, and it needs an `HttpClient` (`client/effect.mdx`). An application that hosts OpenCode in process uses `@opencode/sdk`. The `OpenCode.create()` call assembles the server and routes calls through its router in memory. It opens no listener (`sdk/index.mdx`). The Layer form is `@opencode/sdk/effect` (`sdk/effect.mdx`). The client exports at the tag are `.`, `./promise`, `./promise/api`, `./effect`, and `./effect/api`. They also include `./effect/service`, `./solid`, `./service`, and `./mcp`. The SDK exports are `.`, `./effect`, `./workerd`, and `./workerd/effect` (`packages/client/package.json`, `packages/sdk/package.json`).
 
@@ -198,9 +209,11 @@ A plugin uses `ctx`. That context is the Effect client for the connected server,
 - **`reload` replays transforms. It does not rerun the effect.** Registration order keeps its place, and data the callback captured does not refresh (`plugins/effect.mdx`, Tools).
 - **The context has no Core services.** Anything that needs one goes through a domain operation or the server API (`plugins/effect.mdx`, Context).
 - **Code mode is the default.** A tool with no `codemode` option never reaches the native tool list. Set `codemode: false` to be called directly (`packages/core/src/tool.ts`).
+- **An unpinned Code Mode tool is found with `search`, not listed inline.** Since 2.4.5 the catalog shows every namespace and only pinned signatures; pinning is a deliberate token spend (`packages/core/src/codemode/catalog.ts`).
+- **`execute.after` sees a normalized error.** Since 2.4.4 a hook that replaces `event.error` with a plain object is normalized to `Tool.Error`, and a permission denial keeps its reason (`packages/core/src/tool.ts`; #67223, #67098).
 - **`ctx.location` is where the plugin loaded.** It is not where every session or event lives, so read the session data when that distinction matters (`plugins/migrate-v1.mdx`).
 
-`node_modules/@opencode/*` ships compiled `dist/` files only, and fresh worktrees hold no `node_modules` before `bun install`. Read every `packages/*` source path from the `opencode-source-code` reference repository via `git -C <ref-path> show v2.4.2:<path>`.
+`node_modules/@opencode/*` ships compiled `dist/` files only, and fresh worktrees hold no `node_modules` before `bun install`. Read every `packages/*` source path from the `opencode-gh` reference repository via `git -C <ref-path> show v2.4.5:<path>`.
 
 ## Lookup table
 
@@ -214,5 +227,7 @@ A plugin uses `ctx`. That context is the Effect client for the connected server,
 | How do I publish without breaking the runtime? | `plugins/effect.mdx` | Publish |
 | How do I expose an RPC method? | `plugins/effect/rpc.mdx`, `packages/plugin/src/effect/rpc.ts` | Define, Implement, then `RpcDomain` |
 | Client or SDK? | `client/index.mdx`, `sdk/index.mdx` | the first paragraph of each |
+| How does a phone notification work? | `packages/plugin/src/effect/push.ts` | `PushHooks`, `PushNotification`, and the `send`/`clear` operations |
+| How does a session form work? | `packages/protocol/src/groups/session.ts` | the `session.form.*` endpoints and `Form.Info` |
 | How do the command, agent, skill, and MCP editors differ? | `packages/plugin/src/effect/{command,agent,skill,mcp}.ts` | the editor interface |
 | What changed from V1? | `plugins/migrate-v1.mdx` | the context and hook tables |

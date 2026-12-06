@@ -227,19 +227,19 @@ choice happens. The cost is one schema in every request, an estimate of about
 
 | Fact | Source |
 | ---- | ------ |
-| The `session.context` hook exposes mutable `system` and `tools`, rebuilt per request | `node_modules/@opencode/plugin/dist/effect/session.d.ts:22-43`; `v2.4.2:packages/core/src/session/model-request.ts:281-315` |
-| The host maps a renamed request key back to the real tool | `v2.4.2:packages/core/src/session/model-request.ts:281-315` |
-| `execute.before` may rename the tool and rewrite the input, and the model path uses the event | `v2.4.2:packages/core/src/tool.ts:391-396`; `node_modules/@opencode/plugin/dist/effect/tool.d.ts:20-28` |
-| The grep registry id is `grep`; `opencode.tool.grep` is the plugin id, and an update with a missing id is a no-op | `v2.4.2:packages/core/src/tool/plugin/grep.ts:15,65,75`; `tool.ts:270-282`; `tool/runtime.ts:300-305` |
-| The built-in grep description invites code use | `v2.4.2:packages/core/src/tool/plugin/grep.ts:77-78` |
-| The Code Mode catalog truncates and budgets, and a namespace can render as "none shown" | `v2.4.2:packages/core/src/codemode/catalog.ts:50,82-113` |
-| Only `tool.execute.before` may fail, and session hooks are total | `v2.4.2:packages/core/src/plugin/hooks.ts:23-30` |
+| The `session.context` hook exposes mutable `system` and `tools`, rebuilt per request | `node_modules/@opencode/plugin/dist/effect/session.d.ts:22-43`; `v2.4.5:packages/core/src/session/model-request.ts:282-316` |
+| The host maps a renamed request key back to the real tool | `v2.4.5:packages/core/src/session/model-request.ts:282-316` |
+| `execute.before` may rename the tool and rewrite the input, and the model path uses the event | `v2.4.5:packages/core/src/tool.ts:740-745`; `node_modules/@opencode/plugin/dist/effect/tool.d.ts:20-28` |
+| The grep registry id is `grep`; `opencode.tool.grep` is the plugin id, and an update with a missing id is a no-op | `v2.4.5:packages/core/src/tool/plugin/grep.ts:17,82,93`; `tool.ts:607-619`; `tool/runtime.ts:347-352` |
+| The built-in grep description invites code use | `v2.4.5:packages/core/src/tool/plugin/grep.ts:95-96` |
+| The Code Mode catalog budgets inline listings; since 2.4.5 the default budget is `0`, so every unpinned tool is left to `search` and a namespace can render as "none shown" | `v2.4.5:packages/core/src/codemode/catalog.ts:53,84-115,179` |
+| Only `tool.execute.before` may fail, and session hooks are total | `v2.4.5:packages/core/src/plugin/hooks.ts:25-33` |
 | The existing rejection shape and `catchDefect` discipline | `tools/definitions/worktrees/return/index.ts:51-73` |
 | The existing `session.context` use | `skills/definitions/effect-best-practices/watch.ts:115-134` |
 | A local MCP server is `{ type: "local", command, cwd?, environment?, codemode? }` | `node_modules/@opencode/schema/dist/mcp.d.ts:12-22` |
 | `--mcp-tools=core` is eight tools, and `--mcp` takes the root as a positional argument | `ripwire --help` at 0.6.10; `src/mcp.h:163` in the ripwire repository |
 | The map is bound to the installed binary's `--help` | `test/skills/ripwire-map.test.ts:103-124` |
-| The ten `tools.spectre.*` Code Mode tools are `codemode: true`; `search` is `codemode: false` and `test/search/tool.test.ts:45` holds it | `test/tools/reachable.test.ts:14-25,60`; `test/search/tool.test.ts:45` |
+| The fifteen `tools.spectre.*` Code Mode tools are enabled — `codemode: true` for the mutating ones, `codemode: { idempotent: true }` for the read-only ones; `search` is `codemode: false` and `test/search/tool.test.ts:17` holds it | `test/tools/reachable.test.ts:14-30,69-84`; `test/search/tool.test.ts:17` |
 
 ## Failure and fallback
 

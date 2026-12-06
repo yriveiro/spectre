@@ -4,6 +4,7 @@ import { Effect, Schema } from "effect";
 import { audit } from "../../tools/definitions/solidjs/audit";
 import { detect } from "../../tools/definitions/solidjs/detect";
 import { solidjs, Input, Output } from "../../tools/definitions/solidjs";
+import { toolContext } from "../tool-context";
 
 const FIXTURES = "test/fixtures/solidjs";
 
@@ -13,13 +14,7 @@ const tool = solidjs(AbsolutePath.make(process.cwd()));
 
 const call = async (input: Parameters<typeof tool.execute>[0]) => {
   const result = await Effect.runPromise(
-    tool.execute(input, {
-      sessionID: "ses_test" as never,
-      agent: "build" as never,
-      messageID: "msg_test" as never,
-      id: "call_test" as never,
-      progress: () => Effect.void,
-    }),
+    tool.execute(input, toolContext("ses_test")),
   );
   if (result.output === undefined) throw new Error("the tool returned no output");
   return result.output;
