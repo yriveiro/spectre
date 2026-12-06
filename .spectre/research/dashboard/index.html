@@ -33,7 +33,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
 </header>
 <main>
   <section class="cards">
-    <div class="card"><span>Versions</span><b>55</b><small>v2.0.0 → v2.4.5</small></div><div class="card"><span>Changes catalogued</span><b>967</b><small>27 gaps named</small></div><div class="card"><span>API changes</span><b>100</b><small>15 breaking</small></div><div class="card"><span>Features</span><b>118</b><small>24 capabilities</small></div><div class="card"><span>Loaded tokens</span><b>178,643</b><small>if every feature loads</small></div><div class="card"><span>Always-on skill catalog</span><b>1,272</b><small>cap 1,500</small></div><div class="card"><span>Skill routing hit@1</span><b>96.9%</b><small>BM25 descriptions</small></div><div class="card"><span>Profile routing</span><b>95.2%</b><small>live model, 40/42</small></div><div class="card"><span>Live host 2.4.5</span><b>85 skills</b><small>5 agents · 16 tools · 7 commands</small></div><div class="card"><span>Skills used (7d)</span><b>10/85</b><small>75 not seen</small></div><div class="card"><span>Tests</span><b>1,955</b><small>0 fail</small></div>
+    <div class="card"><span>Versions</span><b>55</b><small>v2.0.0 → v2.4.5</small></div><div class="card"><span>Changes catalogued</span><b>967</b><small>27 gaps named</small></div><div class="card"><span>API changes</span><b>100</b><small>15 breaking</small></div><div class="card"><span>Features</span><b>118</b><small>24 capabilities</small></div><div class="card"><span>Loaded tokens</span><b>178,643</b><small>if every feature loads</small></div><div class="card"><span>Always-on skill catalog</span><b>1,272</b><small>cap 1,500</small></div><div class="card"><span>Skill routing hit@1</span><b>84.2%</b><small>221 rows, 85 skills</small></div><div class="card"><span>Profile routing</span><b>95.2%</b><small>live model, 40/42</small></div><div class="card"><span>Live host 2.4.5</span><b>85 skills</b><small>5 agents · 16 tools · 7 commands</small></div><div class="card"><span>Skills used (7d)</span><b>10/85</b><small>75 not seen</small></div><div class="card"><span>Tests</span><b>1,955</b><small>0 fail</small></div>
   </section>
 
   <section>
@@ -79,13 +79,13 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   <div class="two">
     <section>
       <h2>Skill routing</h2>
-      <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody><tr><td><code>overlap</code></td><td>76.9%</td><td>88.1%</td><td>0.846</td><td>0.833</td></tr><tr><td><code>name</code></td><td>5.6%</td><td>8.8%</td><td>0.118</td><td>0.234</td></tr><tr><td><code>bm25-desc</code></td><td>96.9%</td><td>99.4%</td><td>0.983</td><td>0.944</td></tr><tr><td><code>bm25-full</code></td><td>67.5%</td><td>80.0%</td><td>0.779</td><td>0.844</td></tr><tr><td><code>for-routed</code></td><td>60.6%</td><td>74.4%</td><td>0.726</td><td>0.893</td></tr><tr><td><code>random</code></td><td>1.0%</td><td>2.1%</td><td>0.053</td><td>0.500</td></tr></tbody></table>
-      <p class="note">178 rows, 85 Spectre skills, 18 negative prompts. The suite's floor is AUC &gt; 0.5; the measured BM25-description arm is 96.9% hit@1, AUC 0.944.</p>
+      <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody><tr><td><code>overlap</code></td><td>66.0%</td><td>77.8%</td><td>0.746</td><td>0.770</td></tr><tr><td><code>name</code></td><td>6.9%</td><td>12.3%</td><td>0.141</td><td>0.238</td></tr><tr><td><code>bm25-desc</code></td><td>84.2%</td><td>87.7%</td><td>0.872</td><td>0.931</td></tr><tr><td><code>bm25-full</code></td><td>58.6%</td><td>71.4%</td><td>0.695</td><td>0.856</td></tr><tr><td><code>for-routed</code></td><td>53.7%</td><td>68.0%</td><td>0.662</td><td>0.900</td></tr><tr><td><code>random</code></td><td>1.0%</td><td>2.0%</td><td>0.052</td><td>0.500</td></tr></tbody></table>
+      <p class="note">221 rows, 85 Spectre skills, 18 negative prompts. The original 178 rows scored 96.9%; the 43 added coverage rows took the corpus to 84.2% hit@1, AUC 0.931. The suite's floor is AUC &gt; 0.5.</p>
     </section>
     <section>
       <h2>Eval coverage</h2>
-      <p><strong>42</strong> of <strong>85</strong> Spectre skills have at least one routing row. <strong class="warn">43</strong> have none, so their routing quality is unmeasured.</p>
-      <p class="note">The uncovered set includes most playbooks, design, stack, and writing skills. The green suite does not turn those into a pass.</p>
+      <p><strong>85</strong> of <strong>85</strong> Spectre skills have at least one routing row. All 85 have a row. The 43 added rows are tuned, not blind.</p>
+      <p class="note">The expanded corpus shows the weak clusters: playbooks 15/33, verification 1/4, writing 3/6, domain-stack 3/5. The green suite does not turn those into a pass.</p>
       <h2 style="margin-top:1.2rem">Baseline</h2>
       <p><strong>1,955</strong> tests pass, <strong>0</strong> fail, <strong>14,074</strong> expect() calls, 152 files. Typecheck exit 0. OpenCode floor 2.4.5. Commit <code>0c5fce4</code>.</p>
     </section>
@@ -122,7 +122,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   </section>
 </main>
 <footer>
-  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-06T20:21:44.679Z.
+  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-06T20:28:58.312Z.
 </footer>
 </body>
 </html>

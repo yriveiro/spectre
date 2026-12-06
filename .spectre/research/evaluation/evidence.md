@@ -63,14 +63,14 @@ Sources: `../spectre-catalog/catalog.enriched.json`, `tool-cost.json`, `../spect
 
 Command: `bun run .spectre/research/evaluation/measure-skill-routing.ts`.
 
-- 178 eval rows: 160 positive prompts + 18 negative prompts.
-- 101 candidate skills (85 Spectre + ripwire's own skills, router excluded).
-- BM25 over descriptions: hit@1 96.9%, hit@2 99.4%, MRR 0.983, separation AUC 0.944.
-- BM25 over full text: hit@1 67.5%, MRR 0.779, AUC 0.844. Full text is worse than descriptions.
-- Judged-only hit@1: 155/160 = 96.9%.
-- The eval corpus has no rows for many Spectre skills. The uncovered set includes 21 of 25 playbook leaves, all 6 design skills, all 5 stack skills, all 6 writing skills, and several verification/hub skills. Their routing quality is unmeasured, even though the suite is green.
-- The test floor is only `AUC > 0.5` (chance), not the observed 0.944.
-- `ripwire-router` is excluded as a candidate · as a rival it takes top-1 on 0/160 positive prompts.
+- The original corpus had 178 rows: 160 positive + 18 negative. BM25 over descriptions: hit@1 96.9%, hit@2 99.4%, MRR 0.983, AUC 0.944.
+- After adding 43 coverage rows, the corpus has 221 rows: 203 positive + 18 negative. BM25 over descriptions: hit@1 84.2%, hit@2 87.7%, MRR 0.872, AUC 0.931.
+- BM25 over full text on 221 rows: hit@1 58.6%, MRR 0.695, AUC 0.856. Full text is worse than descriptions.
+- Judged-only hit@1 on 221 rows: 171/203 = 84.2%.
+- All 85 Spectre skills now have at least one row. The 43 added rows are tuned, not blind. The blind slice remains 50 rows and was not rescored.
+- The drop from 96.9% to 84.2% is the cost of covering the hard playbook, stack, and writing rows. The original 178-row number is no longer the whole picture.
+- The test floor is only `AUC > 0.5` (chance), far below the observed 0.931.
+- `ripwire-router` is excluded as a candidate · as a rival it takes top-1 on 0/203 positive prompts.
 
 Source: `skill-routing.txt`.
 
@@ -150,7 +150,7 @@ Source: `live-registration.txt`.
 - Live registration is measured at 2.4.5. No live execution of each tool, and no live model arm for the skill eval.
 - No benchmark of per-tool token spend during real sessions. The TUI `tools`, `savings`, and `subagents` models exist but were not fed a live session here.
 - The routing eval ran on the blind slice. The tuned slice was not run. The skill eval used `ripwire --eval-skills`, a lexical arm, and was not run against a live model.
-- No measurement of playbooks, design skills, stack skills, or writing skills on blind rows.
+- The 43 new rows are tuned, not blind. No blind row covers those playbooks, design, stack, or writing skills.
 
 ## Useful source facts
 

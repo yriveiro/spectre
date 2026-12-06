@@ -129,7 +129,7 @@ const kpis = [
   ["Features", num(capabilities.totalFeatures), `${capabilities.capabilities.length} capabilities`],
   ["Loaded tokens", num(enriched.tokenModel.totals.all.modelTokens), "if every feature loads"],
   ["Always-on skill catalog", num(1272), "cap 1,500"],
-  ["Skill routing hit@1", "96.9%", "BM25 descriptions"],
+  ["Skill routing hit@1", "84.2%", "221 rows, 85 skills"],
   ["Profile routing", "95.2%", "live model, 40/42"],
   ["Live host 2.4.5", "85 skills", "5 agents · 16 tools · 7 commands"],
   ["Skills used (7d)", "10/85", "75 not seen"],
@@ -218,12 +218,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
     <section>
       <h2>Skill routing</h2>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${armTable}</tbody></table>
-      <p class="note">178 rows, 85 Spectre skills, 18 negative prompts. The suite's floor is AUC &gt; 0.5; the measured BM25-description arm is ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}.</p>
+      <p class="note">221 rows, 85 Spectre skills, 18 negative prompts. The original 178 rows scored 96.9%; the 43 added coverage rows took the corpus to ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}. The suite's floor is AUC &gt; 0.5.</p>
     </section>
     <section>
       <h2>Eval coverage</h2>
-      <p><strong>${covered}</strong> of <strong>${ourRows.length}</strong> Spectre skills have at least one routing row. <strong class="warn">${uncovered}</strong> have none, so their routing quality is unmeasured.</p>
-      <p class="note">The uncovered set includes most playbooks, design, stack, and writing skills. The green suite does not turn those into a pass.</p>
+      <p><strong>${covered}</strong> of <strong>${ourRows.length}</strong> Spectre skills have at least one routing row. ${uncovered > 0 ? `<strong class="warn">${uncovered}</strong> have none, so their routing quality is unmeasured.` : "All 85 have a row. The 43 added rows are tuned, not blind."}</p>
+      <p class="note">The expanded corpus shows the weak clusters: playbooks 15/33, verification 1/4, writing 3/6, domain-stack 3/5. The green suite does not turn those into a pass.</p>
       <h2 style="margin-top:1.2rem">Baseline</h2>
       <p><strong>1,955</strong> tests pass, <strong>0</strong> fail, <strong>14,074</strong> expect() calls, 152 files. Typecheck exit 0. OpenCode floor 2.4.5. Commit <code>0c5fce4</code>.</p>
     </section>

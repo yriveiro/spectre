@@ -1,61 +1,61 @@
-ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 160 positive + 18 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-measure-90921/eval.tsv'; split test=178 dev=0)
+ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 203 positive + 18 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-measure-30275/eval.tsv'; split test=221 dev=0)
   arm           hit@1   hit@2     mrr   sep-auc   fire/abstain@ORACLE-th (upper bound)
-  overlap       76.9%   88.1%   0.846     0.833    73.0% (th=0.500)
-  name           5.6%    8.8%   0.118     0.234    10.7% (th=0.250)
-  bm25-desc     96.9%   99.4%   0.983     0.944    93.3% (th=6.676)
-  bm25-full     67.5%   80.0%   0.779     0.844    64.6% (th=7.869)
-  for-routed    60.6%   74.4%   0.726     0.893    59.6% (th=3.559)
-  random         1.0%    2.1%   0.053     0.500   <- floor (uniform-random ranking; auc 0.5 by definition)
-  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 155/160 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
-  judged-only hit@1 per arm: overlap 123/160, name 9/160, bm25-desc 155/160, bm25-full 108/160, for-routed 97/160
-  router-magnet: with ripwire-router ADMITTED as a candidate it takes top-1 on 0/160 positive prompts (bm25-desc arm) - why it is excluded above
+  overlap       66.0%   77.8%   0.746     0.770    63.3% (th=0.444)
+  name           6.9%   12.3%   0.141     0.238     8.6% (th=0.250)
+  bm25-desc     84.2%   87.7%   0.872     0.931    82.4% (th=6.676)
+  bm25-full     58.6%   71.4%   0.695     0.856    57.0% (th=7.869)
+  for-routed    53.7%   68.0%   0.662     0.900    52.5% (th=2.668)
+  random         1.0%    2.0%   0.052     0.500   <- floor (uniform-random ranking; auc 0.5 by definition)
+  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 171/203 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
+  judged-only hit@1 per arm: overlap 134/203, name 14/203, bm25-desc 171/203, bm25-full 119/203, for-routed 109/203
+  router-magnet: with ripwire-router ADMITTED as a candidate it takes top-1 on 0/203 positive prompts (bm25-desc arm) - why it is excluded above
   per-skill (bm25-desc): name / permitted-rows / won / pos-fires / false-fires / neg-fires
-    architect                    0     0     0     0     0
-    arena                        0     0     0     0     1
-    automate-me                  0     0     0     0     0
-    blast-radius                 0     0     0     0     0
-    bro                          0     0     0     0     0
+    architect                    1     1     1     0     0
+    arena                        1     0     0     0     1
+    automate-me                  1     0     0     0     0
+    blast-radius                 1     0     0     0     0
+    bro                          1     1     1     0     0
     canvas                       5     3     3     0     1
     code-hygiene                 3     2     2     0     0
-    communication                6     6     6     0     0
-    create-verification-skill    0     0     0     0     0
-    diagram                      5     5     5     0     0
-    effect-best-practices        0     0     1     1     0
-    elysia-best-practices        0     0     0     0     0
-    figure-it-out                0     0     0     0     0
-    grammar                      5     5     5     0     0
-    how                          0     0     0     0     0
-    interrogate                  0     0     0     0     0
-    look-first                   0     0     0     0     0
-    maintain-verification-skill   0     0     0     0     0
+    communication                6     6     9     3     0
+    create-verification-skill    1     0     0     0     0
+    diagram                      5     5     6     1     0
+    effect-best-practices        1     1     4     3     0
+    elysia-best-practices        1     1     1     0     0
+    figure-it-out                1     1     1     0     0
+    grammar                      5     5     6     1     0
+    how                          1     1     1     0     0
+    interrogate                  1     1     3     2     0
+    look-first                   1     1     1     0     0
+    maintain-verification-skill   1     1     1     0     0
     model-router                 3     3     3     0     0
-    opencode-platform            0     0     0     0     0
+    opencode-platform            1     1     2     1     0
     playbook                     3     3     3     0     0
-    playbook-authoring-a-skill   0     0     0     0     0
-    playbook-autonomous-run      0     0     0     0     0
-    playbook-autopilot-full      0     0     0     0     0
-    playbook-autopilot-stack     0     0     0     0     1
-    playbook-babysit             0     0     0     0     0
+    playbook-authoring-a-skill   1     0     0     0     0
+    playbook-autonomous-run      1     1     1     0     0
+    playbook-autopilot-full      1     0     0     0     0
+    playbook-autopilot-stack     1     0     1     1     1
+    playbook-babysit             1     0     1     1     0
     playbook-brain               3     3     3     0     0
-    playbook-bug-fix             0     0     0     0     0
+    playbook-bug-fix             1     0     0     0     0
     playbook-eval                3     3     3     0     0
-    playbook-feature             0     0     0     0     1
+    playbook-feature             1     0     1     1     1
     playbook-hillclimb           3     3     3     0     0
-    playbook-investigation       0     0     0     0     0
-    playbook-multi-phase-plan    0     0     0     0     0
-    playbook-opening-a-pr        0     0     0     0     0
-    playbook-orchestrate         0     0     0     0     1
-    playbook-pause-safely        0     0     0     0     0
-    playbook-perf-issue          0     0     0     0     0
-    playbook-prototype           0     0     0     0     0
+    playbook-investigation       1     1     2     1     0
+    playbook-multi-phase-plan    1     0     0     0     0
+    playbook-opening-a-pr        1     0     0     0     0
+    playbook-orchestrate         1     0     0     0     1
+    playbook-pause-safely        1     0     1     1     0
+    playbook-perf-issue          1     0     0     0     0
+    playbook-prototype           1     0     0     0     0
     playbook-refactoring         3     3     3     0     0
-    playbook-runtime-forensics   0     0     0     0     0
-    playbook-session-pickup      0     0     0     0     0
-    playbook-shipping            0     0     0     0     0
-    playbook-trace-forensics     0     0     0     0     0
-    playbook-visual-parity       0     0     0     0     0
-    playbook-worktree-init       0     0     0     0     0
-    pr-canvas                    3     3     4     1     0
+    playbook-runtime-forensics   1     0     0     0     0
+    playbook-session-pickup      1     0     0     0     0
+    playbook-shipping            1     0     1     1     0
+    playbook-trace-forensics     1     0     0     0     0
+    playbook-visual-parity       1     0     4     4     0
+    playbook-worktree-init       1     0     0     0     0
+    pr-canvas                    3     3     5     2     0
     principle-attack-the-premise   3     3     3     0     0
     principle-boundary-discipline   3     3     3     0     0
     principle-build-the-lever    3     3     3     0     0
@@ -63,13 +63,13 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     principle-evidence           7     6     6     0     1
     principle-exhaust-the-design-space   3     3     3     0     0
     principle-experience-first   3     3     3     0     0
-    principle-fix-root-causes    3     3     3     0     0
+    principle-fix-root-causes    3     3     4     1     0
     principle-foundational-thinking   3     3     3     0     0
     principle-guard-the-context-window   8     8     8     0     0
     principle-hygiene            6     4     4     0     0
     principle-laziness-protocol  11    11    11     0     0
-    principle-make-operations-idempotent   4     4     4     0     0
-    principle-make-states-unrepresentable   3     3     3     0     0
+    principle-make-operations-idempotent   4     4     5     1     0
+    principle-make-states-unrepresentable   3     3     4     1     0
     principle-migrate-callers-then-delete-legacy-apis   4     4     4     0     0
     principle-minimize-reader-load   3     3     3     0     0
     principle-model-the-domain   3     3     3     0     0
@@ -86,7 +86,7 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     principle-verification       7     5     5     0     2
     ripwire                      7     4     4     0     0
     ripwire-before-you-build     0     0     0     0     0
-    ripwire-change-check         0     0     0     0     0
+    ripwire-change-check         0     0     1     1     0
     ripwire-find-bug             0     0     0     0     0
     ripwire-fresh-eyes           0     0     0     0     0
     ripwire-graph-query          0     0     0     0     0
@@ -97,20 +97,20 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     ripwire-opt-remarks          0     0     0     0     0
     ripwire-orient               0     0     0     0     0
     ripwire-perf-target          0     0     0     0     0
-    ripwire-quality-bar          0     0     1     1     0
+    ripwire-quality-bar          0     0     2     2     0
     ripwire-reuse-first          0     0     0     0     1
     ripwire-security-scan        0     0     0     0     0
     ripwire-write-tests          0     0     1     1     0
-    show-me-your-work            0     0     0     0     0
-    solidjs-best-practices       0     0     0     0     0
+    show-me-your-work            1     1     1     0     0
+    solidjs-best-practices       1     0     0     0     0
     spectre-mode                 1     1     1     0     1
-    swarm                        0     0     0     0     1
-    tdd                          0     0     0     0     0
-    teach                        0     0     0     0     1
-    technical-writing            0     0     0     0     1
-    typescript-best-practices    0     0     0     0     0
-    why                          0     0     0     0     2
-    worktree-cleanup             0     0     0     0     0
+    swarm                        1     1     1     0     1
+    tdd                          1     0     0     0     0
+    teach                        1     0     0     0     1
+    technical-writing            1     0     0     0     1
+    typescript-best-practices    1     0     0     0     0
+    why                          1     1     1     0     2
+    worktree-cleanup             1     1     2     1     0
   misses (overlap):
     line 7   want=principle-evidence got=grammar "i cannot tell which of these two layouts is better and b..."
     line 15  want=principle-hygiene got=effect-best-practices "bump effect to the latest rc"
@@ -143,12 +143,44 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 123 want=principle-exhaust-the-design-space got=principle-never-block-on-the-human "we have never built anything like this and a wrong choic..."
     line 138 want=principle-redesign-from-first-principles got=principle-evidence "this requirement was never thought of when the shape was..."
     line 139 want=principle-redesign-from-first-principles got=principle-migrate-callers-then-delete-legacy-apis "the plan adds a flag for the new case, is that the right..."
-    line 147 want=principle-hygiene got=look-first "theres an unused helper at the top of this file"
-    line 156 want=principle-test-behavior-not-implementation got=principle-sequence-verifiable-units "i want to pin the default timeout in a test so it does n..."
-    line 161 want=ripwire got=principle-migrate-callers-then-delete-legacy-apis "is the parser branch covered by any test"
-    line 162 want=code-hygiene got=communication "get rid of the comments you just added"
-    line 171 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
-    line 173 want=diagram got=canvas "diagram the publish flow for me"
+    line 146 want=automate-me got=canvas "i keep asking for the same commit message format, can we..."
+    line 147 want=blast-radius got=communication "i just changed the events schema and now half the dashbo..."
+    line 148 want=bro got=grammar "explain that last paragraph like i'm not a compiler pers..."
+    line 149 want=create-verification-skill got=playbook-autopilot-stack "i'm wiring up a verification step for the button compone..."
+    line 150 want=effect-best-practices got=playbook-investigation "the effect pipeline refactor is still failing typecheck ..."
+    line 156 want=maintain-verification-skill got=communication "the verification skill for checkout is stale because the..."
+    line 158 want=playbook-authoring-a-skill got=playbook-refactoring "i'm trying to write the onboarding playbook for the new ..."
+    line 160 want=playbook-autopilot-full got=playbook-babysit "take this queue of prs and get them merge ready"
+    line 162 want=playbook-babysit got=elysia-best-practices "i'm babysitting the component library release playbook w..."
+    line 163 want=playbook-bug-fix got=playbook-pause-safely "the billing service is throwing 500s again and the runbo..."
+    line 164 want=playbook-feature got=playbook-autopilot-stack "we've agreed on the new behavior, build it and verify th..."
+    line 166 want=playbook-multi-phase-plan got=principle-make-operations-idempotent "we're halfway through the backfill plan and the silver l..."
+    line 167 want=playbook-opening-a-pr got=communication "i just opened the pr for the billing-service retry logic..."
+    line 168 want=playbook-orchestrate got=communication "the release playbook is stuck waiting on the design toke..."
+    line 169 want=playbook-pause-safely got=playbook "i'm pausing the rollout playbook for the payments servic..."
+    line 170 want=playbook-perf-issue got=playbook-investigation "the nightly ingestion playbook is timing out on the stag..."
+    line 171 want=playbook-prototype got=playbook "i'm mocking up the button component states in storybook ..."
+    line 172 want=playbook-runtime-forensics got=playbook-pause-safely "the spark job died halfway and the runbook steps are not..."
+    line 173 want=playbook-session-pickup got=grammar "i just reopened the billing reconciliation runbook and h..."
+    line 174 want=playbook-shipping got=playbook-visual-parity "i'm cutting the v2 release of the design system and the ..."
+    line 175 want=playbook-trace-forensics got=principle-fix-root-causes "the checkout trace dies at the payments-service span and..."
+    line 176 want=playbook-visual-parity got=communication "the new dashboard doesn't match the playbook screenshots..."
+    line 177 want=playbook-worktree-init got=blast-radius "just initialized the migration worktree and the db schem..."
+    line 178 want=show-me-your-work got=principle-exhaust-the-design-space "keep a decision ledger with reasons and evidence as we g..."
+    line 179 want=solidjs-best-practices got=diagram "the profile page re-renders the whole list every time th..."
+    line 180 want=swarm got=blast-radius "fan this work out to several agents and merge their repo..."
+    line 181 want=tdd got=opencode-platform "i'm writing the tests for the ingestion validator before..."
+    line 182 want=teach got=effect-best-practices "i'm walking through the color token schema with the new ..."
+    line 183 want=technical-writing got=principle-laziness-protocol "the auth service readme still says v1 but we shipped v2 ..."
+    line 184 want=typescript-best-practices got=principle-make-states-unrepresentable "this type has three optional fields and a cast, how do i..."
+    line 185 want=why got=show-me-your-work "why is this function shaped this way, check the git hist..."
+    line 186 want=worktree-cleanup got=playbook-orchestrate "i'm cleaning up stale worktrees from the etl repo and th..."
+    line 190 want=principle-hygiene got=look-first "theres an unused helper at the top of this file"
+    line 199 want=principle-test-behavior-not-implementation got=principle-sequence-verifiable-units "i want to pin the default timeout in a test so it does n..."
+    line 204 want=ripwire got=principle-migrate-callers-then-delete-legacy-apis "is the parser branch covered by any test"
+    line 205 want=code-hygiene got=communication "get rid of the comments you just added"
+    line 214 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
+    line 216 want=diagram got=canvas "diagram the publish flow for me"
   misses (name):
     line 1   want=communication got=principle-subtract-before-you-add "summarize what you just changed"
     line 2   want=communication got=principle-attack-the-premise "reply with just the answer, no preamble"
@@ -272,41 +304,106 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 141 want=principle-outcome-oriented-execution got=principle-attack-the-premise "the work takes five commits and nobody can say what the ..."
     line 142 want=principle-outcome-oriented-execution got=principle-never-block-on-the-human "we are halfway through a staged migration on a branch, c..."
     line 143 want=principle-outcome-oriented-execution got=principle-never-block-on-the-human "the last commit went in but the plan never said what fin..."
-    line 144 want=principle-verification got=architect "can I push this yet"
-    line 145 want=principle-verification got=playbook-autonomous-run "did the tests actually run"
-    line 146 want=principle-hygiene got=principle-attack-the-premise "bump the pin and make sure nothing else still has the ol..."
-    line 147 want=principle-hygiene got=principle-attack-the-premise "theres an unused helper at the top of this file"
-    line 148 want=principle-guard-the-context-window got=automate-me "this yaml file is 4000 lines, walk me through it"
-    line 149 want=principle-guard-the-context-window got=playbook-session-pickup "the tool output dumped 80k lines into the session"
-    line 150 want=principle-guard-the-context-window got=automate-me "give me a map of the whole repo before i touch anything"
-    line 151 want=principle-laziness-protocol got=figure-it-out "this class has one caller and it just forwards, flatten ..."
-    line 152 want=principle-laziness-protocol got=architect "where does this value get set"
-    line 153 want=ripwire got=principle-attack-the-premise "prove the retry logic is reachable"
-    line 154 want=principle-migrate-callers-then-delete-legacy-apis got=principle-attack-the-premise "i added the new api but callers still use the old one"
-    line 155 want=principle-test-behavior-not-implementation got=principle-attack-the-premise "this test just asserts the mock was called, is that enou..."
-    line 157 want=principle-test-behavior-not-implementation got=code-hygiene "the suite is green but i am not sure the new code is cov..."
-    line 158 want=principle-outcome-oriented-execution got=principle-never-block-on-the-human "this migration is six commits, what do i check on each o..."
-    line 159 want=principle-outcome-oriented-execution got=principle-attack-the-premise "half the callers are migrated, should i land this branch"
-    line 160 want=principle-outcome-oriented-execution got=how "the rewrite is three phases, how do i know i am done"
-    line 161 want=ripwire got=principle-attack-the-premise "is the parser branch covered by any test"
-    line 162 want=code-hygiene got=principle-attack-the-premise "get rid of the comments you just added"
-    line 163 want=model-router got=principle-model-the-domain "use a cheaper model for the file reading part"
-    line 165 want=principle-evidence got=code-hygiene "should I write the test first or after the code"
-    line 166 want=canvas got=automate-me "draw me a page that shows what that endpoint returns"
-    line 167 want=canvas got=automate-me "make me something I can actually open and click through"
-    line 168 want=canvas got=show-me-your-work "can you show me what the login flow would look like as a..."
-    line 169 want=pr-canvas got=playbook-opening-a-pr "review PR 42 visually"
-    line 170 want=canvas got=architect "publish this as a report artifact"
-    line 172 want=diagram got=architect "chart this data with d3"
-    line 173 want=diagram got=automate-me "diagram the publish flow for me"
-    line 174 want=pr-canvas got=automate-me "I just opened a PR, walk me through the diff in a page"
-    line 175 want=pr-canvas got=principle-build-the-lever "build me a page from the diff between main and my branch"
+    line 144 want=architect got=principle-attack-the-premise "we're about to add a second caller to this module and i ..."
+    line 145 want=arena got=principle-exhaust-the-design-space "i want three different models to answer this design ques..."
+    line 146 want=automate-me got=principle-attack-the-premise "i keep asking for the same commit message format, can we..."
+    line 147 want=blast-radius got=principle-attack-the-premise "i just changed the events schema and now half the dashbo..."
+    line 148 want=bro got=principle-test-behavior-not-implementation "explain that last paragraph like i'm not a compiler pers..."
+    line 150 want=effect-best-practices got=figure-it-out "the effect pipeline refactor is still failing typecheck ..."
+    line 151 want=elysia-best-practices got=principle-never-block-on-the-human "the elysia service is throwing validation errors on the ..."
+    line 152 want=figure-it-out got=look-first "there's no playbook for this migration, can you write th..."
+    line 153 want=how got=automate-me "walk me through how the billing service works end to end"
+    line 154 want=interrogate got=automate-me "put this diff in front of a few reviewers and tell me wh..."
+    line 156 want=maintain-verification-skill got=create-verification-skill "the verification skill for checkout is stale because the..."
+    line 157 want=opencode-platform got=principle-encode-lessons-in-structure "does a plugin hook still get this ctx field in 2.4.5"
+    line 158 want=playbook-authoring-a-skill got=principle-never-block-on-the-human "i'm trying to write the onboarding playbook for the new ..."
+    line 159 want=playbook-autonomous-run got=architect "drive this task to a checkable exit condition and keep g..."
+    line 160 want=playbook-autopilot-full got=architect "take this queue of prs and get them merge ready"
+    line 161 want=playbook-autopilot-stack got=automate-me "build a verified stack of prs for me to review"
+    line 162 want=playbook-babysit got=playbook-visual-parity "i'm babysitting the component library release playbook w..."
+    line 163 want=playbook-bug-fix got=principle-attack-the-premise "the billing service is throwing 500s again and the runbo..."
+    line 164 want=playbook-feature got=principle-build-the-lever "we've agreed on the new behavior, build it and verify th..."
+    line 165 want=playbook-investigation got=code-hygiene "answer this read-only question with cited code and histo..."
+    line 166 want=playbook-multi-phase-plan got=principle-never-block-on-the-human "we're halfway through the backfill plan and the silver l..."
+    line 168 want=playbook-orchestrate got=principle-exhaust-the-design-space "the release playbook is stuck waiting on the design toke..."
+    line 169 want=playbook-pause-safely got=figure-it-out "i'm pausing the rollout playbook for the payments servic..."
+    line 170 want=playbook-perf-issue got=principle-never-block-on-the-human "the nightly ingestion playbook is timing out on the stag..."
+    line 171 want=playbook-prototype got=principle-exhaust-the-design-space "i'm mocking up the button component states in storybook ..."
+    line 172 want=playbook-runtime-forensics got=principle-attack-the-premise "the spark job died halfway and the runbook steps are not..."
+    line 173 want=playbook-session-pickup got=figure-it-out "i just reopened the billing reconciliation runbook and h..."
+    line 174 want=playbook-shipping got=principle-exhaust-the-design-space "i'm cutting the v2 release of the design system and the ..."
+    line 176 want=playbook-visual-parity got=playbook "the new dashboard doesn't match the playbook screenshots..."
+    line 178 want=show-me-your-work got=principle-evidence "keep a decision ledger with reasons and evidence as we g..."
+    line 179 want=solidjs-best-practices got=principle-attack-the-premise "the profile page re-renders the whole list every time th..."
+    line 180 want=swarm got=figure-it-out "fan this work out to several agents and merge their repo..."
+    line 181 want=tdd got=code-hygiene "i'm writing the tests for the ingestion validator before..."
+    line 182 want=teach got=principle-attack-the-premise "i'm walking through the color token schema with the new ..."
+    line 183 want=technical-writing got=principle-attack-the-premise "the auth service readme still says v1 but we shipped v2 ..."
+    line 184 want=typescript-best-practices got=principle-make-states-unrepresentable "this type has three optional fields and a cast, how do i..."
+    line 185 want=why got=principle-attack-the-premise "why is this function shaped this way, check the git hist..."
+    line 186 want=worktree-cleanup got=principle-attack-the-premise "i'm cleaning up stale worktrees from the etl repo and th..."
+    line 187 want=principle-verification got=architect "can I push this yet"
+    line 188 want=principle-verification got=playbook-autonomous-run "did the tests actually run"
+    line 189 want=principle-hygiene got=principle-attack-the-premise "bump the pin and make sure nothing else still has the ol..."
+    line 190 want=principle-hygiene got=principle-attack-the-premise "theres an unused helper at the top of this file"
+    line 191 want=principle-guard-the-context-window got=automate-me "this yaml file is 4000 lines, walk me through it"
+    line 192 want=principle-guard-the-context-window got=playbook-session-pickup "the tool output dumped 80k lines into the session"
+    line 193 want=principle-guard-the-context-window got=automate-me "give me a map of the whole repo before i touch anything"
+    line 194 want=principle-laziness-protocol got=figure-it-out "this class has one caller and it just forwards, flatten ..."
+    line 195 want=principle-laziness-protocol got=architect "where does this value get set"
+    line 196 want=ripwire got=principle-attack-the-premise "prove the retry logic is reachable"
+    line 197 want=principle-migrate-callers-then-delete-legacy-apis got=principle-attack-the-premise "i added the new api but callers still use the old one"
+    line 198 want=principle-test-behavior-not-implementation got=principle-attack-the-premise "this test just asserts the mock was called, is that enou..."
+    line 200 want=principle-test-behavior-not-implementation got=code-hygiene "the suite is green but i am not sure the new code is cov..."
+    line 201 want=principle-outcome-oriented-execution got=principle-never-block-on-the-human "this migration is six commits, what do i check on each o..."
+    line 202 want=principle-outcome-oriented-execution got=principle-attack-the-premise "half the callers are migrated, should i land this branch"
+    line 203 want=principle-outcome-oriented-execution got=how "the rewrite is three phases, how do i know i am done"
+    line 204 want=ripwire got=principle-attack-the-premise "is the parser branch covered by any test"
+    line 205 want=code-hygiene got=principle-attack-the-premise "get rid of the comments you just added"
+    line 206 want=model-router got=principle-model-the-domain "use a cheaper model for the file reading part"
+    line 208 want=principle-evidence got=code-hygiene "should I write the test first or after the code"
+    line 209 want=canvas got=automate-me "draw me a page that shows what that endpoint returns"
+    line 210 want=canvas got=automate-me "make me something I can actually open and click through"
+    line 211 want=canvas got=show-me-your-work "can you show me what the login flow would look like as a..."
+    line 212 want=pr-canvas got=playbook-opening-a-pr "review PR 42 visually"
+    line 213 want=canvas got=architect "publish this as a report artifact"
+    line 215 want=diagram got=architect "chart this data with d3"
+    line 216 want=diagram got=automate-me "diagram the publish flow for me"
+    line 217 want=pr-canvas got=automate-me "I just opened a PR, walk me through the diff in a page"
+    line 218 want=pr-canvas got=principle-build-the-lever "build me a page from the diff between main and my branch"
   misses (bm25-desc):
     line 15  want=principle-hygiene got=effect-best-practices "bump effect to the latest rc"
     line 27  want=code-hygiene got=ripwire-quality-bar "delete the narration in the function I just wrote"
-    line 165 want=principle-evidence got=ripwire-write-tests "should I write the test first or after the code"
-    line 167 want=canvas got=principle-prove-it-works "make me something I can actually open and click through"
-    line 171 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
+    line 145 want=arena got=interrogate "i want three different models to answer this design ques..."
+    line 146 want=automate-me got=ripwire-quality-bar "i keep asking for the same commit message format, can we..."
+    line 147 want=blast-radius got=communication "i just changed the events schema and now half the dashbo..."
+    line 149 want=create-verification-skill got=playbook-autopilot-stack "i'm wiring up a verification step for the button compone..."
+    line 158 want=playbook-authoring-a-skill got=playbook-visual-parity "i'm trying to write the onboarding playbook for the new ..."
+    line 160 want=playbook-autopilot-full got=playbook-babysit "take this queue of prs and get them merge ready"
+    line 161 want=playbook-autopilot-stack got=playbook-shipping "build a verified stack of prs for me to review"
+    line 162 want=playbook-babysit got=playbook-visual-parity "i'm babysitting the component library release playbook w..."
+    line 163 want=playbook-bug-fix got=playbook-pause-safely "the billing service is throwing 500s again and the runbo..."
+    line 164 want=playbook-feature got=interrogate "we've agreed on the new behavior, build it and verify th..."
+    line 166 want=playbook-multi-phase-plan got=effect-best-practices "we're halfway through the backfill plan and the silver l..."
+    line 167 want=playbook-opening-a-pr got=pr-canvas "i just opened the pr for the billing-service retry logic..."
+    line 168 want=playbook-orchestrate got=communication "the release playbook is stuck waiting on the design toke..."
+    line 169 want=playbook-pause-safely got=playbook-feature "i'm pausing the rollout playbook for the payments servic..."
+    line 170 want=playbook-perf-issue got=playbook-investigation "the nightly ingestion playbook is timing out on the stag..."
+    line 171 want=playbook-prototype got=playbook-visual-parity "i'm mocking up the button component states in storybook ..."
+    line 172 want=playbook-runtime-forensics got=principle-make-operations-idempotent "the spark job died halfway and the runbook steps are not..."
+    line 173 want=playbook-session-pickup got=grammar "i just reopened the billing reconciliation runbook and h..."
+    line 174 want=playbook-shipping got=playbook-visual-parity "i'm cutting the v2 release of the design system and the ..."
+    line 175 want=playbook-trace-forensics got=principle-fix-root-causes "the checkout trace dies at the payments-service span and..."
+    line 176 want=playbook-visual-parity got=communication "the new dashboard doesn't match the playbook screenshots..."
+    line 177 want=playbook-worktree-init got=ripwire-change-check "just initialized the migration worktree and the db schem..."
+    line 179 want=solidjs-best-practices got=diagram "the profile page re-renders the whole list every time th..."
+    line 181 want=tdd got=opencode-platform "i'm writing the tests for the ingestion validator before..."
+    line 182 want=teach got=effect-best-practices "i'm walking through the color token schema with the new ..."
+    line 183 want=technical-writing got=worktree-cleanup "the auth service readme still says v1 but we shipped v2 ..."
+    line 184 want=typescript-best-practices got=principle-make-states-unrepresentable "this type has three optional fields and a cast, how do i..."
+    line 208 want=principle-evidence got=ripwire-write-tests "should I write the test first or after the code"
+    line 210 want=canvas got=principle-prove-it-works "make me something I can actually open and click through"
+    line 214 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
   misses (bm25-full):
     line 1   want=communication got=ripwire-handoff "summarize what you just changed"
     line 4   want=principle-make-states-unrepresentable got=elysia-best-practices "this function has three optional params and callers pass..."
@@ -347,19 +444,51 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 137 want=principle-prove-it-works got=communication "a first time user would not know what to click here, has..."
     line 141 want=principle-outcome-oriented-execution got=principle-migrate-callers-then-delete-legacy-apis "the work takes five commits and nobody can say what the ..."
     line 142 want=principle-outcome-oriented-execution got=principle-redesign-from-first-principles "we are halfway through a staged migration on a branch, c..."
-    line 150 want=principle-guard-the-context-window got=create-verification-skill "give me a map of the whole repo before i touch anything"
-    line 152 want=principle-laziness-protocol got=principle-model-the-domain "where does this value get set"
-    line 153 want=ripwire got=principle-test-for-truth "prove the retry logic is reachable"
-    line 156 want=principle-test-behavior-not-implementation got=effect-best-practices "i want to pin the default timeout in a test so it does n..."
-    line 158 want=principle-outcome-oriented-execution got=principle-migrate-callers-then-delete-legacy-apis "this migration is six commits, what do i check on each o..."
-    line 161 want=ripwire got=principle-fix-root-causes "is the parser branch covered by any test"
-    line 162 want=code-hygiene got=principle-hygiene "get rid of the comments you just added"
-    line 163 want=model-router got=playbook-eval "use a cheaper model for the file reading part"
-    line 165 want=principle-evidence got=principle-subtract-before-you-add "should I write the test first or after the code"
-    line 166 want=canvas got=diagram "draw me a page that shows what that endpoint returns"
-    line 167 want=canvas got=principle-prove-it-works "make me something I can actually open and click through"
-    line 168 want=canvas got=communication "can you show me what the login flow would look like as a..."
-    line 171 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
+    line 147 want=blast-radius got=communication "i just changed the events schema and now half the dashbo..."
+    line 148 want=bro got=teach "explain that last paragraph like i'm not a compiler pers..."
+    line 149 want=create-verification-skill got=playbook-visual-parity "i'm wiring up a verification step for the button compone..."
+    line 152 want=figure-it-out got=playbook-feature "there's no playbook for this migration, can you write th..."
+    line 153 want=how got=teach "walk me through how the billing service works end to end"
+    line 155 want=look-first got=ripwire-quality-bar "i just landed in this repo, where should i look first"
+    line 156 want=maintain-verification-skill got=create-verification-skill "the verification skill for checkout is stale because the..."
+    line 158 want=playbook-authoring-a-skill got=playbook-visual-parity "i'm trying to write the onboarding playbook for the new ..."
+    line 162 want=playbook-babysit got=playbook-visual-parity "i'm babysitting the component library release playbook w..."
+    line 163 want=playbook-bug-fix got=create-verification-skill "the billing service is throwing 500s again and the runbo..."
+    line 164 want=playbook-feature got=principle-redesign-from-first-principles "we've agreed on the new behavior, build it and verify th..."
+    line 165 want=playbook-investigation got=maintain-verification-skill "answer this read-only question with cited code and histo..."
+    line 166 want=playbook-multi-phase-plan got=principle-make-operations-idempotent "we're halfway through the backfill plan and the silver l..."
+    line 167 want=playbook-opening-a-pr got=playbook-babysit "i just opened the pr for the billing-service retry logic..."
+    line 168 want=playbook-orchestrate got=playbook-trace-forensics "the release playbook is stuck waiting on the design toke..."
+    line 169 want=playbook-pause-safely got=playbook-perf-issue "i'm pausing the rollout playbook for the payments servic..."
+    line 170 want=playbook-perf-issue got=playbook-investigation "the nightly ingestion playbook is timing out on the stag..."
+    line 171 want=playbook-prototype got=playbook-visual-parity "i'm mocking up the button component states in storybook ..."
+    line 172 want=playbook-runtime-forensics got=principle-make-operations-idempotent "the spark job died halfway and the runbook steps are not..."
+    line 173 want=playbook-session-pickup got=principle-make-operations-idempotent "i just reopened the billing reconciliation runbook and h..."
+    line 174 want=playbook-shipping got=principle-experience-first "i'm cutting the v2 release of the design system and the ..."
+    line 175 want=playbook-trace-forensics got=effect-best-practices "the checkout trace dies at the payments-service span and..."
+    line 176 want=playbook-visual-parity got=playbook "the new dashboard doesn't match the playbook screenshots..."
+    line 177 want=playbook-worktree-init got=ripwire-change-check "just initialized the migration worktree and the db schem..."
+    line 178 want=show-me-your-work got=playbook-investigation "keep a decision ledger with reasons and evidence as we g..."
+    line 179 want=solidjs-best-practices got=diagram "the profile page re-renders the whole list every time th..."
+    line 180 want=swarm got=playbook-autopilot-stack "fan this work out to several agents and merge their repo..."
+    line 181 want=tdd got=principle-type-system-discipline "i'm writing the tests for the ingestion validator before..."
+    line 182 want=teach got=principle-encode-lessons-in-structure "i'm walking through the color token schema with the new ..."
+    line 183 want=technical-writing got=solidjs-best-practices "the auth service readme still says v1 but we shipped v2 ..."
+    line 184 want=typescript-best-practices got=principle-make-states-unrepresentable "this type has three optional fields and a cast, how do i..."
+    line 185 want=why got=show-me-your-work "why is this function shaped this way, check the git hist..."
+    line 193 want=principle-guard-the-context-window got=create-verification-skill "give me a map of the whole repo before i touch anything"
+    line 195 want=principle-laziness-protocol got=principle-model-the-domain "where does this value get set"
+    line 196 want=ripwire got=principle-test-for-truth "prove the retry logic is reachable"
+    line 199 want=principle-test-behavior-not-implementation got=effect-best-practices "i want to pin the default timeout in a test so it does n..."
+    line 201 want=principle-outcome-oriented-execution got=principle-migrate-callers-then-delete-legacy-apis "this migration is six commits, what do i check on each o..."
+    line 204 want=ripwire got=principle-fix-root-causes "is the parser branch covered by any test"
+    line 205 want=code-hygiene got=principle-hygiene "get rid of the comments you just added"
+    line 206 want=model-router got=playbook-eval "use a cheaper model for the file reading part"
+    line 208 want=principle-evidence got=principle-subtract-before-you-add "should I write the test first or after the code"
+    line 209 want=canvas got=diagram "draw me a page that shows what that endpoint returns"
+    line 210 want=canvas got=principle-prove-it-works "make me something I can actually open and click through"
+    line 211 want=canvas got=communication "can you show me what the login flow would look like as a..."
+    line 214 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
   misses (for-routed):
     line 1   want=communication got=ripwire-handoff "summarize what you just changed"
     line 3   want=principle-evidence,ripwire got=opencode-platform "should I use a map or a lookup table here"
@@ -405,30 +534,61 @@ ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-route
     line 132 want=principle-build-the-lever got=principle-minimize-reader-load "i have to change this call in thirty places, is there a ..."
     line 137 want=principle-prove-it-works got=communication "a first time user would not know what to click here, has..."
     line 142 want=principle-outcome-oriented-execution got=principle-redesign-from-first-principles "we are halfway through a staged migration on a branch, c..."
-    line 144 want=principle-verification got=playbook-shipping "can I push this yet"
-    line 150 want=principle-guard-the-context-window got=create-verification-skill "give me a map of the whole repo before i touch anything"
-    line 151 want=principle-laziness-protocol got=playbook-authoring-a-skill "this class has one caller and it just forwards, flatten ..."
-    line 152 want=principle-laziness-protocol got=tdd "where does this value get set"
-    line 153 want=ripwire got=interrogate "prove the retry logic is reachable"
-    line 156 want=principle-test-behavior-not-implementation got=effect-best-practices "i want to pin the default timeout in a test so it does n..."
-    line 157 want=principle-test-behavior-not-implementation got=principle-outcome-oriented-execution "the suite is green but i am not sure the new code is cov..."
-    line 158 want=principle-outcome-oriented-execution got=principle-migrate-callers-then-delete-legacy-apis "this migration is six commits, what do i check on each o..."
-    line 160 want=principle-outcome-oriented-execution got=playbook "the rewrite is three phases, how do i know i am done"
-    line 161 want=ripwire got=maintain-verification-skill "is the parser branch covered by any test"
-    line 162 want=code-hygiene got=principle-hygiene "get rid of the comments you just added"
-    line 163 want=model-router got=ripwire "use a cheaper model for the file reading part"
-    line 164 want=spectre-mode got=playbook-autonomous-run "turn on spectre mode"
-    line 165 want=principle-evidence got=ripwire-write-tests "should I write the test first or after the code"
-    line 166 want=canvas got=diagram "draw me a page that shows what that endpoint returns"
-    line 167 want=canvas got=principle-prove-it-works "make me something I can actually open and click through"
-    line 168 want=canvas got=show-me-your-work "can you show me what the login flow would look like as a..."
-    line 171 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
-    line 173 want=diagram got=canvas "diagram the publish flow for me"
-  split=test (N=178: 160 positive + 18 negative):
-    split=test  overlap       76.9%   88.1%   0.846     0.833
-    split=test  name           5.6%    8.8%   0.118     0.234
-    split=test  bm25-desc     96.9%   99.4%   0.983     0.944
-    split=test  bm25-full     67.5%   80.0%   0.779     0.844
-    split=test  for-routed    60.6%   74.4%   0.726     0.893
+    line 146 want=automate-me got=why "i keep asking for the same commit message format, can we..."
+    line 147 want=blast-radius got=principle-sequence-verifiable-units "i just changed the events schema and now half the dashbo..."
+    line 148 want=bro got=diagram "explain that last paragraph like i'm not a compiler pers..."
+    line 149 want=create-verification-skill got=playbook-visual-parity "i'm wiring up a verification step for the button compone..."
+    line 152 want=figure-it-out got=playbook-feature "there's no playbook for this migration, can you write th..."
+    line 153 want=how got=teach "walk me through how the billing service works end to end"
+    line 156 want=maintain-verification-skill got=create-verification-skill "the verification skill for checkout is stale because the..."
+    line 158 want=playbook-authoring-a-skill got=playbook-visual-parity "i'm trying to write the onboarding playbook for the new ..."
+    line 162 want=playbook-babysit got=playbook-visual-parity "i'm babysitting the component library release playbook w..."
+    line 163 want=playbook-bug-fix got=maintain-verification-skill "the billing service is throwing 500s again and the runbo..."
+    line 165 want=playbook-investigation got=playbook-brain "answer this read-only question with cited code and histo..."
+    line 166 want=playbook-multi-phase-plan got=communication "we're halfway through the backfill plan and the silver l..."
+    line 167 want=playbook-opening-a-pr got=playbook-babysit "i just opened the pr for the billing-service retry logic..."
+    line 168 want=playbook-orchestrate got=playbook-trace-forensics "the release playbook is stuck waiting on the design toke..."
+    line 169 want=playbook-pause-safely got=playbook "i'm pausing the rollout playbook for the payments servic..."
+    line 170 want=playbook-perf-issue got=playbook-investigation "the nightly ingestion playbook is timing out on the stag..."
+    line 171 want=playbook-prototype got=playbook-visual-parity "i'm mocking up the button component states in storybook ..."
+    line 172 want=playbook-runtime-forensics got=principle-make-operations-idempotent "the spark job died halfway and the runbook steps are not..."
+    line 173 want=playbook-session-pickup got=principle-make-operations-idempotent "i just reopened the billing reconciliation runbook and h..."
+    line 174 want=playbook-shipping got=grammar "i'm cutting the v2 release of the design system and the ..."
+    line 175 want=playbook-trace-forensics got=effect-best-practices "the checkout trace dies at the payments-service span and..."
+    line 176 want=playbook-visual-parity got=playbook "the new dashboard doesn't match the playbook screenshots..."
+    line 177 want=playbook-worktree-init got=ripwire-change-check "just initialized the migration worktree and the db schem..."
+    line 178 want=show-me-your-work got=playbook-investigation "keep a decision ledger with reasons and evidence as we g..."
+    line 179 want=solidjs-best-practices got=diagram "the profile page re-renders the whole list every time th..."
+    line 180 want=swarm got=automate-me "fan this work out to several agents and merge their repo..."
+    line 181 want=tdd got=principle-type-system-discipline "i'm writing the tests for the ingestion validator before..."
+    line 182 want=teach got=opencode-platform "i'm walking through the color token schema with the new ..."
+    line 183 want=technical-writing got=elysia-best-practices "the auth service readme still says v1 but we shipped v2 ..."
+    line 184 want=typescript-best-practices got=principle-make-states-unrepresentable "this type has three optional fields and a cast, how do i..."
+    line 185 want=why got=show-me-your-work "why is this function shaped this way, check the git hist..."
+    line 187 want=principle-verification got=playbook-shipping "can I push this yet"
+    line 193 want=principle-guard-the-context-window got=create-verification-skill "give me a map of the whole repo before i touch anything"
+    line 194 want=principle-laziness-protocol got=playbook-authoring-a-skill "this class has one caller and it just forwards, flatten ..."
+    line 195 want=principle-laziness-protocol got=tdd "where does this value get set"
+    line 196 want=ripwire got=interrogate "prove the retry logic is reachable"
+    line 199 want=principle-test-behavior-not-implementation got=effect-best-practices "i want to pin the default timeout in a test so it does n..."
+    line 200 want=principle-test-behavior-not-implementation got=principle-outcome-oriented-execution "the suite is green but i am not sure the new code is cov..."
+    line 201 want=principle-outcome-oriented-execution got=principle-migrate-callers-then-delete-legacy-apis "this migration is six commits, what do i check on each o..."
+    line 203 want=principle-outcome-oriented-execution got=playbook "the rewrite is three phases, how do i know i am done"
+    line 204 want=ripwire got=maintain-verification-skill "is the parser branch covered by any test"
+    line 205 want=code-hygiene got=principle-hygiene "get rid of the comments you just added"
+    line 206 want=model-router got=ripwire "use a cheaper model for the file reading part"
+    line 207 want=spectre-mode got=playbook-autonomous-run "turn on spectre mode"
+    line 208 want=principle-evidence got=ripwire-write-tests "should I write the test first or after the code"
+    line 209 want=canvas got=diagram "draw me a page that shows what that endpoint returns"
+    line 210 want=canvas got=principle-prove-it-works "make me something I can actually open and click through"
+    line 211 want=canvas got=show-me-your-work "can you show me what the login flow would look like as a..."
+    line 214 want=canvas got=pr-canvas "update the canvas you just made, the numbers changed"
+    line 216 want=diagram got=canvas "diagram the publish flow for me"
+  split=test (N=221: 203 positive + 18 negative):
+    split=test  overlap       66.0%   77.8%   0.746     0.770
+    split=test  name           6.9%   12.3%   0.141     0.238
+    split=test  bm25-desc     84.2%   87.7%   0.872     0.931
+    split=test  bm25-full     58.6%   71.4%   0.695     0.856
+    split=test  for-routed    53.7%   68.0%   0.662     0.900
   split=dev (N=0: 0 positive + 0 negative):
     split=dev (no positive rows in this split yet)

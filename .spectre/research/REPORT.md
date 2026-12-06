@@ -7,7 +7,7 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: 96.9% hit@1, AUC 0.944 on 178 eval rows, with 43 of 85 skills uncovered. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+6. Two measured routing results. Skills: 84.2% hit@1, AUC 0.931 on 221 rows with all 85 skills covered. The original 178 rows scored 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
@@ -19,7 +19,7 @@ Open the dashboard, then read the verdict table below.
 
 1. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1. The descriptions route at 96.9%. This is the largest measured gap in the harness.
 2. Demote or delete the lexical judge arm. It routes 42.9% on blind rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
-3. Add routing-eval rows for the 43 uncovered skills, then run the tuned slice. The live-registration gap is closed.
+3. Fix the weak skill descriptions: playbooks 15/33, verification 1/4, writing 3/6, domain-stack 3/5. Then add blind rows for the 43 skills now covered only by the tuned slice. The live-registration gap is closed.
 
 ## Method
 
@@ -74,18 +74,20 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 
 ## Finding 3: routing quality is real, but the eval does not cover most skills
 
-`ripwire --eval-skills` over 178 rows and 101 candidates:
+`ripwire --eval-skills` over 221 rows and 101 candidates:
 
 | Arm | hit@1 | hit@2 | MRR | AUC |
 | --- | ---: | ---: | ---: | ---: |
-| overlap | 76.9% | 88.1% | 0.846 | 0.833 |
-| name | 5.6% | 8.8% | 0.118 | 0.234 |
-| bm25-desc | 96.9% | 99.4% | 0.983 | 0.944 |
-| bm25-full | 67.5% | 80.0% | 0.779 | 0.844 |
-| for-routed | 60.6% | 74.4% | 0.726 | 0.893 |
-| random | 1.0% | 2.1% | 0.053 | 0.500 |
+| overlap | 66.0% | 77.8% | 0.746 | 0.770 |
+| name | 6.9% | 12.3% | 0.141 | 0.238 |
+| bm25-desc | 84.2% | 87.7% | 0.872 | 0.931 |
+| bm25-full | 58.6% | 71.4% | 0.695 | 0.856 |
+| for-routed | 53.7% | 68.0% | 0.662 | 0.900 |
+| random | 1.0% | 2.0% | 0.052 | 0.500 |
 
-Descriptions beat full text. The suite's only floor is AUC > 0.5, far below the observed 0.944. The eval corpus has rows for 42 of 85 Spectre skills. The other 43 have no row, including most playbooks, design, stack, and writing skills. Their routing quality is unmeasured even though the suite is green.
+Descriptions beat full text. The suite's only floor is AUC > 0.5, below the observed 0.931. The original 178-row corpus scored 96.9%. Adding 43 coverage rows, one per uncovered skill, took it to 221 rows and 84.2%. All 85 skills now have a row. The drop is the newly covered playbooks, design, stack, and writing skills: many are never selected. The 43 rows are tuned, not blind.
+
+The playbook rows are the weakest cluster: 15 wins in 33 permitted rows, and 18 playbook leaves never win. Verification is 1 of 4. Writing is 3 of 6. Domain-stack is 3 of 5. Design is 5 of 6. Principles are 119 of 125. These are description problems, not reasons to delete the leaves.
 
 Profile routing now has a blind result. On 50 rows with 42 scored, `lex:match` routes 18/42 (42.9%) and fires on 7 of 8 negatives. `jev` routes 39/42 (92.9%) with one abstain and no negative fires. `model:opencode-go/deepseek-v4.1-flash#high` routes 40/42 (95.2%) with no negative fires. Both model arms miss the same two rows, both `worker -> refactor` on a decided restructure.
 
@@ -146,11 +148,11 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | prose-comments | keep | 8,829 loaded · comments 12 calls, prose 4 in 7 days · grammar 5/5 rows · no host prose lint | `usage-7d.json`, `prose-comments-architecture.md` | main |
 | dashboard | keep | TUI panels cost 0 model tokens and 15,696 source · host stats lacks session scope and per-tool tokens · RPC has no renderer | `worker-5/decisions.json` | worker 5 |
 | principles | redesign | trigger block routes 25.0% hit@1 vs 96.9% descriptions · 22 of 32 leaves never win | `worker-6/decisions.json` | worker 6 |
-| playbooks | keep | 36,308 loaded · 5 of 26 features covered · 15/15 wins · no host selector | `worker-6/decisions.json` | worker 6 |
-| design | measure-first | 7,734 bodies · zero positive rows · arena and swarm fire on negative prompts | `worker-6/decisions.json` | worker 6 |
-| verification | measure-first | 5,427 bodies · zero rows · tdd ablation harness exists, live run not recorded | `worker-6/decisions.json` | worker 6 |
-| domain-stack | measure-first | 21,375 bodies · zero rows · opencode-platform is 7,489 · drift tests pass | `worker-6/decisions.json` | worker 6 |
-| writing | measure-first | 6,928 bodies · zero positive rows · 4 negative fires | `worker-6/decisions.json` | worker 6 |
+| playbooks | redesign | 36,308 loaded · 15/33 on expanded rows · 18 leaves never win · no host selector | expanded eval | measured |
+| design | keep | 7,734 loaded · 5/6 on expanded rows · arena loses | expanded eval | measured |
+| verification | redesign | 5,427 loaded · 1/4 on expanded rows · blast-radius, create-verification, tdd lose | expanded eval | measured |
+| domain-stack | redesign | 21,375 loaded · 3/5 on expanded rows · solidjs and typescript lose | expanded eval | measured |
+| writing | redesign | 6,928 loaded · 3/6 on expanded rows · automate-me, teach, technical-writing lose | expanded eval | measured |
 | visual | merge | 4,700 bodies are the skill half of canvas-artifacts; a separate capability double-counts them | `worker-5/decisions.json` | worker 5 |
 | evals | redesign | 1,203 tokens · playbook says no transcript store, host has `session.context` · typed Choice/Score questions fit the judge · harness green on rerun | `worker-4/decisions.json` | worker 4 |
 
@@ -181,7 +183,7 @@ The product dashboard stays in the TUI. The research evidence dashboard is an ar
 ## Gaps
 
 1. The routing eval ran on the blind slice. The tuned slice was not run.
-2. 43 of 85 skills have no routing eval row.
+2. All 85 skills have a row, but the 43 added rows are tuned, not blind.
 3. Live registration is measured. No live execution of each tool at 2.4.5.
 4. v2.0.0–v2.0.25 are commit-derived, not reviewed release notes.
 5. v2.0.0, v2.0.16, v2.0.18, and v2.1.1 have no catalogued entry · each is named in `catalog.json.gaps`.

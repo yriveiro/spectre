@@ -54,6 +54,11 @@ const ONLY = (Bun.env.SPECTRE_WRITER_ONLY ?? "")
   .split(",")
   .map((one) => one.trim())
   .filter((one) => one !== "");
+/** SPECTRE_WRITER_IDS targets registered ids that the corpus does not carry yet. */
+const REQUESTED = (Bun.env.SPECTRE_WRITER_IDS ?? "")
+  .split(",")
+  .map((one) => one.trim())
+  .filter((one) => one !== "");
 
 /**
  * `low` on purpose. A fresh batch wants the voice of a tired person at work, and
@@ -212,8 +217,19 @@ try {
     definitions.map((one) => [one.id as string, one.description ?? ""]),
   );
 
+  if (REQUESTED.length > 0) {
+    const known = new Set(definitions.map((one) => one.id as string));
+    const unknown = REQUESTED.filter((id) => !known.has(id));
+    if (unknown.length > 0)
+      throw new Error(`SPECTRE_WRITER_IDS names ids this plugin does not register: ${unknown.join(", ")}`);
+  }
+
   const targets = (
-    ONLY.length > 0 ? leaves().filter((id) => ONLY.includes(id)) : leaves()
+    REQUESTED.length > 0
+      ? REQUESTED
+      : ONLY.length > 0
+        ? leaves().filter((id) => ONLY.includes(id))
+        : leaves()
   ).toSorted();
   const shown = LIMIT > 0 ? targets.slice(0, LIMIT) : targets;
   const negatives = Array.from({ length: NEGATIVES }, (_, index) => `neg-${index}`);
@@ -221,10 +237,15 @@ try {
     `${shown.length} leaves, ${negatives.length} negatives, model pinned, concurrency ${CONCURRENCY}`,
   );
 
-  const model = select(await client.models(), { variant: VARIANT }).models[0]!;
+  const model = select(await client.models(), {
+  variant: VARIANT,
+  ...(Bun.env.SPECTRE_WRITER_MODELS === undefined
+    ? {}
+    : { models: Bun.env.SPECTRE_WRITER_MODELS }),
+}).models[0]!;
   say(`writer: ${ref(model)} (plugin absent, so the descriptions are not in its context)`);
 
-  const taken = new Set([...tuned, ...heldOut].map((row) => row.prompt.toLowerCase()));
+  const taken = new Set([...tuned, ...heldOut, ...blind].map((row) => row.prompt.toLowerCase()));
 
   const rows: Record<string, string> = {};
   const failures: Array<{ id: string; why: string }> = [];
