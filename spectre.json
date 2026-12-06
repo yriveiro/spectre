@@ -69,9 +69,7 @@
   },
   "judge": {
     "kind": "jev",
-    "endpoint": "https://opencode.ai/inference/systemone/v1/systemone",
     "model": "jev-1.13-free",
-    "key": "OPENCODE_API_KEY",
     "timeout": 5000
   },
   "dictionary": "/Users/yriveiro/Dump/asd-ste100-dictionary.json"

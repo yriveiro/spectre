@@ -267,7 +267,7 @@ describe("tools.spectre.routing", () => {
     expect(out.crosscheck?.map((one) => one.name)).toEqual(["other"]);
   });
 
-  test("an allowlist problem does not carry an order", async () => {
+  test("a missing allowlist alias keeps the valid order and the valid models", async () => {
     await scratch.writeProject(
       JSON.stringify({
         ...allow({ light: "acme/falcon-mini", ghost: "acme/falcon-ghost" }),
@@ -275,11 +275,11 @@ describe("tools.spectre.routing", () => {
         profiles: { work: { effort: "high", match: "w" } },
       }),
     );
-    const out = at(await call(scratch.projectDir()), "problems");
+    const out = at(await call(scratch.projectDir()), "resolved");
 
-    expect(out.problems).toContain("models.ghost");
-    expect(out.models).toBeUndefined();
-    expect(out.crosscheck).toBeUndefined();
+    expect(out.models?.map((one) => one.name)).toEqual(["light"]);
+    expect(out.crosscheck?.map((one) => one.name)).toEqual(["light"]);
+    expect(out.warnings?.join("\n")).toContain("models.ghost");
   });
 
   test("a model with no thinking control is excluded, not silently dropped", async () => {

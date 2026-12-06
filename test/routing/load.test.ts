@@ -1,12 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { load } from "../../tools/definitions/routing/load";
+import { decode, load } from "../../tools/definitions/routing/load";
 import { useScratch } from "./fixture";
 
 const scratch = useScratch();
 const run = (directory: string) => Effect.runPromise(load(directory));
 
 describe("load", () => {
+  test("the repository's own spectre.json decodes", async () => {
+    const path = `${process.cwd()}/spectre.json`;
+    const text = await Bun.file(path).text();
+    const found = decode(path, text);
+    expect(found.problem).toBeUndefined();
+  });
+
   test("no config anywhere is an empty table, not a failure", async () => {
     const found = await run(scratch.projectDir());
     expect(found.sources).toEqual([]);
