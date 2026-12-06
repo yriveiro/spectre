@@ -84,9 +84,10 @@ The honest slice is the blind one. Command: `bun run .spectre/research/evaluatio
 Live model arm on the frozen blind slice:
 
 - Under `--agent=spectre`, `model:opencode-go/deepseek-v4.1-flash#high` hit 16/32 = 50.0%. BM25 descriptions hit 7/27 = 25.9%. The catalog helps.
-- 0 skill-tool calls, 28 text answers, 4 silent. 10 of the 28 text answers named an off-catalogue skill, mostly ripwire's own.
+- 0 skill activations, 28 skill tool calls, 4 text answers. 10 of the 28 tool calls named an off-catalogue skill, mostly ripwire's own.
 - 720,512 tokens for 16 hits: 45,032 tokens per hit. Cost $0.0000 on the free Go tier.
-- Under the default agent, the same model hit 5/32 = 15.6% with 25 of 26 text answers off-catalogue. The default agent sees no push catalog, so this is the control, not the harness result.
+- Under the default agent, the same model hit 5/32 = 15.6% with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so this is the control, not the harness result.
+- A one-line preference rule did not move the result. It asked the model to load the Spectre skill instead of a similarly named external one. The score stayed 16/32, with 11 off-catalogue after. Reverted.
 - Skill selection is better than lexical but still misses half the blind rows.
 
 Source: `skill-routing.txt`.

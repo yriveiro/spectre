@@ -9,7 +9,7 @@
     "spectre-agent": {
       "hit1": 16,
       "rows": 32,
-      "rate": 50.0,
+      "rate": 50,
       "skill": 0,
       "tool": 28,
       "text": 4,
@@ -38,11 +38,31 @@
     }
   },
   "lexicalArms": {
-    "bm25-desc": { "hit1": 7, "rows": 27, "rate": 25.9 },
-    "bm25-full": { "hit1": 5, "rows": 27, "rate": 18.5 },
-    "overlap": { "hit1": 1, "rows": 27, "rate": 3.7 },
-    "for-routed": { "hit1": 5, "rows": 27, "rate": 18.5 },
-    "random": { "hit1": 0, "rows": 27, "rate": 1.0 }
+    "bm25-desc": {
+      "hit1": 7,
+      "rows": 27,
+      "rate": 25.9
+    },
+    "bm25-full": {
+      "hit1": 5,
+      "rows": 27,
+      "rate": 18.5
+    },
+    "overlap": {
+      "hit1": 1,
+      "rows": 27,
+      "rate": 3.7
+    },
+    "for-routed": {
+      "hit1": 5,
+      "rows": 27,
+      "rate": 18.5
+    },
+    "random": {
+      "hit1": 0,
+      "rows": 27,
+      "rate": 1
+    }
   },
   "offCatalogueExamples": [
     "ripwire-quality-bar",
@@ -54,5 +74,13 @@
     "lavish",
     "motel-debug"
   ],
-  "reading": "Under the Spectre agent, the live model hits 50.0% (16/32) on the frozen blind slice, better than BM25 descriptions at 25.9%. The default agent is a control that hides the push catalog and scores 15.6%. Half the rows still miss, and 10 of 28 text answers name an off-catalogue rival. The model names a skill in text and never calls the skill tool in this probe."
+  "reading": "Under the Spectre agent, the live model hits 50.0% (16/32) on the frozen blind slice, better than BM25 descriptions at 25.9%. The default agent is a control that hides the push catalog and scores 15.6%. Half the rows still miss, and 10 of 28 skill tool calls name an off-catalogue rival. The model calls the skill tool 28 times but records 0 activations.",
+  "preferenceRuleTest": {
+    "change": "When a Spectre skill matches the task, load it. Do not substitute a similarly named external skill.",
+    "before": "16/32",
+    "after": "16/32",
+    "offCatalogueBefore": 10,
+    "offCatalogueAfter": 11,
+    "reverted": true
+  }
 }

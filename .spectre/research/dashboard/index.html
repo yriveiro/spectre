@@ -81,7 +81,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
       <h2>Skill routing</h2>
       <p><strong>Blind:</strong> 32 rows, 27 positive and 5 negative. The honest number is 22.2% hit@1, AUC 0.704.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody><tr><td><code>overlap</code></td><td>3.7%</td><td>25.9%</td><td>0.197</td><td>0.252</td></tr><tr><td><code>name</code></td><td>14.8%</td><td>22.2%</td><td>0.246</td><td>0.474</td></tr><tr><td><code>bm25-desc</code></td><td>22.2%</td><td>29.6%</td><td>0.344</td><td>0.704</td></tr><tr><td><code>bm25-full</code></td><td>18.5%</td><td>22.2%</td><td>0.272</td><td>0.622</td></tr><tr><td><code>for-routed</code></td><td>18.5%</td><td>25.9%</td><td>0.311</td><td>0.807</td></tr><tr><td><code>random</code></td><td>1.0%</td><td>2.0%</td><td>0.051</td><td>0.500</td></tr></tbody></table>
-      <p class="note"><strong>Live model, <code>--agent=spectre</code>:</strong> 16/32 = 50% on <code>opencode-go/deepseek-v4.1-flash#high</code>. 10 of 4 text answers named an off-catalogue skill. 720,512 tokens for 16 hits. Under the default agent, the same model scored 5/32 = 15.6% with 25 of 6 off-catalogue, because the default agent sees no push catalog.</p>
+      <p class="note"><strong>Live model, <code>--agent=spectre</code>:</strong> 16/32 = 50% on <code>opencode-go/deepseek-v4.1-flash#high</code>. 10 of 28 skill tool calls named an off-catalogue skill. 720,512 tokens for 16 hits. Under the default agent, the same model scored 5/32 = 15.6% with 25 of 26 skill tool calls off-catalogue, because the default agent sees no push catalog. A one-line preference rule did not move the Spectre result and was reverted.</p>
       <p class="note"><strong>Fresh batch:</strong> 55 rows generated before the rewrite. Description arm 10.9% → 16.4%, AUC 0.767 → 0.873. Skills ranker 18.2% → 27.3%, MRR 0.226 → 0.332. The batch is now tuned.</p>
       <p class="note"><strong>Third batch:</strong> 55 rows generated after the rewrite and not used for tuning. Description arm 18.2%, AUC 0.847. Skills ranker 21.8%, MRR 0.298. Some prompts are keyword collisions, so this is a lower bound.</p>
       <p style="margin-top:.8rem"><strong>Tuned:</strong> 221 rows, 85 skills. The 43 added coverage rows took the corpus to 85.7% hit@1, AUC 0.935. The original 178 rows scored 96.9%. This table is not blind.</p>
@@ -129,7 +129,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   </section>
 </main>
 <footer>
-  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-06T21:13:11.577Z.
+  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-06T21:17:39.624Z.
 </footer>
 </body>
 </html>
