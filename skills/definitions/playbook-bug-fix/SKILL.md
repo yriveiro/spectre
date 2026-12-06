@@ -13,7 +13,7 @@ failing-test cadence, this for the hunt, the fix and the proof.
 
 ## Start
 
-Open a `todolist` with one entry per phase before touching anything.
+Open a `todowrite` with one entry per phase before touching anything.
 
 1. Reproduce
 2. Bisect

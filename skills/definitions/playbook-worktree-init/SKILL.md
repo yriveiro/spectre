@@ -6,7 +6,7 @@ the session into it. Closing a worktree is `worktree-cleanup`.
 
 ## Start
 
-Open a `todolist` with one entry per phase.
+Open a `todowrite` with one entry per phase.
 
 1. Pick the name
 2. Open it

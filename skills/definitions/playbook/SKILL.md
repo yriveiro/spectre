@@ -32,7 +32,7 @@ stops it. `/babysit` is the same loop with a pull-request stack as the predicate
 ## How to use one
 
 Say which you picked and why, in one line, before the first step. Then open a
-`todolist` whose first entries are that playbook's phases, copied, because a
+`todowrite` whose first entries are that playbook's phases, copied, because a
 playbook you can navigate away from is a playbook you have not followed.
 
 If the task turns out not to match, say so and switch. Switching early is cheap.

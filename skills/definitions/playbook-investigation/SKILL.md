@@ -13,7 +13,7 @@ load when the question itself is still being chosen.
 
 ## Start
 
-Open a `todolist` with one entry per phase before reading anything. Read-only
+Open a `todowrite` with one entry per phase before reading anything. Read-only
 work still wants a ledger, because the phases are what stop a broad question
 turning into a broad read.
 

@@ -26,7 +26,7 @@ and stop. No sleeping, no holding the session open.
 
 ## Start
 
-Open a `todolist` with one entry per phase before you merge anything.
+Open a `todowrite` with one entry per phase before you merge anything.
 
 1. Verify each pull request
 2. Find the ceiling
