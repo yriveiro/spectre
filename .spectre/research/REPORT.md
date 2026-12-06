@@ -5,19 +5,20 @@
 1. A persisted catalog of every release from v2.0.0 to v2.4.5: 55 versions, 967 feature/API/removal entries, 27 named gaps.
 2. A persisted catalog of Spectre: 118 features, 24 capabilities, model-facing token costs, and OpenCode API dependencies.
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
-4. A measured baseline: typecheck clean, 1,955 tests pass, 0 fail.
+4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
 6. A measured routing result: 96.9% hit@1, AUC 0.944 on 178 eval rows · 43 of 85 skills have no eval row.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
+9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
 
 ## Do this next
 
 Open the dashboard, then read the verdict table below.
 
-1. Fix the routing config. Remove `judge.endpoint` and `judge.key` from `spectre.json`, degrade per alias instead of failing the whole table, and delete or demote the lexical fallback judge. The tracked config currently fails decode, so the guard stops enforcing.
-2. Run the routing eval that has never run: `bun run eval:routing -- --blind --no-model`, then the live arm. That is the only way to prove the JEV arm on the shipped file.
-3. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1. The descriptions route at 96.9%. This is the largest measured gap in the harness.
+1. Run the routing eval that has never run: `bun run eval:routing -- --blind --no-model`, then the live arm. That is the only way to prove the JEV arm on the shipped file.
+2. Rewrite the 32 push trigger lines from description vocabulary, then re-run the trigger measurement. The current block routes at 25.0% hit@1. The descriptions route at 96.9%. This is the largest measured gap in the harness.
+3. Demote or delete the lexical judge arm, and register `experimental.model.resolve` for same-provider enforcement. The JEV arm is 92.9% on blind rows. The lexical arm is 42.9%.
 
 ## Method
 
@@ -104,14 +105,14 @@ The window is dominated by this review's own sessions and subagents. It shows wh
 
 ## Finding 5: the routing config is invalid, and the fallback judge is weak
 
-Worker 1 ran the routing path and found four defects:
+Worker 1 ran the routing path and found four defects. Two are fixed in commit `6e6ab2f`.
 
-1. The tracked `spectre.json` does not decode. `judge.endpoint` and `judge.key` are excess properties under the strict `Config` decode. A fresh clone gets `status: "problems"`, and `guard.ts` stops enforcing. The code never reads either key.
-2. One stale alias aborts the whole table. `opencode-go/beam-free` is absent from the live catalogue. `kept.missing.length === 0` gates `modelsValid`, so a single missing alias returns `problems` instead of degrading to the profiles that resolve.
-3. The lexical fallback judge is weak. It routes 18 of 42 blind rows (42.9%) and fires on 7 of 8 negative prompts. The JEV primary routes 39 of 42 (92.9%) and fires on 0 negatives.
-4. The linked worktree reads main's `spectre.json`, which has no `match` lines, so neither judge can choose a profile.
+1. Fixed: the tracked `spectre.json` did not decode. `judge.endpoint` and `judge.key` were excess properties under the strict `Config` decode. A fresh clone got `status: "problems"`, and `guard.ts` stopped enforcing. The code never read either key.
+2. Fixed: one stale alias aborted the whole table. `opencode-go/beam-free` is absent from the live catalogue. `kept.missing.length === 0` gated `modelsValid`, so a single missing alias returned `problems` instead of degrading to the profiles that resolve. The table now keeps the valid models and the order, and returns the missing aliases as warnings.
+3. Open: the lexical fallback judge is weak. It routes 18 of 42 blind rows (42.9%) and fires on 7 of 8 negative prompts. The JEV primary routes 39 of 42 (92.9%) and fires on 0 negatives.
+4. Open: the linked worktree reads main's `spectre.json`, which has no `match` lines, so neither judge can choose a profile.
 
-The profile surface and the JEV arm earn their cost. The failure policy does not. The redesign removes the dead keys, degrades per profile, deletes or demotes the lexical arm, and registers `experimental.model.resolve` for same-provider enforcement.
+The profile surface and the JEV arm earn their cost. The remaining redesign deletes or demotes the lexical arm and registers `experimental.model.resolve` for same-provider enforcement.
 
 ## Finding 6: three workflow defects
 
@@ -126,7 +127,7 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | Capability | Verdict | Why | Evidence | Source |
 | --- | --- | --- | --- | --- |
 | mode | keep | 4,543 loaded · 23 always-on · communication won 6/6 · no host equivalent | `worker-1/decisions.json` | worker 1 |
-| routing | redesign | JEV judge 39/42 (92.9%) · lexical fallback 18/42 (42.9%) · tracked config fails decode · one stale alias aborts the table | `worker-1/decisions.json` | worker 1 |
+| routing | redesign | config decode and alias degradation fixed in `6e6ab2f` · lexical fallback 18/42 (42.9%) · `model.resolve` guard open | `worker-1/decisions.json` | worker 1 |
 | skills-system | keep | 2,780 tokens pushed+tool vs 13,882 host listing · ranker 88.1% hit@1, 81.3% held-out · 43 skills unmeasured | `worker-2/decisions.json` | worker 2 |
 | agent-system | keep | 1,193 tokens · registration and permission rules pinned by 7 tests · host supplies the seam | `worker-2/decisions.json` | worker 2 |
 | tool-system | keep | 30,756 loaded, 200 always-on · 39 no-pin/reachability tests · host owns registration and catalog | `worker-1/decisions.json` | worker 1 |

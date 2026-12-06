@@ -13,7 +13,7 @@ This directory persists the evidence behind the harness review. A later run shou
 | `spectre-catalog/catalog.enriched.json` | The same catalog with model-facing tokens separated from source size. A TUI feature costs 0 model tokens · its source size is not a prompt cost. | `bun run evaluation/enrich.ts` |
 | `spectre-catalog/tool-cost.json` | Exact description + JSON Schema token estimate for all 16 tools, produced by importing the live definitions and `Schema.toJsonSchemaDocument`. | `bun run spectre-catalog/measure-tools.ts` |
 | `evaluation/capabilities.json` | The 24 capabilities that group the 118 features, with model tokens, source tokens, `ctx` domains, and feature lists. | `bun run evaluation/capabilities.ts` |
-| `evaluation/evidence.md` | The frozen baseline: typecheck, 1,955 tests, API audit, token economy, skill-routing numbers, and what is still unmeasured. | update when a measurement is re-run |
+| `evaluation/evidence.md` | The baseline: typecheck, 1,955 tests before the routing fix and 1,956 after, API audit, token economy, skill-routing numbers, and what is still unmeasured. | update when a measurement is re-run |
 | `evaluation/skill-routing.txt` | Raw `ripwire --eval-skills` output: 178 rows, 96.9% hit@1 for BM25 descriptions, per-skill coverage. | `bun run evaluation/measure-skill-routing.ts` |
 | `dashboard/index.html` | Self-contained evidence dashboard. Open it in a browser · no build step, no CDN. | `bun run dashboard/build.ts` |
 | `dashboard/screenshot.png` | Full-page render captured with Playwright. | Playwright against a local static server |

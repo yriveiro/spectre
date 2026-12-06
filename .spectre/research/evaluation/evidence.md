@@ -7,7 +7,8 @@ Everything below was measured in this worktree on 2026-12-06. A verdict needs on
 | Check | Command | Result |
 | --- | --- | --- |
 | Typecheck | `bun run typecheck` | exit 0, no diagnostics |
-| Tests | `bun test` | 1,955 pass, 0 fail, 14,074 expect() calls, 152 files, 90.89 s |
+| Tests before the routing fix | `bun test` | 1,955 pass, 0 fail, 14,074 expect() calls, 152 files, 90.89 s |
+| Tests after the routing fix | `bun test` | 1,956 pass, 0 fail, 14,075 expect() calls, 152 files, 89.22 s |
 | Runtime | `bun --version` | 1.4.5 |
 | OpenCode floor | `package.json` | `>=2.4.5` |
 | Commit | `git rev-parse HEAD` | `0c5fce43340a91ecd73851c937fe882a2c90e86d` |
@@ -90,7 +91,7 @@ Source: `usage-7d.json`.
 
 ## Challenge findings (workers 1, 2, 5, 6)
 
-- Routing: JEV judge 39/42 (92.9%) on blind rows, 0 negative fires. Lexical fallback 18/42 (42.9%), 7 of 8 negative fires. The tracked `spectre.json` fails decode because of `judge.endpoint` and `judge.key` · one stale alias aborts the whole table. Source: `swarms/challenge/worker-1/decisions.json`.
+- Routing: JEV judge 39/42 (92.9%) on blind rows, 0 negative fires. Lexical fallback 18/42 (42.9%), 7 of 8 negative fires. The tracked `spectre.json` decode failure and the whole-table alias abort are fixed in commit `6e6ab2f`. The lexical arm and the `model.resolve` guard remain. Source: `swarms/challenge/worker-1/decisions.json`.
 - Skills: host listing all 85 descriptions costs 13,882 always-on tokens. The pushed catalog plus the on-demand tool costs 2,780. Ranker 88.1% hit@1, 81.3% held-out. Source: `swarms/challenge/worker-2/decisions.json`.
 - Principles: descriptions route 118/124 rows · the rendered trigger block routes 10/124 (25.0% hit@1), and 22 of 32 leaves never win. Source: `swarms/challenge/worker-6/decisions.json`.
 - Canvas: 198 tests pass. Host artifacts store and serve, but do not compose layouts or a terminal gallery. Source: `swarms/challenge/worker-5/decisions.json`.
