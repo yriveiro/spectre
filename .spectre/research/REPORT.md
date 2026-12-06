@@ -7,7 +7,7 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: 22.2% hit@1 on the frozen blind slice. The live model arm under `--agent=spectre` is 71.9% (23/32) after the trigger rewrite, up from 53.1% (17/32) after the playbook migration and 50.0% before it. Off-catalogue picks fell from 9 to 4. Under the default agent it is 15.6%, which shows the push catalog matters. A fresh 55-row batch moved from 10.9% to 16.4% on descriptions and 18.2% to 27.3% on the skills ranker after a 12-description rewrite. A third 55-row batch scored 18.2% on descriptions and 21.8% on the ranker. The tuned corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+6. Two measured routing results. Skills: the fresh blind4 batch gives 14/60 = 23.3% live, 14.5% descriptions, and 21.8% ranker, with 36 of 51 skill tool calls off-catalogue. The frozen 32-row slice gave 71.9% after the trigger rewrite, but it is tuned, not blind. The tuned 221-row corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
@@ -86,7 +86,9 @@ The full skill catalog is 1,272 tokens, under the 1,500 cap. The 141,051 skill b
 | bm25-full | 18.5% | 22.2% | 0.272 | 0.622 |
 | random | 1.0% | 2.0% | 0.051 | 0.500 |
 
-The honest skill number is 22.2% hit@1, not 96.9%. The 96.9% came from tuned rows. The blind slice is 27 positive and 5 negative prompts. Under `--agent=spectre`, the live model hits 23/32 (71.9%) after the trigger rewrite, above BM25 at 25.9%. It made 0 skill activations, 26 skill tool calls and 6 text answers. 4 of the 26 tool calls named an off-catalogue skill. It spent 698,629 tokens for 23 hits, or 30,375 tokens per hit. The same run was 17/32 (53.1%) after the playbook migration and 16/32 (50.0%) before it. Under the default agent, the same model hits 5/32 (15.6%) with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so that is the control. A one-line preference rule did not move the result and was reverted. Skill selection now misses 9 of 32 rows.
+The honest skill number is the fresh blind4 batch. The live model hits 14/60 = 23.3%. Descriptions hit 14.5%, and the ranker 21.8%. 36 of 51 skill tool calls named an off-catalogue skill, mostly ripwire's own. The run spent 1,299,375 tokens, or 92,813 per hit.
+
+The frozen 32-row slice scored 23/32 (71.9%) after the trigger rewrite, up from 17/32 (53.1%) after the playbook migration and 16/32 (50.0%) before it. That slice is tuned, and the rewrite did not generalize to blind4. Under the default agent, the same model hits 5/32 (15.6%) with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so that is the control. A one-line preference rule did not move the result and was reverted. Skill selection is not usable at this description quality.
 
 A fresh 55-row batch was generated before any edit. Baseline: description arm 6/55 (10.9%), skills ranker 10/55 (18.2%). After rewriting 6 playbook descriptions and 6 trigger lines: description arm 9/55 (16.4%, AUC 0.873), skills ranker 15/55 (27.3%, MRR 0.332). The batch is now tuned. Treat the move as a development result, not a blind one.
 

@@ -15,6 +15,7 @@ const profileEval = await json(".spectre/research/evaluation/routing-eval/routin
 const skillModel = await json(".spectre/research/evaluation/skill-model-blind.json")
 const spectreArm = skillModel.arms["spectre-agent"]
 const latestArm = skillModel.arms["spectre-agent-after-trigger-rewrite"]
+const blind4Arm = skillModel.arms["spectre-agent-blind4"]
 const defaultArm = skillModel.arms["default-agent"]
 const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
   ? await json(".spectre/research/features/feature-sketches.json")
@@ -154,7 +155,7 @@ const kpis = [
   ["Loaded tokens", num(enriched.tokenModel.totals.all.modelTokens), "if every feature loads"],
   ["Always-on skill catalog", num(1272), "cap 1,500"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
-  ["Skill model arm", "71.9%", "23/32, 4 off-catalogue"],
+  ["Skill model arm", "23.3%", "14/60, 36 off-catalogue"],
   ["Skill routing third batch", "18.2%", "fresh after rewrite"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
   ["Profile routing", "95.2%", "live model, 40/42"],
@@ -246,7 +247,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
       <h2>Skill routing</h2>
       <p><strong>Blind:</strong> 32 rows, 27 positive and 5 negative. The honest number is ${blindArmRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${blindArmRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}.</p>
       <table><thead><tr><th>Arm</th><th>hit@1</th><th>hit@2</th><th>MRR</th><th>AUC</th></tr></thead><tbody>${blindArmTable}</tbody></table>
-      <p class="note"><strong>Live model, <code>--agent=spectre</code>:</strong> ${spectreArm.hit1}/${spectreArm.rows} = ${spectreArm.rate}% before the playbook migration, 17/32 = 53.1% after it, and ${latestArm.hit1}/${latestArm.rows} = ${latestArm.rate}% after the trigger rewrite. ${latestArm.offCatalogue} of ${latestArm.tool} skill tool calls named an off-catalogue skill in the latest run. ${num(latestArm.tokens)} tokens for ${latestArm.hit1} hits. Under the default agent, the same model scored ${defaultArm.hit1}/${defaultArm.rows} = ${defaultArm.rate}% with ${defaultArm.offCatalogue} of ${defaultArm.tool} skill tool calls off-catalogue, because the default agent sees no push catalog. A one-line preference rule did not move the Spectre result and was reverted.</p>
+      <p class="note"><strong>Fresh blind4, live:</strong> ${blind4Arm.hit1}/${blind4Arm.rows} = ${blind4Arm.rate}% on <code>--agent=spectre</code>. ${blind4Arm.offCatalogue} of ${blind4Arm.tool} skill tool calls named an off-catalogue skill. ${num(blind4Arm.tokens)} tokens for ${blind4Arm.hit1} hits. <strong>Frozen slice:</strong> ${spectreArm.hit1}/${spectreArm.rows} = ${spectreArm.rate}% before the playbook migration, 17/32 = 53.1% after it, and ${latestArm.hit1}/${latestArm.rows} = ${latestArm.rate}% after the trigger rewrite. That slice is tuned and the rewrite did not generalize. The default agent control is ${defaultArm.hit1}/${defaultArm.rows} = ${defaultArm.rate}%. A one-line preference rule was reverted.</p>
       <p class="note"><strong>Fresh batch:</strong> 55 rows generated before the rewrite. Description arm 10.9% → 16.4%, AUC 0.767 → 0.873. Skills ranker 18.2% → 27.3%, MRR 0.226 → 0.332. The batch is now tuned.</p>
       <p class="note"><strong>Third batch:</strong> 55 rows generated after the rewrite and not used for tuning. Description arm 18.2%, AUC 0.847. Skills ranker 21.8%, MRR 0.298. Some prompts are keyword collisions, so this is a lower bound.</p>
       <p style="margin-top:.8rem"><strong>Tuned:</strong> 221 rows, 85 skills. The 43 added coverage rows took the corpus to ${armRows.find((row) => row.arm === "bm25-desc")?.hit1 ?? "unmeasured"} hit@1, AUC ${armRows.find((row) => row.arm === "bm25-desc")?.auc ?? "unmeasured"}. The original 178 rows scored 96.9%. This table is not blind.</p>
