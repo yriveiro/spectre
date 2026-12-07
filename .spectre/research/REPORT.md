@@ -5,23 +5,22 @@
 1. A persisted catalog of every release from v2.0.0 to v2.4.5: 55 versions, 967 feature/API/removal entries, 27 named gaps.
 2. A persisted catalog of Spectre: 118 features, 24 capabilities, model-facing token costs, and OpenCode API dependencies.
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
-4. A measured baseline: typecheck clean, 1,955 tests pass before the routing fix and 1,956 after it, 0 fail.
-5. A measured token model: 178,643 tokens if every feature loads · 1,272 always-on skill catalog · 200 always-on tool namespace.
-6. Two measured routing results. Skills: the fresh blind4 batch gives 14/60 = 23.3% live, 14.5% descriptions, and 21.8% ranker, with 36 of 51 skill tool calls off-catalogue. The frozen 32-row slice gave 71.9% after the trigger rewrite, but it is tuned, not blind. The tuned 221-row corpus is 85.7% and the original 178 rows are 96.9%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical on 50 blind rows.
+4. A measured baseline: typecheck clean, 1,969 tests pass, 0 fail.
+5. A measured token model: 178,643 tokens if every feature loads. The always-on skill catalog is 1,447 tokens, including 138 for the playbook ids. The always-on tool namespace is 200 tokens.
+6. Skill routing measured blind. Fresh blind6: 43 fair rows, 23 acceptable = 53.5%, and 15 exact = 34.9%. Without the playbook index it is 22/43 and 13/43. The frozen 32-row slice is 71.9%, but that slice is tuned. On blind6 the description arm is 14.5% and the ranker 21.8%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical.
 7. A measured 7-day usage snapshot: 13 sessions, 644 tool calls, 10 of 85 skills loaded, 11 sessions with no live telemetry.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
 10. Live registration at OpenCode 2.4.5: 5 agents, 85 skills, 16 tools, 7 commands, and the model replied `ok`.
 11. One architecture sketch per feature: 118 of 118, no gaps. 60 keep, 51 redesign, 7 measure-first.
 12. The 30 stale schedule references are migrated to `tools.automation.*`. 0 remain. 41 playbook and command tests pass.
+13. Task outcomes: seven tasks under three arms, 21/21 pass. On five single-session tasks the harness costs 2.3× and 3.4× more. A two-session handoff costs 3.6× and 3.7× less. A three-session chain costs 7.9× and 8.5× less. The advantage grows with each session boundary.
 
 ## Do this next
 
-Open the dashboard, then read the verdict table below.
-
-1. The trigger rewrite moved the Spectre agent to 71.9% on the frozen blind slice. The fourth batch is generated. Add live-model support for a named slice, then run it on `eval/blind4.json` and fix the 4 remaining off-catalogue picks.
-2. Demote or delete the lexical judge arm. It routes 42.9% on blind profile rows and fires on 7 of 8 negatives. The JEV arm is 92.9% and the live model arm is 95.2%.
-3. Run a live model arm on the fourth batch. The lexical floor is 18.2% to 22.2%, so the model arm is the only way to know whether skill selection is usable.
+1. The harness is overhead on single-session work and a large saving across session boundaries. Measure a lean mode: drop the catalog and the playbook list when the task needs one session, and keep the brain for continuations.
+2. Skill selection is 53.5% acceptable on fresh rows. The remaining levers are a first-class skill search tool and the rival picks. More trigger wording measured neutral.
+3. The writer produces 49% to 60% fair rows. Add the fit gate to generation so a batch yields more usable rows. Every new batch needs the blind review before scoring.
 
 ## Method
 
