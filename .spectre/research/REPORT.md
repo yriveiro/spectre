@@ -16,12 +16,12 @@
 12. The 30 stale schedule references are migrated to `tools.automation.*`. 0 remain. 41 playbook and command tests pass.
 13. Task outcomes: seven tasks under three arms, 21/21 pass. On five single-session tasks the harness costs 2.3× and 3.4× more. A two-session handoff costs 3.6× and 3.7× less. A three-session chain costs 7.9× and 8.5× less. The advantage grows with each session boundary.
 14. Three redesigns are implemented. `UNKNOWN` mergeability waits (`a6001b2`). The lexical judge is deleted (`44c2936`). The 30 schedule references moved to `tools.automation.*` (`342a334`). Principles was measured neutral.
-15. The lean agent drops the catalog and keeps the tools and the brain. In a paired run it passes 5/5 single-session tasks at 389,310 tokens, 24% less than the full agent. It passes the three-session chain at 314,243 tokens, 12.3× less than bare.
+15. The lean agent drops the catalog and keeps the tools and the brain. In a paired run it passes 5/5 single-session tasks at 389,310 tokens, 24% less than the full agent. It passes the three-session chain at 314,243 tokens, 12.3× less than bare. Its selection is weaker: 8/43 acceptable on blind6 against 23/43, so it is not the default.
 
 ## Do this next
 
 1. The redesign list is exhausted for now. Three are implemented, three reclassified after live measurement, two are measure-first, one is neutral, and one is partial. The remaining live misses are 12 rival picks and 4 `none`, not category text, so another content rewrite has no evidence behind it.
-2. The lean agent is measured. Wire the default: lean for single-session work, full Spectre for multi-phase and multi-session work, then re-run the outcome suite.
+2. Keep the full agent as the default. Lean selection is 18.6% acceptable on blind6 against 53.5%. Lean is opt-in for skill-free single-session tasks only.
 3. The writer produces 49% to 60% fair rows. Add the fit gate to generation so a batch yields more usable rows. Every new batch needs the blind review before scoring.
 
 ## Method

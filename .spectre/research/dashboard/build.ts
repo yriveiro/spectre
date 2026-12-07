@@ -232,7 +232,7 @@ const kpis = [
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
   ["Fresh blind6", "53.5%", "23/43 acceptable"],
   ["Task outcomes", "21/21", "8.5× cheaper at three sessions"],
-  ["Lean mode", "24% cheaper", "paired single-session tokens"],
+  ["Lean mode", "24% cheaper", "18.6% selection"],
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
   ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
@@ -325,7 +325,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
     <p>Seven deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; four tasks carry a hidden check, and the last two span two and three sessions.</p>
     <table><thead><tr><th>Task</th><th>Arm</th><th>Result</th><th>Tokens</th><th>Loaded</th></tr></thead><tbody>${outcomeTable}</tbody></table>
     <p class="note">All seven tasks pass in every arm. On the five single-session tasks the harness costs more: bare ${num(singleTotals.bare)}, agent ${num(singleTotals.agent)} (${(singleTotals.agent / singleTotals.bare).toFixed(1)}×), skill ${num(singleTotals.skill)} (${(singleTotals.skill / singleTotals.bare).toFixed(1)}×). On the two-session handoff it costs less over two runs: bare ${num(boundaryTotals.bare.min)}–${num(boundaryTotals.bare.max)}, agent ${num(boundaryTotals.agent.min)}–${num(boundaryTotals.agent.max)}, skill ${num(boundaryTotals.skill.min)}–${num(boundaryTotals.skill.max)}. Pooled, the harness is ${(boundaryTotals.bare.tokens / boundaryTotals.agent.tokens).toFixed(1)}× and ${(boundaryTotals.bare.tokens / boundaryTotals.skill.tokens).toFixed(1)}× cheaper. On the three-session chain it is ${(chainTotals.bare / chainTotals.agent).toFixed(1)}× and ${(chainTotals.bare / chainTotals.skill).toFixed(1)}× cheaper: bare ${num(chainTotals.bare)}, agent ${num(chainTotals.agent)}, skill ${num(chainTotals.skill)}. The advantage grows with each boundary. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
-    <p class="note"><strong>Lean agent:</strong> it drops the catalog and keeps the tools and the brain. A paired run of the five single-session tasks passes 5/5 at ${num(leanAbLean)} tokens against ${num(leanAbAgent)} for the full agent, ${(100 * (1 - leanAbLean / leanAbAgent)).toFixed(0)}% less. Lean wins 3 of 5 tasks, so the saving is aggregate. The three-session chain passes at ${num(leanChainTokens)} tokens, ${(chainTotals.bare / leanChainTokens).toFixed(1)}× less than bare and ${(100 * (1 - leanChainTokens / chainTotals.agent)).toFixed(0)}% less than the full agent.</p>
+    <p class="note"><strong>Lean agent:</strong> it drops the catalog and keeps the tools and the brain. A paired run of the five single-session tasks passes 5/5 at ${num(leanAbLean)} tokens against ${num(leanAbAgent)} for the full agent, ${(100 * (1 - leanAbLean / leanAbAgent)).toFixed(0)}% less. Lean wins 3 of 5 tasks, so the saving is aggregate. The three-session chain passes at ${num(leanChainTokens)} tokens, ${(chainTotals.bare / leanChainTokens).toFixed(1)}× less than bare and ${(100 * (1 - leanChainTokens / chainTotals.agent)).toFixed(0)}% less than the full agent. On blind6 lean selects 8/43 acceptable against 23/43, so it is opt-in for skill-free work.</p>
   </section>
 
   <section>
