@@ -85,6 +85,7 @@
   "playbookIndex": "Listing the 25 playbook ids in the agent catalog costs 138 net tokens (1,309 -> 1,447, cap 1,500). On blind5 dev, acceptable picks rose from 19/49 = 38.8% to 27/49 = 55.1%, exact from 12/49 to 18/49. none fell from 11 to 4, rivals from 17 to 12, wrong Spectre picks rose from 2 to 6. Batch 6 is the fresh test.",
   "blind6Ab": "Batch 6: 84 generated, 43 fair. With the playbook index 15/43 = 34.9% exact and 23/43 = 53.5% acceptable. Without it 13/43 = 30.2% exact and 22/43 = 51.2% acceptable. Per row the index wins 9 and loses 8 on blind6, so the aggregate is not significant. On blind5 it wins 12 and loses 4, almost all none -> playbook. The index is a targeted fix for playbook-shaped declines, not a general lift.",
   "leanSelection": "The lean agent removes the catalog and keeps tools.spectre.skills. On blind6 it scores 5/48 = 10.4% exact and 8/43 = 18.6% acceptable, against 20/48 = 41.7% and 23/43 = 53.5% for the full agent. It declines 12 rows. The catalog is the routing surface, so lean cannot be the default.",
+  "blind7": "Batch 7 used the full writer recipe: 84 generated, 46 fair on the first pass, 11 of 38 drops recovered on the re-ask, 57/84 = 67.9% fair. The live Spectre arm on the 57 fair rows is 24/57 = 42.1% exact and 33/57 = 57.9% acceptable, with 3 declines. It confirms blind6 at 53.5% acceptable and raises exact from 34.9%.",
   "arms": {
     "spectre-agent": {"hit1":16,"rows":32,"rate":50,"skill":0,"tool":28,"text":4,"silent":0,"offCatalogue":10,"tokens":720512,"cacheRead":420096,"cacheWrite":0,"tokensPerHit":45032,"cost":0},
     "default-agent": {"hit1":5,"rows":32,"rate":15.6,"skill":0,"tool":26,"text":6,"silent":0,"offCatalogue":25,"tokens":590711,"cacheRead":346752,"cacheWrite":0,"tokensPerHit":118142,"cost":0},
@@ -100,6 +101,7 @@
     "spectre-agent-blind5-playbooks": {"hit1":22,"rows":54,"rate":40.7,"skill":0,"tool":46,"text":8,"silent":0,"offCatalogue":16,"tokens":1220842,"cacheRead":861952,"cacheWrite":0,"tokensPerHit":55493,"cost":0,"exactFair":"18/49","acceptableFair":"27/49"},
     "spectre-agent-blind6-index": {"hit1":20,"rows":48,"rate":41.7,"skill":0,"tool":39,"text":9,"silent":0,"offCatalogue":19,"tokens":1054676,"cacheRead":723968,"cacheWrite":0,"tokensPerHit":52734,"cost":0,"exactFair":"15/43","acceptableFair":"23/43"},
     "spectre-agent-blind6-noindex": {"hit1":18,"rows":48,"rate":37.5,"skill":0,"tool":40,"text":8,"silent":0,"offCatalogue":20,"tokens":1068179,"cacheRead":757248,"cacheWrite":0,"tokensPerHit":59343,"cost":0,"exactFair":"13/43","acceptableFair":"22/43"},
-    "spectre-lean-blind6": {"hit1":5,"rows":48,"rate":10.4,"skill":0,"tool":31,"text":17,"silent":0,"offCatalogue":26,"tokens":796462,"cacheRead":0,"cacheWrite":0,"tokensPerHit":159292,"cost":0,"exactFair":"0/43","acceptableFair":"8/43"}
+    "spectre-lean-blind6": {"hit1":5,"rows":48,"rate":10.4,"skill":0,"tool":31,"text":17,"silent":0,"offCatalogue":26,"tokens":796462,"cacheRead":0,"cacheWrite":0,"tokensPerHit":159292,"cost":0,"exactFair":"0/43","acceptableFair":"8/43"},
+    "spectre-agent-blind7": {"hit1":27,"rows":62,"rate":43.5,"skill":0,"tool":56,"text":6,"silent":0,"offCatalogue":19,"tokens":1443804,"cacheRead":766976,"cacheWrite":0,"tokensPerHit":53474,"cost":0,"exactFair":"24/57","acceptableFair":"33/57"}
   }
 }

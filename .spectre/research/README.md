@@ -18,13 +18,14 @@ This directory persists the evidence behind the harness review. A later run shou
 | `evaluation/skill-routing-blind.txt` | Frozen 32-row blind skill slice: 22.2% hit@1, AUC 0.704. | `bun run evaluation/measure-skill-blind.ts` |
 | `evaluation/skill-routing-blind2.txt` | Fresh 55-row batch after the rewrite: 16.4% hit@1, AUC 0.873. The batch is now tuned. | `bun run evaluation/measure-skill-blind2.ts` |
 | `evaluation/routing-eval/` | Blind profile eval: 50 rows, lexical 42.9%, JEV 92.9%, live model 95.2%, plus the scratch config. | `bun run eval:routing -- --blind` |
-| `evaluation/skill-model-blind.json` | Live skill arms: 71.9% on the tuned frozen slice, 53.5% acceptable on 43 fresh blind6 rows, tier splits, variance, and the review. | `bun run eval -- --agent=spectre` |
+| `evaluation/skill-model-blind.json` | Live skill arms: 71.9% on the tuned frozen slice, 53.5% acceptable on 43 fresh blind6 rows, 57.9% on 57 fresh blind7 rows, tier splits, variance, and the review. | `bun run eval -- --agent=spectre` |
 | `evaluation/outcome-7tasks.json` | Seven task outcomes under bare, Spectre, and skill arms. All pass. Single-session tasks cost 2.3-3.4× more; a two-session handoff costs 3.6-3.7× less; a three-session chain costs 7.9-8.5× less. | `bun run eval/outcome.ts` |
 | `evaluation/outcome-lean-ab.json` | Paired five single-session tasks, agent against lean: both 5/5. Agent 510,043, lean 389,310 (24% less). Lean wins 3 of 5. | `SPECTRE_OUTCOME_ARMS=agent,lean bun run eval/outcome.ts <ids>` |
 | `evaluation/outcome-lean-single.json` | A second lean-only sample of the same five tasks: 5/5, 339,007 tokens. | `SPECTRE_OUTCOME_ARMS=lean bun run eval/outcome.ts <ids>` |
 | `evaluation/outcome-lean-chain.json` | The lean agent, three-session chain: pass, 314,243 tokens, 12.3× less than bare. | `SPECTRE_OUTCOME_ARMS=lean bun run eval/outcome.ts brain-chain` |
 | `evaluation/gate-blind6.json` | Model fit gate on blind6. v1 precision 0.74 / recall 0.47. v2 precision 0.67 / recall 0.86. Not integrated: the blind review loses no valid rows. | `SPECTRE_GATE_BATCH=eval/blind6.json SPECTRE_GATE_REVIEW=eval/blind6.review.json bun eval/gate.ts` |
 | `evaluation/reask-blind6.json` | One re-ask round: 10 of 41 drops recovered. The batch moves from 43/84 to 53/84 fair. | `SPECTRE_WRITER_ONLY=<ids> SPECTRE_WRITER_AVOID=eval/blind6-avoid.json bun eval/writer.ts` |
+| `evaluation/reask-blind7.json` | Batch 7 recipe: 46/84 first pass, 11/38 re-ask, 57/84 final fair. Live 57.9% acceptable. | same recipe with the blind7 files |
 | `evaluation/usage-30d.json` | 30-day usage: 225 sessions in the window, 100 analyzed, 13,774 tool calls. | `tools.spectre.nocturna({ action: "collect", days: 30, limit: 250 })` |
 | `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents at the capture, 85 skills, 16 tools, 7 commands, model replied `ok`. `spectre-lean` is the sixth and ran in the outcome eval. | rerun the command in the file |
 | `features/` | One architecture sketch per feature, merged from five workers. | `bun run features/merge.ts` |

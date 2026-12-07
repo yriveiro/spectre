@@ -7,7 +7,7 @@
 3. An API diff read at both tags: 100 plugin/SDK changes, 15 breaking. No removed symbol is used by Spectre source.
 4. A measured baseline: typecheck clean, 1,969 tests pass, 0 fail.
 5. A measured token model: 178,643 tokens if every feature loads. The always-on skill catalog is 1,447 tokens, including 138 for the playbook ids. The always-on tool namespace is 200 tokens.
-6. Skill routing measured blind. Fresh blind6: 43 fair rows, 23 acceptable = 53.5%, and 15 exact = 34.9%. Without the playbook index it is 22/43 and 13/43. The frozen 32-row slice is 71.9%, but that slice is tuned. On blind6 the description arm is 14.5% and the ranker 21.8%. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical.
+6. Skill routing measured blind. Blind6: 43 fair rows, 23 acceptable = 53.5%, and 15 exact = 34.9%. Blind7, the full writer recipe: 57 fair rows, 33 acceptable = 57.9%, and 24 exact = 42.1%. The two fresh batches agree. Without the playbook index blind6 is 22/43 and 13/43. The frozen 32-row slice is 71.9%, but that slice is tuned. Profiles: 95.2% live model, 92.9% JEV, 42.9% lexical.
 7. A measured 30-day usage snapshot: 225 sessions in the window, 100 analyzed, 13,774 tool calls, 159 errors, 204 skill calls. The 7-day digest shows 10 of 85 skills loaded.
 8. A working evidence dashboard, opened in a real browser with 0 console errors: `.spectre/research/dashboard/index.html`.
 9. The routing config now decodes, and a missing alias degrades to a warning instead of failing the table. Commit `6e6ab2f`.
@@ -22,7 +22,7 @@
 
 1. The redesign list is exhausted for now. Three are implemented, three reclassified after live measurement, two are measure-first, one is neutral, and one is partial. The remaining live misses are 12 rival picks and 4 `none`, not category text, so another content rewrite has no evidence behind it.
 2. Keep the full agent as the default. Lean selection is 18.6% acceptable on blind6 against 53.5%. Lean is opt-in for skill-free single-session tasks only.
-3. The writer produces 43/84 fair rows (51.2%). One re-ask round with the old prompts blocked recovers 10 of the 41 drops, taking the batch to 53/84 = 63.1%. The residual 31 are opaque ids. A second round is diminishing. The model gate failed the bar and is not integrated.
+3. Two batches confirm the writer recipe: first pass 51.2% and 54.8% fair, one re-ask recovers 24.4% and 28.9%, final 63.1% and 67.9%. The residual 31 and 27 are opaque ids. Further rounds are diminishing. The model gate failed the bar and is not integrated.
 
 ## Method
 
@@ -225,7 +225,7 @@ The product dashboard stays in the TUI. The research evidence dashboard is an ar
 5. v2.0.0, v2.0.16, v2.0.18, and v2.1.1 have no catalogued entry · each is named in `catalog.json.gaps`.
 6. The 7-day usage window is dominated by this review. The 30-day window is not, but its digest caps at 100 of 225 sessions.
 7. Dev-only changes after v2.4.5 (classify tool, stateful Code Mode REPL, PluginHost base context) are noted but not targeted.
-8. The ripwire skill body is 6,701 tokens, 79% of the search capability, and no measurement shows it beats `ripwire --help`.
+8. The ripwire skill body is 6,701 tokens, 79% of the search capability. `ripwire --help` is 22,445 characters, about 5,611 tokens, so the body adds only about 1,090 tokens over the help. The body's unique content is workflow prose. That value is still unmeasured.
 
 ## Files
 

@@ -1,0 +1,233 @@
+{
+  "rubric": "scope covers the main ask; adjacent-only rejected; rivals allowed",
+  "rows": [
+    {
+      "n": 1,
+      "ask": "decide how to split a service schema in two",
+      "acceptable": ["architect", "principle-foundational-thinking", "playbook-multi-phase-plan", "playbook-refactoring"],
+      "why": "Settling a data shape and module seam before code is exactly architect and foundational thinking; the split is multi-PR and a shape change that must hold behaviour."
+    },
+    {
+      "n": 2,
+      "ask": "get the build green again mid-refactor",
+      "acceptable": ["playbook-bug-fix", "playbook-refactoring", "principle-verification"],
+      "why": "A build that just broke is an unexplained defect, reached from inside a refactor that must still hold behaviour, and the check has to be run."
+    },
+    {
+      "n": 3,
+      "ask": "stop rerunning the nightly ETL by hand",
+      "acceptable": ["principle-build-the-lever", "principle-make-operations-idempotent", "principle-encode-lessons-in-structure"],
+      "why": "The same manual pass run for days is a rerunnable tool, the job must survive re-entry, and the repeat rule belongs in structure."
+    },
+    {
+      "n": 4,
+      "ask": "recover a cutover that failed halfway",
+      "acceptable": ["principle-make-operations-idempotent", "playbook-bug-fix", "principle-sequence-verifiable-units"],
+      "why": "Half the shards moved and the script died halfway: convergence on re-run is the core claim, with a defect to explain and units that each end in a check."
+    },
+    {
+      "n": 5,
+      "ask": "explain stale dashboard data after a deploy",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics", "how"],
+      "why": "Stale data is a defect to explain, likely visible only in the live process, and the dashboard flow needs explaining to whoever fixes it."
+    },
+    {
+      "n": 6,
+      "ask": "remove dead branches from the ingest job",
+      "acceptable": ["principle-hygiene", "playbook-refactoring", "ripwire-fresh-eyes", "principle-laziness-protocol"],
+      "why": "Dead branches you are already inside are hygiene; the cleanup is a refactor that holds behaviour, found by the dead-code report, and lowers reader load."
+    },
+    {
+      "n": 7,
+      "ask": "resolve a docs and API disagreement",
+      "acceptable": ["playbook-investigation", "technical-writing", "how", "principle-verification"],
+      "why": "First establish which side is true read-only, then the docs are the deliverable to correct, the subsystem may need explaining, and claims need checking."
+    },
+    {
+      "n": 8,
+      "ask": "finish verification tests that do not pass",
+      "acceptable": ["create-verification-skill", "tdd", "principle-test-behavior-not-implementation"],
+      "why": "Building verification tests for a service is the missing-proof skill, red-first is TDD's order, and each assertion must be able to fail."
+    },
+    {
+      "n": 9,
+      "ask": "reconcile three design variants with two shipped",
+      "acceptable": ["playbook-investigation", "how"],
+      "why": "The ask is what is actually shipped against the diagram, which is a read-only answer about the repo and an explanation of the component."
+    },
+    {
+      "n": 10,
+      "ask": "diagnose a migration failing on staging",
+      "acceptable": ["playbook-bug-fix", "principle-fix-root-causes", "ripwire-find-bug"],
+      "why": "An unexplained failure is the bug hunt, the fix must land at the cause rather than a guard, and the symptom gives a candidate set to rank."
+    },
+    {
+      "n": 11,
+      "ask": "handle a malformed record in an Avro deserializer",
+      "acceptable": ["playbook-bug-fix", "tdd", "principle-boundary-discipline", "ripwire-security-scan"],
+      "why": "A choking deserializer is a defect with a concrete input to pin as a test, and hostile input belongs parsed and validated at the boundary."
+    },
+    {
+      "n": 12,
+      "ask": "flip a service to a new schema without downtime",
+      "acceptable": ["playbook-multi-phase-plan", "figure-it-out", "principle-migrate-callers-then-delete-legacy-apis", "principle-outcome-oriented-execution"],
+      "why": "Ordering is the hard part: a staged plan, a caller-list migration in readable commits, and a named end state to land against."
+    },
+    {
+      "n": 13,
+      "ask": "find why a component renders twice",
+      "acceptable": ["playbook-bug-fix", "solidjs-best-practices", "playbook-runtime-forensics"],
+      "why": "Double render is an unexplained defect of behaviour, a reactivity question if the component is Solid, and observable only in a live process."
+    },
+    {
+      "n": 14,
+      "ask": "find why the sidebar component renders twice",
+      "acceptable": ["opencode-platform", "playbook-bug-fix", "solidjs-best-practices"],
+      "why": "A component inside the OpenCode sidebar runs under that host's hooks and registration, which is where a double invocation comes from."
+    },
+    {
+      "n": 15,
+      "ask": "decide whether the failover runbook is right",
+      "acceptable": ["playbook-investigation", "principle-verification", "how"],
+      "why": "The question is what is actually true about the service, settled by running the checks, with the failover path explained."
+    },
+    {
+      "n": 16,
+      "ask": "finish a rollback runbook whose steps keep moving",
+      "acceptable": ["figure-it-out", "technical-writing", "show-me-your-work"],
+      "why": "The sequence of steps is the hard part, the runbook is a document for a tired reader, and changing steps need a decision trail."
+    },
+    {
+      "n": 17,
+      "ask": "explain a cron job retrying with failed stages",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics", "principle-attack-the-premise", "principle-make-operations-idempotent"],
+      "why": "Three failed stages are a defect, the live job is the only place it shows, retries share one premise, and a retried job must converge."
+    },
+    {
+      "n": 18,
+      "ask": "continue a migration while the backfill runs",
+      "acceptable": ["playbook-autonomous-run", "playbook-runtime-forensics", "principle-make-operations-idempotent"],
+      "why": "The thread continues to a checkable exit, the running job may need watching, and a half-done backfill has to be safe on re-run."
+    },
+    {
+      "n": 19,
+      "ask": "capture knowledge that lives only in a person",
+      "acceptable": ["ripwire-handoff", "how", "technical-writing", "playbook-brain"],
+      "why": "The restart procedure must be written down for whoever is next: a compact handoff, an explained subsystem, a runbook, or a brain fact."
+    },
+    {
+      "n": 20,
+      "ask": "wait on a running eval and its dashboard",
+      "acceptable": ["playbook-eval", "playbook-autonomous-run"],
+      "why": "The eval run is the engagement and driving it to its exit condition is the only action left."
+    },
+    {
+      "n": 21,
+      "ask": "diagnose a cron job that failed on staging",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics", "principle-make-operations-idempotent"],
+      "why": "A job that just failed is a defect, the live process is where the cause shows, and a re-runnable job must land in the same state."
+    },
+    {
+      "n": 22,
+      "ask": "stop the third retry tweak from staying red",
+      "acceptable": ["principle-attack-the-premise", "playbook-bug-fix", "principle-fix-root-causes"],
+      "why": "Three fixes to one gate is the premise attack's exact trigger, inside a defect hunt that should land at the cause."
+    },
+    {
+      "n": 23,
+      "ask": "fix a cutover step that keeps failing",
+      "acceptable": ["playbook-bug-fix", "principle-attack-the-premise", "principle-make-operations-idempotent"],
+      "why": "A failing step is a defect, repetition narrows to one premise, and a cutover step has to be re-enterable."
+    },
+    {
+      "n": 24,
+      "ask": "trace checkout 500s through the logs",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics", "principle-fix-root-causes", "ripwire-find-bug"],
+      "why": "500s are a defect hunted in the live service's evidence, with the cause to fix rather than a symptom guard."
+    },
+    {
+      "n": 25,
+      "ask": "unstick a release on its changelog step",
+      "acceptable": ["technical-writing", "principle-verification"],
+      "why": "The changelog is the deliverable that is blocking the release, and the release note is a claim that has to be checked before it ships."
+    },
+    {
+      "n": 26,
+      "ask": "continue a half-done migration with staging red",
+      "acceptable": ["playbook-bug-fix", "figure-it-out", "principle-outcome-oriented-execution"],
+      "why": "Red staging is a defect, the migration sequence is the work, and a partial state needs a named end it is converging on."
+    },
+    {
+      "n": 27,
+      "ask": "test whether the migration is needed at all",
+      "acceptable": ["playbook-investigation", "principle-attack-the-premise", "principle-verification"],
+      "why": "This is the 'are we sure' read-only question, which is a premise to attack, settled by checking rather than arguing."
+    },
+    {
+      "n": 28,
+      "ask": "prove the runbook works by running it",
+      "acceptable": ["principle-verification", "principle-prove-it-works", "create-verification-skill"],
+      "why": "Only a real run entitles the claim, the artifact is the running worker rather than the paper steps, and the missing proof is worth encoding."
+    },
+    {
+      "n": 29,
+      "ask": "see what one token change reaches in the library",
+      "acceptable": ["blast-radius", "ripwire-change-check", "principle-build-the-lever"],
+      "why": "Forty components is blast radius to trace before merge, the change-check carries the affected tests, and a repeated edit across forty sites is a lever."
+    },
+    {
+      "n": 30,
+      "ask": "remove duplicate transforms and dead copies",
+      "acceptable": ["principle-hygiene", "playbook-refactoring", "ripwire-fresh-eyes", "principle-laziness-protocol"],
+      "why": "Duplicated blocks and dead code in place are hygiene, the cleanup holds behaviour, clones are the fresh-eyes report, and removal lowers reader load."
+    },
+    {
+      "n": 31,
+      "ask": "finish a migration half-done by repointing callers",
+      "acceptable": ["principle-migrate-callers-then-delete-legacy-apis", "principle-outcome-oriented-execution", "figure-it-out", "playbook-multi-phase-plan"],
+      "why": "Repointing instead of rewriting callers is the skipped migration commit, and the partial state needs an end state and ordered work."
+    },
+    {
+      "n": 32,
+      "ask": "add the missing accessible focus ring",
+      "acceptable": ["playbook-feature", "principle-experience-first"],
+      "why": "A focus ring with no implementation is a new capability, and the polish belongs concentrated where users actually hit the gap."
+    },
+    {
+      "n": 33,
+      "ask": "prove the migration script actually runs",
+      "acceptable": ["principle-verification", "principle-prove-it-works", "principle-evidence"],
+      "why": "Run it then claim it, check the real artifact rather than the script's own report, and make the check able to fail first."
+    },
+    {
+      "n": 34,
+      "ask": "confirm whether backfill stage two wrote data",
+      "acceptable": ["principle-verification", "principle-prove-it-works", "principle-make-operations-idempotent"],
+      "why": "The claim needs a real read of the written state, not the job's self-report, and stage two must also be safe to re-run."
+    },
+    {
+      "n": 35,
+      "ask": "add a modal beside three unused ones",
+      "acceptable": ["principle-subtract-before-you-add", "principle-hygiene", "principle-laziness-protocol", "playbook-feature"],
+      "why": "Deletion comes before the new component, the unused ones are removable now, and the addition is still a feature build."
+    },
+    {
+      "n": 36,
+      "ask": "find what still writes the legacy schema",
+      "acceptable": ["principle-migrate-callers-then-delete-legacy-apis", "playbook-investigation", "ripwire-navigate"],
+      "why": "Live writes mean a caller was never migrated, which is the caller list to finish, found by a read-only answer about who writes it."
+    },
+    {
+      "n": 37,
+      "ask": "find why checkout times out during replica migration",
+      "acceptable": ["playbook-runtime-forensics", "playbook-perf-issue", "principle-make-operations-idempotent"],
+      "why": "A live service is misbehaving now, the signal is latency, and a migrating set of replicas is a convergence problem."
+    },
+    {
+      "n": 38,
+      "ask": "explain imports from both token packages",
+      "acceptable": ["why", "principle-migrate-callers-then-delete-legacy-apis", "how"],
+      "why": "The question is the reason behind the shape, from history; it is a half-finished caller migration, and the imports need explaining."
+    }
+  ]
+}

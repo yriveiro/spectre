@@ -1,0 +1,38 @@
+1	i'm staring at the billing service schema trying to figure out how to split it into two
+2	i'm three hours into refactoring the button component and the storybook build just broke
+3	i've been manually rerunning the nightly etl job for three days straight now
+4	bro the cutover script just failed halfway and now half the shards are still on the old cluster
+5	the canvas dashboard keeps showing stale data after the deploy
+6	the ingest job is full of dead branches and i'm cleaning them up before the next deploy
+7	i just realized the docs page and the actual api disagree and nobody noticed
+8	i'm halfway through building the order service verification tests and nothing passes yet
+9	the figma component diagram shows three variants but we only ship two
+10	i have no idea why the billing schema migration is failing on staging
+11	the avro deserializer is choking on a malformed record from the events topic
+12	the payments service still points at the old schema and i am not sure how to flip it without downtime
+13	i keep asking the avatar component why it renders twice and it won't tell me
+14	the button component is rendering twice on the opencode platform sidebar
+15	the runbook for the payments service says to failover but the dashboard looks fine
+16	i'm halfway through writing the rollback playbook for the auth service migration and the on-call steps keep changing
+17	the nightly ingestion cron job is retrying every five minutes and the playbook dashboard shows three failed stages
+18	i'm on step 4 of the payments migration playbook and the backfill job is still running
+19	the only copy of how to restart the billing service is in dan's head and he's on vacation
+20	the playbook eval is still running and the dashboard hasn't updated yet
+21	the feature playbook cron job just failed on the staging schema
+22	the orders pipeline is still red after my third tweak to the retry playbook
+23	i'm running the cutover playbook for the billing service and step three keeps failing
+24	the checkout service is returning 500s and i'm tracing the request through the logs
+25	the component library release is stuck on the changelog step in the shipping playbook
+26	the pr-canvas migration is half done and the staging dashboard is showing red
+27	wait, are we sure the schema migration is even needed or is the dashboard just mislabeled
+28	the runbook makes sense on paper but i won't know until i actually restart the worker
+29	oh, this one spacing token touches like forty components in the library
+30	there are four copies of the same transform in the pipeline and two of them are dead
+31	i'm halfway through the redis migration and just pointed the old cron jobs at the new cluster instead of rewriting them
+32	i've been shipping component tweaks all week but the button library still has no accessible focus ring
+33	i wrote the migration script and now i have to prove it actually runs
+34	the backfill job is halfway done but i can't tell if stage two actually wrote anything
+35	i'm adding a new modal component but there are three unused ones still in the library
+36	we cut traffic to the old payments service but the legacy schema still has live writes
+37	the swarm is migrating replicas and the checkout service is timing out
+38	why does the button component import from both the old and new token packages

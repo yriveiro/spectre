@@ -1,0 +1,60 @@
+{
+  "rows": [
+    {
+      "prompt": "i'm staring at the billing service schema trying to figure out how to split it into two",
+      "label": "architect",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through building the order service verification tests and nothing passes yet",
+      "label": "create-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button component is rendering twice on the opencode platform sidebar",
+      "label": "opencode-platform",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the only copy of how to restart the billing service is in dan's head and he's on vacation",
+      "label": "playbook-brain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the playbook eval is still running and the dashboard hasn't updated yet",
+      "label": "playbook-eval",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the checkout service is returning 500s and i'm tracing the request through the logs",
+      "label": "playbook-runtime-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "wait, are we sure the schema migration is even needed or is the dashboard just mislabeled",
+      "label": "principle-attack-the-premise",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "there are four copies of the same transform in the pipeline and two of them are dead",
+      "label": "principle-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i wrote the migration script and now i have to prove it actually runs",
+      "label": "principle-prove-it-works",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm adding a new modal component but there are three unused ones still in the library",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "why does the button component import from both the old and new token packages",
+      "label": "why",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": []
+}
