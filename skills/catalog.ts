@@ -113,6 +113,7 @@ export const attachSkillToolContract = (ctx: Plugin.Context) =>
     .hook("context", (event) => {
       if (event.agent === "spectre") shapeSkillTool(event);
       else if (
+        event.agent === "spectre-lean" ||
         event.agent === "nocturna" ||
         event.agent === "operator" ||
         event.agent === "sicko"

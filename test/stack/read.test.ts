@@ -21,7 +21,8 @@ describe("mergeability is a closed set", () => {
   });
 });
 
-describe("a listing that failed is not an empty listing", () => {  test("a non-zero exit is a problem, carrying gh's own first line", () => {
+describe("a listing that failed is not an empty listing", () => {
+  test("a non-zero exit is a problem, carrying gh's own first line", () => {
     expect(listingOf({ out: "", err: "gh: could not authenticate\nstack trace", code: 1 })).toEqual(
       {
         problem: "gh: could not authenticate",

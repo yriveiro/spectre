@@ -1,16 +1,19 @@
 #!/usr/bin/env bun
-// Run the same task twice: on a bare host with no skills, and on a host where the
-// named skill is loadable and the prompt tells the model to load it. A check
-// script decides pass or fail; tokens and changed files are recorded. This asks
-// whether the skill body improves the work, not whether the name was picked.
+// Run the same task under several arms: bare host, Spectre agent, lean agent,
+// and Spectre with the named skill loaded. A declarative check decides pass or
+// fail; tokens and changed files are recorded. This asks whether the skill body
+// or the catalog improves the work, not whether a name was picked.
 //
 //   bun eval/outcome.ts [scenario-id ...]
 //
 // Scenarios live in `eval/outcome/scenarios/<id>/`:
-//   scenario.json  { "skill": "<id>" }
-//   task.md        the prompt
-//   check.ts       `bun check.ts` in the workspace; exit 0 means the task passed
+//   scenario.json  { skill, command, mustChange?, mustNotChange?, mustNotContain?,
+//                    turns?, skillTurn?, hidden? }
+//   task.md        the prompt when no turns are named
 //   ...            the workspace itself
+//
+// Explicit turns come from `eval/outcome/turns/<id>/`. Hidden checks come from
+// `eval/outcome/hidden/<name>/` and are copied in after the session.
 
 import type { ModelRef } from "@opencode/client"
 import { boot, type Booted } from "./boot"

@@ -260,7 +260,7 @@ describe("skill tool contract", () => {
       expect(idDescriptionOf(event)).toBe("Original id description");
     }
 
-    for (const agent of ["nocturna", "operator", "sicko"]) {
+    for (const agent of ["nocturna", "operator", "sicko", "spectre-lean"]) {
       const event: ContextEvent = { agent, ...makeDraft() };
       await Effect.runPromise(handler(event));
       expect(event.tools.skill?.description).toBe(SUBAGENT_SKILL_TOOL_DESCRIPTION);
