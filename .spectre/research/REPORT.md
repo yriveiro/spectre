@@ -19,7 +19,7 @@
 
 ## Do this next
 
-1. Continue the open redesigns: skills-system (22.2% blind hit@1), playbooks (15/33), verification (1/4), domain-stack (3/5), writing (3/6), and the partial evals change. Each needs a before and after measurement.
+1. Continue the open redesigns: playbooks (15/33), verification (1/4), domain-stack (3/5), writing (3/6), and the partial evals change. Re-measure each before changing it. The skills-system row showed how stale a verdict can be.
 2. The harness is overhead on single-session work and a large saving across session boundaries. Measure a lean mode: drop the catalog and the playbook list when the task needs one session, and keep the brain for continuations.
 3. The writer produces 49% to 60% fair rows. Add the fit gate to generation so a batch yields more usable rows. Every new batch needs the blind review before scoring.
 
@@ -162,7 +162,7 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | --- | --- | --- | --- | --- |
 | mode | keep | 4,543 loaded · 23 always-on · communication won 6/6 · no host equivalent | `worker-1/decisions.json` | worker 1 |
 | routing | keep · lexical deleted | live model 40/42 (95.2%) · JEV 39/42 (92.9%) · lexical 18/42 (42.9%) · lexical arm deleted in `44c2936` | `routing-eval/routing-eval.json` | measured |
-| skills-system | redesign | blind skill routing 22.2% hit@1 · tuned ranker 88.1% · 2,780 tokens pushed+tool | blind eval | measured |
+| skills-system | keep · live model 53.5% | catalog 1,447 + Code Mode tool 1,508 tokens · blind6 23/43 acceptable and 4 `none` · the 22.2% was the lexical arm, not the model | `skill-model-blind.json` | measured |
 | agent-system | keep | 1,193 tokens · registration and permission rules pinned by 7 tests · host supplies the seam | `worker-2/decisions.json` | worker 2 |
 | tool-system | keep | 30,756 loaded, 200 always-on · 39 no-pin/reachability tests · host owns registration and catalog | `worker-1/decisions.json` | worker 1 |
 | search | keep | 8,478 loaded · 6,701 of it the ripwire body · 348 tests · host has grep/glob but no index | `worker-2/decisions.json` | worker 2 |
@@ -185,7 +185,7 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | visual | merge | 4,700 bodies are the skill half of canvas-artifacts; a separate capability double-counts them | `worker-5/decisions.json` | worker 5 |
 | evals | redesign · partial | 1,203 tokens · playbook says no transcript store, host has `session.context` · typed Choice/Score questions fit the judge · suite green, read-set change open | `worker-4/decisions.json` | worker 4 |
 
-Three redesigns are implemented and measured: routing, goal-autonomy, and pr-stack. Principles was measured neutral. Evals is partial. The rest stay open.
+Three redesigns are implemented and measured: routing, goal-autonomy, and pr-stack. Principles was measured neutral. Skills-system is reclassified: its 22.2% premise was the lexical arm, and the live model is 53.5% acceptable. Evals is partial. The rest stay open.
 
 Capabilities overlap where one feature serves two jobs. The unique total is 178,643 tokens. The three workflow capabilities share `playbook-autopilot-stack` (1,671), so their union is 19,844, not 21,515. The capability map now records `sharedFeatures` for every row.
 

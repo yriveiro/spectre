@@ -34,6 +34,12 @@
       "status": "partial",
       "change": "The suite is green. The instructed ctx read-set change is not implemented.",
       "evidence": "Full suite 1,962 pass, 0 fail after the routing deletion."
+    },
+    {
+      "capability": "skills-system",
+      "status": "reclassified",
+      "change": "The redesign premise used the lexical arm 22.2%, not the live model. A first-class search tool costs 1,508 always-on tokens and can only help the 4 none rows, so the Code Mode catalog stays.",
+      "evidence": "Blind6 live: 23/43 acceptable, 15/43 exact, 4 none, 12 rival picks. Catalog 1,447 + tool 1,508 tokens."
     }
   ]
 }
