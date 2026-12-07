@@ -40,6 +40,30 @@
       "status": "reclassified",
       "change": "The redesign premise used the lexical arm 22.2%, not the live model. A first-class search tool costs 1,508 always-on tokens and can only help the 4 none rows, so the Code Mode catalog stays.",
       "evidence": "Blind6 live: 23/43 acceptable, 15/43 exact, 4 none, 12 rival picks. Catalog 1,447 + tool 1,508 tokens."
+    },
+    {
+      "capability": "playbooks",
+      "status": "reclassified",
+      "change": "The 15/33 premise was the lexical ranker. The live model is 7/14 acceptable, and the misses are rival picks and 3 none. No content redesign is supported.",
+      "evidence": "Blind6: 5/14 exact, 7/14 acceptable."
+    },
+    {
+      "capability": "verification",
+      "status": "reclassified",
+      "change": "The 1/4 premise was the lexical ranker. The live model is 3/3 acceptable.",
+      "evidence": "Blind6: 1/3 exact, 3/3 acceptable."
+    },
+    {
+      "capability": "domain-stack",
+      "status": "measure-first",
+      "change": "Live 2/5 acceptable. The misses are two rival picks and one none, so no single content change is indicated.",
+      "evidence": "Blind6: 2/5 exact, 2/5 acceptable."
+    },
+    {
+      "capability": "writing",
+      "status": "measure-first",
+      "change": "Live 2/4 acceptable. The misses are one none and one rival pick.",
+      "evidence": "Blind6: 0/4 exact, 2/4 acceptable."
     }
   ]
 }

@@ -19,7 +19,7 @@
 
 ## Do this next
 
-1. Continue the open redesigns: playbooks (15/33), verification (1/4), domain-stack (3/5), writing (3/6), and the partial evals change. Re-measure each before changing it. The skills-system row showed how stale a verdict can be.
+1. The redesign list is exhausted for now. Three are implemented, three reclassified after live measurement, two are measure-first, one is neutral, and one is partial. The remaining live misses are 12 rival picks and 4 `none`, not category text, so another content rewrite has no evidence behind it.
 2. The harness is overhead on single-session work and a large saving across session boundaries. Measure a lean mode: drop the catalog and the playbook list when the task needs one session, and keep the brain for continuations.
 3. The writer produces 49% to 60% fair rows. Add the fit gate to generation so a batch yields more usable rows. Every new batch needs the blind review before scoring.
 
@@ -177,15 +177,15 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | prose-comments | keep | 8,829 loaded · comments 12 calls, prose 4 in 7 days · grammar 5/5 rows · no host prose lint | `usage-7d.json`, `prose-comments-architecture.md` | main |
 | dashboard | keep | TUI panels cost 0 model tokens and 15,696 source · host stats lacks session scope and per-tool tokens · RPC has no renderer | `worker-5/decisions.json` | worker 5 |
 | principles | redesign · measured neutral | trigger rewrite old vs new: both 12/49 exact and 19/49 acceptable on blind5 · trigger text is not the bottleneck | `worker-6/decisions.json` | worker 6 |
-| playbooks | redesign | 36,308 loaded · 15/33 on expanded rows · 18 leaves never win · no host selector | expanded eval | measured |
+| playbooks | keep · live 7/14 acceptable | 36,308 loaded · blind6 5/14 exact and 7/14 acceptable · 15/33 was the lexical ranker · misses are rival picks and 3 `none` | `blind6-index.json` | measured |
 | design | keep | 7,734 loaded · 5/6 on expanded rows · arena loses | expanded eval | measured |
-| verification | redesign | 5,427 loaded · 1/4 on expanded rows · blast-radius, create-verification, tdd lose | expanded eval | measured |
-| domain-stack | redesign | 21,375 loaded · 3/5 on expanded rows · solidjs and typescript lose | expanded eval | measured |
-| writing | redesign | 6,928 loaded · 3/6 on expanded rows · automate-me, teach, technical-writing lose | expanded eval | measured |
+| verification | keep · live 3/3 acceptable | 5,427 loaded · blind6 1/3 exact and 3/3 acceptable · 1/4 was the lexical ranker | `blind6-index.json` | measured |
+| domain-stack | measure-first · live 2/5 | 21,375 loaded · blind6 2/5 exact and 2/5 acceptable · misses: elysia middleware to `reuse-first`, opencode-platform to `opencode`, typescript any to `none` | `blind6-index.json` | measured |
+| writing | measure-first · live 2/4 | 6,928 loaded · blind6 0/4 exact and 2/4 acceptable · misses: technical-writing to `none`, why to `orient` | `blind6-index.json` | measured |
 | visual | merge | 4,700 bodies are the skill half of canvas-artifacts; a separate capability double-counts them | `worker-5/decisions.json` | worker 5 |
 | evals | redesign · partial | 1,203 tokens · playbook says no transcript store, host has `session.context` · typed Choice/Score questions fit the judge · suite green, read-set change open | `worker-4/decisions.json` | worker 4 |
 
-Three redesigns are implemented and measured: routing, goal-autonomy, and pr-stack. Principles was measured neutral. Skills-system is reclassified: its 22.2% premise was the lexical arm, and the live model is 53.5% acceptable. Evals is partial. The rest stay open.
+Three redesigns are implemented and measured: routing, goal-autonomy, and pr-stack. Principles was measured neutral. Skills-system, playbooks, and verification are reclassified: their premises were lexical numbers, and the live model sits at 53.5%, 7/14, and 3/3. Domain-stack and writing are measure-first, because their live misses are rival picks and `none`. Evals is partial.
 
 Capabilities overlap where one feature serves two jobs. The unique total is 178,643 tokens. The three workflow capabilities share `playbook-autopilot-stack` (1,671), so their union is 19,844, not 21,515. The capability map now records `sharedFeatures` for every row.
 
