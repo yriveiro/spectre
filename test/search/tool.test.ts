@@ -25,7 +25,7 @@ describe("search execute scoping", () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
+  echo "ripwire 0.7.1 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
   exit 0
 fi
 printf '%s' '<grep pattern="hello" hits="1"><f p="a.ts"><hit l="1" in="hello">function hello() { return 1; }</hit></f></grep>'
@@ -66,7 +66,7 @@ exit 1
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 echo "must not run" >&2
@@ -88,7 +88,7 @@ exit 1
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
+  echo "ripwire 0.7.1 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
   exit 0
 fi
 printf '%s' "$1"
@@ -125,7 +125,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 exit 0
@@ -145,7 +145,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' '<grep pattern="hello" hits="1"/>'
@@ -169,7 +169,7 @@ describe("search expand and thin-coverage auto-widening", () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "args:$*|<expand sym=\"src/a.ts:hello\">function hello() { return 42; }</expand>"
@@ -193,7 +193,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -242,7 +242,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -265,11 +265,86 @@ exit 0
     });
   });
 
+  test("a routed or tiny --for answer is settled and never widened", async () => {
+    const dir = tempDir();
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.1 (Release, built_from=test)"
+  exit 0
+fi
+case "$*" in
+  *"--limit=40"*)
+    printf '%s' 'widened-ranked'
+    ;;
+  *"--for=routed"*)
+    printf '%s' '<ctx schema="ripwire.for/v1" task="routed" coverage="38" subject="probe" class="who-calls" answer="callers"><callers by="subject" of="probe" set="exact"><s t="fn" n="search"/></callers></ctx>'
+    ;;
+  *"--for=tiny"*)
+    printf '%s' '<ctx schema="ripwire.for/v1" task="tiny" shape="tiny" stop="exact: every definition"><sigs set="exact"><![CDATA[src/a.ts:1-2 hello]]></sigs></ctx>'
+    ;;
+  *"--for=stop-only"*)
+    printf '%s' '<ctx schema="ripwire.for/v1" task="stop-only" coverage="32" stop="exact: every definition"><sigs><d n="head" p="a.ts"/></sigs></ctx>'
+    ;;
+  *"--for=ranked-subject"*)
+    printf '%s' '<ctx schema="ripwire.for/v1" task="ranked-subject" coverage="32" subject="hello world" subject_type="literal"><sigs><d n="head" p="a.ts"/></sigs></ctx>'
+    ;;
+  *"--for=ranked-callers"*)
+    printf '%s' '<ctx schema="ripwire.for/v1" task="ranked-callers" coverage="32" subject="parseAffected"><callers of="parseAffected"><s t="fn" n="caller"/></callers></ctx>'
+    ;;
+esac
+exit 0
+`);
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const routed = await Effect.runPromise(
+        tool.execute({ query: "routed" }, calling("call_routed_settled")),
+      );
+      expect(routed.output?.status).toBe("answered");
+      expect(routed.output?.command).not.toContain("--limit=40");
+      expect(routed.output?.answer).toContain("<callers");
+      expect(routed.output?.answer).not.toContain("widened-ranked");
+      expect(routed.output?.note).toBeUndefined();
+
+      const tiny = await Effect.runPromise(
+        tool.execute({ query: "tiny" }, calling("call_tiny_settled")),
+      );
+      expect(tiny.output?.status).toBe("answered");
+      expect(tiny.output?.command).not.toContain("--limit=40");
+      expect(tiny.output?.answer).toContain('stop="exact');
+      expect(tiny.output?.answer).not.toContain("widened-ranked");
+      expect(tiny.output?.note).toBeUndefined();
+
+      const stopOnly = await Effect.runPromise(
+        tool.execute({ query: "stop-only" }, calling("call_stop_only")),
+      );
+      expect(stopOnly.output?.status).toBe("answered");
+      expect(stopOnly.output?.command).not.toContain("--limit=40");
+      expect(stopOnly.output?.answer).toContain('stop="exact');
+      expect(stopOnly.output?.note).toBeUndefined();
+
+      const ranked = await Effect.runPromise(
+        tool.execute({ query: "ranked-subject" }, calling("call_ranked_subject")),
+      );
+      expect(ranked.output?.status).toBe("answered");
+      expect(ranked.output?.command).toContain("--limit=40");
+      expect(ranked.output?.answer).toBe("widened-ranked");
+      expect(ranked.output?.note).toContain("coverage was 32%");
+
+      const rankedCallers = await Effect.runPromise(
+        tool.execute({ query: "ranked-callers" }, calling("call_ranked_callers")),
+      );
+      expect(rankedCallers.output?.status).toBe("answered");
+      expect(rankedCallers.output?.command).toContain("--limit=40");
+      expect(rankedCallers.output?.answer).toBe("widened-ranked");
+      expect(rankedCallers.output?.note).toContain("coverage was 32%");
+    });
+  });
+
   test("a session moved into a worktree searches session.location.directory instead of ctx.location.directory", async () => {
     const worktreeDir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "cwd:$(pwd)|target:$1"
@@ -298,7 +373,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "args:$*|"
@@ -322,7 +397,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 echo "must not run" >&2

@@ -361,7 +361,7 @@ describe("the check arm runs quality-delta and affected, parses XML, and clears 
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -370,7 +370,7 @@ case "$*" in
     exit 0
     ;;
   *"--affected=src/one.ts,src/two.ts"*)
-    printf '%s' '<affected><test p="test/z.test.ts" hops="1"/><g hops="2" n="2" p="test/b.test.ts,test/a.test.ts" run_unknown="1"/><t p="test/a.test.ts" run="bun test"/></affected>'
+    printf '%s' '<affected><test p="test/z.test.ts" hops="1"/><test p="test/a,b.test.ts"/><test p="test/it&apos;s.test.ts"/><g hops="2" n="2" p="test/b.test.ts,test/a.test.ts" run_unknown="1"/><g hops="2" n="3" pf="test/{c,{d,e}}.test.ts"/><g hops="2" n="3" pf="eval/tests/catalogue.test.ts,test/{f,g}.test.ts"/><t p="test/a.test.ts" run="bun test"/></affected>'
     exit 0
     ;;
 esac
@@ -406,14 +406,26 @@ exit 1
         newSymbolRows: [
           '<r kind="api-surface" sym="src/one.ts:helper" origin="new-symbol" now="1"/>',
         ],
-        testsToRun: ["test/a.test.ts", "test/b.test.ts", "test/z.test.ts"],
+        testsToRun: [
+          "eval/tests/catalogue.test.ts",
+          "test/a,b.test.ts",
+          "test/a.test.ts",
+          "test/b.test.ts",
+          "test/c.test.ts",
+          "test/d.test.ts",
+          "test/e.test.ts",
+          "test/f.test.ts",
+          "test/g.test.ts",
+          "test/it's.test.ts",
+          "test/z.test.ts",
+        ],
         paths: ["src/one.ts", "src/two.ts"],
         commands: [
           `${bin} ${dir} --quality-delta`,
           `${bin} ${dir} --affected=src/one.ts,src/two.ts`,
         ],
         summary:
-          "ripwire check (ok at=deadbeef): gating=0 regressions=1 new-symbol=1 (baseline=git-HEAD); tests to run: test/a.test.ts, test/b.test.ts, test/z.test.ts",
+          "ripwire check (ok at=deadbeef): gating=0 regressions=1 new-symbol=1 (baseline=git-HEAD); tests to run: eval/tests/catalogue.test.ts, test/a,b.test.ts, test/a.test.ts, test/b.test.ts, test/c.test.ts, test/d.test.ts, test/e.test.ts, test/f.test.ts, test/g.test.ts, test/it's.test.ts, test/z.test.ts",
       });
 
       const landing = decide(
@@ -423,7 +435,7 @@ exit 1
           parsed: shellParse("git commit -m land"),
         },
         memoryOf(Session.ID.make(name)),
-        { health: { kind: "ready", binary: bin, version: "0.7.0" } },
+        { health: { kind: "ready", binary: bin, version: "0.7.1" } },
       );
       expect(landing.verdict).toEqual({ kind: "pass", why: "measured" });
 
@@ -434,11 +446,11 @@ exit 1
     });
   });
 
-  test("exit 2 on quality-delta returns status gating rather than refused, while exit 5 refuses", async () => {
+  test("exit 2 on quality-delta returns status gating, while exit 5 returns partial rather than refused", async () => {
     const dir = tempDir();
     const gatingBin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -474,7 +486,7 @@ exit 1
 
     const oomBin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 echo "ripwire: out of memory" >&2
@@ -489,9 +501,10 @@ exit 5
       );
       expect(res.output).toMatchObject({
         action: "check",
-        status: "refused",
+        status: "partial",
       });
       expect(res.output?.summary).toContain("out of memory");
+      expect(res.output?.summary).toContain("memory limit");
       memories.delete(Session.ID.make("ses_check_oom"));
     });
   });
@@ -500,7 +513,7 @@ exit 5
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -555,7 +568,7 @@ exit 1
           parsed: shellParse("git commit -m land"),
         },
         memoryOf(Session.ID.make(name)),
-        { health: { kind: "ready", binary: bin, version: "0.7.0" } },
+        { health: { kind: "ready", binary: bin, version: "0.7.1" } },
       );
       expect(stillUnmeasured.verdict.kind).toBe("refuse");
       expect((await readReport(after.values, "prj_check_subset")).output.findings).toEqual([]);
@@ -609,7 +622,7 @@ exit 1
 
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -663,7 +676,7 @@ exit 1
     const worktreeDir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -712,7 +725,7 @@ exit 1
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -772,12 +785,12 @@ exit 1
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
   *"--quality-delta"*)
-    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="66666666" kinds_skipped="clones,hotspots" kinds_next="ripwire . --quality-delta --kinds=clones,hotspots"></quality-delta>'
+    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="66666666" kinds_skipped="clones,hotspots" also_skipped="churn" ingest_scope="changed-files" memory_need="9G" churn="unavailable" kinds_next="ripwire . --quality-delta --kinds=clones,hotspots"></quality-delta>'
     exit 6
     ;;
   *"--affected=src/one.ts"*)
@@ -812,6 +825,10 @@ exit 1
       expect(res.output?.summary).toContain("ripwire check (partial at=66666666):");
       expect(res.output?.summary).toContain("baseline=git-HEAD");
       expect(res.output?.summary).toContain("kinds_skipped=clones,hotspots");
+      expect(res.output?.summary).toContain("also_skipped=churn");
+      expect(res.output?.summary).toContain("ingest_scope=changed-files");
+      expect(res.output?.summary).toContain("memory_need=9G");
+      expect(res.output?.summary).toContain("churn=unavailable");
       expect(res.output?.summary).toContain("next=ripwire . --quality-delta --kinds=clones,hotspots");
 
       expect(memoryOf(Session.ID.make(name)).measured).toEqual({});
@@ -822,7 +839,7 @@ exit 1
           parsed: shellParse("git commit -m land"),
         },
         memoryOf(Session.ID.make(name)),
-        { health: { kind: "ready", binary: bin, version: "0.7.0" } },
+        { health: { kind: "ready", binary: bin, version: "0.7.1" } },
       );
       expect(landing.verdict.kind).toBe("refuse");
       expect((await readReport(after.values, "prj_check_partial")).output.findings).toEqual([

@@ -102,7 +102,7 @@ exit 0
     try {
       const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 if [ "$1" = "--legend-dict=seen" ]; then
@@ -166,7 +166,7 @@ exit 1
     try {
       const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 if [ "$1" = "--legend-dict=seen" ]; then

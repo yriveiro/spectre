@@ -1033,7 +1033,7 @@ const NATIVE =
   "ripwire is not on PATH, so this session is native: `spectre_search` answers `absent` with the install line, and the native tools complete the task.";
 
 const MOMENTS = [
-  "- Task / symbol / call-site lookup: `spectre_search({ query })` returns a paged answer-first bundle with `<act read=\"path:l-e,...\"/>` for parallel ranged Reads; backticked symbol questions (`who calls \\`sym\\``, `where is \\`sym\\` used`) auto-route to callers/uses/impact; `name@lang` disambiguates multi-language repos.",
+  "- Task / symbol / call-site lookup: `spectre_search({ query })` returns an answer-first page with `<act read=\"path:l-e,...\"/>` for parallel ranged Reads; ripwire routes the question (`where is \\`sym\\` defined` to defs, `who calls \\`sym\\`` to callers, a quoted text to grep) and an exact or tiny answer says `stop=`; `name@lang` disambiguates multi-language repos.",
   "- New symbol: `ripwire . --exemplar=<task>` or `--lego=<iface>`.",
   "- Contract edit: `ripwire . --impact=<sym> --uses=<sym>`, then `--edit-check=<file:sym>`.",
   "- Subagent fan-out: `ripwire . --pack-task=<task> --partition=<n>`.",

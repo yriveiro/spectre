@@ -32,19 +32,25 @@ principle quoted at something it was never about.
 ## The search moment
 
 For a code search, call `spectre_search`. It runs ripwire's answer-first `--for`
-(12 KB paged with inline key bodies, `<act read="path:l-e,..."/>` for parallel
-ranged Reads, and automatic `--callers`/`--uses`/`--impact` routing on backticked
-symbol questions), `--grep`, `--regex` or `--expand`, and deduplicates repeated
-legends per session with `--legend-seen`. Pass `page` to continue a paged task
-answer, or `name@lang` to order multi-language results. For plain text, logs,
-docs prose, fixtures and lock files, call `ripgrep`. `spectre_search` answers a
-code-shaped `ripgrep` call once, and the result says so. Rule 4 allows a second
-`ripgrep` for the same pattern, and `literal: true` always stays on `ripgrep`.
+(a first page capped at 7,000 B for a lookup or 10,000 B for an exploratory
+question, with `next=` for the rest, inline key bodies, `<act read="path:l-e,..."/>`
+for parallel ranged Reads). Ripwire routes the question itself: "where is `X`
+defined" to `--defs`, a quoted text to `--grep`, who-calls and what-breaks to the
+call graph, and dead-code to its own verb. A one-symbol question can come back
+tiny, and an exact answer says `stop=` and drops what reads as "keep looking". `spectre_search` also
+runs `--grep`, `--regex` or `--expand` directly, and deduplicates repeated
+legends per session with `--legend-seen`. Ripwire serves a long `--expand` body
+as a window: `next=` serves the rest and `full_next=` the whole body. Pass `page` to
+continue a paged task answer, or `name@lang` to order multi-language results. For
+plain text, logs, docs prose, fixtures and lock files, call `ripgrep`.
+`spectre_search` answers a code-shaped `ripgrep` call once, and the result says
+so. Rule 4 allows a second `ripgrep` for the same pattern, and `literal: true`
+always stays on `ripgrep`.
 
 ## The map
 
 Keyed on the test, not the name. The test is the falsifiable half. The map is
-checked against ripwire 0.7.0, and an older install fails
+checked against ripwire 0.7.1, and an older install fails
 `test/skills/ripwire-map.test.ts`.
 
 | Leaf | Its test | The verb that answers it |
@@ -53,15 +59,15 @@ checked against ripwire 0.7.0, and an older install fails
 | `principle-verification` | which claim no longer holds | `--doc-drift` `--mentions` `--test-gate`, and `--verify=contains(FILE,"LITERAL")` for the single anchor you are holding rather than the whole corpus. That FILE is a substring over the indexed tree, so it finds a file this repository indexes and nothing else, and a literal cannot hold a `"`. A markdown link to a heading is an edge now, so `--doc-drift` checks a claim about a section and not only about a file. |
 | `principle-evidence` | can this check fail, and has it ever | `--verify=CLAIM` asks the question and returns confirmed, refuted or not-established, over a closed claim language: `calls`, `uses`, `unused`, `contains`, `defines`, `reaches`. A refuted verdict is the proof the check can fail, so this is the row's own test turned into a command. `--seams` gives the complement, which is the edge no test reaches, and `--exercises=FILE` says what one test covers. `--path=A,B` answers a reachability claim with its gaps named: where the graph holds no edge it says where the search stopped. Whether the instrument itself is right is a person. |
 | `principle-make-states-unrepresentable` | can I write a comment saying when this combination of fields is valid | `--seams` names the untested shapes, and the typecheck is the oracle. Whether a sum should have been a union, or whether a struct admits a state nobody can name, is a person reading the type. `--clones` catches the two hand-written copies of one shape. |
-| `principle-boundary-discipline` | where did this value enter, and which checks sit below that point | `--uses` `--callers`, `--impact=TYPE` for the symbols that name a type in a type position, `--impact=FILE` for a file's importers with `importers_tests=` and `importers_dirs=` when the tier is cut, `--grep`'s `reads=` and `vals=` for where a stored value goes, and `--arch=FILE`, which enforces layering rules from a rules file and exits 2 on a violation. That last one is the difference between a boundary rule and a paragraph about one. |
-| `principle-hygiene` | what does nothing reach | `--safe-delete=SYM` answers it in one call: callers, blast radius, uses, test coverage, a `risk=` and a `dead_code_candidate=`, plus the one pasteable follow-up in `next=`. A `risk=` of `hedged` is what a method a constructed name could reach reads, and `pattern_dispatch=N` names the sites. `--dead-code` (with `=DIR` to scope the scan) `--clones` `--lint` name each family separately. |
-| `principle-migrate-callers-then-delete-legacy-apis` | does any caller still reach the old path | `--defs=NAME` to pin which definition a name binds, then `--callers` `--whereis`. A caller list that fits 16,000 B is served whole, and a cut one names the next page in `next=`, so the follow-up starts where the page stopped. |
+| `principle-boundary-discipline` | where did this value enter, and which checks sit below that point | `--uses` `--callers`, `--impact=TYPE` for the symbols that name a type in a type position, `--impact=FILE` for a file's importers with `importers_capped=` when the list is cut, `--uses`' `role=` (including read, write and import) and `--slice=SYM[:VAR]` for where a stored value goes. `--impact` states how far it provably covers in `covered_d=` and `stop=`. `--arch=FILE` enforces layering rules from a rules file and exits 2 on a violation, which is the difference between a boundary rule and a paragraph about one. |
+| `principle-hygiene` | what does nothing reach | `--safe-delete=SYM` answers it in one call: callers, blast radius, uses, test coverage, a `risk=` and a `dead_code_candidate=`, plus the one pasteable follow-up in `next=`. A `risk=` of `hedged` is what a method a constructed name could reach reads; its `<pd>` rows name the name-template lookups, or `<pdw>` when the template is too wide to list candidates. `--dead-code` (with `=DIR` to scope the scan) `--clones` `--lint` name each family separately. |
+| `principle-migrate-callers-then-delete-legacy-apis` | does any caller still reach the old path | `--defs=NAME` to pin which definition a name binds; each row carries its signature in `sig=`. Then `--callers` `--whereis`. A caller block graded `set="exact"` is every caller and says `stop=`; a floor names `why=`, and `unproven=` when calls were unproven. A cut block names its next page in `next=` or `next_offset=`, so the follow-up starts where the page stopped. |
 | `principle-test-behavior-not-implementation` | would this test pass if every import returned undefined | `--test-gate` names the tests; the mutation itself has no verb here. `--seams` gives the complement, which is the test that should exist and does not. |
 | `principle-test-for-truth` | which defect does this test catch, and what does it cost to keep it | `--exercises=FILE` says what one test file reaches, and `--safe-delete=SYM` says what reaches the code when it goes, which is how you price the test that guards it. `--test-gate` names the tests a change has to run and the untested blast radius it leaves. The mutation, the triage order, the floor and the judgement about a low-probability scenario have no verb here. |
 | `principle-outcome-oriented-execution` | is the named end reached, and did a check at the boundary | none. Whether a declared end was reached is a fact about a plan and a diff, not about a graph. The reachability half has an instrument: `--callers` on what the end says should be gone, and `--test-gate` for the check the boundary was supposed to run. Whether the plan still means anything is a person reading it. |
 | `principle-make-operations-idempotent` | does the second run converge to the same end state | none. Convergence is a property of a run, not of a graph. The reachability half has a floor with `--exercises=FILE`; whether the second run agrees with the first has no oracle here. The check is running the thing twice, and crashing it on purpose. |
 | `code-hygiene` | does the comment say what the name does not | `--comment-coherence` |
-| `principle-guard-the-context-window` | what did this cost | `--token-budget` and `--pack-task`, whose answer states `est_tokens=` against `budget_tokens=`. `--pack-top-n` is its deprecated alias. `--recall=TASK` is the doc side and serves six documents by default, so `--top-k=8` restores the old eight. On `--for` an explicit `--token-budget` is a soft target, not a cut: every row it drops stays reachable through `next=`. `--partition=N` carves the same task into N minimally-overlapping slices for N agents; read `overlap_max` before trusting them. |
+| `principle-guard-the-context-window` | what did this cost | `--token-budget` and `--pack-task`, whose answer states `est_tokens=` against `budget_tokens=`. `--pack-top-n` is the detail ladder's body packer, not a budget alias: it prints the top N symbols' bodies. `--recall=TASK` is the doc side and serves six documents by default, so `--top-k=8` restores the old eight. On `--for` an explicit `--token-budget` is a soft target, not a cut: every row it drops stays reachable through `next=`. `--partition=N` carves the same task into N minimally-overlapping slices for N agents; read `overlap_max` before trusting them. |
 | `grammar` | does the sentence name one actor, and is this the plainest word | `tools.spectre.prose` on the body: semicolon, phrasal verb, nominalization, marketing adjective, long sentence, passive voice. Four are hard and two advisory, so a clean run is not a clean sentence. The present perfect is advisory because it can carry a hedge the simple past cannot. Whether a sentence lands, whether a word sounds bigger than the fact, and whether a heading says what is under it are a person reading the page. |
 | `model-router` | none | none. `tools.spectre.routing` validates the allowlist, its priority and the crosscheck list, and returns both orders. |
 | `principle-attack-the-premise` | do not start the next fix before the premise is written down and the failures counted | none. The count spans sessions and no verb reads it. What a verb does give is the premise's blast radius: `--callers` on the symbol every failed fix touched, which is how you notice the fixes were all in one place. |
@@ -98,11 +104,12 @@ set and neither is obvious from its name:
 
 ## Two ways in
 
-The direct `spectre_search` tool is the front door because the Code Mode catalog renders MCP namespaces behind `execute`. Before landing code edits, call `tools.spectre.ripwire` in `execute` to run `--quality-delta` (13 kinds, including `tangle`) and `--affected`. Pass `range` to check `--quality-delta=<range>`, or pass `action: "report"` to audit session usage. The `ripgrep` tool is the renamed built-in `grep` tool which already runs ripgrep.
+The direct `spectre_search` tool is the front door because the Code Mode catalog renders MCP namespaces behind `execute`. Before landing code edits, call `tools.spectre.ripwire` in `execute` to run `--quality-delta` (14 kinds, including `tangle` and `coupling`) and `--affected`. Pass `range` to check `--quality-delta=<range>`, or pass `action: "report"` to audit session usage. The `ripgrep` tool is the renamed built-in `grep` tool which already runs ripgrep.
 
-**The MCP server**, as `tools.ripwire.*`. Thirty-three tools: thirty-one verbs,
-ranked, with lazy handles, plus `batch` (sixteen read sub-queries in one turn)
-and `explore` (one-call orientation with bodies attached). Prefer it when the
+**The MCP server**, as `tools.ripwire.*`. Thirty-three tools: seventeen read,
+thirteen reflex and three edit verbs, with lazy handles. `batch` runs sixteen read
+sub-queries in one turn and `explore` is one-call orientation with bodies
+attached. Prefer it when the
 session configures it, because it ranks and it batches with `--mcp-legend=session`
 by default. The server takes `--mcp-tools=core|no-edit|full`, and `no-edit`
 hides the three edit verbs, which is what `ripwire wrap claude` registers.
@@ -130,20 +137,25 @@ The instrument is not the principle, and a map that only says "run this" teaches
 deference to a tool, which is the failure `principle-evidence` exists to prevent.
 What it will not tell you.
 
-**Zero means none found, not none exists.** A count is a floor, never a total.
-The index skips files it cannot parse and files above a size limit, and an
-unresolved call in a language the parser reads partially is a missing edge, not
-an absent call. Run `--skipped` to get the list of what was dropped. A verb that
-returns nothing has told you the index does not know, which is a different
-sentence from "it is not there". The graph verbs now publish three gauges beside
-the count, so the floor can be read rather than assumed: `graph_ambiguous=` is
-the calls split over several definitions, `graph_unresolved=` the ones with
-in-tree evidence and no edge, and `graph_unindexed=` the files no grammar could
-read. Measured with `--seams` on this repository at 0.6.10 they read 1, 158 and 2.
-The gauge is per-verb rather than per-tree, because each verb resolves the edges
-it needs: `--safe-delete` reports the same `graph_unresolved="158"` here. The
-three move with the tree, so read the gauge on the verb you ran rather than this
-sentence's numbers.
+**Zero means none found, not none exists, unless the answer grades itself exact.**
+A count is a floor by default. The index skips files it cannot parse and files
+above a size limit, and an unresolved call in a language the parser reads
+partially is a missing edge, not an absent call. Run `--skipped` to get the list
+of what was dropped. A verb that returns nothing has told you the index does not
+know, which is a different sentence from "it is not there". `--callers`,
+`--defs`, `--grep` and the callers and definitions blocks of `--for` grade
+themselves: `set="exact"` means the block is every site in the indexed tree and
+the root says `stop=`. `set="floor" why=` names what withheld it, and `unproven=` counts the calls left unproven. Read
+the grade before you read the count. `--impact` says how far it provably covers
+in `covered_d=` and `stop=`. The graph verbs also publish three gauges beside
+the count, so a floor can be read rather than assumed: `graph_ambiguous=` is the
+calls split over several definitions, `graph_unresolved=` the ones with in-tree
+evidence and no edge, and `graph_unindexed=` the files no grammar could read.
+Measured with `--seams` on this repository at 0.7.1 they read 1, 879 and 32. The
+gauge is per-verb rather than per-tree, because each verb resolves the edges it
+needs: `--safe-delete` reports its own `graph_unresolved=` here, not the seams
+verb's. The three move with the tree, so read the gauge on the verb you ran
+rather than this sentence's numbers.
 
 **The index is a snapshot.** It is built at a point in time. After you edit, a
 call from the server may still describe the code before your change. The server
@@ -163,13 +175,14 @@ Run it before you doubt a verb.
 **A hedge is not an edge.** The index names what it declined to bind, and a name is
 not a proof. A call the resolver could not bind is a `<dc>` row, a candidate set
 rather than a call, and `--impact` prints the `<dc>` rows of the calls it
-counted and declined. A `--path` answer with no edge carries a
-`<bridge proven="0">` and a `<near_sink>`, and both are hedges: `reachable=` and
-`hops=` stay 0 and no count includes the bridge. An edge matched by name alone
+counted and declined. A `--path` answer with no edge carries `gaps=` and a
+`<near_sink>`, and both are hedges: `reachable=` and `hops=` stay 0 and no count
+includes them. An edge matched by name alone
 carries `via="name"`, one the resolver split carries `prov="split"`.
 `--safe-delete` reads `risk="hedged"` for a method a constructed name could
-reach, with `pattern_dispatch=N` naming the sites. A hedge is where the index
-stopped, not the edge it did not find.
+reach, with `<pd>` rows naming the name-template lookups or `<pdw>` when the
+template is too wide. A hedge is where the index stopped, not the edge it did
+not find.
 
 **An unknown coupling is not a zero.** `--deps` and `--arch` name
 `no_file_edges=` and mask the files when the language's imports are not resolved
@@ -180,7 +193,9 @@ in one of those languages. A zero over such a tree is unknown, not clean.
 
 **The head of a `--for` answer is breadth, not score.** The first eight rows
 take one row per distinct file, so rank 1 to 8 is a tour of eight files and not
-the ranking. `<sigs files_first=N>` counts the rows that moved, and the body
+the ranking. A tiny answer (`shape="tiny"`) is not a ranked head at all: it is a
+named location with its definitions and edges, and `stop=` says the set is
+exact. `<sigs files_first=N>` counts the rows that moved, and the body
 fold and the compact `<hops>` keep score order. A file that scores highest can
 sit at row 12. A prose question can also bring a `<doc_body>` row, which is the
 doc's text under the same budget and not a symbol. The fold serves a body whole
@@ -195,9 +210,9 @@ A package that ships types only keeps its rank.
 
 **Some lenses are disclosed approximations, and the help says which.**
 `--biggest-first` runs one token-class table across every language.
-`--readability` is its deprecated alias and no longer appears in `--help`, so a
-reader who looks for it there concludes the flag is gone while the binary still
-answers to it. `--metrics` states in its own text that coupling is the validated
+`--readability` is its deprecated alias: 0.7.1 warns and still answers, but
+`--help` no longer lists it, so use `--biggest-first`.
+`--metrics` states in its own text that coupling is the validated
 signal and complexity is a size-correlated one, so treat a complexity number as a
 size proxy and a coupling number as a finding. Where a flag publishes its own
 error bar, read it before quoting the number.
@@ -210,7 +225,7 @@ projects. When the question is where the risk sits, rank by churn with
 
 **A quality family can be unavailable, and absence from the report is not health.**
 `--quality-panel` joins six evidence families and names the ones it could not
-measure, with a reason each. Measured here at 0.6.10: it reports
+measure, with a reason each. Measured here at 0.7.1: it reports
 `unavailable="confusion,state"` and says why, because the `confusion` family is an
 atom pack that reads C/C++/ObjC/CUDA paths only and the `state` family analyses
 C++/ObjC only. This tree is TypeScript and indexed no such file, so four of six
@@ -219,7 +234,7 @@ Read `unavailable=` before quoting `ranked=`.
 
 **`--help-task` abstains more often than its description suggests.** It is the one
 flag whose job is to name the verb for a task, and it answers
-`status="abstain" confidence="none"`. Measured here at 0.6.10: it abstained on
+`status="abstain" confidence="none"`. Measured here at 0.7.1: it abstained on
 "which ripwire command answers can I delete this symbol" and on "is it safe to
 delete ledger", the second with `resolved_symbols="0"`, so naming an indexed
 symbol did not buy a recommendation. Ask it, and treat an abstention as the
@@ -233,13 +248,13 @@ extends the list. A dead-code hit in a test-heavy tree is worth one look before
 you delete anything.
 
 **A path in a doc is not always a claim about this repo.** Measured here at
-0.6.10: `ripwire . --doc-drift` on this repository reports 66 failed anchors
-across eleven documents, and every one of them is a path that is not this repo's.
-Sixty-two name a file that does not exist here: `features/model-routing.md`
-carries 22 of them, and it cites `packages/core/src/tool/plugin/subagent.ts` at
-seven rows of its table, which are OpenCode's source paths and not this repo's.
-Four name a symbol this repo does not define (`noImplicitOverride` and
-`exactOptionalPropertyTypes`, a TypeScript compiler option each).
+0.7.1: `ripwire . --doc-drift` on this repository reports 184 failed anchors
+across 321 markdown documents, and most name a path or symbol that is not this
+repo's. `features/model-routing.md` carries 21 of them, and it cites
+`packages/core/src/tool/plugin/subagent.ts` at several rows of its table, which
+are OpenCode's source paths and not this repo's. Two name a symbol this repo
+does not define (`noImplicitOverride` and `exactOptionalPropertyTypes`, a
+TypeScript compiler option each).
 `communication/SKILL.md` quotes two paths that are examples inside a prose rule
 (`src/auth.ts:42` and `auth.spec.ts:42`), and this file quotes both to show the
 class, so it keeps reporting two of its own. The verb reads a path in
@@ -254,10 +269,12 @@ Ripwire installs sixteen skills of its own into `~/.local/share/ripwire/skills/`
 one per moment, and they carry the long form of what this table summarises. The
 moment → skill map is `ripwire-router`'s job and it keeps itself current, so when a
 moment is one of those, load it from there rather than reading a second copy of
-that routing here. Two of the sixteen are worth naming from this side:
+that routing here. Three of the sixteen are worth naming from this side:
 
 - `ripwire-quality-bar` owns the moment you think you are done, and it is what
-  `--test-gate` exists for, since that flag lives only in the CLI.
+  `--quality-delta` exists for.
+- `ripwire-change-check` owns merge safety, and it is what the CLI-only
+  `--test-gate` and the MCP-exposed `--edit-check` exist for.
 - `ripwire-mcp` holds the server's own wiring, including staleness and rebuild
   behaviour, and is worth reading once if you use the server heavily.
 

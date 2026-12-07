@@ -22,7 +22,7 @@ syntax or literal text matching. For a symbol, a definition, a call site, or
 "where is this implemented", call \`spectre_search\` first. Pass one existing file or directory in \`path\`; put multi-folder globs such as \`{test,scripts}/**\` in \`include\`.`,
   sentinel: `[spectre_search] this ripgrep was a code search, so spectre_search answered it.`,
   ripwire: `Run pre-landing ripwire quality-delta and affected-test checks, or audit session ripwire usage.
-Default action=check runs ripwire --quality-delta and --affected over edited code files, returning gating regressions, new-symbol debt rows, the measured at SHA, and affected test paths to run before commit or PR. Pass action=report to list project sessions that skipped ripwire verbs.`,
+Default action=check runs ripwire --quality-delta (14 kinds, coupling included) and --affected over edited code files, returning gating regressions, new-symbol debt rows, the measured at SHA, and affected test paths to run before commit or PR. Pass action=report to list project sessions that skipped ripwire verbs.`,
 };
 
 /** The nudge the context part carries once the tree holds an unmeasured code edit. */
