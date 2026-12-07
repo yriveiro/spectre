@@ -1,4 +1,4 @@
-import { type Ci, type Mergeability, type Snapshot } from "./classify";
+import type { Ci, Mergeability, Snapshot } from "./classify";
 
 const FIELDS =
   "number,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,mergedAt";

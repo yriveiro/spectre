@@ -28,6 +28,14 @@ export interface SkillToolDraft {
 
 export const catalogTokens = (text: string): number => Math.ceil(text.length / 4);
 
+const playbookLine = (playbooks: ReadonlyArray<string>): string => {
+  const exact =
+    playbooks.length === 0
+      ? ""
+      : `, or one by exact id: ${playbooks.map((id) => `\`${id}\``).join(", ")}`;
+  return `- \`playbook\` (${playbooks.length}): ordered multi-phase procedures — load \`playbook\` for the rule${exact}.`;
+};
+
 export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
   const communication = skills
     .filter(
@@ -81,7 +89,7 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     "- Plugin/host code (`ctx.*`, hooks, tools) → `opencode-platform`.",
     "",
     `Playbooks (${playbooks.length}) & pull skills (${pullOther} + ${hubs} hubs): call \`tools.spectre.skills({ query })\` or \`tools.spectre.skills({ category })\` in \`execute\` before \`skill({ id })\`:`,
-    `- \`playbook\` (${playbooks.length}): ordered multi-phase procedures — load \`playbook\` for the rule, or one by exact id: ${playbooks.map((id) => `\`${id}\``).join(", ")}.`,
+    playbookLine(playbooks),
     "- `stack`: Effect 4.1 (`effect-best-practices`), Elysia (`elysia-best-practices`), SolidJS (`solidjs-best-practices`), TypeScript (`typescript-best-practices`), OpenCode 2.4 (`opencode-platform`).",
     "- `visual`: interactive HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",
     "- `verification`: failing-test-first (`tdd`), impact checks (`blast-radius`), app verification (`create-verification-skill`, `maintain-verification-skill`).",
