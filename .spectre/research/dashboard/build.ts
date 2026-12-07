@@ -20,6 +20,7 @@ const review = skillModel.review
 const blind6Index = skillModel.arms["spectre-agent-blind6-index"]
 const blind6No = skillModel.arms["spectre-agent-blind6-noindex"]
 const outcome = await json(".spectre/research/evaluation/outcome-6tasks.json")
+const boundaryRepeat = await json(".spectre/research/evaluation/outcome-boundary-repeat.json")
 const outcomeArms = ["bare", "agent", "skill"] as const
 const defaultArm = skillModel.arms["default-agent"]
 const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
@@ -73,6 +74,21 @@ const singleTotals = Object.fromEntries(
       .reduce((sum: number, row: any) => sum + row.tokens, 0),
   ]),
 ) as Record<(typeof outcomeArms)[number], number>
+const boundaryTotals = Object.fromEntries(
+  outcomeArms.map((arm) => {
+    const rows = [...outcome.results, ...boundaryRepeat.results].filter(
+      (row: any) => row.arm === arm && row.scenario === "brain-handoff",
+    )
+    return [
+      arm,
+      {
+        tokens: rows.reduce((sum: number, row: any) => sum + row.tokens, 0),
+        min: Math.min(...rows.map((row: any) => row.tokens)),
+        max: Math.max(...rows.map((row: any) => row.tokens)),
+      },
+    ]
+  }),
+) as Record<(typeof outcomeArms)[number], { tokens: number; min: number; max: number }>
 
 const skillIds = new Set(enriched.skills.map((skill: any) => skill.id))
 const perSkill = routingText
@@ -189,7 +205,7 @@ const kpis = [
   ["Always-on skill catalog", num(1447), "cap 1,500 · +138 playbooks"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
   ["Fresh blind6", "53.5%", "23/43 acceptable"],
-  ["Task outcomes", "18/18", "5.4× cheaper at a boundary"],
+  ["Task outcomes", "18/18", "3.6× cheaper at a boundary"],
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
   ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
@@ -281,7 +297,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
     <h2>Task outcomes</h2>
     <p>Six deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; four tasks carry a hidden check, and the last spans two sessions.</p>
     <table><thead><tr><th>Task</th><th>Arm</th><th>Result</th><th>Tokens</th><th>Loaded</th></tr></thead><tbody>${outcomeTable}</tbody></table>
-    <p class="note">All six tasks pass in every arm. On the five single-session tasks the harness costs more: bare ${num(singleTotals.bare)}, agent ${num(singleTotals.agent)} (${(singleTotals.agent / singleTotals.bare).toFixed(1)}×), skill ${num(singleTotals.skill)} (${(singleTotals.skill / singleTotals.bare).toFixed(1)}×). On the session-boundary task it costs less: bare ${num(outcomeTotals.bare.tokens - singleTotals.bare)}, agent ${num(outcomeTotals.agent.tokens - singleTotals.agent)} (${((outcomeTotals.bare.tokens - singleTotals.bare) / (outcomeTotals.agent.tokens - singleTotals.agent)).toFixed(1)}× less), skill ${num(outcomeTotals.skill.tokens - singleTotals.skill)} (${((outcomeTotals.bare.tokens - singleTotals.bare) / (outcomeTotals.skill.tokens - singleTotals.skill)).toFixed(1)}× less). The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
+    <p class="note">All six tasks pass in every arm. On the five single-session tasks the harness costs more: bare ${num(singleTotals.bare)}, agent ${num(singleTotals.agent)} (${(singleTotals.agent / singleTotals.bare).toFixed(1)}×), skill ${num(singleTotals.skill)} (${(singleTotals.skill / singleTotals.bare).toFixed(1)}×). On the session-boundary task it costs less over two runs: bare ${num(boundaryTotals.bare.min)}–${num(boundaryTotals.bare.max)}, agent ${num(boundaryTotals.agent.min)}–${num(boundaryTotals.agent.max)}, skill ${num(boundaryTotals.skill.min)}–${num(boundaryTotals.skill.max)}. Pooled, the harness is ${(boundaryTotals.bare.tokens / boundaryTotals.agent.tokens).toFixed(1)}× and ${(boundaryTotals.bare.tokens / boundaryTotals.skill.tokens).toFixed(1)}× cheaper. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
   </section>
 
   <div class="two">

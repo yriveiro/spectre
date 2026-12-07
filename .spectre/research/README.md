@@ -18,6 +18,8 @@ This directory persists the evidence behind the harness review. A later run shou
 | `evaluation/skill-routing-blind.txt` | Frozen 32-row blind skill slice: 22.2% hit@1, AUC 0.704. | `bun run evaluation/measure-skill-blind.ts` |
 | `evaluation/skill-routing-blind2.txt` | Fresh 55-row batch after the rewrite: 16.4% hit@1, AUC 0.873. The batch is now tuned. | `bun run evaluation/measure-skill-blind2.ts` |
 | `evaluation/routing-eval/` | Blind profile eval: 50 rows, lexical 42.9%, JEV 92.9%, live model 95.2%, plus the scratch config. | `bun run eval:routing -- --blind` |
+| `evaluation/skill-model-blind.json` | Live skill arms: 71.9% on the tuned frozen slice, 53.5% acceptable on 43 fresh blind6 rows, tier splits, variance, and the review. | `bun run eval -- --agent=spectre` |
+| `evaluation/outcome-6tasks.json` | Six task outcomes under bare, Spectre, and skill arms. All pass. Single-session tasks cost 2.3-3.4× more; the session boundary costs 4.7-5.4× less. | `bun run eval/outcome.ts` |
 | `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents, 85 skills, 16 tools, 7 commands, model replied `ok`. | rerun the command in the file |
 | `features/` | One architecture sketch per feature, merged from five workers. | `bun run features/merge.ts` |
 | `dashboard/index.html` | Self-contained evidence dashboard. Open it in a browser · no build step, no CDN. | `bun run dashboard/build.ts` |
@@ -27,7 +29,7 @@ This directory persists the evidence behind the harness review. A later run shou
 
 - `modelTokens` is what a model pays when a feature is loaded. Skills: the `SKILL.md` body. Tools: description plus input/output JSON Schema. Commands: the prompt. Agents: the system prompt. TUI: 0.
 - `sourceTokens` is source size / 4. It is never a model cost.
-- The push skill catalog is **1,272 tokens** always present in the `spectre` agent prompt. The 52,861 push skill bodies are paid only when a skill is chosen.
+- The push skill catalog is **1,447 tokens** always present in the `spectre` agent prompt, including 138 tokens for the 25 playbook ids. The push skill bodies are paid only when a skill is chosen.
 - The Code Mode catalog is **200 tokens**. The 30,756 tool-definition tokens are paid only when a tool is loaded.
 - The estimator is UTF-8 bytes / 4, the same convention as `skills/catalog.ts`. It is not a provider tokenizer count.
 - `impact` on a changelog entry is a Spectre capability id from `swarms/changelog/taxonomy.json`. Empty means the change has no grounded link to Spectre.
@@ -38,7 +40,7 @@ This directory persists the evidence behind the harness review. A later run shou
 - v2.0.0–v2.0.25 are reconstructed from git commits, not reviewed release notes. They are less precise than v2.0.26+.
 - All 85 skills have a row. 43 of them are tuned only, not blind. The frozen blind skill slice is 22.2% hit@1. The fresh 55-row batch moved from 10.9% to 16.4% after the rewrite, but that batch is now tuned.
 - Live registration is measured at 2.4.5. No live execution of each tool.
-- The blind profile eval has a live model arm at 95.2%. The skill eval has not run a live model arm.
+- The blind profile eval has a live model arm at 95.2%. The skill eval has live arms: 71.9% on the tuned frozen slice, and 53.5% acceptable on 43 fresh blind6 rows. A 60-row batch moved about 5 points between runs, so single runs are noisy.
 
 ## Updating for a new OpenCode release
 
