@@ -1,3 +1,4 @@
+import { REGISTERED, parseRegistered } from "./catalogue";
 import { connect, type Opencode } from "./opencode";
 
 const PASSWORD = /server password (\S+)/;
@@ -7,20 +8,6 @@ export type Booted = {
   /** Ids OpenCode says it registered, from its own log. Undefined until it says. */
   registered(): ReadonlyArray<string> | undefined;
   stop(): void;
-};
-
-const REGISTERED = /message="Registered skills" skills="\[(.*?)\]"/;
-
-/**
- * The ids arrive inside a Go-quoted list, so each one is `\"like-this\"` and the
- * separators are escaped too. Splitting the raw capture on a comma yields
- * fragments with a leading backslash and no closing quote, which compares unequal
- * to every real id and makes a correct plugin look entirely unregistered.
- */
-export const parseRegistered = (line: string): ReadonlyArray<string> => {
-  const array = line.match(REGISTERED)?.[1];
-  if (array === undefined) return [];
-  return [...array.matchAll(/\\"([^"\\]+)\\"/g)].map((m) => m[1]!);
 };
 
 /**

@@ -1,10 +1,10 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parseRegistered } from "../boot";
+import { parseRegistered } from "../catalogue";
 import { defaultLiveModel } from "../delegation/ab";
 import { systemic } from "../guard";
 import type { Opencode, Transcript } from "../opencode";
-import { REPO } from "../resume/docker";
+import { REPO } from "../container";
 import { type Live, startLive } from "../resume/live";
 import {
   artifactFromVerification,

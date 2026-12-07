@@ -1,7 +1,6 @@
 import type { Transcript } from "../opencode";
-import { REPO } from "../resume/docker";
+import { preparePlugin, REPO } from "../container";
 import { type Live, startLive } from "../resume/live";
-import { preparePlugin } from "../resume/plugin";
 import type { WorkspacePath } from "../resume/scenario";
 import { resolveIn } from "../resume/workspace";
 import { observeRun } from "./observe";

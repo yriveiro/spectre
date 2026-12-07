@@ -1,8 +1,7 @@
-import { ensureImage, start, type Running } from "./docker";
+import { ensureImage, preparePlugin, start, type Running } from "../container";
 import { startLive, type Live } from "./live";
 import { startMock, type Mock } from "./mock";
 import { assertScenario, observed, readFiles, subagentCalls, type Observed } from "./observe";
-import { preparePlugin } from "./plugin";
 import { findScenario, listScenarios, type Scenario, type WorkspacePath } from "./scenario";
 import { resolveIn } from "./workspace";
 
