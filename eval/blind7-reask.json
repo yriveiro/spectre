@@ -1,0 +1,195 @@
+{
+  "rows": [
+    {
+      "prompt": "i'm staring at the billing service schema trying to figure out how to split it into two",
+      "label": "architect",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm three hours into refactoring the button component and the storybook build just broke",
+      "label": "arena",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've been manually rerunning the nightly etl job for three days straight now",
+      "label": "automate-me",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "bro the cutover script just failed halfway and now half the shards are still on the old cluster",
+      "label": "bro",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas dashboard keeps showing stale data after the deploy",
+      "label": "canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingest job is full of dead branches and i'm cleaning them up before the next deploy",
+      "label": "code-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just realized the docs page and the actual api disagree and nobody noticed",
+      "label": "communication",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through building the order service verification tests and nothing passes yet",
+      "label": "create-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the figma component diagram shows three variants but we only ship two",
+      "label": "diagram",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i have no idea why the billing schema migration is failing on staging",
+      "label": "figure-it-out",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the avro deserializer is choking on a malformed record from the events topic",
+      "label": "grammar",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the payments service still points at the old schema and i am not sure how to flip it without downtime",
+      "label": "how",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i keep asking the avatar component why it renders twice and it won't tell me",
+      "label": "interrogate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button component is rendering twice on the opencode platform sidebar",
+      "label": "opencode-platform",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the runbook for the payments service says to failover but the dashboard looks fine",
+      "label": "playbook",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through writing the rollback playbook for the auth service migration and the on-call steps keep changing",
+      "label": "playbook-authoring-a-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly ingestion cron job is retrying every five minutes and the playbook dashboard shows three failed stages",
+      "label": "playbook-autopilot-stack",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm on step 4 of the payments migration playbook and the backfill job is still running",
+      "label": "playbook-babysit",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the only copy of how to restart the billing service is in dan's head and he's on vacation",
+      "label": "playbook-brain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the playbook eval is still running and the dashboard hasn't updated yet",
+      "label": "playbook-eval",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the feature playbook cron job just failed on the staging schema",
+      "label": "playbook-feature",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the orders pipeline is still red after my third tweak to the retry playbook",
+      "label": "playbook-hillclimb",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm running the cutover playbook for the billing service and step three keeps failing",
+      "label": "playbook-orchestrate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the checkout service is returning 500s and i'm tracing the request through the logs",
+      "label": "playbook-runtime-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the component library release is stuck on the changelog step in the shipping playbook",
+      "label": "playbook-shipping",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the pr-canvas migration is half done and the staging dashboard is showing red",
+      "label": "pr-canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "wait, are we sure the schema migration is even needed or is the dashboard just mislabeled",
+      "label": "principle-attack-the-premise",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the runbook makes sense on paper but i won't know until i actually restart the worker",
+      "label": "principle-experience-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "oh, this one spacing token touches like forty components in the library",
+      "label": "principle-foundational-thinking",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "there are four copies of the same transform in the pipeline and two of them are dead",
+      "label": "principle-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the redis migration and just pointed the old cron jobs at the new cluster instead of rewriting them",
+      "label": "principle-laziness-protocol",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've been shipping component tweaks all week but the button library still has no accessible focus ring",
+      "label": "principle-outcome-oriented-execution",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i wrote the migration script and now i have to prove it actually runs",
+      "label": "principle-prove-it-works",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the backfill job is halfway done but i can't tell if stage two actually wrote anything",
+      "label": "principle-sequence-verifiable-units",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm adding a new modal component but there are three unused ones still in the library",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we cut traffic to the old payments service but the legacy schema still has live writes",
+      "label": "ripwire",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the swarm is migrating replicas and the checkout service is timing out",
+      "label": "swarm",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "why does the button component import from both the old and new token packages",
+      "label": "why",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": []
+}

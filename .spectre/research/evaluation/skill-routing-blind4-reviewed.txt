@@ -1,0 +1,266 @@
+ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 35 positive + 5 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-blind4-reviewed-80993/eval.tsv'; split test=40 dev=0)
+  arm           hit@1   hit@2     mrr   sep-auc   fire/abstain@ORACLE-th (upper bound)
+  overlap        8.6%   11.4%   0.196     0.257    15.0% (th=0.600)
+  name          25.7%   31.4%   0.342     0.314    22.5% (th=-1.000)
+  bm25-desc     22.9%   28.6%   0.322     0.651    27.5% (th=7.530)
+  bm25-full     20.0%   31.4%   0.338     0.720    25.0% (th=11.064)
+  for-routed    22.9%   28.6%   0.358     0.686    25.0% (th=3.585)
+  random         1.0%    2.0%   0.051     0.500   <- floor (uniform-random ranking; auc 0.5 by definition)
+  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 8/35 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
+  judged-only hit@1 per arm: overlap 3/35, name 9/35, bm25-desc 8/35, bm25-full 7/35, for-routed 8/35
+  router-magnet: with ripwire-router ADMITTED as a candidate it takes top-1 on 0/35 positive prompts (bm25-desc arm) - why it is excluded above
+  per-skill (bm25-desc): name / permitted-rows / won / pos-fires / false-fires / neg-fires
+    architect                    1     0     0     0     0
+    arena                        0     0     0     0     0
+    automate-me                  0     0     0     0     0
+    blast-radius                 1     0     0     0     0
+    bro                          0     0     0     0     0
+    canvas                       0     0     0     0     0
+    code-hygiene                 0     0     0     0     0
+    communication                0     0     1     1     0
+    create-verification-skill    0     0     0     0     0
+    diagram                      0     0     0     0     0
+    effect-best-practices        1     1     4     3     0
+    elysia-best-practices        1     1     1     0     0
+    figure-it-out                0     0     0     0     0
+    grammar                      0     0     0     0     0
+    how                          1     0     0     0     0
+    interrogate                  0     0     0     0     0
+    look-first                   0     0     0     0     0
+    maintain-verification-skill   0     0     0     0     0
+    model-router                 0     0     0     0     0
+    opencode-platform            0     0     0     0     0
+    playbook                     0     0     0     0     0
+    playbook-authoring-a-skill   0     0     1     1     0
+    playbook-autonomous-run      0     0     0     0     0
+    playbook-autopilot-full      0     0     0     0     0
+    playbook-autopilot-stack     0     0     0     0     0
+    playbook-babysit             0     0     0     0     0
+    playbook-brain               0     0     0     0     0
+    playbook-bug-fix             0     0     0     0     0
+    playbook-eval                0     0     0     0     0
+    playbook-feature             0     0     2     2     0
+    playbook-hillclimb           0     0     0     0     0
+    playbook-investigation       0     0     0     0     0
+    playbook-multi-phase-plan    0     0     0     0     0
+    playbook-opening-a-pr        1     0     0     0     0
+    playbook-orchestrate         0     0     0     0     0
+    playbook-pause-safely        1     0     0     0     0
+    playbook-perf-issue          1     0     1     1     0
+    playbook-prototype           0     0     0     0     0
+    playbook-refactoring         0     0     0     0     0
+    playbook-runtime-forensics   0     0     1     1     0
+    playbook-session-pickup      1     0     0     0     0
+    playbook-shipping            0     0     1     1     0
+    playbook-trace-forensics     1     1     1     0     0
+    playbook-visual-parity       1     0     7     7     1
+    playbook-worktree-init       0     0     0     0     0
+    pr-canvas                    0     0     2     2     0
+    principle-attack-the-premise   1     0     0     0     0
+    principle-boundary-discipline   1     0     0     0     1
+    principle-build-the-lever    1     0     0     0     0
+    principle-encode-lessons-in-structure   0     0     1     1     0
+    principle-evidence           0     0     0     0     0
+    principle-exhaust-the-design-space   1     0     0     0     0
+    principle-experience-first   1     1     1     0     0
+    principle-fix-root-causes    1     0     0     0     0
+    principle-foundational-thinking   0     0     0     0     0
+    principle-guard-the-context-window   1     1     1     0     0
+    principle-hygiene            0     0     0     0     2
+    principle-laziness-protocol   0     0     0     0     0
+    principle-make-operations-idempotent   1     0     1     1     0
+    principle-make-states-unrepresentable   1     0     0     0     0
+    principle-migrate-callers-then-delete-legacy-apis   1     0     1     1     0
+    principle-minimize-reader-load   0     0     0     0     0
+    principle-model-the-domain   1     0     1     1     0
+    principle-never-block-on-the-human   0     0     0     0     0
+    principle-outcome-oriented-execution   0     0     0     0     0
+    principle-prove-it-works     1     0     0     0     0
+    principle-redesign-from-first-principles   1     0     0     0     0
+    principle-separate-before-serializing-shared-state   1     1     1     0     0
+    principle-sequence-verifiable-units   0     0     0     0     0
+    principle-subtract-before-you-add   1     0     0     0     0
+    principle-test-behavior-not-implementation   1     0     0     0     0
+    principle-test-for-truth     1     0     0     0     0
+    principle-type-system-discipline   1     1     1     0     1
+    principle-verification       0     0     0     0     0
+    ripwire                      0     0     0     0     0
+    ripwire-before-you-build     0     0     0     0     0
+    ripwire-change-check         0     0     0     0     0
+    ripwire-find-bug             0     0     1     1     0
+    ripwire-fresh-eyes           0     0     0     0     0
+    ripwire-graph-query          0     0     0     0     0
+    ripwire-handoff              0     0     0     0     0
+    ripwire-layers               0     0     0     0     0
+    ripwire-mcp                  0     0     0     0     0
+    ripwire-navigate             0     0     0     0     0
+    ripwire-opt-remarks          0     0     0     0     0
+    ripwire-orient               0     0     0     0     0
+    ripwire-perf-target          0     0     0     0     0
+    ripwire-quality-bar          0     0     0     0     0
+    ripwire-reuse-first          0     0     2     2     0
+    ripwire-security-scan        0     0     0     0     0
+    ripwire-write-tests          0     0     0     0     0
+    show-me-your-work            0     0     0     0     0
+    solidjs-best-practices       1     0     0     0     0
+    spectre-mode                 0     0     0     0     0
+    swarm                        0     0     0     0     0
+    tdd                          1     0     0     0     0
+    teach                        1     0     0     0     0
+    technical-writing            1     0     0     0     0
+    typescript-best-practices    1     0     1     1     0
+    why                          0     0     0     0     0
+    worktree-cleanup             1     1     1     0     0
+  misses (overlap):
+    line 1   want=architect got=grammar "i'm staring at the user service schema trying to figure ..."
+    line 2   want=blast-radius got=communication "i renamed one prop on the Button component and now the w..."
+    line 4   want=elysia-best-practices got=principle-prove-it-works "the elysia routes in the user service are all in one fil..."
+    line 5   want=how got=diagram "i'm staring at the button component wondering how the fo..."
+    line 6   want=playbook-opening-a-pr got=communication "just opened the pr for the ingestion fix, tests are gree..."
+    line 7   want=playbook-pause-safely got=playbook-authoring-a-skill "i'm halfway through updating the button component varian..."
+    line 8   want=playbook-perf-issue got=grammar "the nightly etl job for the events schema is taking thre..."
+    line 9   want=playbook-session-pickup got=how "picking up the button component refactor from where yest..."
+    line 11  want=playbook-visual-parity got=communication "the playbook dashboard still shows the old chart colors ..."
+    line 12  want=principle-attack-the-premise got=playbook-investigation "wait why are we fixing the ingestion pipeline when the d..."
+    line 13  want=principle-boundary-discipline got=create-verification-skill "the billing service is reaching into the user schema dir..."
+    line 14  want=principle-build-the-lever got=playbook-visual-parity "i'm copy-pasting the same variant props into every new c..."
+    line 15  want=principle-exhaust-the-design-space got=principle-test-behavior-not-implementation "i've sketched four different schemas for the events tabl..."
+    line 16  want=principle-experience-first got=create-verification-skill "the dropdown feels slow to users but the benchmark suite..."
+    line 17  want=principle-fix-root-causes got=playbook-authoring-a-skill "the dedup job failed again and i've patched it three tim..."
+    line 19  want=principle-make-operations-idempotent got=playbook-pause-safely "the nightly sync ran twice and now there are duplicate e..."
+    line 20  want=principle-make-states-unrepresentable got=principle-model-the-domain "our checkout form lets someone be both logged in and gue..."
+    line 21  want=principle-migrate-callers-then-delete-legacy-apis got=playbook-trace-forensics "the billing service still hits the old payments endpoint..."
+    line 22  want=principle-model-the-domain got=canvas "the events pipeline is treating a refund like a payment ..."
+    line 23  want=principle-prove-it-works got=playbook-shipping "the staging run passed but production still shows nulls ..."
+    line 24  want=principle-redesign-from-first-principles got=effect-best-practices "the billing service keeps breaking at the schema layer s..."
+    line 25  want=principle-separate-before-serializing-shared-state got=playbook-pause-safely "i'm serializing the shared session state before splittin..."
+    line 26  want=principle-subtract-before-you-add got=principle-make-states-unrepresentable "the events table already has two duplicate user_id colum..."
+    line 27  want=principle-test-behavior-not-implementation got=principle-migrate-callers-then-delete-legacy-apis "the payments test suite broke because i renamed an inter..."
+    line 28  want=principle-test-for-truth got=elysia-best-practices "this test is failing and i don't know if the component o..."
+    line 29  want=principle-type-system-discipline got=principle-laziness-protocol "the billing service just crashed because someone passed ..."
+    line 30  want=solidjs-best-practices got=principle-model-the-domain "the dashboard component keeps re-rendering in an infinit..."
+    line 31  want=tdd got=principle-exhaust-the-design-space "the datepicker tests are all red because i haven't writt..."
+    line 32  want=teach got=playbook-authoring-a-skill "i'm walking the new engineer through the ingestion pipel..."
+    line 33  want=technical-writing got=communication "i'm stuck on how to describe the new endpoint in the rea..."
+    line 34  want=typescript-best-practices got=architect "i'm fighting with the generic props on the modal compone..."
+    line 35  want=worktree-cleanup got=playbook-autopilot-stack "there's a bunch of stale worktrees from the backfill bra..."
+  misses (name):
+    line 1   want=architect got=figure-it-out "i'm staring at the user service schema trying to figure ..."
+    line 2   want=blast-radius got=principle-never-block-on-the-human "i renamed one prop on the Button component and now the w..."
+    line 3   want=effect-best-practices got=principle-never-block-on-the-human "the effect pipeline in the billing service keeps failing..."
+    line 6   want=playbook-opening-a-pr got=principle-never-block-on-the-human "just opened the pr for the ingestion fix, tests are gree..."
+    line 8   want=playbook-perf-issue got=principle-attack-the-premise "the nightly etl job for the events schema is taking thre..."
+    line 11  want=playbook-visual-parity got=playbook "the playbook dashboard still shows the old chart colors ..."
+    line 13  want=principle-boundary-discipline got=principle-attack-the-premise "the billing service is reaching into the user schema dir..."
+    line 14  want=principle-build-the-lever got=principle-attack-the-premise "i'm copy-pasting the same variant props into every new c..."
+    line 15  want=principle-exhaust-the-design-space got=principle-attack-the-premise "i've sketched four different schemas for the events tabl..."
+    line 16  want=principle-experience-first got=figure-it-out "the dropdown feels slow to users but the benchmark suite..."
+    line 17  want=principle-fix-root-causes got=figure-it-out "the dedup job failed again and i've patched it three tim..."
+    line 19  want=principle-make-operations-idempotent got=principle-attack-the-premise "the nightly sync ran twice and now there are duplicate e..."
+    line 20  want=principle-make-states-unrepresentable got=playbook-bug-fix "our checkout form lets someone be both logged in and gue..."
+    line 21  want=principle-migrate-callers-then-delete-legacy-apis got=figure-it-out "the billing service still hits the old payments endpoint..."
+    line 22  want=principle-model-the-domain got=principle-attack-the-premise "the events pipeline is treating a refund like a payment ..."
+    line 23  want=principle-prove-it-works got=playbook-autonomous-run "the staging run passed but production still shows nulls ..."
+    line 24  want=principle-redesign-from-first-principles got=figure-it-out "the billing service keeps breaking at the schema layer s..."
+    line 26  want=principle-subtract-before-you-add got=principle-attack-the-premise "the events table already has two duplicate user_id colum..."
+    line 27  want=principle-test-behavior-not-implementation got=principle-attack-the-premise "the payments test suite broke because i renamed an inter..."
+    line 29  want=principle-type-system-discipline got=principle-attack-the-premise "the billing service just crashed because someone passed ..."
+    line 30  want=solidjs-best-practices got=automate-me "the dashboard component keeps re-rendering in an infinit..."
+    line 31  want=tdd got=principle-attack-the-premise "the datepicker tests are all red because i haven't writt..."
+    line 32  want=teach got=principle-attack-the-premise "i'm walking the new engineer through the ingestion pipel..."
+    line 33  want=technical-writing got=principle-never-block-on-the-human "i'm stuck on how to describe the new endpoint in the rea..."
+    line 34  want=typescript-best-practices got=principle-never-block-on-the-human "i'm fighting with the generic props on the modal compone..."
+    line 35  want=worktree-cleanup got=principle-build-the-lever "there's a bunch of stale worktrees from the backfill bra..."
+  misses (bm25-desc):
+    line 1   want=architect got=effect-best-practices "i'm staring at the user service schema trying to figure ..."
+    line 2   want=blast-radius got=playbook-visual-parity "i renamed one prop on the Button component and now the w..."
+    line 5   want=how got=playbook-visual-parity "i'm staring at the button component wondering how the fo..."
+    line 6   want=playbook-opening-a-pr got=pr-canvas "just opened the pr for the ingestion fix, tests are gree..."
+    line 7   want=playbook-pause-safely got=pr-canvas "i'm halfway through updating the button component varian..."
+    line 8   want=playbook-perf-issue got=playbook-authoring-a-skill "the nightly etl job for the events schema is taking thre..."
+    line 9   want=playbook-session-pickup got=playbook-visual-parity "picking up the button component refactor from where yest..."
+    line 11  want=playbook-visual-parity got=communication "the playbook dashboard still shows the old chart colors ..."
+    line 12  want=principle-attack-the-premise got=playbook-runtime-forensics "wait why are we fixing the ingestion pipeline when the d..."
+    line 13  want=principle-boundary-discipline got=effect-best-practices "the billing service is reaching into the user schema dir..."
+    line 14  want=principle-build-the-lever got=playbook-visual-parity "i'm copy-pasting the same variant props into every new c..."
+    line 15  want=principle-exhaust-the-design-space got=typescript-best-practices "i've sketched four different schemas for the events tabl..."
+    line 17  want=principle-fix-root-causes got=principle-make-operations-idempotent "the dedup job failed again and i've patched it three tim..."
+    line 19  want=principle-make-operations-idempotent got=ripwire-reuse-first "the nightly sync ran twice and now there are duplicate e..."
+    line 20  want=principle-make-states-unrepresentable got=principle-model-the-domain "our checkout form lets someone be both logged in and gue..."
+    line 21  want=principle-migrate-callers-then-delete-legacy-apis got=playbook-feature "the billing service still hits the old payments endpoint..."
+    line 22  want=principle-model-the-domain got=principle-encode-lessons-in-structure "the events pipeline is treating a refund like a payment ..."
+    line 23  want=principle-prove-it-works got=playbook-shipping "the staging run passed but production still shows nulls ..."
+    line 24  want=principle-redesign-from-first-principles got=effect-best-practices "the billing service keeps breaking at the schema layer s..."
+    line 26  want=principle-subtract-before-you-add got=ripwire-reuse-first "the events table already has two duplicate user_id colum..."
+    line 27  want=principle-test-behavior-not-implementation got=principle-migrate-callers-then-delete-legacy-apis "the payments test suite broke because i renamed an inter..."
+    line 28  want=principle-test-for-truth got=ripwire-find-bug "this test is failing and i don't know if the component o..."
+    line 30  want=solidjs-best-practices got=playbook-visual-parity "the dashboard component keeps re-rendering in an infinit..."
+    line 31  want=tdd got=playbook-visual-parity "the datepicker tests are all red because i haven't writt..."
+    line 32  want=teach got=playbook-perf-issue "i'm walking the new engineer through the ingestion pipel..."
+    line 33  want=technical-writing got=playbook-feature "i'm stuck on how to describe the new endpoint in the rea..."
+    line 34  want=typescript-best-practices got=playbook-visual-parity "i'm fighting with the generic props on the modal compone..."
+  misses (bm25-full):
+    line 1   want=architect got=playbook-perf-issue "i'm staring at the user service schema trying to figure ..."
+    line 2   want=blast-radius got=playbook-visual-parity "i renamed one prop on the Button component and now the w..."
+    line 5   want=how got=playbook-visual-parity "i'm staring at the button component wondering how the fo..."
+    line 6   want=playbook-opening-a-pr got=playbook-autopilot-stack "just opened the pr for the ingestion fix, tests are gree..."
+    line 7   want=playbook-pause-safely got=playbook-visual-parity "i'm halfway through updating the button component varian..."
+    line 8   want=playbook-perf-issue got=grammar "the nightly etl job for the events schema is taking thre..."
+    line 9   want=playbook-session-pickup got=playbook-visual-parity "picking up the button component refactor from where yest..."
+    line 10  want=playbook-trace-forensics got=principle-make-operations-idempotent "the trace from the last deploy doesn't match anything in..."
+    line 11  want=playbook-visual-parity got=playbook-perf-issue "the playbook dashboard still shows the old chart colors ..."
+    line 12  want=principle-attack-the-premise got=principle-foundational-thinking "wait why are we fixing the ingestion pipeline when the d..."
+    line 13  want=principle-boundary-discipline got=effect-best-practices "the billing service is reaching into the user schema dir..."
+    line 14  want=principle-build-the-lever got=solidjs-best-practices "i'm copy-pasting the same variant props into every new c..."
+    line 15  want=principle-exhaust-the-design-space got=communication "i've sketched four different schemas for the events tabl..."
+    line 17  want=principle-fix-root-causes got=playbook-authoring-a-skill "the dedup job failed again and i've patched it three tim..."
+    line 19  want=principle-make-operations-idempotent got=blast-radius "the nightly sync ran twice and now there are duplicate e..."
+    line 20  want=principle-make-states-unrepresentable got=communication "our checkout form lets someone be both logged in and gue..."
+    line 21  want=principle-migrate-callers-then-delete-legacy-apis got=create-verification-skill "the billing service still hits the old payments endpoint..."
+    line 22  want=principle-model-the-domain got=principle-test-for-truth "the events pipeline is treating a refund like a payment ..."
+    line 23  want=principle-prove-it-works got=tdd "the staging run passed but production still shows nulls ..."
+    line 24  want=principle-redesign-from-first-principles got=effect-best-practices "the billing service keeps breaking at the schema layer s..."
+    line 25  want=principle-separate-before-serializing-shared-state got=playbook-feature "i'm serializing the shared session state before splittin..."
+    line 26  want=principle-subtract-before-you-add got=elysia-best-practices "the events table already has two duplicate user_id colum..."
+    line 27  want=principle-test-behavior-not-implementation got=create-verification-skill "the payments test suite broke because i renamed an inter..."
+    line 28  want=principle-test-for-truth got=ripwire-find-bug "this test is failing and i don't know if the component o..."
+    line 29  want=principle-type-system-discipline got=effect-best-practices "the billing service just crashed because someone passed ..."
+    line 31  want=tdd got=playbook-visual-parity "the datepicker tests are all red because i haven't writt..."
+    line 32  want=teach got=create-verification-skill "i'm walking the new engineer through the ingestion pipel..."
+    line 34  want=typescript-best-practices got=solidjs-best-practices "i'm fighting with the generic props on the modal compone..."
+  misses (for-routed):
+    line 1   want=architect got=playbook-perf-issue "i'm staring at the user service schema trying to figure ..."
+    line 2   want=blast-radius got=playbook-visual-parity "i renamed one prop on the Button component and now the w..."
+    line 5   want=how got=playbook-visual-parity "i'm staring at the button component wondering how the fo..."
+    line 6   want=playbook-opening-a-pr got=ripwire-change-check "just opened the pr for the ingestion fix, tests are gree..."
+    line 7   want=playbook-pause-safely got=playbook-opening-a-pr "i'm halfway through updating the button component varian..."
+    line 8   want=playbook-perf-issue got=grammar "the nightly etl job for the events schema is taking thre..."
+    line 9   want=playbook-session-pickup got=playbook-visual-parity "picking up the button component refactor from where yest..."
+    line 10  want=playbook-trace-forensics got=playbook "the trace from the last deploy doesn't match anything in..."
+    line 11  want=playbook-visual-parity got=playbook-perf-issue "the playbook dashboard still shows the old chart colors ..."
+    line 12  want=principle-attack-the-premise got=playbook-perf-issue "wait why are we fixing the ingestion pipeline when the d..."
+    line 13  want=principle-boundary-discipline got=effect-best-practices "the billing service is reaching into the user schema dir..."
+    line 14  want=principle-build-the-lever got=solidjs-best-practices "i'm copy-pasting the same variant props into every new c..."
+    line 17  want=principle-fix-root-causes got=grammar "the dedup job failed again and i've patched it three tim..."
+    line 19  want=principle-make-operations-idempotent got=blast-radius "the nightly sync ran twice and now there are duplicate e..."
+    line 20  want=principle-make-states-unrepresentable got=solidjs-best-practices "our checkout form lets someone be both logged in and gue..."
+    line 22  want=principle-model-the-domain got=principle-test-for-truth "the events pipeline is treating a refund like a payment ..."
+    line 23  want=principle-prove-it-works got=tdd "the staging run passed but production still shows nulls ..."
+    line 24  want=principle-redesign-from-first-principles got=effect-best-practices "the billing service keeps breaking at the schema layer s..."
+    line 25  want=principle-separate-before-serializing-shared-state got=playbook-feature "i'm serializing the shared session state before splittin..."
+    line 26  want=principle-subtract-before-you-add got=communication "the events table already has two duplicate user_id colum..."
+    line 27  want=principle-test-behavior-not-implementation got=create-verification-skill "the payments test suite broke because i renamed an inter..."
+    line 28  want=principle-test-for-truth got=ripwire-find-bug "this test is failing and i don't know if the component o..."
+    line 29  want=principle-type-system-discipline got=effect-best-practices "the billing service just crashed because someone passed ..."
+    line 31  want=tdd got=playbook-visual-parity "the datepicker tests are all red because i haven't writt..."
+    line 32  want=teach got=elysia-best-practices "i'm walking the new engineer through the ingestion pipel..."
+    line 33  want=technical-writing got=principle-model-the-domain "i'm stuck on how to describe the new endpoint in the rea..."
+    line 34  want=typescript-best-practices got=solidjs-best-practices "i'm fighting with the generic props on the modal compone..."
+  split=test (N=40: 35 positive + 5 negative):
+    split=test  overlap        8.6%   11.4%   0.196     0.257
+    split=test  name          25.7%   31.4%   0.342     0.314
+    split=test  bm25-desc     22.9%   28.6%   0.322     0.651
+    split=test  bm25-full     20.0%   31.4%   0.338     0.720
+    split=test  for-routed    22.9%   28.6%   0.358     0.686
+  split=dev (N=0: 0 positive + 0 negative):
+    split=dev (no positive rows in this split yet)

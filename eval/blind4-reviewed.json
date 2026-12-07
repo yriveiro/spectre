@@ -1,0 +1,206 @@
+{
+  "rows": [
+    {
+      "prompt": "i'm staring at the user service schema trying to figure out how to split it without breaking the billing job",
+      "label": "architect",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i renamed one prop on the Button component and now the whole dashboard broke",
+      "label": "blast-radius",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the effect pipeline in the billing service keeps failing on missing fields because the schema parse got skipped",
+      "label": "effect-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the elysia routes in the user service are all in one file and it's getting hard to review",
+      "label": "elysia-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the button component wondering how the focus ring actually gets applied",
+      "label": "how",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "just opened the pr for the ingestion fix, tests are green but waiting on review",
+      "label": "playbook-opening-a-pr",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through updating the button component variants and need to pause before the next publish step",
+      "label": "playbook-pause-safely",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly etl job for the events schema is taking three times longer than usual",
+      "label": "playbook-perf-issue",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "picking up the button component refactor from where yesterday's session left off",
+      "label": "playbook-session-pickup",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the trace from the last deploy doesn't match anything in the incident playbook",
+      "label": "playbook-trace-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the playbook dashboard still shows the old chart colors next to the new service output and i can't tell which is canonical",
+      "label": "playbook-visual-parity",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "wait why are we fixing the ingestion pipeline when the downstream dashboard is already deprecated",
+      "label": "principle-attack-the-premise",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service is reaching into the user schema directly again",
+      "label": "principle-boundary-discipline",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm copy-pasting the same variant props into every new component again",
+      "label": "principle-build-the-lever",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've sketched four different schemas for the events table and still can't pick one",
+      "label": "principle-exhaust-the-design-space",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dropdown feels slow to users but the benchmark suite says it is under budget",
+      "label": "principle-experience-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dedup job failed again and i've patched it three times this week",
+      "label": "principle-fix-root-causes",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "my context window is filling up with the whole repo again",
+      "label": "principle-guard-the-context-window",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly sync ran twice and now there are duplicate entries in the users table",
+      "label": "principle-make-operations-idempotent",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "our checkout form lets someone be both logged in and guest at the same time and now i'm tracing the bug",
+      "label": "principle-make-states-unrepresentable",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service still hits the old payments endpoint so I can't delete it yet",
+      "label": "principle-migrate-callers-then-delete-legacy-apis",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the events pipeline is treating a refund like a payment again",
+      "label": "principle-model-the-domain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the staging run passed but production still shows nulls in the orders schema",
+      "label": "principle-prove-it-works",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service keeps breaking at the schema layer so i'm rebuilding it from scratch",
+      "label": "principle-redesign-from-first-principles",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm serializing the shared session state before splitting it out and everything's colliding",
+      "label": "principle-separate-before-serializing-shared-state",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the events table already has two duplicate user_id columns and i'm about to add a third",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the payments test suite broke because i renamed an internal helper method",
+      "label": "principle-test-behavior-not-implementation",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "this test is failing and i don't know if the component or the test is the source of truth",
+      "label": "principle-test-for-truth",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service just crashed because someone passed a string where the user id should be an int",
+      "label": "principle-type-system-discipline",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dashboard component keeps re-rendering in an infinite loop and solidjs reactivity is fighting me",
+      "label": "solidjs-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the datepicker tests are all red because i haven't written the component yet",
+      "label": "tdd",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm walking the new engineer through the ingestion pipeline and the cron job just failed again",
+      "label": "teach",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm stuck on how to describe the new endpoint in the readme",
+      "label": "technical-writing",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm fighting with the generic props on the modal component",
+      "label": "typescript-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "there's a bunch of stale worktrees from the backfill branch piling up and eating disk space on the build host",
+      "label": "worktree-cleanup",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": [
+    {
+      "prompt": "i moved the config into a separate folder today",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "renaming the test files to match the new naming convention",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "i need to bump the node version in the dockerfile before merging",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "just need to update the config file and rerun the migration",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "just moved the button component into its own folder",
+      "label": "none",
+      "provenance": "neg"
+    }
+  ]
+}

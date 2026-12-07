@@ -1,9 +1,12 @@
 export type Ci = "clean" | "pending" | "failing" | "github-rejected";
 
+/** GitHub's three answers. Anything else is `UNKNOWN`, never a guess. */
+export type Mergeability = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+
 export type Snapshot = {
   readonly number: number;
   readonly kind: "open" | "merged" | "closed";
-  readonly mergeable: string;
+  readonly mergeable: Mergeability;
   readonly mergeStateStatus: string;
   readonly isDraft: boolean;
   readonly reviewDecision: string;
@@ -34,16 +37,29 @@ export type StackDecision =
   | PrDecision
   | { readonly kind: "clear"; readonly prs: ReadonlyArray<number> };
 
+const open = (row: Snapshot): boolean => row.kind === "open";
+
 const conflict = (row: Snapshot): boolean =>
-  row.kind === "open" &&
+  open(row) &&
   (row.mergeable === "CONFLICTING" ||
     row.mergeStateStatus === "DIRTY" ||
     row.mergeStateStatus === "CONFLICTING");
 
-const threads = (row: Snapshot): boolean => row.kind === "open" && row.threads !== 0;
+/**
+ * GitHub has not finished computing mergeability. `UNKNOWN` and `clear` are not
+ * the same answer, so a row in this state waits instead of reporting ready.
+ */
+const unknownMerge = (row: Snapshot): boolean => open(row) && row.mergeable === "UNKNOWN";
 
-const failing = (row: Snapshot): boolean =>
-  row.kind === "open" && (row.ci === "failing" || row.ci === "github-rejected");
+/** A row the stack cannot judge yet: CI still running, or GitHub still computing. */
+const waits = (row: Snapshot): boolean =>
+  unknownMerge(row) || (open(row) && row.ci === "pending");
+
+const threads = (row: Snapshot): boolean => open(row) && row.threads !== 0;
+
+const BLOCKING_CI: ReadonlyArray<Ci> = ["failing", "github-rejected"];
+
+const failing = (row: Snapshot): boolean => open(row) && BLOCKING_CI.includes(row.ci);
 
 /** A merged PR never gates. A closed one is a gate, because it will not land. */
 const gate = (row: Snapshot, allowDraft: boolean): GateReason | null => {
@@ -107,7 +123,7 @@ export const decide = (row: Snapshot, allowDraft: boolean): PrDecision => {
   const first =
     conflictBlocker(row) ?? threadBlocker(row) ?? ciBlocker(row) ?? gateBlocks(row, allowDraft);
   if (first !== null) return { kind: "blocker", blocker: first };
-  if (row.kind === "open" && row.ci === "pending") return { kind: "waiting", pr: row.number };
+  if (waits(row)) return { kind: "waiting", pr: row.number };
   if (row.kind === "merged") return { kind: "merged", pr: row.number, mergedAt: row.mergedAt };
   return { kind: "ready", pr: row.number };
 };
@@ -123,8 +139,8 @@ export const decideStack = (rows: ReadonlyArray<Snapshot>, allowDraft: boolean):
     const gated = gateBlocks(row, allowDraft);
     if (gated !== null) return { kind: "blocker", blocker: gated };
   }
-  for (const row of rows)
-    if (row.kind === "open" && row.ci === "pending") return { kind: "waiting", pr: row.number };
+  const waiting = rows.find(waits);
+  if (waiting !== undefined) return { kind: "waiting", pr: waiting.number };
 
   return { kind: "clear", prs: rows.map((row) => row.number) };
 };

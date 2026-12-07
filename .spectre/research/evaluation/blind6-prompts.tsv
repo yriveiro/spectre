@@ -1,0 +1,84 @@
+1	the payments service needs a new schema and i'm not sure how to fit it in
+2	the arena view is rendering two versions of the card component side by side and i'm not sure which one is current
+3	i'm manually rerunning the ingestion job every morning because the cron keeps failing
+4	the migration script is updating rows in three services i didn't plan for
+5	the nightly etl job failed and the dashboard is showing stale numbers
+6	the canvas chart keeps flickering whenever the resize observer fires
+7	i'm deleting three dead endpoints from the billing service that nobody's called in months
+8	the api gateway cutover is stuck waiting on dns ttl and nobody knows who owns the old record
+9	i'm adding a verification check to the payments service deploy
+10	the architecture diagram says the checkout service talks to the inventory service but the migration logs show it's hitting the old monolith directly
+11	the effect pipe in my user service layer won't typecheck and i've been stuck for an hour
+12	i'm not sure where to put the auth middleware in this elysia app
+13	the migration script is halfway done but the payments table has rows that don't match the new schema
+14	our parser grammar is rejecting the new event schema and i don't know why
+15	i'm staring at the button component wondering how the variant prop actually reaches the styles
+16	i'm querying the audit logs to figure out which service still calls the old api
+17	i'm pulling up the payments service dashboard to see what broke before i touch anything
+18	the nightly verification job is failing on the orders schema again and i'm checking the diff
+19	the model gateway is sending every request to the fallback model
+20	we're halfway through migrating auth to the opencode platform and staging is throwing 500s
+21	the nightly etl job failed and i'm staring at the playbook trying to find the right step
+22	i'm halfway through writing the component playbook and the button variants section keeps contradicting itself
+23	the playbook is running on its own and i'm just watching the deploy dashboard waiting to see if it fails
+24	i'm halfway through the database migration playbook and just ran the cutover script without checking the payments service first
+25	the release playbook kicked off three hours ago and the build stack is still churning through the queue
+26	the nightly ingest job is stuck at 40 percent and the runbook says to wait
+27	i'm walking through the oncall playbook for payments-api and it doesn't mention this error
+28	the nightly ingest job failed again and i'm trying to figure out why the schema mismatch is happening
+29	the incident playbook test keeps timing out on the auth service callback
+30	the migration playbook feature is half wired and the canary job is failing
+31	the backfill job keeps almost reaching the target row count but then dropping back down
+32	payments api is throwing 500s and im walking through the oncall playbook to find where it broke
+33	we're on phase two of the database migration and the cutover script just failed on staging
+34	i'm about to open the pr for the new modal component changes
+35	the airflow dag is stuck in queued and the downstream tasks haven't started yet
+36	i'm halfway through migrating the orders service to the new schema and need to pause safely
+37	the auth service is throwing 500s and the perf playbook isn't matching what i'm seeing
+38	the component library playbook is still a prototype and nobody agrees on the naming convention
+39	i'm halfway through refactoring the backfill runbook and the cron job just re-triggered
+40	the runtime forensics playbook is half done and the worker queue is backing up
+41	i'm picking up the session from yesterday's playbook for the billing service
+42	the shipping playbook deploy went out but the schema migration hasn't run yet
+43	the button component trace shows the click handler firing twice in staging but not locally
+44	the new status dashboard doesn't match the old one and i'm not sure which is right
+45	i ran the worktree init playbook for the orders migration and now i'm on a fresh branch with nothing staged
+46	the canvas component pr keeps failing the chromatic visual tests
+47	the nightly etl job didn't actually fail, the upstream api just sent empty payloads again
+48	i almost put the retry logic in the gateway but that belongs in the worker service
+49	i'm on migration step forty of two hundred and every single one is a manual sql rename
+50	the orders table keeps getting duplicate rows and nothing in the schema prevents it
+51	product asked why the card component forces a fixed height and i'm digging through the git blame
+52	we've tried three caching strategies for the user service and none of them handle the hot partition case
+53	half the payments service is on the new schema and checkout errors are already climbing
+54	the nightly sync keeps failing on the same null in the customer schema and i'm just restarting it again
+55	i keep patching the auth service but i don't actually know how tokens flow through it
+56	the prop table for the data grid component is eating the whole context window and i can't see the rest of the diff
+57	the raw_events table has three duplicate columns again and nobody knows which one is canonical
+58	i keep copying the card markup into every page instead of using the shared component
+59	the nightly billing sync just ran twice and now invoices are duplicated
+60	the status column on the orders table has a row that's both shipped and cancelled
+61	half the services still call the old endpoint and i can't delete it yet
+62	i have been staring at this service for an hour and still cant follow the flow
+63	this modal has fourteen props and none of them map to a real concept in the checkout flow
+64	the backfill job is just sitting there waiting for someone to approve the schema change
+65	the cutover script ran but the metrics dashboard still shows traffic going to the old cluster
+66	the new tooltip renders in storybook but i haven't checked if it actually dismisses on click
+67	this billing service has so many patches that i'm rebuilding the schema from scratch
+68	the user prefs table is one big json blob and i can't migrate it until i split it apart
+69	this tooltip refactor pr is too big and the unit tests are all failing
+70	i'm staring at the billing service and there's already three ways to send an invoice email
+71	the ingestion tests break every time i rename an internal column even though the output stays the same
+72	the tests are all green but the api still returns the wrong payload
+73	the migration pr is failing ci because the new types don't match the old db schema
+74	the reconciliation job is failing because the daily totals don't match the source system
+75	i'm mid-refactor on the button component and ripwire just flagged a cycle i didn't know about
+76	can you paste the actual query plan you ran against the orders table
+77	midway through migrating the dashboard to solidjs and the tests are red
+78	the ingestion swarm is hammering the warehouse cluster right now
+79	i'm writing the integration tests for the new auth service before touching the migration code
+80	i'm walking marco through how the billing service retries failed charges right now
+81	the button component docs still say the old prop name and three prs just pinged me about it
+82	the ingestion service is full of any types and the build keeps complaining about implicit any in the transforms
+83	why does the billing service still call the legacy ledger endpoint every night
+84	i've got three stale worktrees from the migration and i'm not sure which ones still have unpushed commits

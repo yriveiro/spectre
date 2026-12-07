@@ -1,0 +1,515 @@
+{
+  "generatedAt": "2026-12-07T07:42:44.648Z",
+  "skills": [
+    {
+      "id": "architect",
+      "tier": "pull",
+      "description": "Settle the types, the signatures and the module shape on paper before a line of implementation exists, then fill the code in against that sketch and throw the sketch away when the code keeps fighting it. Reach for it when a change is big enough that the wrong shape becomes load-bearing by the time you notice: a new module, a second caller arriving for something that has one, a data shape other code will start depending on. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "why",
+      "tier": "pull",
+      "description": "Recover the reason a piece of code is shaped the way it is, from the commit history, and say plainly when the history does not contain the answer. Reach for it when you are about to change something you do not recognise: a guard against a condition that cannot happen, a constant with a value nobody would pick, a shape that is more convoluted than the problem needs, or a comment that says what rather than why. `how` explains the code to you; this explains it to the person who wrote it, or admits nobody wrote down why. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "worktree-cleanup",
+      "tier": "pull",
+      "description": "Reclaim disk from abandoned worktrees without losing work. Reach for it when `git worktree list` is longer than the work in it: a merged branch still holding a directory, a stack that landed last week, a scratch tree from an experiment. Call `tools.spectre.worktrees({})` first and let its bucket decide, because that judgement is a pure function of the git state and re-deriving it by eye is how a branch gets deleted early. It never deletes; you call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "automate-me",
+      "tier": "pull",
+      "description": "Draft a personal skill out of how the reader already works, so an agent follows their conventions without being asked each time. Reach for it when someone says automate me, or make a skill in my style, or turn my preferences into something an agent applies, and either no such skill exists or one exists and has drifted: the request is a person-shaped behaviour rather than a bug, a feature, or a design. It mines the commit history and the skills already installed, asks what the mining cannot see, and drops a rule the evidence does not carry. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "blast-radius",
+      "tier": "pull",
+      "description": "Work out what a change breaks somewhere else before it lands, and prove the one fact it is safe because of by running the real code instead of writing it up. Reach for it when you are about to merge a diff you did not trace, or when somebody asks what changing a function, a config value or a data shape takes with it somewhere you did not touch. It is not a caller list, because the caller list is one command and ripwire.impact already has it. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "create-verification-skill",
+      "tier": "pull",
+      "description": "Build the proof a project is missing: a skill that starts the real app, uses a feature the way a user would, captures what happened, and tears down what it started. Reach for it when a repo has a test suite but no way to show the app itself works, so every claim about behaviour is reasoning rather than a captured run, which is a web UI nobody has clicked, a CLI nobody has driven, or a service whose response nobody has read. The output is a skill plus a feature map, both written for an agent that has never seen the app and is reading cold, mid-task. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "figure-it-out",
+      "tier": "pull",
+      "description": "Write the playbook yourself when no bundled procedure fits, and run the task under it. Reach for it when the work is big enough that the sequence of steps is itself the hard part: a migration across every caller, a change nobody can review in one sitting, or a task where `spectre-mode` routed you to `none` and gave reasons. It produces a written workflow, one verified unit at a time, and a commit trail somebody can audit afterwards. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "how",
+      "tier": "pull",
+      "description": "Explain a subsystem end to end and hand back something a senior engineer could work from: what triggers it, what the flow is, where the files are, and the things a newcomer would get wrong. Reach for it when you are about to change code you have only skimmed, or when somebody asks how a part of the system works and the answer has to hold up in review. It is not the evidence skill, which gets the proof; this one explains the thing to a person. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "interrogate",
+      "tier": "pull",
+      "description": "Put one diff or one design in front of several reviewers on different models and let them try to break it, then sort what comes back into act on, consider, and noise. Reach for it when the work is finished and you want it torn apart rather than agreed with: a diff about to open as a pull request, a migration plan, a design somebody is about to spend two weeks on. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "maintain-verification-skill",
+      "tier": "pull",
+      "description": "Correct a verification skill and its feature map that have drifted from the app, settling every claim with a live drive rather than a re-read. Reach for it on a periodic pass, or when a feature file describes a behaviour the app no longer has, or a harness step now fails for a reason nobody wrote down. One read-only reader per feature file, one live pass that drives every feature, and at most one change of proven corrections, ending in one of three named words: clean, changed, or blocked. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "show-me-your-work",
+      "tier": "pull",
+      "description": "Keep a decision trail a person can check later: one tab separated row per decision, carrying the reason, a pointer as evidence, and the outcome. Reach for it when the work runs long enough that you will not remember why you made the call, or long enough that somebody else has to review it without you in the room: a migration, a multi phase change, a run you are handing over to be approved. Git history records what changed, this records what you rejected on the way there. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "tdd",
+      "tier": "pull",
+      "description": "Make the bug executable as a failing test before you touch the code, then fix it and watch it go green. Reach for it when a defect has a cheap local test target and you would otherwise be the only thing standing between it and the next person: a wrong return value, a bad edge in a pure function, a regression somebody reported on a real input. The order is the whole point, since a test that has only ever passed has not been shown to catch anything. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "teach",
+      "tier": "pull",
+      "description": "Explain a change or a subsystem until the person could have reasoned their way to it, rather than until they hold a summary of it, and change nothing while you do it. Reach for it when somebody asks to be walked through work they did not write and do not yet have in their head: a colleague joining the area, a reviewer who has to sign off on the design, or a question that came back twice because the premise never got explained. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "technical-writing",
+      "tier": "pull",
+      "description": "Take a document to a tired engineer on the first read: pick the mode it belongs to, address the reader, load one idea per sentence, and leave nothing open to two readings. Reach for it when the words are the deliverable rather than the code, which is a README, an RFC, a design note, a PR description, a commit message, or a document that is correct and still unclear. It owns the structure of a document and the layer its reader is in, while `grammar` owns the tells inside a sentence and `communication` owns the shape of a message. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "typescript-best-practices",
+      "tier": "pull",
+      "description": "The working TypeScript for the type discipline: a discriminant union, a branded primitive, `unknown` at the edge, a schema instead of a hand-rolled guard, the narrowing order, `satisfies`, `as const`, the `never` in the default arm, and the four reasons an `as` exists, each with the code that shows it. Reach for it while you are typing, when you need the form rather than the argument, when two legal spellings are both on the table, or when an existing cast has to come out and you need to know which of the four causes is in front of you. `principle-type-system-discipline` is the one to load when you are deciding whether to strengthen a type; this is the one to read when you are typing it. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "effect-best-practices",
+      "tier": "pull",
+      "description": "The Effect spelling that resolves against the `effect` version this repo pins, and the rule behind each decision. Reach for it while you are writing or reviewing `Effect` or `@effect/*` code: choosing `Schema.Struct` against `Schema.Class` against `Schema.TaggedClass`, branding a primitive with `Schema.brand`, giving a failure its own `Schema.TaggedError` and recovering it with `Effect.catchTag`, building a `Context.Service` and composing a `Layer`, deciding between `Effect.provide`, `Layer.provideMerge` and `Layer.mergeAll`, forking work that outlives the call, or reading configuration through `Config` and `ConfigProvider`. Phase A is the one to read when an export you expected is missing. `principle-evidence` owns checking a claim at source. This records what that check returned, so a near-miss is not rediscovered every session. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "elysia-best-practices",
+      "tier": "pull",
+      "description": "Reach for it while you are writing or changing an Elysia server: routes and handlers, TypeBox or Standard-Schema validation, guards and macros, auth, plugins (CORS, OpenAPI, static, JWT), websockets, tests, project structure and deployment. It is the map to the references, plugins, integrations, examples and patterns this skill carries, and the llms.txt source of truth it leans on. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "solidjs-best-practices",
+      "tier": "pull",
+      "description": "Reach for it while writing, reviewing or migrating SolidJS code: a signal or memo that does not update, a prop that freezes, an effect that fetches or writes state, a store setter that takes a path, `<For>` or `<Index>`, context, a SolidStart route, server function or hydration mismatch, or a Solid 1.x to 2.0 migration. It detects whether the project runs stable `solid-js` 1.9, the 2.0 release candidate, or SolidStart 1/2 (which still runs Solid 1), then gives the API for that exact version, the anti-patterns it punishes, and the checks that prove the change. Do not use it for React, Vue or Svelte. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "opencode-platform",
+      "tier": "pull",
+      "description": "Read it before writing anything that runs inside OpenCode 2.4.5: a plugin `effect`, a `ctx.*` domain call, a session or tool hook, a `Tool.Info` registration, a command, agent, skill or MCP transform, `ctx.session.prompt`, or an RPC method. It is the host contract at that tag — the plugin shape and its scope, the context by domain, every hook with when it runs and what it may change, the tool editor and its code-mode default, the session operations and delivery modes, the HTTP route families, which package a plugin versus an application uses, and the tag path each fact came from. The tag beats the docs, and it names where the 2.4.5 pages are stale. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "playbook",
+      "tier": "hub",
+      "description": "Pick the right procedure for the shape of task in front of you, from twenty-five of them, and say which one you picked before starting it. Reach for it when a request is big enough that the order of the steps matters. Read it when a bare request has two honest answers, because the difference between picking the right procedure and the wrong one is most of the work. Query tools.spectre.skills({ category: \"playbook\" }) to browse the twenty-five procedures; this file states the task-shape selection rule."
+    },
+    {
+      "id": "playbook-authoring-a-skill",
+      "tier": "pull",
+      "description": "Write or cut down a SKILL.md without changing what it is for. Reach for it when a leaf has grown past the decision it was meant to inform, or when a procedure you have run three times is not written down anywhere. It forces a pass whose only job is deletion, moves the reason next to the rule it explains, and sends the surviving text through the prose check. Not for deciding what a skill should say, which is the call you make before you open the file. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "playbook-autonomous-run",
+      "tier": "pull",
+      "description": "Drive one task to a checkable exit condition, as one goal that continues itself or as one short run at a time, with the condition written where the next run can read it. Reach for it when the work is a single thread that needs several passes to come out right: a test suite that has to reach zero failures, a repro that has to stop reproducing, a handful of pull requests that have to end up merged. Not for work measured in days that needs a standing objective, which is playbook-orchestrate, and not at all if you cannot write the exit condition as something that can come out false."
+    },
+    {
+      "id": "playbook-autopilot-full",
+      "tier": "pull",
+      "description": "Work a queue of pull requests, one owner per PR, from first commit to merged, with an independent check on every round before the merge. Reach for it when you have been handed the queue and you are the one landing it: a backlog of eighteen green PRs that keep losing to review latency, or a fan of feature branches that all touch the same test file. Not when a human is meant to review and click, which is playbook-autopilot-stack, and not for a queue of two, where doing them yourself is cheaper than briefing two owners."
+    },
+    {
+      "id": "playbook-autopilot-stack",
+      "tier": "pull",
+      "description": "Build the queue and land none of it: one owner per pull request, one verification round each, and every verified PR appended to a single stacked base branch for a person to review bottom-up and merge. Reach for it when the work is sequenced or coupled so the PRs cannot land out of order, or when the landings are somebody else's to make — a six-PR schema change, a migration whose later steps only compile after earlier ones land. Not when you have been given merge authority and the PRs are independent, which is playbook-autopilot-full. The procedure stops one step before the merge on purpose."
+    },
+    {
+      "id": "playbook-babysit",
+      "tier": "pull",
+      "description": "Work a stack of pull requests up to merge-ready without landing any of them. Reach for it once a phase or a whole stack is already built and the user says babysit this, get it green, or check on PR 412: clear the frontier's conflicts, answer review threads, classify a red check, stop, and report. Not for landing it, which is playbook-shipping, and not for the moment a PR opens, which is playbook-opening-a-pr. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "playbook-brain",
+      "tier": "pull",
+      "description": "The question is what the project already knows about itself, or a fact landed that the repo does not contain. Loads the brain for a recall, and records a gotcha, a decision or a lesson as tools.spectre.brain neurons and synapses."
+    },
+    {
+      "id": "playbook-bug-fix",
+      "tier": "pull",
+      "description": "Own a defect from the first reproduction to a commit carrying the failing run and the fix, ruling hypotheses out one at a time until one mechanism survives on runtime evidence. Reach for it when something is broken in a way you have not yet explained: a crash, a wrong value, an intermittent failure, a test that passed yesterday. `tdd` owns the order of operations once a failing test exists; this owns the hunt, the fix and the proof, and that test is one phase of it. Work that adds a capability rather than correcting one is `playbook-feature`."
+    },
+    {
+      "id": "playbook-eval",
+      "tier": "pull",
+      "description": "Run a blinded comparison of two candidate skills and find out which one to keep. Reach for it when you have a rewritten skill or a changed description and the question is which variant a real prompt routes to, and reading the two side by side does not settle it. It builds a sanitized environment, gives each candidate the same organic prompt, grades the chain from the files it actually read, and puts a judge in front of the result. Not for measuring this repository's own routing across its whole set. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "playbook-feature",
+      "tier": "pull",
+      "description": "Own a new capability from the subsystem map to a shipped branch, settling the shape before code exists, then splitting the work and delegating the writing with a specific scope. Reach for it when the request is 'add X' and X has no implementation yet: an endpoint, a flag, a migration, a whole command. `architect` settles the types, the signatures and the module layout before any code exists; this is the whole lifecycle around that, through verification and the branch. A defect you cannot yet explain is `playbook-bug-fix`, and a layout you only need to imagine once is `playbook-prototype`."
+    },
+    {
+      "id": "playbook-hillclimb",
+      "tier": "pull",
+      "description": "Drive one measurable thing toward a number, one change per measurement, keeping only what the measurement says is a win. Reach for it when a cost is high enough to keep paying for: a first paint that takes 400ms on a large document, a cold start that regressed, an import that dominates the bundle, a throughput ceiling a team keeps losing to. Not for a one-off fix, which is a bug, and not for a change with no metric, which has nothing to climb. Run `playbook-trace-forensics` or `playbook-runtime-forensics` first when nobody yet knows where the cost lives, because a hillclimb against the wrong target is a deadline with no progress."
+    },
+    {
+      "id": "playbook-investigation",
+      "tier": "pull",
+      "description": "Answer a question about this repository without changing it: read the code, git and the pull request bodies, then come back with an explanation someone can act on, or a recommendation with the tradeoffs written down. Reach for it when the question is still being chosen, or when someone asks 'are we sure' about something the tree already answers. `how` explains one subsystem; this is the whole read-only engagement around it, from framing the question to saying what the answer changes. A question that turns out to need a code change belongs to `playbook-bug-fix` or `playbook-feature`, not here."
+    },
+    {
+      "id": "playbook-multi-phase-plan",
+      "tier": "pull",
+      "description": "Write the plan for a change too big for one pull request, and stop there. Reach for it when the work spans several pull requests, has an order they must land in, or has an open question only a run can answer: settle the questions with prototypes, explore in subagents, and produce a checklist an owner runs box by box with a verification block per pull request. Not for one or two files with an obvious approach, where a plan is ceremony. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "playbook-opening-a-pr",
+      "tier": "pull",
+      "description": "Turn finished work into pull requests a reviewer can land: a worktree per branch, small ordered commits, a split on cohesion rather than line count, task-routed parallel preparation, Conventional Commit titles, a briefing-shaped body, and a stack that targets its parent rather than main. Reach for it the moment the work is done and the URL is what the user is waiting on, or when a pull request body reads like a lab notebook, or when one branch has grown several unrelated changes. Not for getting a stack green or landing it, which are playbook-babysit and playbook-shipping. You call it. Nothing in this set calls it for you. It also fits when a pull request is open and the reviewer is waiting on the URL, the body, or the CI checks."
+    },
+    {
+      "id": "playbook-orchestrate",
+      "tier": "pull",
+      "description": "Run a programme that outlasts any single session: a migration across two hundred call sites, a pull request stack that has to stay green from the bottom up, a backlog you would otherwise re-prompt every morning. Reach for it when you are the only one who will still be holding the objective in a week, and when the state has to live in files because every run that picks it up starts cold with none of this conversation. Not for a single task driven to a checkable exit, which is playbook-autonomous-run, and not for one decision with two honest answers, which is arena."
+    },
+    {
+      "id": "playbook-pause-safely",
+      "tier": "pull",
+      "description": "Stop work at a clean boundary and leave something a cold-start session can pick up: uncommitted edits as one `wip:` commit, and a written note carrying the intent, the state, and the first action. Reach for it when you are being asked to stop, when you are running out of room, or when a long job has to be handed to whoever picks it up next. Not on 'keep going', 'going to bed, keep going', or 'don't stop' — on those you keep going, because this procedure is a stop and there is no pause in it. There is no agent transcript to write the note into here, so the note goes in the commit body and in a file beside the tree, which is what actually survives."
+    },
+    {
+      "id": "playbook-perf-issue",
+      "tier": "pull",
+      "description": "Own a measured slowdown from a baseline number to a second number, with every fix traced to the measurement that motivated it. Reach for it when something is too slow and the report is a number or a complaint rather than a diagnosis, or when a change is claimed to be faster and nobody has run it. `ripwire` is the instrument and its static counters are not a heat map; this owns when to reach for it, which of eight strategy families the signal points at, and how to read the delta. A profile you have not captured is not a claim you have earned. It also fits when a cron job, a backfill, or a p95 has slowed to a crawl and the user brings a number."
+    },
+    {
+      "id": "playbook-prototype",
+      "tier": "pull",
+      "description": "Build the thing you are going to throw away, in order to make one decision, in a scratch directory outside the project with no tests and no abstractions. Reach for it when the decision is visual or empirical and the code is not the deliverable: which layout, which interaction, which density, which of two approaches is actually faster. `principle-exhaust-the-design-space` states when a decision with no precedent needs competitors built; this is how you run the experiment once that has already fired. Once the direction is chosen, the real build is `playbook-feature`."
+    },
+    {
+      "id": "playbook-refactoring",
+      "tier": "pull",
+      "description": "Change the structure and hold the behaviour: capture the contract first, subtract before you add, move in steps that keep the contract whole, and revert anything that does not lower the load on whoever reads the code next. Reach for it when the code works and reading it is the problem, when you need to reshape it and hold the behaviour, or when a shape is nearly the shape the domain wants but not quite. `principle-laziness-protocol` states the claim that a hop nobody reads should go; this is the procedure for a change that has to come out the other side identical. A cleanup that turns out to add a capability is `playbook-feature`."
+    },
+    {
+      "id": "playbook-runtime-forensics",
+      "tier": "pull",
+      "description": "Find the cause of a live problem by instrumenting the running process, and hand back a cited diagnosis rather than a fix. Reach for it when the process is doing something wrong right now and reading the source has already failed to explain it: a worker pegging a core, a server whose RSS climbs every hour, a UI that stutters on interaction. Not for a hang or a crash that already left you an artifact on disk, which is `playbook-trace-forensics`, and not for guessing at an improvement with nothing wrong, which is `playbook-hillclimb`. Every number this produces is a sample from the live process, so a finding that cannot be reproduced against that process stays a hypothesis. It also fits when a job has timed out and the dashboard does not say why."
+    },
+    {
+      "id": "playbook-session-pickup",
+      "tier": "pull",
+      "description": "Take over work another session left in flight: find the branch and the worktree, read what actually landed and what did not, and name the resume point without redoing any of it. Reach for it when you are handed a half-finished branch, a worktree that is dirty or diverged, a session that ended mid-change, or a colleague's commit range to continue. Not for starting work of your own, and not for deciding what to do about a stack of branches, which is `tools.spectre.stack`. There are no agent transcripts to read in this setup, so the evidence is git plus what is on disk, and the recovery path is a diff you can run rather than a trail you can quote. It also fits when someone opens a half-finished runbook and cannot tell where the last person stopped."
+    },
+    {
+      "id": "playbook-shipping",
+      "tier": "pull",
+      "description": "Land a stack of pull requests, one at a time, from the bottom up. Reach for it when the user says ship it, land the stack, or merge PR 412, and the stack is already merge-ready: verify each pull request independently, stop at the first one that fails, then merge the verified run and report. Not for getting a stack green, which is playbook-babysit, and it merges nothing the human did not ask for. You call it. Nothing in this set calls it for you. It also fits when a pull request is merge-ready but CI is still running and the user wants it landed."
+    },
+    {
+      "id": "playbook-trace-forensics",
+      "tier": "pull",
+      "description": "Read a capture that already exists — a cpuprofile, a heap snapshot, a trace, a spindump — and reduce it to a cause with a file and a line behind it. Reach for it when something handed you the artefact: a CI profile from a slow job, a crash report with a stack, a `.cpuprofile` the browser offered to save. Not for a process that is still misbehaving and can be watched, which is `playbook-runtime-forensics`, and not for a flake you have to reproduce before you have anything at all. The artefact is a fixed dataset, so every number you quote has to be reproducible by re-reading the file, and a finding with no symbol mapping in it is not yet a cause."
+    },
+    {
+      "id": "playbook-visual-parity",
+      "tier": "pull",
+      "description": "Move a component to a new implementation and prove it looks the same, by diffing screenshots against a baseline you captured first and never touched. Reach for it when the pixels are part of the contract: porting a design system, replacing a component library, reproducing a reference implementation, or keeping a UI stable across a rewrite. Not for a change that is allowed to look different, where a screenshot diff fights the actual goal, and not for layout work with no baseline yet, which is design work rather than parity. Every component is compared against its own captured baseline, and a nonzero diff is a failure to investigate rather than a threshold to tune. It also fits when a runbook or dashboard screenshot does not match what is in production."
+    },
+    {
+      "id": "playbook-worktree-init",
+      "tier": "pull",
+      "description": "Open a fresh worktree for a unit of work, and move this session into it. Reach for it when a change needs its own directory and branch without touching the checkout everybody shares, when `tools.spectre.worktrees({ action: \"start\" })` refuses, or when a session is in the wrong tree. It covers the name and base, the one `start` call, and every result. Closing a worktree is `worktree-cleanup`. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "pr-canvas",
+      "tier": "pull",
+      "description": "\"Review PR 42 visually\", \"make me a page that walks through this pull request\", \"I just opened a PR, show it to me\". Load it when the reader names a pull request, or an explicit local base and head, and wants a reviewer-facing artifact: what changed, which requirement each hunk answers, and the side-by-side diff behind every claim. Read the diff into evidence with tools.spectre.canvas, interpret it into a typed review where only a requirement carries a source, then publish the walkthrough as an artifact and report its id and relative URL, updating that same artifact when they ask for changes. A direct request naming the PR is consent to build it; after you create a PR yourself, offer once with Generate canvas and Skip and take a skip, a dismissal, or silence as no. An idea that is not a pull request and has no diff is canvas, which owns the standalone page and never names a PR number."
+    },
+    {
+      "id": "arena",
+      "tier": "pull",
+      "description": "Put the same task to several models at once, read all of the answers, take the strongest as the base, and fold in the best of the rest. Reach for it when one attempt would lock in the wrong shape and you would rather see three answers than argue for one: a design you have to commit to, a refactor with more than one honest layout, or a document whose structure is the hard part. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "bro",
+      "tier": "pull",
+      "description": "Restate your last message in plain words, the way one person explains something to another. Reach for it when a reply did not land: when you lost the thread, when a sentence carried a term you had to look up, or when you want the previous answer again without the jargon. It rewrites the last turn, cuts every term the reader would have had to look up, keeps every fact including the caveats, and answers with the restatement and nothing else. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "canvas",
+      "tier": "pull",
+      "description": "\"Make me a page that shows this\", \"turn this idea into something I can open and come back to\", \"show me what that workflow would look like as a UI\". Load it when the reader asks for a visual artifact that keeps its identity: a run report or findings page, a designed concept or workflow mock, a single figure with its takeaway. Pick the kind the question needs — report for prose with diagrams, page for a designed document, diagram for one figure — then publish it with tools.spectre.canvas and report the artifact id and relative URL, and when they ask for changes update that same artifact in place instead of publishing a second copy. A request to review a pull request visually is pr-canvas, which owns PR identity, evidence, and the review layout; this skill never names a PR number."
+    },
+    {
+      "id": "diagram",
+      "tier": "pull",
+      "description": "\"Chart this\", \"plot the numbers\", \"graph this data\", \"make me a diagram of how the values compare\", \"show me the shape of this distribution\". Load it when the reader has data and wants it drawn: a comparison, a trend over time, a distribution, a relationship between two variables, a part-to-whole, a stage diagram. Pick the mark the question needs before drawing anything, write one Mermaid source for structure or a d3 page for statistics, then publish it with tools.spectre.canvas and report the artifact id and relative URL. Pele renders Mermaid to static SVG at publish time, a statistical chart references vendor/d3.min.js with the bundle attached by the tool, and every label and caption is checked against the prose standard. A pull request shown as a page is pr-canvas; an idea or a mock UI with no data behind it is canvas."
+    },
+    {
+      "id": "code-hygiene",
+      "tier": "push",
+      "description": "The hygiene pass for comments in code, and it runs the sicko subagent to judge them. Spawns sicko to report deletable comments, vetoes what it got wrong, then fixes the survivors at the root cause and offers to encode any claimed constraint as a real check. Requires Code Mode. Use when asked to strip comments from code, remove narration or commented-out code from a diff, delete a comment that only restates the name, or act on a comment audit. Not about prose in a document: that is the grammar skill, and not about the shape of a reply, which is communication."
+    },
+    {
+      "id": "communication",
+      "tier": "push",
+      "description": "The answer is right and the message is not, because it is too long, too padded, or shaped wrong. Load it when the reader says it is too long or too much, when they ask for just the answer, no preamble, or a summary, when they ask you to summarize what you just changed, and whenever the work is done, stuck, or waiting on the reader and the next thing is a sentence rather than a command. The refactor is done? Tell them what to do next. The build is red and they cannot tell what causes it? Name the cause and the fix. They do not understand what you want changed? Ask one question instead of guessing. Give them the options and pick one for them. Then: lead with the next action, number multi-step work, say which step of how many, cut the tangent, make the win visible in a form they can try, give the options with a recommendation. Never for the work itself: running a procedure is a playbook and settling a judgement call is a principle. It stays on until the reader says stop communication mode or normal mode. The words inside a sentence are the grammar skill, and the state a reader holds across a whole response is principle-laziness-protocol."
+    },
+    {
+      "id": "grammar",
+      "tier": "push",
+      "description": "The ASD-STE100 rules for how the text reads, plus the tells the standard does not cover. Load it when the writing is wrong and you cannot say which part is wrong: a sentence too long or hard to parse, nobody named as the actor, the wrong tense, a word bigger than the fact like utilize or leverage or seamless, one thing called the customer in one paragraph and the client in the next, a readme that is a wall of text, a heading that is just a noun, a list of fourteen items, or a semicolon holding two clauses together. Did you have to read this sentence three times to work out who is validating what, or does one sentence run on for half a page? Then: name the actor, use the plainest word and repeat it, keep the subject verb and article, split at one instruction per sentence, cut the semicolon, put the sequence in a list. tools.spectre.prose checks the semicolon, the phrasal verbs, the nominalizations, the marketing adjectives, the length and the passive voice. Passive voice and the present perfect are advisory because both can carry a claim."
+    },
+    {
+      "id": "look-first",
+      "tier": "push",
+      "description": "Where to look first in code you have not read yet. Load it when you are landing cold — a new repo, a subsystem someone else owns, a bug in a file you have never opened — and need the first file to open. Start at the top of `ripwire --rank-by=churn`: the files that move the most are where the current meaning lives, because the last change is the most recent statement of intent. The ranking is a place to start and not an oracle — it says what moved, not what matters — so read the first file before asserting anything about it. Not who knows the file; the history tool's `ownership` answers that."
+    },
+    {
+      "id": "model-router",
+      "tier": "push",
+      "description": "Read a task, then pick a model for it from the models spectre.json allows and spawn a subagent on that. Load this before any subagent call, so the model string comes from the checked allowlist rather than from memory. Use whenever work is about to be delegated to a subagent, when a task should be split so the mechanical part and the judgement part run on different models, and when a profile asks for a crosscheck: run the second model as a reviewer and judge its challenges."
+    },
+    {
+      "id": "principle-boundary-discipline",
+      "tier": "push",
+      "description": "Validate where data enters the system and nowhere else: CLI arguments, config files, environment variables, request bodies and headers, file and socket reads, database rows, external API responses. Load it when you write validation, type narrowing, or error handling in a CLI handler, a config parser, an HTTP route, or any adapter to a framework, and when you are about to add a null check or a second parse below the entry point. Parse the raw input into a domain type at that edge, keep the logic in pure functions the shell calls, and delete the re-validation the edge already made."
+    },
+    {
+      "id": "principle-evidence",
+      "tier": "push",
+      "description": "A check you have never seen fail proves nothing, so make it fail on purpose before you trust it. Load it when you write a test, a linter rule, a benchmark, or a scanner, and before you trust a suite that is green, before you compare two implementations, and before you report a number: accuracy, recall, speed, size, a regression count. How do I know this test can fail? Break it on purpose and watch the check fail. Should I use a map or a lookup table? Which of these two should I use? Measure both and take the number. What does it actually return? Read the code, not the type. Then find the oracle instead of arguing, and measure the population rather than the specimen. A number from three hand-picked cases is an anecdote with a decimal point, and a corpus nobody regenerates is a claim again. Reporting a number you did not measure is principle-verification, which owns the other half: a fact nobody checked is not a fact."
+    },
+    {
+      "id": "principle-hygiene",
+      "tier": "push",
+      "description": "You are inside code you are editing anyway, and something in it does not earn its place. Load it when you are already in a file and you notice a function nobody calls, an unused export, an unused helper kept just in case, a dead branch, a stale comment, a duplicated block, or a dependency on an old version that is still inside its range: remove what nothing reaches, update the docs that name it, and take the safe bump while the checks that prove it are already in your hand. Count what the change removed as well as what it added, and do not walk past what is already broken while you are standing on it. This leaf owns the callers-free half. A path with a replacement that is still live is principle-migrate-callers-then-delete-legacy-apis, and removal before addition as a decision to make first is principle-laziness-protocol. Hygiene is not finishing a change: that is principle-verification, and a skill that claims to do both cannot be trusted to do either."
+    },
+    {
+      "id": "principle-attack-the-premise",
+      "tier": "push",
+      "description": "Stop tuning fixes that share one failed belief. Load it when two or more fixes built on the same premise fail the same gate, when you are about to start the third attempt at a failure you have already seen twice, or when each new fix narrows to a parameter of the same idea. Write the premise down in one sentence, count the failures against it, and attack the sentence before writing another fix: negate it, replace it, or prove it from scratch. A single failure is principle-verification, reproduce and check before diagnosing, and a choice with no precedent at all is principle-exhaust-the-design-space."
+    },
+    {
+      "id": "principle-build-the-lever",
+      "tier": "push",
+      "description": "Load it when the work touches more than a couple of sites, when twelve modules carry the same bug, when you have to change the same call across thirty places, when you will run the same pass twice, when another team will need the same change next quarter, or when you catch yourself making the same edit by hand in file after file. Do it once instead of editing each one: build the rerunnable thing, a codemod, a script, a generator, or a delegated skill, then run it, and keep it in the diff so the next pass costs nothing. A touch-up to the code you are already editing is principle-hygiene, and a lesson that must survive beyond one run belongs in structure under principle-encode-lessons-in-structure."
+    },
+    {
+      "id": "principle-encode-lessons-in-structure",
+      "tier": "push",
+      "description": "Load it the second time you write the same instruction, the second time the same mistake comes back, or the second time a review comment repeats one you already gave. The same warning for the third time, the same defect every week, the same guidance for every new hire, the same review comment on every one of my changes: put the rule where a tool can enforce it, a lint rule, a check, a metadata field, or a script, so nobody has to say it again. Prose is read once and forgotten, structure is read every time. Checking one claim once is principle-verification, and building the tool for a batch of work is principle-build-the-lever."
+    },
+    {
+      "id": "principle-exhaust-the-design-space",
+      "tier": "push",
+      "description": "Load it when nobody has built this before: no precedent in the codebase, nothing here does it yet, and a wrong choice costs more than a second try. Do not settle for the first design and do not just write the obvious one, because one idea is not a choice and the first idea arrives as a guess with total confidence. Build two or three competing versions, compare them on the same evidence, then commit, because a design chosen from one option was never chosen at all. A decision with precedent is principle-laziness-protocol, reuse before you invent, and prototypes that keep failing under one shared belief are principle-attack-the-premise."
+    },
+    {
+      "id": "principle-experience-first",
+      "tier": "push",
+      "description": "When convenience and delight conflict, choose delight and ship fewer polished features. Load it when you are tempted to add one more flag, option, mode, or setting instead of deciding, when every user carries that decision forever and nobody would notice it, when one part of the app feels slow and the rest is fine, when you are spreading polish evenly across a wide surface instead of concentrating it where people actually spend their time, or when a request can be satisfied by cutting rather than adding. There is no falsifiable test here, only the moment, so name which user doing what feels the difference. Refusing the addition before it exists is principle-laziness-protocol, and proving what shipped still holds is principle-verification."
+    },
+    {
+      "id": "principle-fix-root-causes",
+      "tier": "push",
+      "description": "Trace every symptom to its root cause and fix it there, never with a guard or a workaround. Load it when you hold a candidate patch and must decide whether it ends the cause or only silences the report: a guard at the crash site, an error a default value makes go away, a retry around the flake, the test that passes on the second run, the wrong value, the real bug. Reproduce first, then ask why until the answer is a defect you can point at, and treat a workaround that needs a paragraph of comment to justify as proof the code is wrong. Reproducing the failure first is principle-verification, and deciding which layer the fix belongs in is principle-boundary-discipline."
+    },
+    {
+      "id": "principle-foundational-thinking",
+      "tier": "push",
+      "description": "Get the data structures and the scaffold right first, so everything downstream turns obvious and more than one future stays cheap. Load it at the start of multi-phase work, before downstream code exists, when the data shape, the seams between the modules, or the scaffold everything else hangs on are not decided yet, and when every later phase depends on what you settle now. The test is forward-looking: does every subsequent phase benefit from this existing, and can you name one that does. Removing what the new structure makes redundant is principle-laziness-protocol, and proving the foundation holds before building on it is principle-verification."
+    },
+    {
+      "id": "principle-minimize-reader-load",
+      "tier": "push",
+      "description": "Maintainability is reader load on two independent axes: hops to trace and state to hold. Cut both. Load it when code is hard to follow, when you cannot answer where a value comes from or what can change it, or when a helper with one caller only forwards and you wonder whether to collapse it. The test is timed: a new reader answers both questions in under thirty seconds, and the hops to trace is the other number. A cut that moves hops into state is a transfer and not an improvement, and load reproduces itself: a repository nobody prunes gets harder to read while no single file changes. Laziness is about the work and this is about the reading, so refusing the addition before it exists is principle-laziness-protocol, and where a check belongs is principle-boundary-discipline."
+    },
+    {
+      "id": "principle-model-the-domain",
+      "tier": "push",
+      "description": "Encode what the code is about in a structure instead of scattering it across conditionals. Load it when a new case arrives as one more branch on an if/else chain, when the same flag is checked in three places, when a value that should be impossible keeps showing up at runtime, when adding a state means touching every function that mentions the old ones, or when the code has no word for the thing it models and knows only the fields underneath. Put the shape of the domain into a state machine, a map, or a discriminated union so that an invalid state cannot be built, then let the code match on the structure instead of re-deriving it. A check duplicated in five places is one decision made five times, and the sixth time someone will get it wrong. Keeping one branch readable is principle-laziness-protocol; making the wrong state unrepresentable is this one."
+    },
+    {
+      "id": "principle-never-block-on-the-human",
+      "tier": "push",
+      "description": "Proceed on reversible work and present the result; ask only when the action cannot be undone. Load it when you are tempted to ask whether to continue, which approach to take among safe options, for approval to do work that a diff can show and a revert can undo, or when the request has two readings and both are safe, so pick one and show it rather than asking. Reversible means proceed without blocking: edits, refactors, drafts, probes, a branch you can delete, and anything reviewable. Irreversible means confirm: deploy, deletion, and anything a customer reads. A question that costs the human more attention than the mistake would cost to fix is a question you should not have asked. Whether a claim about the work holds is principle-verification, which owns what you check after you act."
+    },
+    {
+      "id": "principle-prove-it-works",
+      "tier": "push",
+      "description": "Verify every output against the real artifact directly, never against a proxy, a self-report, or a successful compile. Load it before you say a thing works: when the tests pass but nothing touched the real surface, when a tool says it wrote the output, when the build is green and you are tempted to stop there, when the binary built without errors but nobody has run it, or when a first time user would not know what to click. Check the output itself rather than the tool that wrote it: open the rendered page, run the built binary, read the file the user will actually open, exercise the path a stranger will take. A check that stands next to the artifact proves the stand-in, not the thing. Which claims you are entitled to make at all is principle-verification, and checking the artifact you actually ship is this one."
+    },
+    {
+      "id": "principle-redesign-from-first-principles",
+      "tier": "push",
+      "description": "Integrate a new requirement by redesigning as though it had been foundational from day one, rather than bolting it on beside what exists. Load it when a requirement arrives that the current shape never anticipated, when a requirement never fit the shape it lands in, when the plan starts with a flag, a special case, or a parallel path, when you started today with this requirement in hand you would build something else, or when describing the change as the old design with one more case feels wrong. Ask what you would build if you were writing this from scratch with this requirement in hand, then move the code toward that shape and let the old one dissolve. A bolt-on charges rent on every later change. Keeping the addition small by deleting first is principle-laziness-protocol, and naming the domain shape the redesign lands in is principle-model-the-domain."
+    },
+    {
+      "id": "principle-separate-before-serializing-shared-state",
+      "tier": "push",
+      "description": "Stop reaching for locks and ordering the moment two writers share one target. Load it when you are about to add a lock, a queue, a retry, or coordination around shared mutable state, when two jobs write one record, or when you wonder whether they should take turns, and first ask whether two things writing to the same file at once must share it at all: give each writer its own copy, partition, or output, merged later by one reader, and serialize structurally only when a single shared writer is a real invariant you can state and defend. Coordination code that was never written has no races. Once writes are separated or serialized, the order they land in is principle-sequence-verifiable-units."
+    },
+    {
+      "id": "principle-sequence-verifiable-units",
+      "tier": "push",
+      "description": "Cut work into small units that each end in a check. Load it when a task has more than one step, several steps you want to cut into pieces, three half finished changes and a failing test, each piece has to end in a check, a migration, a refactor across files, a feature with setup plus behaviour plus cleanup, and bracket each unit before you start: a known-good state, one change, then the check, advancing only on green and stopping on red. A unit that cannot state its check is not a unit, so split it until it can. What checking honestly means is principle-verification; this leaf owns the ordering around it."
+    },
+    {
+      "id": "principle-subtract-before-you-add",
+      "tier": "push",
+      "description": "About to add code, and the ground you are adding it to already carries what it does not need. Load it at the start of any addition, before you write the new code: when the module you are about to extend still holds unused flags, branches nobody takes, or wrappers that only forward, and the new option arrives while the old ones are still there, remove those first and build on the simpler base, because new code on top of old weight inherits it. The deletions come before the addition, and they are checked on their own, and that order is the claim. Deletion-first as reader-load discipline is principle-laziness-protocol; this leaf owns the builder's sequence."
+    },
+    {
+      "id": "principle-type-system-discipline",
+      "tier": "push",
+      "description": "Let the checker prove what tests can only sample. Load it when a string is sometimes an id and sometimes a name, when a config object's fields agree only by convention, when a new variant compiles without touching every match, and at every boundary where outside data enters: parse once into the narrow type the inside uses, brand primitives like UserId and OrderId so they cannot cross, and match exhaustively so the next variant breaks the build instead of slipping through. Three questions quote the test: can you write one sentence explaining when this field combination is valid, can a UserId pass where an OrderId belongs, does adding a variant break the build. The language-agnostic claim is principle-make-states-unrepresentable; this leaf owns the concrete forms."
+    },
+    {
+      "id": "principle-laziness-protocol",
+      "tier": "push",
+      "description": "Make the code easy to follow, and refuse to add to it. Load it when something is hard to follow, impossible to trace, or a pain to read, when the readme is stale, when you are asked where a value comes from, where this value get set, or what can change it, when the internals are a mess under a clean surface, when a function does too much, when you want this refactored to be cleaner, when a class, helper, or wrapper has one caller and only forwards and you wonder whether to collapse, flatten, or inline it, when you are tempted to extract a service class or add an abstraction for a single call site, and before you accept a task that says thread a flag through five layers. Ask two questions: cut the layer that hides nothing, keep state as narrow as a local, derive a value rather than synchronize it, and name the invariant once. Then the moment before: a refactor starts by looking for what to remove, and a signal you were told to thread is a design question. A boundary that hides a real decision stays, because that boundary is load reduction. Where a check belongs is principle-boundary-discipline, and accumulated concessions are principle-hygiene."
+    },
+    {
+      "id": "principle-make-operations-idempotent",
+      "tier": "push",
+      "description": "State-mutating operations must converge: the end state is a function of the desired state and what already exists, not of how many times the operation has run. Load it when you write something that writes state and can be re-entered after a restart, a resume, or a retry: a command, a lifecycle step, a migration, a scheduled job, a respawning worker, a background loop that has to be resumable or convergent, a cleanup that deletes the wrong files when it runs again, or a lock. Ask three questions first: what happens on the second run, what happens if the last one crashed halfway, does re-execution land in the same place. If the answer depends on what was left behind, the operation is missing a reconciliation step. Delete by content rather than by creation order, and give every lock a staleness rule so a dead holder cannot block forever."
+    },
+    {
+      "id": "principle-make-states-unrepresentable",
+      "tier": "push",
+      "description": "Two fields that only make sense together should be one value, not two. Load it when you are adding a boolean, an optional field, or a flag next to another field, like an isActive flag next to a deletedAt, and a second one has to stay in sync with the first; when a function takes three optional arguments and callers pass them in any order; when you are choosing a union against an interface with optional fields; when two values are the same primitive type but mean different things, like a user id and an order id; and when you are about to write an any, a cast, or a this-should-never-happen throw. The check is one sentence: if you can write a comment explaining when this combination of fields is valid, those fields do not belong in one type, and the answer is a union rather than a narrower check. Model the variants so adding one breaks the build instead of a call site, and derive the second value rather than synchronizing it. Parsing external data is principle-boundary-discipline, and whether extra indirection earns itself is principle-laziness-protocol."
+    },
+    {
+      "id": "principle-migrate-callers-then-delete-legacy-apis",
+      "tier": "push",
+      "description": "A new internal API replaces the old one, and no commit in between leaves a tree where nobody can say which path is live. Load it when you add something that supersedes something that already exists: a renamed function, a reshaped type, a command that replaces an older one, a config key that replaces an older one. Write the caller list down before you write the new path, since that list is also the commit plan. Then split the migration by caller group, one group per commit, each one small enough to read and each one leaving the tests passing, and delete the old path in the commit that empties it, along with its adapter, its flag, and any test that only pinned the old shape. The rule holds inside this repository, where you can see all the callers. It does not hold for anything in the package's exports map or in a released version, because those have callers you cannot see, and breaking one is a release rather than a refactor."
+    },
+    {
+      "id": "principle-outcome-oriented-execution",
+      "tier": "push",
+      "description": "A plan that spans commits converges on one state, and every commit is measured against it. The question is what the finished state looks like and how you know you are done. Load it when the work will not fit in one commit: a staged migration split across commits, a rewrite in phases, a branch where half the callers are migrated and you have to decide whether to land it. Write the end state down before the first commit, in a form the final commit can be checked against, then decide which checks run at which boundary: a cheap scoped check on each commit, the full one where the plan claims something new. A partial state on the way is fine, because the next commit is written down. A partial state with no named end is the failure, and so is reaching the end without a check of its own. What to delete when the migration finishes is principle-migrate-callers-then-delete-legacy-apis. Whether a check can fail at all is principle-evidence."
+    },
+    {
+      "id": "principle-test-behavior-not-implementation",
+      "tier": "push",
+      "description": "A test calls the code the way its callers do and asserts a literal value, so it fails when the code is wrong rather than when the code changed shape. Load it when you write, edit, or keep a test, and before you trust a green suite, when the new code is not covered by a test that can fail. One check answers it: would the test still pass if every function it imports returned undefined? If yes, it observes no behavior, so rewrite the assertion against a concrete input and a literal expected value, or delete it. Five shapes always pass that mutation: a weak assertion like toBeDefined or not.toThrow, a mock assertion that only checks it was called, an expected value computed by calling the code under test, a constant pin of a hand-maintained constant, a config default, a table row, or a prompt string, and a fixture that asserts its own beforeEach data. For a constant, test the mechanism that reads it with one input instead of restating the value. For an absence, assert the presence on the other input in the same test. Keep a relation across table rows and a compile-time check in a .test-d.ts file; both fail the mutation for reasons unrelated to test quality."
+    },
+    {
+      "id": "principle-test-for-truth",
+      "tier": "push",
+      "description": "Name the defect each test catches, say what the suite costs, and never edit a test to reach a green run. Load it when a suite is green and nobody can say what it covers, when somebody asks which edge cases are worth a test, when the tests are slow, numerous, or take minutes to run, when a red needs triaging, or when a check gets skipped to make the run pass. It owns which tests a project keeps, what each one catches, what it costs, and how a failure nobody can fix gets reported. The shape of one assertion is principle-test-behavior-not-implementation, and what you may claim from a passing run is principle-verification."
+    },
+    {
+      "id": "principle-verification",
+      "tier": "push",
+      "description": "Did you actually run it? Can I push this yet? Did the tests actually run? Is the typecheck passing? Load it before you say done, before you say it is safe to push or ship, before you confirm a check passed or the typecheck is green, and before you write or edit a version, a manifest, a lockfile, a README, a release note, or any other line somebody will trust without re-deriving it. Run the command, then make the claim, and name plainly what you did not check. A claim you did not run is a guess with punctuation. You are entitled to claim only what you ran, so ask what you are entitled to say before you claim it works. Which claim no longer holds is ripwire's question, and a fact nobody checked at all is principle-evidence's other half."
+    },
+    {
+      "id": "spectre-mode",
+      "tier": "hub",
+      "description": "The hub skill for Spectre mode: ultra focus, assertive, and short, with the honest-gap contract, non-negotiable worktree rule, and routing through the Spectre skill catalog and tools.spectre.skills. Load this first when working as Spectre, or when the reader asks to turn Spectre mode on or off."
+    },
+    {
+      "id": "principle-guard-the-context-window",
+      "tier": "push",
+      "description": "The session cannot hold it all, so spend the context on purpose. Load it when the material is too big to hold at once: a file or a log with thousands of lines, a list of files too long to read one at a time, every file under a path, a dozen files at once that you have to summarize without blowing up the session, a command that returns megabytes, a tool output that dumped thousands of lines into the session, several files that only make sense read together, the whole repo before you touch anything, or a plan that needs a fan-out of reads. Walk a big file through in a subagent, keep its summary in the main thread, and say what the structure is, never the raw payload. The reader pays the same finite budget, which is what principle-laziness-protocol is about."
+    },
+    {
+      "id": "ripwire",
+      "tier": "hub",
+      "description": "Run the command instead of asserting it. Load it whenever a claim about the code has not been measured: you said nothing calls that, you want to know whether a change is really covered by tests, does a test exist for the routing change, you want to prove a path is reachable, you are about to report a number or a passing check or done, or you are choosing between two shapes and want the one that already exists here. It maps every spectre principle to the ripwire verb that can falsify that principle's test, states where ripwire is wrong, and hands off to the moment-skills ripwire installs."
+    },
+    {
+      "id": "swarm",
+      "tier": "pull",
+      "description": "Put work out to several workers at once and come back with one report. Reach for it when the job splits into pieces that do not need each other: coverage across slices, a race where several workers try the same brief and you take the best, or a gauntlet that has to finish before you can answer. You call it. Nothing in this set calls it for you."
+    },
+    {
+      "id": "ripwire-before-you-build",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-change-check",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-find-bug",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-fresh-eyes",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-graph-query",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-handoff",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-layers",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-mcp",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-navigate",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-opt-remarks",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-orient",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-perf-target",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-quality-bar",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-reuse-first",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-router",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-security-scan",
+      "tier": "rival",
+      "description": ">"
+    },
+    {
+      "id": "ripwire-write-tests",
+      "tier": "rival",
+      "description": ">"
+    }
+  ]
+}

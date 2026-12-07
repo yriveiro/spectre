@@ -1,4 +1,4 @@
-import type { Ci, Snapshot } from "./classify";
+import { type Ci, type Mergeability, type Snapshot } from "./classify";
 
 const FIELDS =
   "number,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,mergedAt";
@@ -18,6 +18,10 @@ type Facts = {
   readonly statusCheckRollup: ReadonlyArray<Rollup>;
   readonly mergedAt: string | null;
 };
+
+/** GitHub sends more strings than the type allows, so anything else is UNKNOWN. */
+export const mergeability = (value: string): Mergeability =>
+  value === "MERGEABLE" || value === "CONFLICTING" ? value : "UNKNOWN";
 
 const FAILING = new Set([
   "FAILURE",
@@ -168,7 +172,7 @@ export const readPr = async (
     snapshot: {
       number: facts.number,
       kind,
-      mergeable: facts.mergeable,
+      mergeable: mergeability(facts.mergeable),
       mergeStateStatus: facts.mergeStateStatus,
       isDraft: facts.isDraft,
       reviewDecision: facts.reviewDecision ?? "NONE",

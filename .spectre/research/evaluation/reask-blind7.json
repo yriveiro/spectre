@@ -1,0 +1,30 @@
+{
+  "batch": "blind7",
+  "firstPass": { "rows": 84, "fair": 46, "yield": 54.8 },
+  "reask": { "rows": 38, "fair": 11, "yield": 28.9 },
+  "final": { "rows": 84, "fair": 57, "yield": 67.9 },
+  "recovered": [
+    "architect",
+    "create-verification-skill",
+    "opencode-platform",
+    "playbook-brain",
+    "playbook-eval",
+    "playbook-runtime-forensics",
+    "principle-attack-the-premise",
+    "principle-hygiene",
+    "principle-prove-it-works",
+    "principle-subtract-before-you-add",
+    "why"
+  ],
+  "residual": 27,
+  "live": {
+    "rows": 57,
+    "exact": "24/57",
+    "acceptable": "33/57",
+    "rate": 57.9,
+    "declines": 3,
+    "tokens": 1443804,
+    "offCatalogue": 19
+  },
+  "reading": "The recipe reproduces: first pass 51.2% and 54.8% fair across blind6 and blind7, one re-ask recovers 24.4% and 28.9%, final 63.1% and 67.9%. The live arm on the 57 fair rows is 57.9% acceptable and 42.1% exact, confirming blind6 and raising exact."
+}

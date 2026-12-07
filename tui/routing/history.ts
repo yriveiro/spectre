@@ -324,7 +324,7 @@ export const routingTotals = (
 
 /** The question an arm was asked, reconstructed from the config the session runs on now. */
 export type JudgeView = {
-  readonly kind: "jev" | "lexical" | "off";
+  readonly kind: "jev" | "off";
   readonly model: string;
   readonly instructions: string | undefined;
   readonly choices: ReadonlyArray<{
@@ -350,8 +350,6 @@ export const judgeView = (
   );
   if (judge === undefined)
     return { kind: "off", model: "Session LLM", instructions: undefined, choices };
-  if (judge.kind === "lexical")
-    return { kind: "lexical", model: "Lexical (BM25)", instructions: undefined, choices };
   return {
     kind: "jev",
     model: judgeRef(judge.model),
@@ -385,12 +383,7 @@ export const expandBands = (one: RoutingCall, view: JudgeView): ReadonlyArray<De
   if (one.detail !== undefined) bands.push({ label: "·", value: one.detail });
   if (one.status !== "resolved") return bands;
 
-  const arm =
-    view.kind === "jev"
-      ? `JEV (${view.model})`
-      : view.kind === "lexical"
-        ? "Lexical (BM25)"
-        : "Session LLM (no judge configured)";
+  const arm = view.kind === "jev" ? `JEV (${view.model})` : "Session LLM (no judge configured)";
 
   if (one.judge === undefined) {
     bands.push({ label: "·", value: "the answer carries no readable judge field" });

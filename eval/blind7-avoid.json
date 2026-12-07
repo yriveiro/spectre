@@ -1,0 +1,194 @@
+{
+  "rows": [
+    {
+      "prompt": "i'm trying to map out how the new billing service talks to the user service",
+      "label": "architect",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button variants in the storybook arena all broke after the token rename",
+      "label": "arena",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm still kicking off the daily etl run by hand every morning",
+      "label": "automate-me",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the payments service is throwing 500s and i have no idea why",
+      "label": "bro",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas preview in storybook is rendering blank for the new chart component",
+      "label": "canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingestion job is failing ci because of a lint error in the transform module",
+      "label": "code-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dashboard still shows stale numbers because nobody told me the schema changed",
+      "label": "communication",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm stuck halfway through migrating the payment service and need to figure out how to verify the new schema before flipping traffic",
+      "label": "create-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the component hierarchy diagram and the button group still doesn't match the figma spec",
+      "label": "diagram",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the payments service migration and the foreign key constraints make no sense",
+      "label": "figure-it-out",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the type checker keeps rejecting my new dialog props",
+      "label": "grammar",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the billing service logs trying to figure out how a charge got double applied",
+      "label": "how",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the staging table and the row counts don't match what the airflow dag claims it loaded yesterday",
+      "label": "interrogate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the opencode platform deploy is stuck and three of my services are waiting on it",
+      "label": "opencode-platform",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the runbook for failover keeps referencing the old api gateway and nobody updated it",
+      "label": "playbook",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through writing the runbook for the nightly etl job and the steps keep changing",
+      "label": "playbook-authoring-a-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly etl job failed again and the oncall playbook just says restart it",
+      "label": "playbook-autopilot-stack",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the postgres migration and the cutover playbook is hanging on step four",
+      "label": "playbook-babysit",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the card component and i realize i'm just following the playbook in my head",
+      "label": "playbook-brain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the playbook eval harness is green but the migration still has three services on the old schema",
+      "label": "playbook-eval",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service migration is half done and the test suite is red on three endpoints",
+      "label": "playbook-feature",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the backfill keeps failing at partition 47 and the runbook steps are not getting us past it",
+      "label": "playbook-hillclimb",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration playbook is stuck on step four and the auth service is still pointing at the old cluster",
+      "label": "playbook-orchestrate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the migration playbook and the api gateway traces don't match what the runbook expects",
+      "label": "playbook-runtime-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the shipping playbook run just failed on the staging deploy and the on-call alarm is going off",
+      "label": "playbook-shipping",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas pr is still open and the dashboard deploy is waiting on it",
+      "label": "pr-canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "why are we building a custom dropdown when the native one works fine on mobile",
+      "label": "principle-attack-the-premise",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're halfway through the migration and the staging dashboard is already showing errors the runbook never mentioned",
+      "label": "principle-experience-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the staging table schema changed and every downstream job is broken",
+      "label": "principle-foundational-thinking",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "our modal has three different prop names for the same open state and i just found a fourth",
+      "label": "principle-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the user service is lazily loading the permissions table and the first request after deploy takes forty seconds",
+      "label": "principle-laziness-protocol",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the deploy pipeline went green but users still can't check out",
+      "label": "principle-outcome-oriented-execution",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just merged the dropdown PR and now the snapshot tests are failing on CI",
+      "label": "principle-prove-it-works",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just moved the entire orders schema over and haven't verified a single row yet",
+      "label": "principle-sequence-verifiable-units",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just realized we have three button variants doing the same thing",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "ripwire just threw a 500 on the payments webhook and I have no idea why",
+      "label": "ripwire",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "halfway through the migration and now there's a swarm of alerts from the auth service",
+      "label": "swarm",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "why did the latency spike on the payments service right after i cut over the first shard",
+      "label": "why",
+      "provenance": "judged"
+    }
+  ]
+}

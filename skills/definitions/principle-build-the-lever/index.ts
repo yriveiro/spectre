@@ -10,7 +10,7 @@ export const principleBuildTheLever: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "repeating an edit across many sites instead of a script or codemod",
+    trigger: "repeating a deploy check by hand in every repo — write the script once",
   },
   path: anchor(import.meta.dir),
 };

@@ -57,9 +57,10 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     )
     .toSorted((left, right) => left.id.localeCompare(right.id));
 
-  const playbooks = skills.filter(
-    (skill) => skill.catalog.tier === "pull" && skill.catalog.category === "playbook",
-  ).length;
+  const playbooks = skills
+    .filter((skill) => skill.catalog.tier === "pull" && skill.catalog.category === "playbook")
+    .map((skill) => skill.id)
+    .toSorted();
   const pullOther = skills.filter(
     (skill) => skill.catalog.tier === "pull" && skill.catalog.category !== "playbook",
   ).length;
@@ -79,8 +80,8 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     "- Non-trivial diff (`>=3` code files or `>=100` LOC) before PR → `interrogate` (different model family) + `code-hygiene`.",
     "- Plugin/host code (`ctx.*`, hooks, tools) → `opencode-platform`.",
     "",
-    `Playbooks (${playbooks}) & pull skills (${pullOther} + ${hubs} hubs): call \`tools.spectre.skills({ query })\` or \`tools.spectre.skills({ category })\` in \`execute\` before \`skill({ id })\`:`,
-    `- \`playbook\` (${playbooks}): ordered multi-phase task procedures — load \`playbook\` for the selection rule or query \`tools.spectre.skills({ category: "playbook" })\`.`,
+    `Playbooks (${playbooks.length}) & pull skills (${pullOther} + ${hubs} hubs): call \`tools.spectre.skills({ query })\` or \`tools.spectre.skills({ category })\` in \`execute\` before \`skill({ id })\`:`,
+    `- \`playbook\` (${playbooks.length}): ordered multi-phase procedures — load \`playbook\` for the rule, or one by exact id: ${playbooks.map((id) => `\`${id}\``).join(", ")}.`,
     "- `stack`: Effect 4.1 (`effect-best-practices`), Elysia (`elysia-best-practices`), SolidJS (`solidjs-best-practices`), TypeScript (`typescript-best-practices`), OpenCode 2.4 (`opencode-platform`).",
     "- `visual`: interactive HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",
     "- `verification`: failing-test-first (`tdd`), impact checks (`blast-radius`), app verification (`create-verification-skill`, `maintain-verification-skill`).",
@@ -112,6 +113,7 @@ export const attachSkillToolContract = (ctx: Plugin.Context) =>
     .hook("context", (event) => {
       if (event.agent === "spectre") shapeSkillTool(event);
       else if (
+        event.agent === "spectre-lean" ||
         event.agent === "nocturna" ||
         event.agent === "operator" ||
         event.agent === "sicko"

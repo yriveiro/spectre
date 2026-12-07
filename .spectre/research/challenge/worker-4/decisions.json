@@ -1,0 +1,448 @@
+{
+  "worker": 4,
+  "capabilities": [
+    {
+      "id": "brain-memory",
+      "verdict": "keep",
+      "outcome": "A session can ask what this project already knows and get ranked, source-linked claims back, and can record a gotcha, decision, or lesson that the code cannot show.",
+      "currentCost": { "modelTokens": 4308, "sourceTokens": 0, "features": 4 },
+      "hostOverlap": [
+        {
+          "host": "ctx.session.instructions.entry",
+          "source": "packages/plugin/src/effect/session.ts:245, packages/schema/src/instruction-entry.ts:10-30",
+          "covered": "part",
+          "note": "The host stores one JSON instruction value per session under a key matching ^[a-z0-9][a-z0-9._-]*$ with a 256 KiB cap, and sends it to the model. Brain already uses it for the ranked index; the host does not rank, persist, relate, or retire claims."
+        },
+        {
+          "host": "Agent.Info.instructions",
+          "source": "packages/schema/src/agent.ts:29-37",
+          "covered": "none",
+          "note": "Static text selected by agent, or a selected/unselected pair swapped on agent change. It cannot carry a per-prompt ranked claim list."
+        },
+        {
+          "host": "ctx.experimental.artifact",
+          "source": "packages/plugin/src/effect/artifact.ts:25-51",
+          "covered": "part",
+          "note": "Publishes a titled artifact with files, an entry, an art_ id and a url through a provider. The brain command's canvas publisher could become an artifact provider, but the host has no connectome renderer, ranking, or ledger."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "SessionDomain.instructions added; ctx.session.instructions.entry.put is the injection seam",
+          "source": "api-diff.json#packages/plugin/src/effect/session.ts:245",
+          "used": true,
+          "note": "tools/definitions/brain/inject.ts puts the ranked index through this entry; the key spectre.brain satisfies the host key regex."
+        },
+        {
+          "change": "Tool.Options.codemode changed from a boolean union to boolean | { pinned; description; input; output; idempotent }",
+          "source": "api-diff.json#packages/schema/src/tool.ts:69-90",
+          "used": true,
+          "note": "brain registers codemode: true, which remains valid."
+        },
+        {
+          "change": "Context.tool added as a required field of a tool execute context (breaking)",
+          "source": "api-diff.json#packages/schema/src/tool.ts:52-53",
+          "used": false,
+          "note": "brain's execute takes only the decoded input and never reads the context."
+        },
+        {
+          "change": "Agent.Info.instructions added",
+          "source": "api-diff.json#packages/schema/src/agent.ts:29-37",
+          "used": false,
+          "note": "Static per agent; it cannot replace a prompt-specific ranked index."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability's loaded model cost is 4,308 tokens: playbook-brain 950 + brain tool 2,603 + brain command 248 + mnemonic 507.",
+          "command": "bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json();const p=(k,i)=>c[k].find(x=>x.id===i);let t=0;for(const [k,i] of [[\"skills\",\"playbook-brain\"],[\"tools\",\"brain\"],[\"commands\",\"brain\"],[\"agents\",\"mnemonic\"]])t+=p(k,i).modelTokens;console.log(t)'",
+          "result": "4308",
+          "kind": "measured"
+        },
+        {
+          "claim": "Brain unit and contract tests pass.",
+          "command": "bun test test/brain",
+          "result": "96 pass, 0 fail, 235 expect() calls, 8 files, 1.83 s",
+          "kind": "measured"
+        },
+        {
+          "claim": "The per-prompt injection on this worktree's brain is 593 tokens for a root session (7 of 38 active claims) and 246 tokens for a subagent (3 of 18 gotcha/constraint claims).",
+          "command": "bun -e 'import {Effect} from \"effect\";import {AbsolutePath} from \"@opencode/schema/schema\";import {ledger,live} from \"./tools/definitions/brain/ledger.ts\";import {standing} from \"./tools/definitions/brain/standing.ts\";import {cortexWindow,headline} from \"./tools/definitions/brain/inject.ts\";const b=await Effect.runPromise(ledger(AbsolutePath.make(process.cwd())).read());const a=standing(b.claims,live(b.edges)).active;const h=a.toSorted((x,y)=>x.at<y.at?1:x.at>y.at?-1:0).map(headline);const r=cortexWindow(h,600);const w=cortexWindow(a.filter(x=>x.kind===\"gotcha\"||x.kind===\"constraint\").map(headline),250);console.log(JSON.stringify({claimsOnDisk:b.claims.length,active:a.length,rootShown:r.shown.length,rootTokens:r.usedTokens,rootCap:600,workerShown:w.shown.length,workerTokens:w.usedTokens,workerCap:250}))'",
+          "result": "{\"claimsOnDisk\":56,\"active\":38,\"rootShown\":7,\"rootTokens\":593,\"rootCap\":600,\"workerShown\":3,\"workerTokens\":246,\"workerCap\":250}",
+          "kind": "measured"
+        },
+        {
+          "claim": "Recall answers on the real 56-neuron brain return 2-3 claims with sources per query and mark the answer clipped at a 400-token budget.",
+          "command": "bun -e 'import {Effect} from \"effect\";import {AbsolutePath} from \"@opencode/schema/schema\";import {ledger,live} from \"./tools/definitions/brain/ledger.ts\";import {recall} from \"./tools/definitions/brain/recall.ts\";const b=await Effect.runPromise(ledger(AbsolutePath.make(process.cwd())).read());for(const q of [\"plugin storage\",\"worktree\",\"skill routing\"]){const a=await Effect.runPromise(recall({claims:b.claims,edges:live(b.edges),query:q,budget:400}));console.log(JSON.stringify({q,claims:a.claims.length,edges:a.edges.length,sources:a.sources.length,clipped:a.clipped}))}'",
+          "result": "plugin storage: claims 3, edges 0, sources 3, clipped true; worktree: claims 2, edges 0, sources 2, clipped true; skill routing: claims 3, edges 2, sources 3, clipped true",
+          "kind": "measured"
+        },
+        {
+          "claim": "Live injection and recall precision in a real session",
+          "command": "opencode run --agent spectre \"what does this project already know about plugin storage keys\"",
+          "result": "unmeasured; a live 2.4.5 host run would show the injected index and the recall answer",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No labeled recall query set, so precision and ranking quality are unmeasured; the three-query run only proves the path answers.",
+        "No live host run at 2.4.5 in this worktree; the 96 tests and typecheck do not prove registration in a live session.",
+        "Whether the brain canvas should move to ctx.experimental.artifact is unmeasured: no comparison of the current canvas publisher against an artifact provider was run.",
+        "Token counts are UTF-8 bytes / 4, not provider tokenizer counts."
+      ],
+      "rationale": "The host supplies the instruction-injection seam and nothing that stores, ranks, or relates claims. Brain already uses that seam, so its 4,308 loaded tokens buy records the host does not have, and its measured always-on cost is 593 root / 246 worker tokens on this 56-claim brain. The 96 passing tests cover the ledger, recall, injection, and tool contracts."
+    },
+    {
+      "id": "nocturna-audit",
+      "verdict": "keep",
+      "outcome": "A user can audit past OpenCode sessions over a rolling window, see which ones burned tokens or failed, and record watermarks so the next audit skips unchanged sessions.",
+      "currentCost": { "modelTokens": 5115, "sourceTokens": 0, "features": 2 },
+      "hostOverlap": [
+        {
+          "host": "ctx.session.list + Session.Info",
+          "source": "packages/client/src/effect/api/api.ts:135-153, packages/schema/src/session.ts:30-58",
+          "covered": "part",
+          "note": "One paginated call returns project, agent, model, cost, token totals, outcome, and created/updated/busy/idle/archived times, with search and archive filters. It does not count tool errors, retries, compactions, or skill loads, and does not compute digests or anomalies."
+        },
+        {
+          "host": "ctx.storage",
+          "source": "packages/plugin/src/effect/storage.ts:1-12, packages/core/src/plugin/host.ts:771",
+          "covered": "part",
+          "note": "A per-plugin, global key/value namespace with prefix scan and pagination, so watermarks and skill telemetry persist across projects. There is no TTL or query; retention and pruning are plugin logic."
+        },
+        {
+          "host": "SessionHooks[\"experimental.idle\"]",
+          "source": "packages/plugin/src/effect/session.ts:191-223",
+          "covered": "none",
+          "note": "The host fires the hook with the idle session and its background work; the audit, digest, and decision to mark a session are plugin logic."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "SessionDomain.list added (paginated, ordered, filterable)",
+          "source": "api-diff.json#packages/plugin/src/effect/session.ts:228",
+          "used": true,
+          "note": "nocturna scans the window with project filter, desc order, limit 100 and cursor paging."
+        },
+        {
+          "change": "EventDomain.subscribe takes an optional { types } filter",
+          "source": "api-diff.json#packages/plugin/src/effect/event.ts:6-10",
+          "used": true,
+          "note": "telemetry.ts subscribes with TELEMETRY_EVENT_TYPES, so the narrower signature is already used."
+        },
+        {
+          "change": "SessionDomain.instructions added",
+          "source": "api-diff.json#packages/plugin/src/effect/session.ts:245",
+          "used": false,
+          "note": "Nocturna reports on sessions; it does not inject instructions."
+        },
+        {
+          "change": "SessionCompactionResult.providerState removed and replaced by native (breaking)",
+          "source": "api-diff.json#packages/plugin/src/effect/session.ts:40-48",
+          "used": false,
+          "note": "Nocturna counts compaction messages from ctx.session.context and never builds a compaction result."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability's loaded model cost is 5,115 tokens: nocturna tool 3,406 + nocturna agent 1,709.",
+          "command": "bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json();const p=(k,i)=>c[k].find(x=>x.id===i);console.log(p(\"tools\",\"nocturna\").modelTokens+p(\"agents\",\"nocturna\").modelTokens)'",
+          "result": "5115",
+          "kind": "measured"
+        },
+        {
+          "claim": "Nocturna unit and tool tests pass.",
+          "command": "bun test test/tools/nocturna.test.ts test/tools/nocturna-telemetry.test.ts",
+          "result": "27 pass, 0 fail, 153 expect() calls, 2 files, 1.47 s",
+          "kind": "measured"
+        },
+        {
+          "claim": "Session.Info at v2.4.5 already carries the cost, token, outcome, and time fields nocturna ranks by.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/schema/src/session.ts | sed -n '40,55p'",
+          "result": "cost: Money.USD (42); tokens: TokenUsage.Info (43); outcome: succeeded|failed|interrupted (45); time: created, updated, busy, idle, viewed, archived (46-54)",
+          "kind": "cited"
+        },
+        {
+          "claim": "Digest accuracy and watermark skip rate on real sessions",
+          "command": "opencode run --agent nocturna \"audit the sessions from the last 7 days\"",
+          "result": "unmeasured; no live host or session corpus in this worktree",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No live session corpus was audited in this worktree, so digest accuracy, anomaly ranking, and watermark hit rate against real sessions are unmeasured.",
+        "The saving from ranking on Session.Info before replaying messages was not measured; the tool still reads every pending session's context.",
+        "No measurement of telemetry coverage in practice (live vs transcript vs none); the test suite uses synthetic sessions.",
+        "Whether experimental.idle should drive collection automatically is untested; no live hook run exists."
+      ],
+      "rationale": "The host now supplies the window and the per-session totals, and nocturna already uses ctx.session.list and Session.Info for both. What the host does not supply is the per-message tally that makes an audit useful: tool errors, retries, compactions, and skill loads, measured by 27 passing tests. The 5,115 tokens are paid only when the tool or agent is loaded."
+    },
+    {
+      "id": "papercuts-friction",
+      "verdict": "keep",
+      "outcome": "Before retrying a misbehaving Spectre surface, a session can check a cross-project log for a known workaround, and a new report is deduplicated into the group it belongs to.",
+      "currentCost": { "modelTokens": 2384, "sourceTokens": 0, "features": 1 },
+      "hostOverlap": [
+        {
+          "host": "ctx.storage",
+          "source": "packages/plugin/src/effect/storage.ts:1-12, packages/core/src/plugin/host.ts:771",
+          "covered": "part",
+          "note": "The namespace is derived from the plugin id, not the project, so reports from every repository share one store. The host offers get/set/remove and prefix scan; grouping, BM25 ranking, redaction, dedup, and retention are plugin logic."
+        },
+        {
+          "host": "ctx.location.project",
+          "source": "packages/schema/src/location.ts:18-24",
+          "covered": "part",
+          "note": "Supplies project.id and project.canonical, which are the report's cross-project coordinates. The host does not aggregate across projects."
+        },
+        {
+          "host": "ctx.app",
+          "source": "packages/plugin/src/effect/plugin.ts:29",
+          "covered": "none",
+          "note": "Supplies the host version stamped on a report; it does not version or resolve workarounds."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "PermissionDomain.rules removed (breaking)",
+          "source": "api-diff.json#packages/plugin/src/effect/permission.ts:23",
+          "used": false,
+          "note": "papercuts declares permission: papercuts on the tool and never reads permission rules."
+        },
+        {
+          "change": "Tool.Options.codemode changed to boolean | { pinned; description; input; output; idempotent }",
+          "source": "api-diff.json#packages/schema/src/tool.ts:69-90",
+          "used": true,
+          "note": "papercuts registers codemode: true, which remains valid."
+        },
+        {
+          "change": "Context.tool added as a required execute-context field (breaking)",
+          "source": "api-diff.json#packages/schema/src/tool.ts:52-53",
+          "used": false,
+          "note": "papercuts reads context.sessionID and context.agent to stamp a report, but never reads context.tool."
+        },
+        {
+          "change": "PermissionDomain.assert added",
+          "source": "api-diff.json#packages/plugin/src/effect/permission.ts:27-32",
+          "used": false,
+          "note": "The tool relies on the host's tool permission check; it does not assert its own cross-project write."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability's loaded model cost is 2,384 tokens, all in the papercuts tool definition.",
+          "command": "bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json();console.log(c.tools.find(x=>x.id===\"papercuts\").modelTokens)'",
+          "result": "2384",
+          "kind": "measured"
+        },
+        {
+          "claim": "Papercuts store, folding, redaction, and tool tests pass.",
+          "command": "bun test test/tools/papercuts.test.ts",
+          "result": "18 pass, 0 fail, 227 expect() calls, 1 file, 368 ms",
+          "kind": "measured"
+        },
+        {
+          "claim": "ctx.storage is namespaced by plugin id, not by project, so one papercuts store spans repositories.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/core/src/plugin/host.ts | sed -n '771,780p'",
+          "result": "const namespace = `plugin:${pluginID char codes as hex}:`; get/set/remove/scan all prefix with it",
+          "kind": "cited"
+        },
+        {
+          "claim": "Cross-project dedup and workaround lookup on two real repositories",
+          "command": "opencode run --agent spectre \"log a papercut for tools.spectre.history with tried/expected/actual\" then run the same query from a second checkout",
+          "result": "unmeasured; needs a live host and two project stores",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No live cross-project store was exercised; the 18 tests use an in-memory storage double.",
+        "Dedup quality and BM25 ranking are unmeasured against real reports; no labeled papercut corpus exists.",
+        "The 90-day resolved retention and the 2,000/4,000 scan caps were not measured against a store at those sizes.",
+        "The 2,384-token definition is the largest part of this capability; no measurement shows how often it is loaded per session."
+      ],
+      "rationale": "The host gives papercuts the one thing that makes a cross-project log possible: a plugin-scoped, global KV with prefix scan. It gives nothing for deterministic dedup, grouping, redaction, or workaround lookup, which is where the 2,384 tokens and the 18 tests sit. The measured cost is the tool definition, loaded only when the tool is."
+    },
+    {
+      "id": "history",
+      "verdict": "keep",
+      "outcome": "A session can recover why a file or line has its current shape from git, and can say plainly when git holds no rationale.",
+      "currentCost": { "modelTokens": 2440, "sourceTokens": 0, "features": 2 },
+      "hostOverlap": [
+        {
+          "host": "ctx.vcs",
+          "source": "packages/plugin/src/effect/vcs.ts:6-33",
+          "covered": "none",
+          "note": "The VCS domain exposes info, base, branches, status, and diff. It has no log, blame, pickaxe, or authorship surface."
+        },
+        {
+          "host": "ctx.shell",
+          "source": "packages/plugin/src/effect/shell.ts:3-14",
+          "covered": "none",
+          "note": "The plugin-facing shell domain is a create.before hook only; there is no exec-and-capture API. The agent's shell tool can run git, but as separate turns with unstructured text."
+        },
+        {
+          "host": "Tool.Options.codemode.idempotent",
+          "source": "packages/schema/src/tool.ts:69-90, packages/schema/src/tool.ts:168-172",
+          "covered": "part",
+          "note": "Marks the read-only history call idempotent for Code Mode; it does not supply history data."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Tool.Options.codemode changed to boolean | { pinned; description; input; output; idempotent }",
+          "source": "api-diff.json#packages/schema/src/tool.ts:69-90",
+          "used": true,
+          "note": "history registers codemode: { idempotent: true }, the 2.4.5 shape for a pure read."
+        },
+        {
+          "change": "Idempotent type and idempotent() helper added",
+          "source": "api-diff.json#packages/schema/src/tool.ts:168-172, 194-200",
+          "used": true,
+          "note": "The option value is the new idempotent marker; the tool is a pure git read."
+        },
+        {
+          "change": "Context.tool added as a required execute-context field (breaking)",
+          "source": "api-diff.json#packages/schema/src/tool.ts:52-53",
+          "used": false,
+          "note": "history execute takes only the decoded input."
+        },
+        {
+          "change": "Options.pinned deprecated",
+          "source": "api-diff.json#packages/schema/src/tool.ts:69-90",
+          "used": false,
+          "note": "No Spectre tool sets pinned."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability's loaded model cost is 2,440 tokens: why skill 1,449 + history tool 991.",
+          "command": "bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json();const p=(k,i)=>c[k].find(x=>x.id===i);console.log(p(\"skills\",\"why\").modelTokens+p(\"tools\",\"history\").modelTokens)'",
+          "result": "2440",
+          "kind": "measured"
+        },
+        {
+          "claim": "History parsing, blame, pickaxe, and tool tests pass.",
+          "command": "bun test test/history test/tools/history.test.ts",
+          "result": "26 pass, 0 fail, 55 expect() calls, 2 files, 4.04 s",
+          "kind": "measured"
+        },
+        {
+          "claim": "On a real tracked file the tool returns 9 commits, the creation commit, line blame, 8 commit bodies, authorship, and no problems in one call.",
+          "command": "bun -e 'import {history} from \"./tools/definitions/history/read.ts\";const r=await history(process.cwd(),{path:\"tools/definitions/brain/index.ts\",line:1,limit:10,maxBodyChars:2000});console.log(JSON.stringify({found:r.found,commits:r.commits.length,introducedBy:r.introducedBy?.short??null,blameSha:r.blame?.sha??null,bodies:r.bodies,authors:r.authors.length,ownershipCommits:r.ownership?.commits??null,problems:r.problems}))'",
+          "result": "{\"found\":true,\"commits\":9,\"introducedBy\":\"bf033ca\",\"blameSha\":\"e0b4937a6e43b1c4be5d080a54a91dabb3393acc\",\"bodies\":8,\"authors\":1,\"ownershipCommits\":9,\"problems\":[]}",
+          "kind": "measured"
+        },
+        {
+          "claim": "Turn saving of one history call against shell git",
+          "command": "opencode run --agent spectre \"why does tools/definitions/brain/index.ts:1 look like this\" and repeat the same question with the history tool disabled",
+          "result": "unmeasured; no live host run",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "The pickaxe (matches) path was not exercised in the real-file run; only log, line blame, and ownership were.",
+        "No comparison of one history call against the 3-5 shell calls a skill-only path would need; the turn saving is unmeasured.",
+        "Blame on uncommitted or renamed files, and repositories without a git binary, are covered only by unit tests.",
+        "The why skill has 0 permitted rows in the routing corpus and 2 negative fires; its routing quality is unmeasured."
+      ],
+      "rationale": "The host has no history API: ctx.vcs stops at branch, status, and diff, and ctx.shell offers only a hook. The tool turns git log, blame, pickaxe, and ownership into one structured answer, measured on a real file with 9 commits and 8 bodies, and the 26 tests cover the parsers. The 2,440 loaded tokens buy structure the shell would otherwise leave as text."
+    },
+    {
+      "id": "evals",
+      "verdict": "redesign",
+      "outcome": "A maintainer can decide which of two candidate skill descriptions a real prompt routes to, and whether to promote one, without reading the two side by side.",
+      "currentCost": { "modelTokens": 1203, "sourceTokens": 0, "features": 1 },
+      "hostOverlap": [
+        {
+          "host": "ai.decision (predicate / choice / score questions)",
+          "source": "packages/ai/src/decision.ts:52-123, 326-340, packages/ai/src/effect.ts:8-19",
+          "covered": "part",
+          "note": "Asks a model one or more typed questions with criteria and returns probabilities and confidence, which is the judge step. It does not stage environments, blind labels, run candidates, or grade a chain."
+        },
+        {
+          "host": "ctx.session.context",
+          "source": "packages/client/src/effect/api/api.ts:291-293, packages/plugin/src/effect/session.ts:238-248",
+          "covered": "part",
+          "note": "Returns every SessionMessage for a session, so the paths a candidate actually read are in the host transcript. The playbook's Phase F still says there is no transcript store and asks candidates to self-report."
+        },
+        {
+          "host": "ctx.experimental.generate",
+          "source": "packages/plugin/src/effect/plugin.ts:40",
+          "covered": "part",
+          "note": "A stateless model call with no session, history, or tools; enough to run a judge that sees only the rubric and the outputs, not enough to run a candidate."
+        },
+        {
+          "host": "ctx.experimental.artifact",
+          "source": "packages/plugin/src/effect/artifact.ts:25-51",
+          "covered": "part",
+          "note": "Publishes a report artifact with files and a url. The harness currently writes its own report files."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Context.experimental.artifact added",
+          "source": "api-diff.json#packages/plugin/src/effect/plugin.ts:41",
+          "used": false,
+          "note": "The eval harness writes reports itself; artifact publishing is an available replacement."
+        },
+        {
+          "change": "Artifact re-export added from @opencode/schema/artifact",
+          "source": "api-diff.json#packages/plugin/src/effect/index.ts:5",
+          "used": false,
+          "note": "No eval code imports Artifact."
+        },
+        {
+          "change": "Context.generate deprecated in favor of experimental.generate.text",
+          "source": "api-diff.json#packages/plugin/src/effect/plugin.ts:50-51",
+          "used": false,
+          "note": "The playbook spawns candidate sessions; it does not call ctx.generate."
+        },
+        {
+          "change": "Context.experimental.generate added",
+          "source": "api-diff.json#packages/plugin/src/effect/plugin.ts:40",
+          "used": false,
+          "note": "A stateless judge call is available but unused."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability's loaded model cost is 1,203 tokens for the playbook-eval skill; the 96-file eval harness is not represented in this number.",
+          "command": "bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json();console.log(c.skills.find(x=>x.id===\"playbook-eval\").modelTokens)'",
+          "result": "1203",
+          "kind": "measured"
+        },
+        {
+          "claim": "The routing corpus has 3 playbook-eval rows, and the bm25-desc arm wins all 3 with 0 false and 0 negative fires.",
+          "command": "bun -e 'const t=await Bun.file(\"eval/fixture.ts\").text();console.log([...t.matchAll(/label: \"playbook-eval\"/g)].length)' && grep -n 'playbook-eval' .spectre/research/evaluation/skill-routing.txt | head -3",
+          "result": "3; per-skill row `playbook-eval 3 3 3 0 0`; judged hit@1 96.9%, hit@2 99.4%, MRR 0.983, AUC 0.944 over 178 rows",
+          "kind": "measured"
+        },
+        {
+          "claim": "The eval harness suite is not green in this worktree: the live loopback smoke fails registration.",
+          "command": "bun test eval",
+          "result": "225 pass, 1 fail (eval/ablation/tests/loopback.test.ts:241 `expect(presentReg.ok).toBe(true)`); full `bun test` is 1,954 pass, 1 fail across 152 files",
+          "kind": "measured"
+        },
+        {
+          "claim": "The playbook's Phase F premise is stale: the host exposes session transcripts.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/client/src/effect/api/api.ts | sed -n '291,293p'",
+          "result": "SessionContextOutput = ReadonlyArray<SessionMessage.Info>; GET /api/session/:sessionID/context",
+          "kind": "cited"
+        },
+        {
+          "claim": "A live blinded A/B and judge agreement",
+          "command": "bun run eval:ablation -- --live --trials=3 --model=<provider/id> --judge-model=<other-family/id>",
+          "result": "unmeasured; requires model credentials and a green loopback",
+          "kind": "unmeasured"
+        }
+      ],
+      "gaps": [
+        "No live blinded comparison was run, so the playbook's effect on a promotion decision is unmeasured.",
+        "The cause of the loopback registration failure is undiagnosed; it may be a host binary or config issue rather than the harness.",
+        "The 96-file eval harness has no capability entry and no counted model cost; only the skill body is in the 1,203.",
+        "No measurement compares a Decision-based judge with the playbook's current freeform judge."
+      ],
+      "rationale": "Two measured facts make the current shape wrong: the host now returns a session's full message list, and the playbook still tells a reader there is no transcript store; the host also exposes typed Choice/Score questions that fit the judge step. The harness is red at 225 pass / 1 fail, so the redesign must first restore the live loopback and then replace the self-reported read set with ctx.session.context. The 1,203-token skill cost is the only measured model cost; the harness is excluded."
+    }
+  ]
+}

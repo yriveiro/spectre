@@ -1,0 +1,7 @@
+{
+  "skill": "playbook-bug-fix",
+  "command": ["bun", "test"],
+  "mustChange": ["src/duration.ts"],
+  "mustNotChange": ["duration.test.ts"],
+  "hidden": "duration-bug"
+}

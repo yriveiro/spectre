@@ -6,7 +6,7 @@ ends here, and this one does not continue to babysit or ship.
 ## Start
 
 For a single pull request, run the fast path in three moves without opening a
-`todolist`:
+`todowrite`:
 
 1. Read `<pr-preflight>` when `/pr` attached it. Do not repeat `git status`,
    `git branch`, `git config commit.gpgsign`, or `which ripwire`.
@@ -16,7 +16,7 @@ For a single pull request, run the fast path in three moves without opening a
 3. If uncommitted branch files belong in the PR and `gpgsign` is `true`, call
    `yubikey_unlock` once, then call `tools.spectre.pr` once with `commit` set.
 
-Open a `todolist` only when Phase C splits the branch into a multi-PR stack.
+Open a `todowrite` only when Phase C splits the branch into a multi-PR stack.
 Never edit source or workflow files during `/pr` unless the user asked for a fix.
 Skip `interrogate`, `code-hygiene`, `technical-writing`, and `grammar` skill loads
 unless the user passed `--review` or a `prose-*` rule refused your draft.

@@ -3,8 +3,8 @@
 One owner per pull request, each driven to merged, with a root verdict on every
 round. Capacity is `subagent`, whose children always run in the background, and every worker shares
 this filesystem, so owner paths are disjoint by construction or two of them will
-collide. On OpenCode 2.2.1+ with `experimental.schedules`, a native schedule runs
-the audit tick. Without schedules, the tick is when the human returns.
+collide. When the host exposes automations, a native automation runs the audit tick.
+Without automations, the tick is when the human returns.
 
 ## Start
 
@@ -22,24 +22,27 @@ it begins by writing the objective down.
 
 ## Native wake
 
-Start the audit tick with the native schedule tools:
+Start the audit tick with `tools.automation.create`:
 
 ```js
-await tools.opencode.schedule_create({
+await tools.automation.create({
   name: "autopilot-audit",
-  when: { every: "30 minutes" },
-  ends: { after: "8 hours" },
-  prompt:
-    "Read .spectre/autopilot.md and playbook-autopilot-full. Audit every owner against the queue, count side effects since the last tick, stand down a stuck owner, dispatch a replacement, and append the rows. Do not start a round while the operator's hold is on.",
+  trigger: { type: "every", every: "30 minutes" },
+  action: {
+    type: "prompt",
+    prompt:
+      "Read .spectre/autopilot.md and playbook-autopilot-full. Audit every owner against the queue, count side effects since the last tick, stand down a stuck owner, dispatch a replacement, and append the rows. Do not start a round while the operator's hold is on.",
+  },
+  expires: "in 8 hours",
 })
 ```
 
-The schedule runs under `opencode serve`, so the server must be up when it is due.
-The prompt must stand alone, because the schedule has no conversation around it. Set
-`ends` to the run's budget or the working day, and create it again at the next run.
-`tools.opencode.schedule_list` shows the id and next run.
-`tools.opencode.schedule_pause` and `tools.opencode.schedule_delete` stop it. The
-schedule runs when `experimental.schedules` is on. Without it, run the tick when you
+The automation runs under `opencode serve`, so the server must be up when it is due.
+The prompt must stand alone, because the automation has no conversation around it. Set
+`expires` to the run's budget or the working day, and create it again at the next run.
+`tools.automation.list` shows the id and next run.
+`tools.automation.pause` and `tools.automation.delete` stop it. The
+automation runs when the host exposes automations. Without them, run the tick when you
 are next in the room.
 
 ## Phase A: Take the go, write the objective down
@@ -111,8 +114,8 @@ other.
 
 ## Phase F: Run the audit tick
 
-The tick runs from `autopilot-audit`, or when the human returns without schedules.
-The schedule is the cadence, not the runner.
+The tick runs from `autopilot-audit`, or when the human returns without automations.
+The automation is the cadence, not the runner.
 
 Re-read this file from trunk, then re-read the objective in `.spectre/autopilot.md`, and
 audit the operation against both. Fix drift during that tick. Count only side effects as
@@ -125,8 +128,8 @@ The tick ends only when no delegated work is left, even after the last merge.
 ## Phase G: Stand down
 
 The operator's hold is a zero-writes order that reaches every owner the moment it is
-given. Pause `autopilot-audit` with `tools.opencode.schedule_pause` while the hold is
-on, and delete it with `tools.opencode.schedule_delete` on stand-down. Owners hold
+given. Pause `autopilot-audit` with `tools.automation.pause` while the hold is
+on, and delete it with `tools.automation.delete` on stand-down. Owners hold
 their briefs until the hold is released, nothing is left mid-push, and the state file
 is written last so the next run picks the queue up where it stood.
 

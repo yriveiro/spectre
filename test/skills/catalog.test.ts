@@ -3,6 +3,7 @@ import { Skill } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { spectre } from "../../agents/definitions/spectre";
+import { spectreLean } from "../../agents/definitions/spectre-lean";
 import { offences } from "../../eval/bar";
 import { blind } from "../../eval/fixture";
 import {
@@ -88,12 +89,18 @@ describe("renderCatalog", () => {
       "- `principle-b`: second leaf moment",
     ]);
     expect(rendered).toContain("Playbooks (2) & pull skills (1 + 1 hubs):");
-    expect(rendered).toContain('tools.spectre.skills({ category: "playbook" })');
+    expect(rendered).toContain("or one by exact id:");
+    expect(rendered).toContain("`playbook-a`");
     expect(rendered).not.toContain("`playbook-a`:");
   });
 
   test("embeds the rendered catalog directly in the spectre agent system prompt", () => {
     expect(spectre.system).toContain(renderCatalog(definitions));
+  });
+
+  test("the lean agent prompt carries no catalog", () => {
+    expect(spectreLean.system).not.toContain("Spectre skill catalog");
+    expect(spectreLean.system).toContain("tools.spectre.skills");
   });
 });
 
@@ -253,7 +260,7 @@ describe("skill tool contract", () => {
       expect(idDescriptionOf(event)).toBe("Original id description");
     }
 
-    for (const agent of ["nocturna", "operator", "sicko"]) {
+    for (const agent of ["nocturna", "operator", "sicko", "spectre-lean"]) {
       const event: ContextEvent = { agent, ...makeDraft() };
       await Effect.runPromise(handler(event));
       expect(event.tools.skill?.description).toBe(SUBAGENT_SKILL_TOOL_DESCRIPTION);

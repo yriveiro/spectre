@@ -1,0 +1,4046 @@
+{
+  "generatedFrom": "/Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive",
+  "commit": "0c5fce43340a91ecd73851c937fe882a2c90e86d",
+  "opencode": ">=2.4.5",
+  "counts": {
+    "skills": 85,
+    "tools": 16,
+    "commands": 7,
+    "agents": 5,
+    "tui": 5
+  },
+  "tokenEstimates": {
+    "method": "UTF-8 bytes / 4",
+    "skills": 141051,
+    "tools": 9666,
+    "commands": 3427,
+    "agents": 3409,
+    "tui": 88555
+  },
+  "skills": [
+    {
+      "kind": "skill",
+      "id": "playbook",
+      "name": "playbook",
+      "description": "Pick the right procedure for the shape of task in front of you, from twenty-five of them, and say which one you picked before starting it. Reach for it when a request is big enough that the order of the steps matters. Read it when a bare request has two honest answers, because the difference between picking the right procedure and the wrong one is most of the work. Query tools.spectre.skills({ category: \"playbook\" }) to browse the twenty-five procedures; this file states the task-shape selection rule.",
+      "catalog": {
+        "tier": "hub",
+        "summary": "Task-shape selection rule and long-programme wake rules for ordered multi-phase playbooks"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook/SKILL.md",
+        "skills/definitions/playbook/index.ts"
+      ],
+      "bytes": 2406,
+      "lines": 40,
+      "estimatedTokens": 602,
+      "source": "skills/definitions/playbook/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 602,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "ripwire",
+      "name": "ripwire",
+      "description": "Run the command instead of asserting it. Load it whenever a claim about the code has not been measured: you said nothing calls that, you want to know whether a change is really covered by tests, does a test exist for the routing change, you want to prove a path is reachable, you are about to report a number or a passing check or done, or you are choosing between two shapes and want the one that already exists here. It maps every spectre principle to the ripwire verb that can falsify that principle's test, states where ripwire is wrong, and hands off to the moment-skills ripwire installs.",
+      "catalog": {
+        "tier": "hub",
+        "summary": "Maps each Spectre leaf principle to the ripwire verb that falsifies its test and names blind spots"
+      },
+      "autoinvoke": true,
+      "files": [
+        "skills/definitions/ripwire/SKILL.md",
+        "skills/definitions/ripwire/index.ts"
+      ],
+      "bytes": 26801,
+      "lines": 288,
+      "estimatedTokens": 6701,
+      "source": "skills/definitions/ripwire/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 6701,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "spectre-mode",
+      "name": "spectre-mode",
+      "description": "The hub skill for Spectre mode: ultra focus, assertive, and short, with the honest-gap contract, non-negotiable worktree rule, and routing through the Spectre skill catalog and tools.spectre.skills. Load this first when working as Spectre, or when the reader asks to turn Spectre mode on or off.",
+      "catalog": {
+        "tier": "hub",
+        "summary": "Core Spectre disposition, honest-gap contract, zero-comment rule, and non-negotiable worktree rule"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/spectre-mode/SKILL.md",
+        "skills/definitions/spectre-mode/index.ts"
+      ],
+      "bytes": 7321,
+      "lines": 111,
+      "estimatedTokens": 1831,
+      "source": "skills/definitions/spectre-mode/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1831,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "architect",
+      "name": "architect",
+      "description": "Settle the types, the signatures and the module shape on paper before a line of implementation exists, then fill the code in against that sketch and throw the sketch away when the code keeps fighting it. Reach for it when a change is big enough that the wrong shape becomes load-bearing by the time you notice: a new module, a second caller arriving for something that has one, a data shape other code will start depending on. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "design",
+        "summary": "Settle types, signatures, and deep module boundaries on paper before writing implementation"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/architect/SKILL.md",
+        "skills/definitions/architect/index.ts"
+      ],
+      "bytes": 5693,
+      "lines": 121,
+      "estimatedTokens": 1424,
+      "source": "skills/definitions/architect/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1424,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "arena",
+      "name": "arena",
+      "description": "Put the same task to several models at once, read all of the answers, take the strongest as the base, and fold in the best of the rest. Reach for it when one attempt would lock in the wrong shape and you would rather see three answers than argue for one: a design you have to commit to, a refactor with more than one honest layout, or a document whose structure is the hard part. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "design",
+        "summary": "Fan out one design task to multiple models, cross-judge against a rubric, and graft the winner"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/arena/SKILL.md",
+        "skills/definitions/arena/index.ts"
+      ],
+      "bytes": 5174,
+      "lines": 113,
+      "estimatedTokens": 1294,
+      "source": "skills/definitions/arena/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1294,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "automate-me",
+      "name": "automate-me",
+      "description": "Draft a personal skill out of how the reader already works, so an agent follows their conventions without being asked each time. Reach for it when someone says automate me, or make a skill in my style, or turn my preferences into something an agent applies, and either no such skill exists or one exists and has drifted: the request is a person-shaped behaviour rather than a bug, a feature, or a design. It mines the commit history and the skills already installed, asks what the mining cannot see, and drops a rule the evidence does not carry. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "writing",
+        "summary": "Extract repeated user preferences and workflow habits into a reusable personal skill"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/automate-me/SKILL.md",
+        "skills/definitions/automate-me/index.ts"
+      ],
+      "bytes": 5204,
+      "lines": 140,
+      "estimatedTokens": 1301,
+      "source": "skills/definitions/automate-me/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1301,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "blast-radius",
+      "name": "blast-radius",
+      "description": "Work out what a change breaks somewhere else before it lands, and prove the one fact it is safe because of by running the real code instead of writing it up. Reach for it when you are about to merge a diff you did not trace, or when somebody asks what changing a function, a config value or a data shape takes with it somewhere you did not touch. It is not a caller list, because the caller list is one command and ripwire.impact already has it. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "verification",
+        "summary": "Trace callers, callees, and transitive impact of a change and prove safety on real code"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/blast-radius/SKILL.md",
+        "skills/definitions/blast-radius/index.ts"
+      ],
+      "bytes": 5587,
+      "lines": 118,
+      "estimatedTokens": 1397,
+      "source": "skills/definitions/blast-radius/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1397,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "bro",
+      "name": "bro",
+      "description": "Restate your last message in plain words, the way one person explains something to another. Reach for it when a reply did not land: when you lost the thread, when a sentence carried a term you had to look up, or when you want the previous answer again without the jargon. It rewrites the last turn, cuts every term the reader would have had to look up, keeps every fact including the caveats, and answers with the restatement and nothing else. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "writing",
+        "summary": "Restate a dense or misfired technical explanation in plain direct person-to-person language"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/bro/SKILL.md",
+        "skills/definitions/bro/index.ts"
+      ],
+      "bytes": 816,
+      "lines": 17,
+      "estimatedTokens": 204,
+      "source": "skills/definitions/bro/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 204,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "canvas",
+      "name": "canvas",
+      "description": "\"Make me a page that shows this\", \"turn this idea into something I can open and come back to\", \"show me what that workflow would look like as a UI\". Load it when the reader asks for a visual artifact that keeps its identity: a run report or findings page, a designed concept or workflow mock, a single figure with its takeaway. Pick the kind the question needs — report for prose with diagrams, page for a designed document, diagram for one figure — then publish it with tools.spectre.canvas and report the artifact id and relative URL, and when they ask for changes update that same artifact in place instead of publishing a second copy. A request to review a pull request visually is pr-canvas, which owns PR identity, evidence, and the review layout; this skill never names a PR number.",
+      "catalog": {
+        "tier": "pull",
+        "category": "visual",
+        "summary": "Publish standalone HTML reports, interactive UI mocks, and visual pages via tools.spectre.canvas"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/canvas/SKILL.md",
+        "skills/definitions/canvas/index.ts"
+      ],
+      "bytes": 6235,
+      "lines": 134,
+      "estimatedTokens": 1559,
+      "source": "skills/definitions/canvas/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1559,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "create-verification-skill",
+      "name": "create-verification-skill",
+      "description": "Build the proof a project is missing: a skill that starts the real app, uses a feature the way a user would, captures what happened, and tears down what it started. Reach for it when a repo has a test suite but no way to show the app itself works, so every claim about behaviour is reasoning rather than a captured run, which is a web UI nobody has clicked, a CLI nobody has driven, or a service whose response nobody has read. The output is a skill plus a feature map, both written for an agent that has never seen the app and is reading cold, mid-task. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "verification",
+        "summary": "Author a reusable verification skill that boots the real app, drives user flows, and tears down"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/create-verification-skill/SKILL.md",
+        "skills/definitions/create-verification-skill/index.ts"
+      ],
+      "bytes": 5472,
+      "lines": 129,
+      "estimatedTokens": 1368,
+      "source": "skills/definitions/create-verification-skill/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1368,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "diagram",
+      "name": "diagram",
+      "description": "\"Chart this\", \"plot the numbers\", \"graph this data\", \"make me a diagram of how the values compare\", \"show me the shape of this distribution\". Load it when the reader has data and wants it drawn: a comparison, a trend over time, a distribution, a relationship between two variables, a part-to-whole, a stage diagram. Pick the mark the question needs before drawing anything, write one Mermaid source for structure or a d3 page for statistics, then publish it with tools.spectre.canvas and report the artifact id and relative URL. Pele renders Mermaid to static SVG at publish time, a statistical chart references vendor/d3.min.js with the bundle attached by the tool, and every label and caption is checked against the prose standard. A pull request shown as a page is pr-canvas; an idea or a mock UI with no data behind it is canvas.",
+      "catalog": {
+        "tier": "pull",
+        "category": "visual",
+        "summary": "Publish data charts, architecture diagrams, and Mermaid SVG artifacts via tools.spectre.canvas"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/diagram/SKILL.md",
+        "skills/definitions/diagram/index.ts"
+      ],
+      "bytes": 6699,
+      "lines": 143,
+      "estimatedTokens": 1675,
+      "source": "skills/definitions/diagram/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1675,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "effect-best-practices",
+      "name": "effect-best-practices",
+      "description": "The Effect spelling that resolves against the `effect` version this repo pins, and the rule behind each decision. Reach for it while you are writing or reviewing `Effect` or `@effect/*` code: choosing `Schema.Struct` against `Schema.Class` against `Schema.TaggedClass`, branding a primitive with `Schema.brand`, giving a failure its own `Schema.TaggedError` and recovering it with `Effect.catchTag`, building a `Context.Service` and composing a `Layer`, deciding between `Effect.provide`, `Layer.provideMerge` and `Layer.mergeAll`, forking work that outlives the call, or reading configuration through `Config` and `ConfigProvider`. Phase A is the one to read when an export you expected is missing. `principle-evidence` owns checking a claim at source. This records what that check returned, so a near-miss is not rediscovered every session. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "stack",
+        "summary": "Effect 4.1.0 schemas, branded types, TaggedError, Context.Service, Layer, and Config patterns"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/effect-best-practices/SKILL.md",
+        "skills/definitions/effect-best-practices/index.ts",
+        "skills/definitions/effect-best-practices/probe.ts",
+        "skills/definitions/effect-best-practices/verified.ts",
+        "skills/definitions/effect-best-practices/watch.ts"
+      ],
+      "bytes": 10872,
+      "lines": 265,
+      "estimatedTokens": 2718,
+      "source": "skills/definitions/effect-best-practices/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/instruction-entry",
+          "@opencode/schema/schema",
+          "effect"
+        ],
+        "ctx": [
+          "event",
+          "location",
+          "session"
+        ]
+      },
+      "modelTokens": 2718,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "elysia-best-practices",
+      "name": "elysia-best-practices",
+      "description": "Reach for it while you are writing or changing an Elysia server: routes and handlers, TypeBox or Standard-Schema validation, guards and macros, auth, plugins (CORS, OpenAPI, static, JWT), websockets, tests, project structure and deployment. It is the map to the references, plugins, integrations, examples and patterns this skill carries, and the llms.txt source of truth it leans on. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "stack",
+        "summary": "Elysia routes, validation, guards, macros, plugins, websockets, and test patterns"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/elysia-best-practices/SKILL.md",
+        "skills/definitions/elysia-best-practices/examples/basic.ts",
+        "skills/definitions/elysia-best-practices/examples/body-parser.ts",
+        "skills/definitions/elysia-best-practices/examples/complex.ts",
+        "skills/definitions/elysia-best-practices/examples/cookie.ts",
+        "skills/definitions/elysia-best-practices/examples/error.ts",
+        "skills/definitions/elysia-best-practices/examples/file.ts",
+        "skills/definitions/elysia-best-practices/examples/guard.ts",
+        "skills/definitions/elysia-best-practices/examples/map-response.ts",
+        "skills/definitions/elysia-best-practices/examples/redirect.ts",
+        "skills/definitions/elysia-best-practices/examples/rename.ts",
+        "skills/definitions/elysia-best-practices/examples/schema.ts",
+        "skills/definitions/elysia-best-practices/examples/state.ts",
+        "skills/definitions/elysia-best-practices/examples/upload-file.ts",
+        "skills/definitions/elysia-best-practices/examples/websocket.ts",
+        "skills/definitions/elysia-best-practices/index.ts",
+        "skills/definitions/elysia-best-practices/integrations/ai-sdk.md",
+        "skills/definitions/elysia-best-practices/integrations/astro.md",
+        "skills/definitions/elysia-best-practices/integrations/better-auth.md",
+        "skills/definitions/elysia-best-practices/integrations/cloudflare-worker.md",
+        "skills/definitions/elysia-best-practices/integrations/deno.md",
+        "skills/definitions/elysia-best-practices/integrations/drizzle.md",
+        "skills/definitions/elysia-best-practices/integrations/expo.md",
+        "skills/definitions/elysia-best-practices/integrations/nextjs.md",
+        "skills/definitions/elysia-best-practices/integrations/nodejs.md",
+        "skills/definitions/elysia-best-practices/integrations/nuxt.md",
+        "skills/definitions/elysia-best-practices/integrations/prisma.md",
+        "skills/definitions/elysia-best-practices/integrations/react-email.md",
+        "skills/definitions/elysia-best-practices/integrations/sveltekit.md",
+        "skills/definitions/elysia-best-practices/integrations/tanstack-start.md",
+        "skills/definitions/elysia-best-practices/integrations/vercel.md",
+        "skills/definitions/elysia-best-practices/patterns/mvc.md",
+        "skills/definitions/elysia-best-practices/plugins/bearer.md",
+        "skills/definitions/elysia-best-practices/plugins/cors.md",
+        "skills/definitions/elysia-best-practices/plugins/cron.md",
+        "skills/definitions/elysia-best-practices/plugins/graphql-apollo.md",
+        "skills/definitions/elysia-best-practices/plugins/graphql-yoga.md",
+        "skills/definitions/elysia-best-practices/plugins/html.md",
+        "skills/definitions/elysia-best-practices/plugins/jwt.md",
+        "skills/definitions/elysia-best-practices/plugins/openapi.md",
+        "skills/definitions/elysia-best-practices/plugins/opentelemetry.md",
+        "skills/definitions/elysia-best-practices/plugins/server-timing.md",
+        "skills/definitions/elysia-best-practices/plugins/static.md",
+        "skills/definitions/elysia-best-practices/references/bun-fullstack-dev-server.md",
+        "skills/definitions/elysia-best-practices/references/cookie.md",
+        "skills/definitions/elysia-best-practices/references/deployment.md",
+        "skills/definitions/elysia-best-practices/references/eden.md",
+        "skills/definitions/elysia-best-practices/references/lifecycle.md",
+        "skills/definitions/elysia-best-practices/references/macro.md",
+        "skills/definitions/elysia-best-practices/references/plugin.md",
+        "skills/definitions/elysia-best-practices/references/route.md",
+        "skills/definitions/elysia-best-practices/references/testing.md",
+        "skills/definitions/elysia-best-practices/references/validation.md",
+        "skills/definitions/elysia-best-practices/references/websocket.md"
+      ],
+      "bytes": 12953,
+      "lines": 471,
+      "estimatedTokens": 3239,
+      "source": "skills/definitions/elysia-best-practices/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 3239,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "figure-it-out",
+      "name": "figure-it-out",
+      "description": "Write the playbook yourself when no bundled procedure fits, and run the task under it. Reach for it when the work is big enough that the sequence of steps is itself the hard part: a migration across every caller, a change nobody can review in one sitting, or a task where `spectre-mode` routed you to `none` and gave reasons. It produces a written workflow, one verified unit at a time, and a commit trail somebody can audit afterwards. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "design",
+        "summary": "Draft a custom multi-step procedure when no bundled playbook fits an unfamiliar task"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/figure-it-out/SKILL.md",
+        "skills/definitions/figure-it-out/index.ts"
+      ],
+      "bytes": 5407,
+      "lines": 117,
+      "estimatedTokens": 1352,
+      "source": "skills/definitions/figure-it-out/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1352,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "how",
+      "name": "how",
+      "description": "Explain a subsystem end to end and hand back something a senior engineer could work from: what triggers it, what the flow is, where the files are, and the things a newcomer would get wrong. Reach for it when you are about to change code you have only skimmed, or when somebody asks how a part of the system works and the answer has to hold up in review. It is not the evidence skill, which gets the proof; this one explains the thing to a person. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "writing",
+        "summary": "Walk through how a subsystem works end to end: entrypoints, data flow, files, and gotchas"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/how/SKILL.md",
+        "skills/definitions/how/index.ts"
+      ],
+      "bytes": 5903,
+      "lines": 128,
+      "estimatedTokens": 1476,
+      "source": "skills/definitions/how/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1476,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "interrogate",
+      "name": "interrogate",
+      "description": "Put one diff or one design in front of several reviewers on different models and let them try to break it, then sort what comes back into act on, consider, and noise. Reach for it when the work is finished and you want it torn apart rather than agreed with: a diff about to open as a pull request, a migration plan, a design somebody is about to spend two weeks on. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "design",
+        "summary": "Adversarially review a diff or design across multiple models and triage act-on vs noise"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/interrogate/SKILL.md",
+        "skills/definitions/interrogate/index.ts"
+      ],
+      "bytes": 5893,
+      "lines": 122,
+      "estimatedTokens": 1474,
+      "source": "skills/definitions/interrogate/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1474,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "maintain-verification-skill",
+      "name": "maintain-verification-skill",
+      "description": "Correct a verification skill and its feature map that have drifted from the app, settling every claim with a live drive rather than a re-read. Reach for it on a periodic pass, or when a feature file describes a behaviour the app no longer has, or a harness step now fails for a reason nobody wrote down. One read-only reader per feature file, one live pass that drives every feature, and at most one change of proven corrections, ending in one of three named words: clean, changed, or blocked. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "verification",
+        "summary": "Re-align a drifted app verification skill and feature map against a live run"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/maintain-verification-skill/SKILL.md",
+        "skills/definitions/maintain-verification-skill/index.ts"
+      ],
+      "bytes": 5608,
+      "lines": 143,
+      "estimatedTokens": 1402,
+      "source": "skills/definitions/maintain-verification-skill/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1402,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "opencode-platform",
+      "name": "opencode-platform",
+      "description": "Read it before writing anything that runs inside OpenCode 2.4.5: a plugin `effect`, a `ctx.*` domain call, a session or tool hook, a `Tool.Info` registration, a command, agent, skill or MCP transform, `ctx.session.prompt`, or an RPC method. It is the host contract at that tag — the plugin shape and its scope, the context by domain, every hook with when it runs and what it may change, the tool editor and its code-mode default, the session operations and delivery modes, the HTTP route families, which package a plugin versus an application uses, and the tag path each fact came from. The tag beats the docs, and it names where the 2.4.5 pages are stale. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "stack",
+        "summary": "OpenCode 2.4.5 plugin contract: ctx domains, hooks, Code Mode tools, and HTTP route families"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/opencode-platform/SKILL.md",
+        "skills/definitions/opencode-platform/index.ts"
+      ],
+      "bytes": 29953,
+      "lines": 234,
+      "estimatedTokens": 7489,
+      "source": "skills/definitions/opencode-platform/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect"
+        ],
+        "ctx": [
+          "app",
+          "event",
+          "experimental",
+          "location",
+          "rpc",
+          "session",
+          "shell",
+          "tool"
+        ]
+      },
+      "modelTokens": 7489,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-authoring-a-skill",
+      "name": "playbook-authoring-a-skill",
+      "description": "Write or cut down a SKILL.md without changing what it is for. Reach for it when a leaf has grown past the decision it was meant to inform, or when a procedure you have run three times is not written down anywhere. It forces a pass whose only job is deletion, moves the reason next to the rule it explains, and sends the surviving text through the prose check. Not for deciding what a skill should say, which is the call you make before you open the file. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "writing or cutting down a SKILL.md and checking routing and prose"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-authoring-a-skill/SKILL.md",
+        "skills/definitions/playbook-authoring-a-skill/index.ts"
+      ],
+      "bytes": 5284,
+      "lines": 119,
+      "estimatedTokens": 1321,
+      "source": "skills/definitions/playbook-authoring-a-skill/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1321,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-autonomous-run",
+      "name": "playbook-autonomous-run",
+      "description": "Drive one task to a checkable exit condition, as one goal that continues itself or as one short run at a time, with the condition written where the next run can read it. Reach for it when the work is a single thread that needs several passes to come out right: a test suite that has to reach zero failures, a repro that has to stop reproducing, a handful of pull requests that have to end up merged. Not for work measured in days that needs a standing objective, which is playbook-orchestrate, and not at all if you cannot write the exit condition as something that can come out false.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "driving one task loop to a checkable exit predicate via /drive"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-autonomous-run/SKILL.md",
+        "skills/definitions/playbook-autonomous-run/index.ts"
+      ],
+      "bytes": 9003,
+      "lines": 177,
+      "estimatedTokens": 2251,
+      "source": "skills/definitions/playbook-autonomous-run/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 2251,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-autopilot-full",
+      "name": "playbook-autopilot-full",
+      "description": "Work a queue of pull requests, one owner per PR, from first commit to merged, with an independent check on every round before the merge. Reach for it when you have been handed the queue and you are the one landing it: a backlog of eighteen green PRs that keep losing to review latency, or a fan of feature branches that all touch the same test file. Not when a human is meant to review and click, which is playbook-autopilot-stack, and not for a queue of two, where doing them yourself is cheaper than briefing two owners.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "draining and merging a PR queue across owners with verification"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-autopilot-full/SKILL.md",
+        "skills/definitions/playbook-autopilot-full/index.ts"
+      ],
+      "bytes": 6879,
+      "lines": 138,
+      "estimatedTokens": 1720,
+      "source": "skills/definitions/playbook-autopilot-full/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1720,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-autopilot-stack",
+      "name": "playbook-autopilot-stack",
+      "description": "Build the queue and land none of it: one owner per pull request, one verification round each, and every verified PR appended to a single stacked base branch for a person to review bottom-up and merge. Reach for it when the work is sequenced or coupled so the PRs cannot land out of order, or when the landings are somebody else's to make — a six-PR schema change, a migration whose later steps only compile after earlier ones land. Not when you have been given merge authority and the PRs are independent, which is playbook-autopilot-full. The procedure stops one step before the merge on purpose.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "building a verified PR stack for a human to review and merge"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-autopilot-stack/SKILL.md",
+        "skills/definitions/playbook-autopilot-stack/index.ts"
+      ],
+      "bytes": 6681,
+      "lines": 126,
+      "estimatedTokens": 1671,
+      "source": "skills/definitions/playbook-autopilot-stack/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1671,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-babysit",
+      "name": "playbook-babysit",
+      "description": "Work a stack of pull requests up to merge-ready without landing any of them. Reach for it once a phase or a whole stack is already built and the user says babysit this, get it green, or check on PR 412: clear the frontier's conflicts, answer review threads, classify a red check, stop, and report. Not for landing it, which is playbook-shipping, and not for the moment a PR opens, which is playbook-opening-a-pr. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "clearing conflicts, review threads, and red CI on open PRs"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-babysit/SKILL.md",
+        "skills/definitions/playbook-babysit/index.ts"
+      ],
+      "bytes": 9779,
+      "lines": 177,
+      "estimatedTokens": 2445,
+      "source": "skills/definitions/playbook-babysit/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 2445,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-brain",
+      "name": "playbook-brain",
+      "description": "The question is what the project already knows about itself, or a fact landed that the repo does not contain. Loads the brain for a recall, and records a gotcha, a decision or a lesson as tools.spectre.brain neurons and synapses.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "recalling or recording project gotchas, decisions, and lessons in brain"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-brain/SKILL.md",
+        "skills/definitions/playbook-brain/index.ts"
+      ],
+      "bytes": 3800,
+      "lines": 84,
+      "estimatedTokens": 950,
+      "source": "skills/definitions/playbook-brain/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 950,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-bug-fix",
+      "name": "playbook-bug-fix",
+      "description": "Own a defect from the first reproduction to a commit carrying the failing run and the fix, ruling hypotheses out one at a time until one mechanism survives on runtime evidence. Reach for it when something is broken in a way you have not yet explained: a crash, a wrong value, an intermittent failure, a test that passed yesterday. `tdd` owns the order of operations once a failing test exists; this owns the hunt, the fix and the proof, and that test is one phase of it. Work that adds a capability rather than correcting one is `playbook-feature`.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "reproducing a defect, isolating root cause on evidence, and fixing"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-bug-fix/SKILL.md",
+        "skills/definitions/playbook-bug-fix/index.ts"
+      ],
+      "bytes": 4839,
+      "lines": 108,
+      "estimatedTokens": 1210,
+      "source": "skills/definitions/playbook-bug-fix/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1210,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-eval",
+      "name": "playbook-eval",
+      "description": "Run a blinded comparison of two candidate skills and find out which one to keep. Reach for it when you have a rewritten skill or a changed description and the question is which variant a real prompt routes to, and reading the two side by side does not settle it. It builds a sanitized environment, gives each candidate the same organic prompt, grades the chain from the files it actually read, and puts a judge in front of the result. Not for measuring this repository's own routing across its whole set. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "running a blinded comparison between two candidate skills or prompts"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-eval/SKILL.md",
+        "skills/definitions/playbook-eval/index.ts"
+      ],
+      "bytes": 4812,
+      "lines": 113,
+      "estimatedTokens": 1203,
+      "source": "skills/definitions/playbook-eval/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1203,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-feature",
+      "name": "playbook-feature",
+      "description": "Own a new capability from the subsystem map to a shipped branch, settling the shape before code exists, then splitting the work and delegating the writing with a specific scope. Reach for it when the request is 'add X' and X has no implementation yet: an endpoint, a flag, a migration, a whole command. `architect` settles the types, the signatures and the module layout before any code exists; this is the whole lifecycle around that, through verification and the branch. A defect you cannot yet explain is `playbook-bug-fix`, and a layout you only need to imagine once is `playbook-prototype`.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "building settled new behaviour from subsystem map to verified branch"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-feature/SKILL.md",
+        "skills/definitions/playbook-feature/index.ts"
+      ],
+      "bytes": 4616,
+      "lines": 104,
+      "estimatedTokens": 1154,
+      "source": "skills/definitions/playbook-feature/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1154,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-hillclimb",
+      "name": "playbook-hillclimb",
+      "description": "Drive one measurable thing toward a number, one change per measurement, keeping only what the measurement says is a win. Reach for it when a cost is high enough to keep paying for: a first paint that takes 400ms on a large document, a cold start that regressed, an import that dominates the bundle, a throughput ceiling a team keeps losing to. Not for a one-off fix, which is a bug, and not for a change with no metric, which has nothing to climb. Run `playbook-trace-forensics` or `playbook-runtime-forensics` first when nobody yet knows where the cost lives, because a hillclimb against the wrong target is a deadline with no progress.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "moving one measured latency, bundle, or score metric toward a target"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-hillclimb/SKILL.md",
+        "skills/definitions/playbook-hillclimb/index.ts"
+      ],
+      "bytes": 5397,
+      "lines": 115,
+      "estimatedTokens": 1350,
+      "source": "skills/definitions/playbook-hillclimb/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1350,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-investigation",
+      "name": "playbook-investigation",
+      "description": "Answer a question about this repository without changing it: read the code, git and the pull request bodies, then come back with an explanation someone can act on, or a recommendation with the tradeoffs written down. Reach for it when the question is still being chosen, or when someone asks 'are we sure' about something the tree already answers. `how` explains one subsystem; this is the whole read-only engagement around it, from framing the question to saying what the answer changes. A question that turns out to need a code change belongs to `playbook-bug-fix` or `playbook-feature`, not here.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "answering a read-only repo question with cited code and git history"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-investigation/SKILL.md",
+        "skills/definitions/playbook-investigation/index.ts"
+      ],
+      "bytes": 4595,
+      "lines": 106,
+      "estimatedTokens": 1149,
+      "source": "skills/definitions/playbook-investigation/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1149,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-multi-phase-plan",
+      "name": "playbook-multi-phase-plan",
+      "description": "Write the plan for a change too big for one pull request, and stop there. Reach for it when the work spans several pull requests, has an order they must land in, or has an open question only a run can answer: settle the questions with prototypes, explore in subagents, and produce a checklist an owner runs box by box with a verification block per pull request. Not for one or two files with an obvious approach, where a plan is ceremony. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "writing a phased multi-PR plan when the plan is the deliverable"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-multi-phase-plan/SKILL.md",
+        "skills/definitions/playbook-multi-phase-plan/index.ts"
+      ],
+      "bytes": 5715,
+      "lines": 128,
+      "estimatedTokens": 1429,
+      "source": "skills/definitions/playbook-multi-phase-plan/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1429,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-opening-a-pr",
+      "name": "playbook-opening-a-pr",
+      "description": "Turn finished work into pull requests a reviewer can land: a worktree per branch, small ordered commits, a split on cohesion rather than line count, task-routed parallel preparation, Conventional Commit titles, a briefing-shaped body, and a stack that targets its parent rather than main. Reach for it the moment the work is done and the URL is what the user is waiting on, or when a pull request body reads like a lab notebook, or when one branch has grown several unrelated changes. Not for getting a stack green or landing it, which are playbook-babysit and playbook-shipping. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "splitting finished work into cohesive commits and opening ready PRs"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-opening-a-pr/SKILL.md",
+        "skills/definitions/playbook-opening-a-pr/index.ts"
+      ],
+      "bytes": 7731,
+      "lines": 179,
+      "estimatedTokens": 1933,
+      "source": "skills/definitions/playbook-opening-a-pr/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1933,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-orchestrate",
+      "name": "playbook-orchestrate",
+      "description": "Run a programme that outlasts any single session: a migration across two hundred call sites, a pull request stack that has to stay green from the bottom up, a backlog you would otherwise re-prompt every morning. Reach for it when you are the only one who will still be holding the objective in a week, and when the state has to live in files because every run that picks it up starts cold with none of this conversation. Not for a single task driven to a checkable exit, which is playbook-autonomous-run, and not for one decision with two honest answers, which is arena.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "running a multi-session programme with unit queue and state on disk"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-orchestrate/SKILL.md",
+        "skills/definitions/playbook-orchestrate/index.ts"
+      ],
+      "bytes": 7867,
+      "lines": 156,
+      "estimatedTokens": 1967,
+      "source": "skills/definitions/playbook-orchestrate/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1967,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-pause-safely",
+      "name": "playbook-pause-safely",
+      "description": "Stop work at a clean boundary and leave something a cold-start session can pick up: uncommitted edits as one `wip:` commit, and a written note carrying the intent, the state, and the first action. Reach for it when you are being asked to stop, when you are running out of room, or when a long job has to be handed to whoever picks it up next. Not on 'keep going', 'going to bed, keep going', or 'don't stop' — on those you keep going, because this procedure is a stop and there is no pause in it. There is no agent transcript to write the note into here, so the note goes in the commit body and in a file beside the tree, which is what actually survives.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "stopping mid-task cleanly with a wip commit and cold-start note"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-pause-safely/SKILL.md",
+        "skills/definitions/playbook-pause-safely/index.ts"
+      ],
+      "bytes": 5744,
+      "lines": 116,
+      "estimatedTokens": 1436,
+      "source": "skills/definitions/playbook-pause-safely/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1436,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-perf-issue",
+      "name": "playbook-perf-issue",
+      "description": "Own a measured slowdown from a baseline number to a second number, with every fix traced to the measurement that motivated it. Reach for it when something is too slow and the report is a number or a complaint rather than a diagnosis, or when a change is claimed to be faster and nobody has run it. `ripwire` is the instrument and its static counters are not a heat map; this owns when to reach for it, which of eight strategy families the signal points at, and how to read the delta. A profile you have not captured is not a claim you have earned.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "profiling a slowdown from baseline capture to verified delta"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-perf-issue/SKILL.md",
+        "skills/definitions/playbook-perf-issue/index.ts"
+      ],
+      "bytes": 5018,
+      "lines": 115,
+      "estimatedTokens": 1255,
+      "source": "skills/definitions/playbook-perf-issue/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1255,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-prototype",
+      "name": "playbook-prototype",
+      "description": "Build the thing you are going to throw away, in order to make one decision, in a scratch directory outside the project with no tests and no abstractions. Reach for it when the decision is visual or empirical and the code is not the deliverable: which layout, which interaction, which density, which of two approaches is actually faster. `principle-exhaust-the-design-space` states when a decision with no precedent needs competitors built; this is how you run the experiment once that has already fired. Once the direction is chosen, the real build is `playbook-feature`.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "building a disposable scratch prototype outside the repo to decide"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-prototype/SKILL.md",
+        "skills/definitions/playbook-prototype/index.ts"
+      ],
+      "bytes": 4261,
+      "lines": 97,
+      "estimatedTokens": 1066,
+      "source": "skills/definitions/playbook-prototype/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1066,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-refactoring",
+      "name": "playbook-refactoring",
+      "description": "Change the structure and hold the behaviour: capture the contract first, subtract before you add, move in steps that keep the contract whole, and revert anything that does not lower the load on whoever reads the code next. Reach for it when the code works and reading it is the problem, when you need to reshape it and hold the behaviour, or when a shape is nearly the shape the domain wants but not quite. `principle-laziness-protocol` states the claim that a hop nobody reads should go; this is the procedure for a change that has to come out the other side identical. A cleanup that turns out to add a capability is `playbook-feature`.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "reshaping code structure while holding external behaviour identical"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-refactoring/SKILL.md",
+        "skills/definitions/playbook-refactoring/index.ts"
+      ],
+      "bytes": 5194,
+      "lines": 113,
+      "estimatedTokens": 1299,
+      "source": "skills/definitions/playbook-refactoring/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1299,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-runtime-forensics",
+      "name": "playbook-runtime-forensics",
+      "description": "Find the cause of a live problem by instrumenting the running process, and hand back a cited diagnosis rather than a fix. Reach for it when the process is doing something wrong right now and reading the source has already failed to explain it: a worker pegging a core, a server whose RSS climbs every hour, a UI that stutters on interaction. Not for a hang or a crash that already left you an artifact on disk, which is `playbook-trace-forensics`, and not for guessing at an improvement with nothing wrong, which is `playbook-hillclimb`. Every number this produces is a sample from the live process, so a finding that cannot be reproduced against that process stays a hypothesis.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "instrumenting a live misbehaving process for a cited diagnosis"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-runtime-forensics/SKILL.md",
+        "skills/definitions/playbook-runtime-forensics/index.ts"
+      ],
+      "bytes": 4336,
+      "lines": 93,
+      "estimatedTokens": 1084,
+      "source": "skills/definitions/playbook-runtime-forensics/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1084,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-session-pickup",
+      "name": "playbook-session-pickup",
+      "description": "Take over work another session left in flight: find the branch and the worktree, read what actually landed and what did not, and name the resume point without redoing any of it. Reach for it when you are handed a half-finished branch, a worktree that is dirty or diverged, a session that ended mid-change, or a colleague's commit range to continue. Not for starting work of your own, and not for deciding what to do about a stack of branches, which is `tools.spectre.stack`. There are no agent transcripts to read in this setup, so the evidence is git plus what is on disk, and the recovery path is a diff you can run rather than a trail you can quote.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "resuming an unfinished branch or dirty worktree from disk state"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-session-pickup/SKILL.md",
+        "skills/definitions/playbook-session-pickup/index.ts"
+      ],
+      "bytes": 6001,
+      "lines": 128,
+      "estimatedTokens": 1501,
+      "source": "skills/definitions/playbook-session-pickup/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1501,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-shipping",
+      "name": "playbook-shipping",
+      "description": "Land a stack of pull requests, one at a time, from the bottom up. Reach for it when the user says ship it, land the stack, or merge PR 412, and the stack is already merge-ready: verify each pull request independently, stop at the first one that fails, then merge the verified run and report. Not for getting a stack green, which is playbook-babysit, and it merges nothing the human did not ask for. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "verifying and landing a merge-ready PR stack bottom-up"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-shipping/SKILL.md",
+        "skills/definitions/playbook-shipping/index.ts"
+      ],
+      "bytes": 5959,
+      "lines": 134,
+      "estimatedTokens": 1490,
+      "source": "skills/definitions/playbook-shipping/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1490,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-trace-forensics",
+      "name": "playbook-trace-forensics",
+      "description": "Read a capture that already exists — a cpuprofile, a heap snapshot, a trace, a spindump — and reduce it to a cause with a file and a line behind it. Reach for it when something handed you the artefact: a CI profile from a slow job, a crash report with a stack, a `.cpuprofile` the browser offered to save. Not for a process that is still misbehaving and can be watched, which is `playbook-runtime-forensics`, and not for a flake you have to reproduce before you have anything at all. The artefact is a fixed dataset, so every number you quote has to be reproducible by re-reading the file, and a finding with no symbol mapping in it is not yet a cause.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "reading a cpuprofile, heap dump, trace, or spindump to file and line"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-trace-forensics/SKILL.md",
+        "skills/definitions/playbook-trace-forensics/index.ts"
+      ],
+      "bytes": 4922,
+      "lines": 103,
+      "estimatedTokens": 1231,
+      "source": "skills/definitions/playbook-trace-forensics/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1231,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-visual-parity",
+      "name": "playbook-visual-parity",
+      "description": "Move a component to a new implementation and prove it looks the same, by diffing screenshots against a baseline you captured first and never touched. Reach for it when the pixels are part of the contract: porting a design system, replacing a component library, reproducing a reference implementation, or keeping a UI stable across a rewrite. Not for a change that is allowed to look different, where a screenshot diff fights the actual goal, and not for layout work with no baseline yet, which is design work rather than parity. Every component is compared against its own captured baseline, and a nonzero diff is a failure to investigate rather than a threshold to tune.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "porting UI while proving pixel parity against baseline screenshots"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-visual-parity/SKILL.md",
+        "skills/definitions/playbook-visual-parity/index.ts"
+      ],
+      "bytes": 4651,
+      "lines": 103,
+      "estimatedTokens": 1163,
+      "source": "skills/definitions/playbook-visual-parity/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1163,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "playbook-worktree-init",
+      "name": "playbook-worktree-init",
+      "description": "Open a fresh worktree for a unit of work, and move this session into it. Reach for it when a change needs its own directory and branch without touching the checkout everybody shares, when `tools.spectre.worktrees({ action: \"start\" })` refuses, or when a session is in the wrong tree. It covers the name and base, the one `start` call, and every result. Closing a worktree is `worktree-cleanup`. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "opening a fresh isolated worktree and moving the session into it"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/playbook-worktree-init/SKILL.md",
+        "skills/definitions/playbook-worktree-init/index.ts"
+      ],
+      "bytes": 3110,
+      "lines": 74,
+      "estimatedTokens": 778,
+      "source": "skills/definitions/playbook-worktree-init/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 778,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "pr-canvas",
+      "name": "pr-canvas",
+      "description": "\"Review PR 42 visually\", \"make me a page that walks through this pull request\", \"I just opened a PR, show it to me\". Load it when the reader names a pull request, or an explicit local base and head, and wants a reviewer-facing artifact: what changed, which requirement each hunk answers, and the side-by-side diff behind every claim. Read the diff into evidence with tools.spectre.canvas, interpret it into a typed review where only a requirement carries a source, then publish the walkthrough as an artifact and report its id and relative URL, updating that same artifact when they ask for changes. A direct request naming the PR is consent to build it; after you create a PR yourself, offer once with Generate canvas and Skip and take a skip, a dismissal, or silence as no. An idea that is not a pull request and has no diff is canvas, which owns the standalone page and never names a PR number.",
+      "catalog": {
+        "tier": "pull",
+        "category": "visual",
+        "summary": "Build an interactive side-by-side pull request diff walkthrough page via tools.spectre.canvas"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/pr-canvas/SKILL.md",
+        "skills/definitions/pr-canvas/index.ts"
+      ],
+      "bytes": 5862,
+      "lines": 103,
+      "estimatedTokens": 1466,
+      "source": "skills/definitions/pr-canvas/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1466,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "show-me-your-work",
+      "name": "show-me-your-work",
+      "description": "Keep a decision trail a person can check later: one tab separated row per decision, carrying the reason, a pointer as evidence, and the outcome. Reach for it when the work runs long enough that you will not remember why you made the call, or long enough that somebody else has to review it without you in the room: a migration, a multi phase change, a run you are handing over to be approved. Git history records what changed, this records what you rejected on the way there. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "design",
+        "summary": "Maintain an auditable TSV decision ledger with reasons, evidence pointers, and outcomes"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/show-me-your-work/SKILL.md",
+        "skills/definitions/show-me-your-work/index.ts"
+      ],
+      "bytes": 4487,
+      "lines": 104,
+      "estimatedTokens": 1122,
+      "source": "skills/definitions/show-me-your-work/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1122,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "solidjs-best-practices",
+      "name": "solidjs-best-practices",
+      "description": "Reach for it while writing, reviewing or migrating SolidJS code: a signal or memo that does not update, a prop that freezes, an effect that fetches or writes state, a store setter that takes a path, `<For>` or `<Index>`, context, a SolidStart route, server function or hydration mismatch, or a Solid 1.x to 2.0 migration. It detects whether the project runs stable `solid-js` 1.9, the 2.0 release candidate, or SolidStart 1/2 (which still runs Solid 1), then gives the API for that exact version, the anti-patterns it punishes, and the checks that prove the change. Do not use it for React, Vue or Svelte. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "stack",
+        "summary": "Version-gated Solid 1.9, Solid 2.0, and SolidStart reactivity, stores, and SSR rules"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/solidjs-best-practices/SKILL.md",
+        "skills/definitions/solidjs-best-practices/examples/v1/components.tsx",
+        "skills/definitions/solidjs-best-practices/examples/v1/reactivity.ts",
+        "skills/definitions/solidjs-best-practices/examples/v1/ssr.tsx",
+        "skills/definitions/solidjs-best-practices/examples/v2/Map.tsx",
+        "skills/definitions/solidjs-best-practices/examples/v2/components.tsx",
+        "skills/definitions/solidjs-best-practices/examples/v2/reactivity.ts",
+        "skills/definitions/solidjs-best-practices/examples/v2/ssr.tsx",
+        "skills/definitions/solidjs-best-practices/index.ts",
+        "skills/definitions/solidjs-best-practices/references/anti-patterns.md",
+        "skills/definitions/solidjs-best-practices/references/components-and-composition.md",
+        "skills/definitions/solidjs-best-practices/references/migration-v1-v2.md",
+        "skills/definitions/solidjs-best-practices/references/performance.md",
+        "skills/definitions/solidjs-best-practices/references/reactivity.md",
+        "skills/definitions/solidjs-best-practices/references/solid-v1.md",
+        "skills/definitions/solidjs-best-practices/references/solid-v2.md",
+        "skills/definitions/solidjs-best-practices/references/sources-and-maintenance.md",
+        "skills/definitions/solidjs-best-practices/references/ssr-and-solidstart.md",
+        "skills/definitions/solidjs-best-practices/references/testing-and-review.md",
+        "skills/definitions/solidjs-best-practices/references/typescript.md",
+        "skills/definitions/solidjs-best-practices/references/version-gate.md",
+        "skills/definitions/solidjs-best-practices/scripts/typecheck-examples.ts",
+        "skills/definitions/solidjs-best-practices/verified.ts"
+      ],
+      "bytes": 14128,
+      "lines": 165,
+      "estimatedTokens": 3532,
+      "source": "skills/definitions/solidjs-best-practices/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect",
+          "solid-js"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 3532,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "swarm",
+      "name": "swarm",
+      "description": "Put work out to several workers at once and come back with one report. Reach for it when the job splits into pieces that do not need each other: coverage across slices, a race where several workers try the same brief and you take the best, or a gauntlet that has to finish before you can answer. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "design",
+        "summary": "Fan out independent work slices across parallel subagents and merge into one verified report"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/swarm/SKILL.md",
+        "skills/definitions/swarm/index.ts"
+      ],
+      "bytes": 4271,
+      "lines": 91,
+      "estimatedTokens": 1068,
+      "source": "skills/definitions/swarm/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1068,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "tdd",
+      "name": "tdd",
+      "description": "Make the bug executable as a failing test before you touch the code, then fix it and watch it go green. Reach for it when a defect has a cheap local test target and you would otherwise be the only thing standing between it and the next person: a wrong return value, a bad edge in a pure function, a regression somebody reported on a real input. The order is the whole point, since a test that has only ever passed has not been shown to catch anything. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "verification",
+        "summary": "Turn a bug or requirement into a failing executable test first, then fix to green"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/tdd/SKILL.md",
+        "skills/definitions/tdd/index.ts"
+      ],
+      "bytes": 5040,
+      "lines": 109,
+      "estimatedTokens": 1260,
+      "source": "skills/definitions/tdd/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1260,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "teach",
+      "name": "teach",
+      "description": "Explain a change or a subsystem until the person could have reasoned their way to it, rather than until they hold a summary of it, and change nothing while you do it. Reach for it when somebody asks to be walked through work they did not write and do not yet have in their head: a colleague joining the area, a reviewer who has to sign off on the design, or a question that came back twice because the premise never got explained. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "writing",
+        "summary": "Guide a reader to derive why a change or subsystem works without editing any files"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/teach/SKILL.md",
+        "skills/definitions/teach/index.ts"
+      ],
+      "bytes": 3938,
+      "lines": 90,
+      "estimatedTokens": 985,
+      "source": "skills/definitions/teach/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 985,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "technical-writing",
+      "name": "technical-writing",
+      "description": "Take a document to a tired engineer on the first read: pick the mode it belongs to, address the reader, load one idea per sentence, and leave nothing open to two readings. Reach for it when the words are the deliverable rather than the code, which is a README, an RFC, a design note, a PR description, a commit message, or a document that is correct and still unclear. It owns the structure of a document and the layer its reader is in, while `grammar` owns the tells inside a sentence and `communication` owns the shape of a message. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "writing",
+        "summary": "Structure engineering docs by mode with one idea per sentence for fast first-pass reading"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/technical-writing/SKILL.md",
+        "skills/definitions/technical-writing/index.ts"
+      ],
+      "bytes": 6051,
+      "lines": 138,
+      "estimatedTokens": 1513,
+      "source": "skills/definitions/technical-writing/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1513,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "typescript-best-practices",
+      "name": "typescript-best-practices",
+      "description": "The working TypeScript for the type discipline: a discriminant union, a branded primitive, `unknown` at the edge, a schema instead of a hand-rolled guard, the narrowing order, `satisfies`, `as const`, the `never` in the default arm, and the four reasons an `as` exists, each with the code that shows it. Reach for it while you are typing, when you need the form rather than the argument, when two legal spellings are both on the table, or when an existing cast has to come out and you need to know which of the four causes is in front of you. `principle-type-system-discipline` is the one to load when you are deciding whether to strengthen a type; this is the one to read when you are typing it. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "stack",
+        "summary": "Discriminated unions, branded primitives, boundary parsing, satisfies, and cast elimination"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/typescript-best-practices/SKILL.md",
+        "skills/definitions/typescript-best-practices/index.ts"
+      ],
+      "bytes": 7280,
+      "lines": 211,
+      "estimatedTokens": 1820,
+      "source": "skills/definitions/typescript-best-practices/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1820,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "why",
+      "name": "why",
+      "description": "Recover the reason a piece of code is shaped the way it is, from the commit history, and say plainly when the history does not contain the answer. Reach for it when you are about to change something you do not recognise: a guard against a condition that cannot happen, a constant with a value nobody would pick, a shape that is more convoluted than the problem needs, or a comment that says what rather than why. `how` explains the code to you; this explains it to the person who wrote it, or admits nobody wrote down why. You call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "writing",
+        "summary": "Recover why code is shaped the way it is using git blame, pickaxe, and commit archaeology"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/why/SKILL.md",
+        "skills/definitions/why/index.ts"
+      ],
+      "bytes": 5796,
+      "lines": 123,
+      "estimatedTokens": 1449,
+      "source": "skills/definitions/why/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1449,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "worktree-cleanup",
+      "name": "worktree-cleanup",
+      "description": "Reclaim disk from abandoned worktrees without losing work. Reach for it when `git worktree list` is longer than the work in it: a merged branch still holding a directory, a stack that landed last week, a scratch tree from an experiment. Call `tools.spectre.worktrees({})` first and let its bucket decide, because that judgement is a pure function of the git state and re-deriving it by eye is how a branch gets deleted early. It never deletes; you call it. Nothing in this set calls it for you.",
+      "catalog": {
+        "tier": "pull",
+        "category": "playbook",
+        "summary": "auditing git worktrees and reclaiming merged or stale directories"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/worktree-cleanup/SKILL.md",
+        "skills/definitions/worktree-cleanup/index.ts"
+      ],
+      "bytes": 5651,
+      "lines": 121,
+      "estimatedTokens": 1413,
+      "source": "skills/definitions/worktree-cleanup/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1413,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "code-hygiene",
+      "name": "code-hygiene",
+      "description": "The hygiene pass for comments in code, and it runs the sicko subagent to judge them. Spawns sicko to report deletable comments, vetoes what it got wrong, then fixes the survivors at the root cause and offers to encode any claimed constraint as a real check. Requires Code Mode. Use when asked to strip comments from code, remove narration or commented-out code from a diff, delete a comment that only restates the name, or act on a comment audit. Not about prose in a document: that is the grammar skill, and not about the shape of a reply, which is communication.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "diff carries comments, commented-out code, or lint/type suppressions"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/code-hygiene/SKILL.md",
+        "skills/definitions/code-hygiene/index.ts"
+      ],
+      "bytes": 5267,
+      "lines": 109,
+      "estimatedTokens": 1317,
+      "source": "skills/definitions/code-hygiene/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1317,
+      "sourceTokens": 0,
+      "triggerTokens": 22,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "communication",
+      "name": "communication",
+      "description": "The answer is right and the message is not, because it is too long, too padded, or shaped wrong. Load it when the reader says it is too long or too much, when they ask for just the answer, no preamble, or a summary, when they ask you to summarize what you just changed, and whenever the work is done, stuck, or waiting on the reader and the next thing is a sentence rather than a command. The refactor is done? Tell them what to do next. The build is red and they cannot tell what causes it? Name the cause and the fix. They do not understand what you want changed? Ask one question instead of guessing. Give them the options and pick one for them. Then: lead with the next action, number multi-step work, say which step of how many, cut the tangent, make the win visible in a form they can try, give the options with a recommendation. Never for the work itself: running a procedure is a playbook and settling a judgement call is a principle. It stays on until the reader says stop communication mode or normal mode. The words inside a sentence are the grammar skill, and the state a reader holds across a whole response is principle-laziness-protocol.",
+      "catalog": {
+        "tier": "push",
+        "group": "communication",
+        "trigger": "multi-step report, blocked question, trade-off options, or tight summary"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/communication/SKILL.md",
+        "skills/definitions/communication/index.ts"
+      ],
+      "bytes": 10847,
+      "lines": 219,
+      "estimatedTokens": 2712,
+      "source": "skills/definitions/communication/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 2712,
+      "sourceTokens": 0,
+      "triggerTokens": 23,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "grammar",
+      "name": "grammar",
+      "description": "The ASD-STE100 rules for how the text reads, plus the tells the standard does not cover. Load it when the writing is wrong and you cannot say which part is wrong: a sentence too long or hard to parse, nobody named as the actor, the wrong tense, a word bigger than the fact like utilize or leverage or seamless, one thing called the customer in one paragraph and the client in the next, a readme that is a wall of text, a heading that is just a noun, a list of fourteen items, or a semicolon holding two clauses together. Did you have to read this sentence three times to work out who is validating what, or does one sentence run on for half a page? Then: name the actor, use the plainest word and repeat it, keep the subject verb and article, split at one instruction per sentence, cut the semicolon, put the sequence in a list. tools.spectre.prose checks the semicolon, the phrasal verbs, the nominalizations, the marketing adjectives, the length and the passive voice. Passive voice and the present perfect are advisory because both can carry a claim.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "long sentences, unnamed actors, marketing adjectives, noun headings, semicolons"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/grammar/SKILL.md",
+        "skills/definitions/grammar/index.ts"
+      ],
+      "bytes": 21484,
+      "lines": 487,
+      "estimatedTokens": 5371,
+      "source": "skills/definitions/grammar/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 5371,
+      "sourceTokens": 0,
+      "triggerTokens": 23,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "look-first",
+      "name": "look-first",
+      "description": "Where to look first in code you have not read yet. Load it when you are landing cold — a new repo, a subsystem someone else owns, a bug in a file you have never opened — and need the first file to open. Start at the top of `ripwire --rank-by=churn`: the files that move the most are where the current meaning lives, because the last change is the most recent statement of intent. The ranking is a place to start and not an oracle — it says what moved, not what matters — so read the first file before asserting anything about it. Not who knows the file; the history tool's `ownership` answers that.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "orienting in an unfamiliar repo with no symbol or task query — rank churn first"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/look-first/SKILL.md",
+        "skills/definitions/look-first/index.ts"
+      ],
+      "bytes": 1046,
+      "lines": 18,
+      "estimatedTokens": 262,
+      "source": "skills/definitions/look-first/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 262,
+      "sourceTokens": 0,
+      "triggerTokens": 25,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "model-router",
+      "name": "model-router",
+      "description": "Read a task, then pick a model for it from the models spectre.json allows and spawn a subagent on that. Load this before any subagent call, so the model string comes from the checked allowlist rather than from memory. Use whenever work is about to be delegated to a subagent, when a task should be split so the mechanical part and the judgement part run on different models, and when a profile asks for a crosscheck: run the second model as a reviewer and judge its challenges.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "delegating >=3-file search/edits or suite runs, spawning a subagent, or handling child escalations"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/model-router/SKILL.md",
+        "skills/definitions/model-router/index.ts",
+        "skills/definitions/model-router/references/answer-shape.md",
+        "skills/definitions/model-router/references/routing-flow.md",
+        "skills/definitions/model-router/references/subagent-call.md",
+        "skills/definitions/model-router/references/worked-example.md"
+      ],
+      "bytes": 14227,
+      "lines": 167,
+      "estimatedTokens": 3557,
+      "source": "skills/definitions/model-router/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 3557,
+      "sourceTokens": 0,
+      "triggerTokens": 29,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-attack-the-premise",
+      "name": "principle-attack-the-premise",
+      "description": "Stop tuning fixes that share one failed belief. Load it when two or more fixes built on the same premise fail the same gate, when you are about to start the third attempt at a failure you have already seen twice, or when each new fix narrows to a parameter of the same idea. Write the premise down in one sentence, count the failures against it, and attack the sentence before writing another fix: negate it, replace it, or prove it from scratch. A single failure is principle-verification, reproduce and check before diagnosing, and a choice with no precedent at all is principle-exhaust-the-design-space.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "two fixes on one belief failed the same gate — stop a third try"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-attack-the-premise/SKILL.md",
+        "skills/definitions/principle-attack-the-premise/index.ts"
+      ],
+      "bytes": 6081,
+      "lines": 106,
+      "estimatedTokens": 1521,
+      "source": "skills/definitions/principle-attack-the-premise/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1521,
+      "sourceTokens": 0,
+      "triggerTokens": 25,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-boundary-discipline",
+      "name": "principle-boundary-discipline",
+      "description": "Validate where data enters the system and nowhere else: CLI arguments, config files, environment variables, request bodies and headers, file and socket reads, database rows, external API responses. Load it when you write validation, type narrowing, or error handling in a CLI handler, a config parser, an HTTP route, or any adapter to a framework, and when you are about to add a null check or a second parse below the entry point. Parse the raw input into a domain type at that edge, keep the logic in pure functions the shell calls, and delete the re-validation the edge already made.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "parsing CLI, config, route, file, or API input at the edge"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-boundary-discipline/SKILL.md",
+        "skills/definitions/principle-boundary-discipline/index.ts"
+      ],
+      "bytes": 2927,
+      "lines": 27,
+      "estimatedTokens": 732,
+      "source": "skills/definitions/principle-boundary-discipline/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 732,
+      "sourceTokens": 0,
+      "triggerTokens": 24,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-build-the-lever",
+      "name": "principle-build-the-lever",
+      "description": "Load it when the work touches more than a couple of sites, when twelve modules carry the same bug, when you have to change the same call across thirty places, when you will run the same pass twice, when another team will need the same change next quarter, or when you catch yourself making the same edit by hand in file after file. Do it once instead of editing each one: build the rerunnable thing, a codemod, a script, a generator, or a delegated skill, then run it, and keep it in the diff so the next pass costs nothing. A touch-up to the code you are already editing is principle-hygiene, and a lesson that must survive beyond one run belongs in structure under principle-encode-lessons-in-structure.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "repeating an edit across many sites instead of a script or codemod"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-build-the-lever/SKILL.md",
+        "skills/definitions/principle-build-the-lever/index.ts"
+      ],
+      "bytes": 5732,
+      "lines": 100,
+      "estimatedTokens": 1433,
+      "source": "skills/definitions/principle-build-the-lever/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1433,
+      "sourceTokens": 0,
+      "triggerTokens": 25,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-encode-lessons-in-structure",
+      "name": "principle-encode-lessons-in-structure",
+      "description": "Load it the second time you write the same instruction, the second time the same mistake comes back, or the second time a review comment repeats one you already gave. The same warning for the third time, the same defect every week, the same guidance for every new hire, the same review comment on every one of my changes: put the rule where a tool can enforce it, a lint rule, a check, a metadata field, or a script, so nobody has to say it again. Prose is read once and forgotten, structure is read every time. Checking one claim once is principle-verification, and building the tool for a batch of work is principle-build-the-lever.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "repeating a prose warning or review note instead of adding a check"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-encode-lessons-in-structure/SKILL.md",
+        "skills/definitions/principle-encode-lessons-in-structure/index.ts"
+      ],
+      "bytes": 6057,
+      "lines": 101,
+      "estimatedTokens": 1515,
+      "source": "skills/definitions/principle-encode-lessons-in-structure/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1515,
+      "sourceTokens": 0,
+      "triggerTokens": 28,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-evidence",
+      "name": "principle-evidence",
+      "description": "A check you have never seen fail proves nothing, so make it fail on purpose before you trust it. Load it when you write a test, a linter rule, a benchmark, or a scanner, and before you trust a suite that is green, before you compare two implementations, and before you report a number: accuracy, recall, speed, size, a regression count. How do I know this test can fail? Break it on purpose and watch the check fail. Should I use a map or a lookup table? Which of these two should I use? Measure both and take the number. What does it actually return? Read the code, not the type. Then find the oracle instead of arguing, and measure the population rather than the specimen. A number from three hand-picked cases is an anecdote with a decimal point, and a corpus nobody regenerates is a claim again. Reporting a number you did not measure is principle-verification, which owns the other half: a fact nobody checked is not a fact.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "proving a new check can fail, or settling two designs with an oracle"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-evidence/SKILL.md",
+        "skills/definitions/principle-evidence/index.ts"
+      ],
+      "bytes": 2743,
+      "lines": 28,
+      "estimatedTokens": 686,
+      "source": "skills/definitions/principle-evidence/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 686,
+      "sourceTokens": 0,
+      "triggerTokens": 23,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-exhaust-the-design-space",
+      "name": "principle-exhaust-the-design-space",
+      "description": "Load it when nobody has built this before: no precedent in the codebase, nothing here does it yet, and a wrong choice costs more than a second try. Do not settle for the first design and do not just write the obvious one, because one idea is not a choice and the first idea arrives as a guess with total confidence. Build two or three competing versions, compare them on the same evidence, then commit, because a design chosen from one option was never chosen at all. A decision with precedent is principle-laziness-protocol, reuse before you invent, and prototypes that keep failing under one shared belief are principle-attack-the-premise.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "novel high-cost design with no precedent — compare prototypes first"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-exhaust-the-design-space/SKILL.md",
+        "skills/definitions/principle-exhaust-the-design-space/index.ts"
+      ],
+      "bytes": 6094,
+      "lines": 104,
+      "estimatedTokens": 1524,
+      "source": "skills/definitions/principle-exhaust-the-design-space/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1524,
+      "sourceTokens": 0,
+      "triggerTokens": 28,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-experience-first",
+      "name": "principle-experience-first",
+      "description": "When convenience and delight conflict, choose delight and ship fewer polished features. Load it when you are tempted to add one more flag, option, mode, or setting instead of deciding, when every user carries that decision forever and nobody would notice it, when one part of the app feels slow and the rest is fine, when you are spreading polish evenly across a wide surface instead of concentrating it where people actually spend their time, or when a request can be satisfied by cutting rather than adding. There is no falsifiable test here, only the moment, so name which user doing what feels the difference. Refusing the addition before it exists is principle-laziness-protocol, and proving what shipped still holds is principle-verification.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "tempted to expose another flag, mode, or knob instead of deciding once"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-experience-first/SKILL.md",
+        "skills/definitions/principle-experience-first/index.ts"
+      ],
+      "bytes": 6424,
+      "lines": 111,
+      "estimatedTokens": 1606,
+      "source": "skills/definitions/principle-experience-first/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1606,
+      "sourceTokens": 0,
+      "triggerTokens": 26,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-fix-root-causes",
+      "name": "principle-fix-root-causes",
+      "description": "Trace every symptom to its root cause and fix it there, never with a guard or a workaround. Load it when you hold a candidate patch and must decide whether it ends the cause or only silences the report: a guard at the crash site, an error a default value makes go away, a retry around the flake, the test that passes on the second run, the wrong value, the real bug. Reproduce first, then ask why until the answer is a defect you can point at, and treat a workaround that needs a paragraph of comment to justify as proof the code is wrong. Reproducing the failure first is principle-verification, and deciding which layer the fix belongs in is principle-boundary-discipline.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "patching a symptom with a guard, fallback, or retry instead of root cause"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-fix-root-causes/SKILL.md",
+        "skills/definitions/principle-fix-root-causes/index.ts"
+      ],
+      "bytes": 6853,
+      "lines": 120,
+      "estimatedTokens": 1714,
+      "source": "skills/definitions/principle-fix-root-causes/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1714,
+      "sourceTokens": 0,
+      "triggerTokens": 26,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-foundational-thinking",
+      "name": "principle-foundational-thinking",
+      "description": "Get the data structures and the scaffold right first, so everything downstream turns obvious and more than one future stays cheap. Load it at the start of multi-phase work, before downstream code exists, when the data shape, the seams between the modules, or the scaffold everything else hangs on are not decided yet, and when every later phase depends on what you settle now. The test is forward-looking: does every subsequent phase benefit from this existing, and can you name one that does. Removing what the new structure makes redundant is principle-laziness-protocol, and proving the foundation holds before building on it is principle-verification.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "starting multi-phase work before core data shapes and seams settle"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-foundational-thinking/SKILL.md",
+        "skills/definitions/principle-foundational-thinking/index.ts"
+      ],
+      "bytes": 7332,
+      "lines": 123,
+      "estimatedTokens": 1833,
+      "source": "skills/definitions/principle-foundational-thinking/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1833,
+      "sourceTokens": 0,
+      "triggerTokens": 26,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-guard-the-context-window",
+      "name": "principle-guard-the-context-window",
+      "description": "The session cannot hold it all, so spend the context on purpose. Load it when the material is too big to hold at once: a file or a log with thousands of lines, a list of files too long to read one at a time, every file under a path, a dozen files at once that you have to summarize without blowing up the session, a command that returns megabytes, a tool output that dumped thousands of lines into the session, several files that only make sense read together, the whole repo before you touch anything, or a plan that needs a fan-out of reads. Walk a big file through in a subagent, keep its summary in the main thread, and say what the structure is, never the raw payload. The reader pays the same finite budget, which is what principle-laziness-protocol is about.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "thousand-line files, huge logs, or wide sweeps — offload to subagents"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-guard-the-context-window/SKILL.md",
+        "skills/definitions/principle-guard-the-context-window/index.ts"
+      ],
+      "bytes": 1007,
+      "lines": 25,
+      "estimatedTokens": 252,
+      "source": "skills/definitions/principle-guard-the-context-window/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 252,
+      "sourceTokens": 0,
+      "triggerTokens": 28,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-hygiene",
+      "name": "principle-hygiene",
+      "description": "You are inside code you are editing anyway, and something in it does not earn its place. Load it when you are already in a file and you notice a function nobody calls, an unused export, an unused helper kept just in case, a dead branch, a stale comment, a duplicated block, or a dependency on an old version that is still inside its range: remove what nothing reaches, update the docs that name it, and take the safe bump while the checks that prove it are already in your hand. Count what the change removed as well as what it added, and do not walk past what is already broken while you are standing on it. This leaf owns the callers-free half. A path with a replacement that is still live is principle-migrate-callers-then-delete-legacy-apis, and removal before addition as a decision to make first is principle-laziness-protocol. Hygiene is not finishing a change: that is principle-verification, and a skill that claims to do both cannot be trusted to do either.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "dead helpers or stale comments nearby, or changing a multi-file decision"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-hygiene/SKILL.md",
+        "skills/definitions/principle-hygiene/index.ts"
+      ],
+      "bytes": 2633,
+      "lines": 27,
+      "estimatedTokens": 659,
+      "source": "skills/definitions/principle-hygiene/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 659,
+      "sourceTokens": 0,
+      "triggerTokens": 24,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-laziness-protocol",
+      "name": "principle-laziness-protocol",
+      "description": "Make the code easy to follow, and refuse to add to it. Load it when something is hard to follow, impossible to trace, or a pain to read, when the readme is stale, when you are asked where a value comes from, where this value get set, or what can change it, when the internals are a mess under a clean surface, when a function does too much, when you want this refactored to be cleaner, when a class, helper, or wrapper has one caller and only forwards and you wonder whether to collapse, flatten, or inline it, when you are tempted to extract a service class or add an abstraction for a single call site, and before you accept a task that says thread a flag through five layers. Ask two questions: cut the layer that hides nothing, keep state as narrow as a local, derive a value rather than synchronize it, and name the invariant once. Then the moment before: a refactor starts by looking for what to remove, and a signal you were told to thread is a design question. A boundary that hides a real decision stays, because that boundary is load reduction. Where a check belongs is principle-boundary-discipline, and accumulated concessions are principle-hygiene.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "refactoring, threading flags across layers, or 1-caller wrappers"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-laziness-protocol/SKILL.md",
+        "skills/definitions/principle-laziness-protocol/index.ts"
+      ],
+      "bytes": 10100,
+      "lines": 170,
+      "estimatedTokens": 2525,
+      "source": "skills/definitions/principle-laziness-protocol/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 2525,
+      "sourceTokens": 0,
+      "triggerTokens": 25,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-make-operations-idempotent",
+      "name": "principle-make-operations-idempotent",
+      "description": "State-mutating operations must converge: the end state is a function of the desired state and what already exists, not of how many times the operation has run. Load it when you write something that writes state and can be re-entered after a restart, a resume, or a retry: a command, a lifecycle step, a migration, a scheduled job, a respawning worker, a background loop that has to be resumable or convergent, a cleanup that deletes the wrong files when it runs again, or a lock. Ask three questions first: what happens on the second run, what happens if the last one crashed halfway, does re-execution land in the same place. If the answer depends on what was left behind, the operation is missing a reconciliation step. Delete by content rather than by creation order, and give every lock a staleness rule so a dead holder cannot block forever.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "state mutations, locks, cleanups, or loops rerun after crash or retry"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-make-operations-idempotent/SKILL.md",
+        "skills/definitions/principle-make-operations-idempotent/index.ts"
+      ],
+      "bytes": 2838,
+      "lines": 27,
+      "estimatedTokens": 710,
+      "source": "skills/definitions/principle-make-operations-idempotent/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 710,
+      "sourceTokens": 0,
+      "triggerTokens": 28,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-make-states-unrepresentable",
+      "name": "principle-make-states-unrepresentable",
+      "description": "Two fields that only make sense together should be one value, not two. Load it when you are adding a boolean, an optional field, or a flag next to another field, like an isActive flag next to a deletedAt, and a second one has to stay in sync with the first; when a function takes three optional arguments and callers pass them in any order; when you are choosing a union against an interface with optional fields; when two values are the same primitive type but mean different things, like a user id and an order id; and when you are about to write an any, a cast, or a this-should-never-happen throw. The check is one sentence: if you can write a comment explaining when this combination of fields is valid, those fields do not belong in one type, and the answer is a union rather than a narrower check. Model the variants so adding one breaks the build instead of a call site, and derive the second value rather than synchronizing it. Parsing external data is principle-boundary-discipline, and whether extra indirection earns itself is principle-laziness-protocol.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "synced booleans/optionals, raw string ids, growing if/else, any, casts"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-make-states-unrepresentable/SKILL.md",
+        "skills/definitions/principle-make-states-unrepresentable/index.ts"
+      ],
+      "bytes": 6190,
+      "lines": 107,
+      "estimatedTokens": 1548,
+      "source": "skills/definitions/principle-make-states-unrepresentable/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1548,
+      "sourceTokens": 0,
+      "triggerTokens": 29,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-migrate-callers-then-delete-legacy-apis",
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "description": "A new internal API replaces the old one, and no commit in between leaves a tree where nobody can say which path is live. Load it when you add something that supersedes something that already exists: a renamed function, a reshaped type, a command that replaces an older one, a config key that replaces an older one. Write the caller list down before you write the new path, since that list is also the commit plan. Then split the migration by caller group, one group per commit, each one small enough to read and each one leaving the tests passing, and delete the old path in the commit that empties it, along with its adapter, its flag, and any test that only pinned the old shape. The rule holds inside this repository, where you can see all the callers. It does not hold for anything in the package's exports map or in a released version, because those have callers you cannot see, and breaking one is a release rather than a refactor.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "new internal API, name, or config key superseding a live path"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-migrate-callers-then-delete-legacy-apis/SKILL.md",
+        "skills/definitions/principle-migrate-callers-then-delete-legacy-apis/index.ts"
+      ],
+      "bytes": 5501,
+      "lines": 94,
+      "estimatedTokens": 1376,
+      "source": "skills/definitions/principle-migrate-callers-then-delete-legacy-apis/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1376,
+      "sourceTokens": 0,
+      "triggerTokens": 29,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-minimize-reader-load",
+      "name": "principle-minimize-reader-load",
+      "description": "Maintainability is reader load on two independent axes: hops to trace and state to hold. Cut both. Load it when code is hard to follow, when you cannot answer where a value comes from or what can change it, or when a helper with one caller only forwards and you wonder whether to collapse it. The test is timed: a new reader answers both questions in under thirty seconds, and the hops to trace is the other number. A cut that moves hops into state is a transfer and not an improvement, and load reproduces itself: a repository nobody prunes gets harder to read while no single file changes. Laziness is about the work and this is about the reading, so refusing the addition before it exists is principle-laziness-protocol, and where a check belongs is principle-boundary-discipline.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "hard-to-follow code with too many hops or wide mutable state"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-minimize-reader-load/SKILL.md",
+        "skills/definitions/principle-minimize-reader-load/index.ts"
+      ],
+      "bytes": 7040,
+      "lines": 115,
+      "estimatedTokens": 1760,
+      "source": "skills/definitions/principle-minimize-reader-load/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1760,
+      "sourceTokens": 0,
+      "triggerTokens": 24,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-model-the-domain",
+      "name": "principle-model-the-domain",
+      "description": "Encode what the code is about in a structure instead of scattering it across conditionals. Load it when a new case arrives as one more branch on an if/else chain, when the same flag is checked in three places, when a value that should be impossible keeps showing up at runtime, when adding a state means touching every function that mentions the old ones, or when the code has no word for the thing it models and knows only the fields underneath. Put the shape of the domain into a state machine, a map, or a discriminated union so that an invalid state cannot be built, then let the code match on the structure instead of re-deriving it. A check duplicated in five places is one decision made five times, and the sixth time someone will get it wrong. Keeping one branch readable is principle-laziness-protocol; making the wrong state unrepresentable is this one.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "growing if/else chains and scattered flag checks — use unions or tables"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-model-the-domain/SKILL.md",
+        "skills/definitions/principle-model-the-domain/index.ts"
+      ],
+      "bytes": 6604,
+      "lines": 120,
+      "estimatedTokens": 1651,
+      "source": "skills/definitions/principle-model-the-domain/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1651,
+      "sourceTokens": 0,
+      "triggerTokens": 27,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-never-block-on-the-human",
+      "name": "principle-never-block-on-the-human",
+      "description": "Proceed on reversible work and present the result; ask only when the action cannot be undone. Load it when you are tempted to ask whether to continue, which approach to take among safe options, for approval to do work that a diff can show and a revert can undo, or when the request has two readings and both are safe, so pick one and show it rather than asking. Reversible means proceed without blocking: edits, refactors, drafts, probes, a branch you can delete, and anything reviewable. Irreversible means confirm: deploy, deletion, and anything a customer reads. A question that costs the human more attention than the mistake would cost to fix is a question you should not have asked. Whether a claim about the work holds is principle-verification, which owns what you check after you act.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "hesitating on reversible edits instead of acting and showing diffs"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-never-block-on-the-human/SKILL.md",
+        "skills/definitions/principle-never-block-on-the-human/index.ts"
+      ],
+      "bytes": 6465,
+      "lines": 118,
+      "estimatedTokens": 1617,
+      "source": "skills/definitions/principle-never-block-on-the-human/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1617,
+      "sourceTokens": 0,
+      "triggerTokens": 27,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-outcome-oriented-execution",
+      "name": "principle-outcome-oriented-execution",
+      "description": "A plan that spans commits converges on one state, and every commit is measured against it. The question is what the finished state looks like and how you know you are done. Load it when the work will not fit in one commit: a staged migration split across commits, a rewrite in phases, a branch where half the callers are migrated and you have to decide whether to land it. Write the end state down before the first commit, in a form the final commit can be checked against, then decide which checks run at which boundary: a cheap scoped check on each commit, the full one where the plan claims something new. A partial state on the way is fine, because the next commit is written down. A partial state with no named end is the failure, and so is reaching the end without a check of its own. What to delete when the migration finishes is principle-migrate-callers-then-delete-legacy-apis. Whether a check can fail at all is principle-evidence.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "multi-commit work needing a named end state and commit checks"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-outcome-oriented-execution/SKILL.md",
+        "skills/definitions/principle-outcome-oriented-execution/index.ts"
+      ],
+      "bytes": 4443,
+      "lines": 79,
+      "estimatedTokens": 1111,
+      "source": "skills/definitions/principle-outcome-oriented-execution/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1111,
+      "sourceTokens": 0,
+      "triggerTokens": 26,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-prove-it-works",
+      "name": "principle-prove-it-works",
+      "description": "Verify every output against the real artifact directly, never against a proxy, a self-report, or a successful compile. Load it before you say a thing works: when the tests pass but nothing touched the real surface, when a tool says it wrote the output, when the build is green and you are tempted to stop there, when the binary built without errors but nobody has run it, or when a first time user would not know what to click. Check the output itself rather than the tool that wrote it: open the rendered page, run the built binary, read the file the user will actually open, exercise the path a stranger will take. A check that stands next to the artifact proves the stand-in, not the thing. Which claims you are entitled to make at all is principle-verification, and checking the artifact you actually ship is this one.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "stopping at green build or mocks without testing the real artifact"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-prove-it-works/SKILL.md",
+        "skills/definitions/principle-prove-it-works/index.ts"
+      ],
+      "bytes": 5994,
+      "lines": 114,
+      "estimatedTokens": 1499,
+      "source": "skills/definitions/principle-prove-it-works/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1499,
+      "sourceTokens": 0,
+      "triggerTokens": 24,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-redesign-from-first-principles",
+      "name": "principle-redesign-from-first-principles",
+      "description": "Integrate a new requirement by redesigning as though it had been foundational from day one, rather than bolting it on beside what exists. Load it when a requirement arrives that the current shape never anticipated, when a requirement never fit the shape it lands in, when the plan starts with a flag, a special case, or a parallel path, when you started today with this requirement in hand you would build something else, or when describing the change as the old design with one more case feels wrong. Ask what you would build if you were writing this from scratch with this requirement in hand, then move the code toward that shape and let the old one dissolve. A bolt-on charges rent on every later change. Keeping the addition small by deleting first is principle-laziness-protocol, and naming the domain shape the redesign lands in is principle-model-the-domain.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "bolting a special-case flag onto a model that misfits the requirement"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-redesign-from-first-principles/SKILL.md",
+        "skills/definitions/principle-redesign-from-first-principles/index.ts"
+      ],
+      "bytes": 6459,
+      "lines": 118,
+      "estimatedTokens": 1615,
+      "source": "skills/definitions/principle-redesign-from-first-principles/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1615,
+      "sourceTokens": 0,
+      "triggerTokens": 29,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-separate-before-serializing-shared-state",
+      "name": "principle-separate-before-serializing-shared-state",
+      "description": "Stop reaching for locks and ordering the moment two writers share one target. Load it when you are about to add a lock, a queue, a retry, or coordination around shared mutable state, when two jobs write one record, or when you wonder whether they should take turns, and first ask whether two things writing to the same file at once must share it at all: give each writer its own copy, partition, or output, merged later by one reader, and serialize structurally only when a single shared writer is a real invariant you can state and defend. Coordination code that was never written has no races. Once writes are separated or serialized, the order they land in is principle-sequence-verifiable-units.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "adding locks, queues, or retries before splitting shared writers"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-separate-before-serializing-shared-state/SKILL.md",
+        "skills/definitions/principle-separate-before-serializing-shared-state/index.ts"
+      ],
+      "bytes": 6548,
+      "lines": 113,
+      "estimatedTokens": 1637,
+      "source": "skills/definitions/principle-separate-before-serializing-shared-state/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1637,
+      "sourceTokens": 0,
+      "triggerTokens": 30,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-sequence-verifiable-units",
+      "name": "principle-sequence-verifiable-units",
+      "description": "Cut work into small units that each end in a check. Load it when a task has more than one step, several steps you want to cut into pieces, three half finished changes and a failing test, each piece has to end in a check, a migration, a refactor across files, a feature with setup plus behaviour plus cleanup, and bracket each unit before you start: a known-good state, one change, then the check, advancing only on green and stopping on red. A unit that cannot state its check is not a unit, so split it until it can. What checking honestly means is principle-verification; this leaf owns the ordering around it.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "multi-step change needing small green-to-green checked units"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-sequence-verifiable-units/SKILL.md",
+        "skills/definitions/principle-sequence-verifiable-units/index.ts"
+      ],
+      "bytes": 6634,
+      "lines": 113,
+      "estimatedTokens": 1659,
+      "source": "skills/definitions/principle-sequence-verifiable-units/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1659,
+      "sourceTokens": 0,
+      "triggerTokens": 26,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-subtract-before-you-add",
+      "name": "principle-subtract-before-you-add",
+      "description": "About to add code, and the ground you are adding it to already carries what it does not need. Load it at the start of any addition, before you write the new code: when the module you are about to extend still holds unused flags, branches nobody takes, or wrappers that only forward, and the new option arrives while the old ones are still there, remove those first and build on the simpler base, because new code on top of old weight inherits it. The deletions come before the addition, and they are checked on their own, and that order is the claim. Deletion-first as reader-load discipline is principle-laziness-protocol; this leaf owns the builder's sequence.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "adding to a module that still holds dead flags, options, or branches"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-subtract-before-you-add/SKILL.md",
+        "skills/definitions/principle-subtract-before-you-add/index.ts"
+      ],
+      "bytes": 6120,
+      "lines": 108,
+      "estimatedTokens": 1530,
+      "source": "skills/definitions/principle-subtract-before-you-add/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1530,
+      "sourceTokens": 0,
+      "triggerTokens": 27,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-test-behavior-not-implementation",
+      "name": "principle-test-behavior-not-implementation",
+      "description": "A test calls the code the way its callers do and asserts a literal value, so it fails when the code is wrong rather than when the code changed shape. Load it when you write, edit, or keep a test, and before you trust a green suite, when the new code is not covered by a test that can fail. One check answers it: would the test still pass if every function it imports returned undefined? If yes, it observes no behavior, so rewrite the assertion against a concrete input and a literal expected value, or delete it. Five shapes always pass that mutation: a weak assertion like toBeDefined or not.toThrow, a mock assertion that only checks it was called, an expected value computed by calling the code under test, a constant pin of a hand-maintained constant, a config default, a table row, or a prompt string, and a fixture that asserts its own beforeEach data. For a constant, test the mechanism that reads it with one input instead of restating the value. For an absence, assert the presence on the other input in the same test. Keep a relation across table rows and a compile-time check in a .test-d.ts file; both fail the mutation for reasons unrelated to test quality.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "tests mocking internals, pinning constants, or passing on undefined"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-test-behavior-not-implementation/SKILL.md",
+        "skills/definitions/principle-test-behavior-not-implementation/index.ts"
+      ],
+      "bytes": 5450,
+      "lines": 98,
+      "estimatedTokens": 1363,
+      "source": "skills/definitions/principle-test-behavior-not-implementation/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1363,
+      "sourceTokens": 0,
+      "triggerTokens": 29,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-test-for-truth",
+      "name": "principle-test-for-truth",
+      "description": "Name the defect each test catches, say what the suite costs, and never edit a test to reach a green run. Load it when a suite is green and nobody can say what it covers, when somebody asks which edge cases are worth a test, when the tests are slow, numerous, or take minutes to run, when a red needs triaging, or when a check gets skipped to make the run pass. It owns which tests a project keeps, what each one catches, what it costs, and how a failure nobody can fix gets reported. The shape of one assertion is principle-test-behavior-not-implementation, and what you may claim from a passing run is principle-verification.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "triaging red tests, pricing coverage, or tempted to skip/edit checks"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-test-for-truth/SKILL.md",
+        "skills/definitions/principle-test-for-truth/index.ts"
+      ],
+      "bytes": 5517,
+      "lines": 93,
+      "estimatedTokens": 1380,
+      "source": "skills/definitions/principle-test-for-truth/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1380,
+      "sourceTokens": 0,
+      "triggerTokens": 25,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-type-system-discipline",
+      "name": "principle-type-system-discipline",
+      "description": "Let the checker prove what tests can only sample. Load it when a string is sometimes an id and sometimes a name, when a config object's fields agree only by convention, when a new variant compiles without touching every match, and at every boundary where outside data enters: parse once into the narrow type the inside uses, brand primitives like UserId and OrderId so they cannot cross, and match exhaustively so the next variant breaks the build instead of slipping through. Three questions quote the test: can you write one sentence explaining when this field combination is valid, can a UserId pass where an OrderId belongs, does adding a variant break the build. The language-agnostic claim is principle-make-states-unrepresentable; this leaf owns the concrete forms.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "branded ids, unknown parsing at boundaries, and exhaustive matching"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-type-system-discipline/SKILL.md",
+        "skills/definitions/principle-type-system-discipline/index.ts"
+      ],
+      "bytes": 8240,
+      "lines": 135,
+      "estimatedTokens": 2060,
+      "source": "skills/definitions/principle-type-system-discipline/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 2060,
+      "sourceTokens": 0,
+      "triggerTokens": 27,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "skill",
+      "id": "principle-verification",
+      "name": "principle-verification",
+      "description": "Did you actually run it? Can I push this yet? Did the tests actually run? Is the typecheck passing? Load it before you say done, before you say it is safe to push or ship, before you confirm a check passed or the typecheck is green, and before you write or edit a version, a manifest, a lockfile, a README, a release note, or any other line somebody will trust without re-deriving it. Run the command, then make the claim, and name plainly what you did not check. A claim you did not run is a guess with punctuation. You are entitled to claim only what you ran, so ask what you are entitled to say before you claim it works. Which claim no longer holds is ripwire's question, and a fact nobody checked at all is principle-evidence's other half.",
+      "catalog": {
+        "tier": "push",
+        "group": "leaf",
+        "trigger": "claiming a number, passing check, pin, or done before running it"
+      },
+      "autoinvoke": false,
+      "files": [
+        "skills/definitions/principle-verification/SKILL.md",
+        "skills/definitions/principle-verification/index.ts"
+      ],
+      "bytes": 4503,
+      "lines": 90,
+      "estimatedTokens": 1126,
+      "source": "skills/definitions/principle-verification/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1126,
+      "sourceTokens": 0,
+      "triggerTokens": 23,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    }
+  ],
+  "tools": [
+    {
+      "kind": "tool",
+      "id": "comments",
+      "name": "comments",
+      "description": "Scan source files and directories to inventory code comments, docblocks, and lint or type suppressions.\nLexically extracts //, /* */, and # comments without failing on mid-edit syntax, classifying eslint-disable, biome-ignore, prettier-ignore, @ts-ignore, @ts-expect-error, @ts-nocheck, noqa, ruff, pylint, rubocop, shellcheck, and nolint directives as suppressions with paged file and line hits.",
+      "namespace": "spectre",
+      "permission": "read",
+      "files": [
+        "tools/definitions/comments/index.ts"
+      ],
+      "bytes": 6580,
+      "lines": 189,
+      "estimatedTokens": 99,
+      "source": "tools/definitions/comments/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/schema",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 504,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 99,
+      "inputSchemaTokens": 146,
+      "outputSchemaTokens": 259
+    },
+    {
+      "kind": "tool",
+      "id": "solidjs",
+      "name": "solidjs",
+      "description": "Detect whether a project runs Solid 1 or Solid 2 and SolidStart, and audit JSX reactivity and API anti-patterns.\nUse action \"detect\" to inspect package manifests, lockfiles, Vite plugins, and JSX config for version compatibility, or action \"audit\" to scan SolidJS source files for version-mixing bugs, broken reactivity, and rule-specific fixes.",
+      "namespace": "spectre",
+      "permission": "read",
+      "files": [
+        "tools/definitions/solidjs/audit.ts",
+        "tools/definitions/solidjs/detect.ts",
+        "tools/definitions/solidjs/index.ts"
+      ],
+      "bytes": 6876,
+      "lines": 212,
+      "estimatedTokens": 87,
+      "source": "tools/definitions/solidjs/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/schema",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1889,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 87,
+      "inputSchemaTokens": 329,
+      "outputSchemaTokens": 1473
+    },
+    {
+      "kind": "tool",
+      "id": "canvas",
+      "name": "canvas",
+      "description": "Publish or update visual HTML pages, Mermaid diagrams, Markdown reports, dashboards, brain graphs, and PR reviews.\nUse action \"diff\" to parse a pull request or local diff into review evidence, \"publish\" to create a visual OpenCode artifact URL, \"update\" to replace an art_ artifact, and \"patch\" to edit saved canvas state.\nContent kinds cover \"page\" (with bundled d3.min.js), \"report\", \"diagram\", \"pr\", \"board\" dashboards, \"brain\" connectome graphs, \"session\" active-context DAGs, and \"nocturna\" for a Nocturna telemetry dashboard.",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "canvas",
+      "files": [
+        "tools/definitions/canvas/board.ts",
+        "tools/definitions/canvas/brain.ts",
+        "tools/definitions/canvas/check.ts",
+        "tools/definitions/canvas/compose.ts",
+        "tools/definitions/canvas/content.ts",
+        "tools/definitions/canvas/d3.ts",
+        "tools/definitions/canvas/evidence.ts",
+        "tools/definitions/canvas/highlight.ts",
+        "tools/definitions/canvas/index.ts",
+        "tools/definitions/canvas/markdown.ts",
+        "tools/definitions/canvas/nocturna.ts",
+        "tools/definitions/canvas/parse.ts",
+        "tools/definitions/canvas/patch.ts",
+        "tools/definitions/canvas/pr.ts",
+        "tools/definitions/canvas/publish.ts",
+        "tools/definitions/canvas/read.ts",
+        "tools/definitions/canvas/session-graph.ts",
+        "tools/definitions/canvas/session.ts",
+        "tools/definitions/canvas/shell.ts"
+      ],
+      "bytes": 14510,
+      "lines": 388,
+      "estimatedTokens": 133,
+      "source": "tools/definitions/canvas/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/schema",
+          "effect"
+        ],
+        "ctx": [
+          "location",
+          "permission",
+          "session",
+          "tool"
+        ]
+      },
+      "modelTokens": 7916,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 133,
+      "inputSchemaTokens": 6272,
+      "outputSchemaTokens": 1511
+    },
+    {
+      "kind": "tool",
+      "id": "search",
+      "name": "search",
+      "description": "",
+      "namespace": "spectre",
+      "codemode": false,
+      "permission": "read",
+      "files": [
+        "tools/definitions/search/agents.ts",
+        "tools/definitions/search/apply.ts",
+        "tools/definitions/search/binary.ts",
+        "tools/definitions/search/catalogue.ts",
+        "tools/definitions/search/contract.ts",
+        "tools/definitions/search/index.ts",
+        "tools/definitions/search/legend.ts",
+        "tools/definitions/search/measure.ts",
+        "tools/definitions/search/policy.ts",
+        "tools/definitions/search/probe.ts",
+        "tools/definitions/search/ripwire.ts",
+        "tools/definitions/search/root.ts",
+        "tools/definitions/search/run.ts",
+        "tools/definitions/search/shunt.ts",
+        "tools/definitions/search/signals.ts",
+        "tools/definitions/search/state.ts"
+      ],
+      "bytes": 12568,
+      "lines": 317,
+      "estimatedTokens": 3142,
+      "source": "tools/definitions/search/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/instruction-entry",
+          "@opencode/schema/session",
+          "@opencode/schema/session-message",
+          "effect"
+        ],
+        "ctx": [
+          "location",
+          "permission",
+          "session",
+          "storage",
+          "tool"
+        ]
+      },
+      "modelTokens": 852,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 75,
+      "inputSchemaTokens": 550,
+      "outputSchemaTokens": 227
+    },
+    {
+      "kind": "tool",
+      "id": "ripwire",
+      "name": "ripwire",
+      "description": "",
+      "namespace": "spectre",
+      "codemode": true,
+      "files": [
+        "tools/definitions/search/agents.ts",
+        "tools/definitions/search/apply.ts",
+        "tools/definitions/search/binary.ts",
+        "tools/definitions/search/catalogue.ts",
+        "tools/definitions/search/contract.ts",
+        "tools/definitions/search/index.ts",
+        "tools/definitions/search/legend.ts",
+        "tools/definitions/search/measure.ts",
+        "tools/definitions/search/policy.ts",
+        "tools/definitions/search/probe.ts",
+        "tools/definitions/search/ripwire.ts",
+        "tools/definitions/search/root.ts",
+        "tools/definitions/search/run.ts",
+        "tools/definitions/search/shunt.ts",
+        "tools/definitions/search/signals.ts",
+        "tools/definitions/search/state.ts"
+      ],
+      "bytes": 17182,
+      "lines": 487,
+      "estimatedTokens": 4296,
+      "source": "tools/definitions/search/ripwire.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/instruction-entry",
+          "@opencode/schema/session",
+          "@opencode/schema/session-message",
+          "effect"
+        ],
+        "ctx": [
+          "location",
+          "permission",
+          "session",
+          "storage",
+          "tool"
+        ]
+      },
+      "modelTokens": 663,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 96,
+      "inputSchemaTokens": 150,
+      "outputSchemaTokens": 417
+    },
+    {
+      "kind": "tool",
+      "id": "pr",
+      "name": "pr",
+      "description": "",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "pr",
+      "files": [
+        "tools/definitions/pr/fields.ts",
+        "tools/definitions/pr/index.ts",
+        "tools/definitions/pr/lint.ts",
+        "tools/definitions/pr/read.ts",
+        "tools/definitions/pr/render.ts"
+      ],
+      "bytes": 3500,
+      "lines": 108,
+      "estimatedTokens": 875,
+      "source": "tools/definitions/pr/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect"
+        ],
+        "ctx": [
+          "location",
+          "session"
+        ]
+      },
+      "modelTokens": 1585,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 135,
+      "inputSchemaTokens": 940,
+      "outputSchemaTokens": 510
+    },
+    {
+      "kind": "tool",
+      "id": "worktrees",
+      "name": "worktrees",
+      "description": "List, open, and remove git worktrees for isolated feature branches, session directory moves, and safe cleanup.\nDefault action \"list\" classifies worktrees into hold-wip, hold-unpushed, safe, and review buckets. Action \"start\" creates or attaches a branch worktree off main and moves this session into it, and \"remove\" escorts the session back to main before deleting clean directories without force.",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "worktree",
+      "files": [
+        "tools/definitions/worktrees/classify.ts",
+        "tools/definitions/worktrees/index.ts",
+        "tools/definitions/worktrees/read.ts",
+        "tools/definitions/worktrees/return/home.ts",
+        "tools/definitions/worktrees/return/index.ts",
+        "tools/definitions/worktrees/return/standing.ts",
+        "tools/definitions/worktrees/survey.ts"
+      ],
+      "bytes": 21645,
+      "lines": 573,
+      "estimatedTokens": 100,
+      "source": "tools/definitions/worktrees/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/goal",
+          "@opencode/schema/schema",
+          "@opencode/schema/session",
+          "effect"
+        ],
+        "ctx": [
+          "location",
+          "rpc",
+          "session",
+          "tool",
+          "worktree"
+        ]
+      },
+      "modelTokens": 1383,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 100,
+      "inputSchemaTokens": 415,
+      "outputSchemaTokens": 868
+    },
+    {
+      "kind": "tool",
+      "id": "history",
+      "name": "history",
+      "description": "Read a file's git commit history, line blame, diff pickaxe origin, and authorship to explain why code exists.\nReturns commits with full message bodies, file creation commit (introducedBy), single-line blame, revert counts, and contributor ownership share. Filter commit messages with contains, or search diffs with matches (git pickaxe) to find which commit introduced or removed an unexplained line.",
+      "namespace": "spectre",
+      "permission": "read",
+      "files": [
+        "tools/definitions/history/index.ts",
+        "tools/definitions/history/parse.ts",
+        "tools/definitions/history/read.ts"
+      ],
+      "bytes": 3578,
+      "lines": 100,
+      "estimatedTokens": 100,
+      "source": "tools/definitions/history/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 991,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 100,
+      "inputSchemaTokens": 290,
+      "outputSchemaTokens": 601
+    },
+    {
+      "kind": "tool",
+      "id": "brain",
+      "name": "brain",
+      "description": "Query and record persistent project memory for architecture decisions, gotchas, lessons, constraints, and features.\nStores immutable markdown notes under .spectre/brain/neurons and typed edges in synapses.ndjson. Use action=recall to search headlines and paths, action=status to inspect brain totals and anomalies, action=assert to record a verified claim with git co-change evidence, action=relate to link or contradict claims, action=supersede to replace outdated notes, and action=demote to mute untrusted claims.",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "brain",
+      "files": [
+        "tools/definitions/brain/evidence.ts",
+        "tools/definitions/brain/index.ts",
+        "tools/definitions/brain/inject.ts",
+        "tools/definitions/brain/ledger.ts",
+        "tools/definitions/brain/neuron.ts",
+        "tools/definitions/brain/recall.ts",
+        "tools/definitions/brain/snapshot.ts",
+        "tools/definitions/brain/standing.ts"
+      ],
+      "bytes": 14847,
+      "lines": 444,
+      "estimatedTokens": 129,
+      "source": "tools/definitions/brain/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/instruction-entry",
+          "@opencode/schema/prompt-input",
+          "@opencode/schema/schema",
+          "effect"
+        ],
+        "ctx": [
+          "location",
+          "session"
+        ]
+      },
+      "modelTokens": 2603,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 129,
+      "inputSchemaTokens": 1007,
+      "outputSchemaTokens": 1467
+    },
+    {
+      "kind": "tool",
+      "id": "skills",
+      "name": "skills",
+      "description": "Search, list, and inspect registered Spectre skills across push principles, playbooks, hubs, and pull workflows.\nRanks all 85 skill definitions by BM25 over ids, triggers, summaries, and full descriptions so you can pick the exact id before calling the native skill tool. Filter by tier or pull category (playbook, stack, visual, design, verification, writing), or inspect one id to preview headings, opening lines, and reference files without loading the full SKILL.md body.",
+      "namespace": "spectre",
+      "permission": "read",
+      "files": [
+        "tools/definitions/skills/index.ts",
+        "tools/definitions/skills/rank.ts"
+      ],
+      "bytes": 8438,
+      "lines": 249,
+      "estimatedTokens": 119,
+      "source": "tools/definitions/skills/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1508,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 119,
+      "inputSchemaTokens": 648,
+      "outputSchemaTokens": 741
+    },
+    {
+      "kind": "tool",
+      "id": "papercuts",
+      "name": "papercuts",
+      "description": "Log cross-project Spectre friction reports (papercuts), query known workarounds, and resolve grouped defects.\nUse action=query before retrying when a Spectre skill, tool, flag, agent, hook, or doc misbehaves to check known workarounds across repositories. Use action=log to file structured tried/expected/actual friction reports with exact deduplication, and action=resolve to close or reopen grouped papercuts after a fix lands.",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "papercuts",
+      "files": [
+        "tools/definitions/papercuts/fold.ts",
+        "tools/definitions/papercuts/index.ts",
+        "tools/definitions/papercuts/normalize.ts",
+        "tools/definitions/papercuts/redact.ts",
+        "tools/definitions/papercuts/store.ts"
+      ],
+      "bytes": 39557,
+      "lines": 1114,
+      "estimatedTokens": 108,
+      "source": "tools/definitions/papercuts/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect"
+        ],
+        "ctx": [
+          "app",
+          "location",
+          "storage"
+        ]
+      },
+      "modelTokens": 2384,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 108,
+      "inputSchemaTokens": 1097,
+      "outputSchemaTokens": 1179
+    },
+    {
+      "kind": "tool",
+      "id": "routing",
+      "name": "routing",
+      "description": "Resolve subagent model selection from spectre.json profiles, effort rungs, allowlist priority, and task judging.\nReturns each profile's resolved provider/model#rung ref, agent, cost, and crosscheck model, or runs the configured task judge when task is given. Also handles initial routing setup (\"accepted\" or \"declined\") and reports config validation problems before spawning subagents.",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "read",
+      "files": [
+        "tools/definitions/routing/catalogue.ts",
+        "tools/definitions/routing/check.ts",
+        "tools/definitions/routing/delegation.ts",
+        "tools/definitions/routing/effort.ts",
+        "tools/definitions/routing/guard.ts",
+        "tools/definitions/routing/host.ts",
+        "tools/definitions/routing/index.ts",
+        "tools/definitions/routing/jev.ts",
+        "tools/definitions/routing/judge.ts",
+        "tools/definitions/routing/load.ts",
+        "tools/definitions/routing/locate.ts",
+        "tools/definitions/routing/order.ts",
+        "tools/definitions/routing/policy.ts",
+        "tools/definitions/routing/resolve.ts",
+        "tools/definitions/routing/types.ts",
+        "tools/definitions/routing/write.ts"
+      ],
+      "bytes": 30589,
+      "lines": 860,
+      "estimatedTokens": 97,
+      "source": "tools/definitions/routing/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/instruction-entry",
+          "@opencode/schema/session",
+          "effect"
+        ],
+        "ctx": [
+          "experimental",
+          "location",
+          "model",
+          "session",
+          "tool"
+        ]
+      },
+      "modelTokens": 2353,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 97,
+      "inputSchemaTokens": 172,
+      "outputSchemaTokens": 2084
+    },
+    {
+      "kind": "tool",
+      "id": "stack",
+      "name": "stack",
+      "description": "Evaluate stacked pull requests to determine merge order, ready PRs, CI status, and the highest-priority blocker.\nInspects open PRs via gh and returns stack status \"clear\" (with bottom-up merge order in ready), \"waiting\" (checks pending), or \"blocker\", ranking merge-conflicts ahead of review-threads, failing-checks, and merge-gate across the PR stack.",
+      "namespace": "spectre",
+      "permission": "read",
+      "files": [
+        "tools/definitions/stack/classify.ts",
+        "tools/definitions/stack/index.ts",
+        "tools/definitions/stack/read.ts"
+      ],
+      "bytes": 4788,
+      "lines": 128,
+      "estimatedTokens": 88,
+      "source": "tools/definitions/stack/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 637,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 88,
+      "inputSchemaTokens": 105,
+      "outputSchemaTokens": 444
+    },
+    {
+      "kind": "tool",
+      "id": "nocturna",
+      "name": "nocturna",
+      "description": "Collect, inspect, and watermark past OpenCode sessions for Nocturna audits over a rolling lookback window.\nUses ctx.session to digest root and subagent token spend, tool errors, retries, compactions, and loaded skills over the last 7 days by default, and tracks analyzed session updatedAt watermarks in ctx.storage so unchanged sessions are skipped until resumed.",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "read",
+      "files": [
+        "tools/definitions/nocturna/digest.ts",
+        "tools/definitions/nocturna/index.ts",
+        "tools/definitions/nocturna/ledger.ts",
+        "tools/definitions/nocturna/telemetry-store.ts",
+        "tools/definitions/nocturna/telemetry.ts"
+      ],
+      "bytes": 33156,
+      "lines": 1031,
+      "estimatedTokens": 91,
+      "source": "tools/definitions/nocturna/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/session",
+          "@opencode/schema/session-message",
+          "effect"
+        ],
+        "ctx": [
+          "agent",
+          "event",
+          "location",
+          "permission",
+          "session",
+          "skill",
+          "storage",
+          "tool"
+        ]
+      },
+      "modelTokens": 3406,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 91,
+      "inputSchemaTokens": 498,
+      "outputSchemaTokens": 2817
+    },
+    {
+      "kind": "tool",
+      "id": "prose",
+      "name": "prose",
+      "description": "Check Markdown prose against ASD-STE100 Simplified Technical English grammar rules and approved-word dictionaries.\nReports hard violations (semicolons, phrasal verbs, nominalizations, marketing adjectives, sentences over 25 words) and advisory findings (passive voice, present perfect) across .md and .mdx files, plus optional lexical word rulings against a configured STE dictionary JSON export.",
+      "namespace": "spectre",
+      "permission": "read",
+      "files": [
+        "tools/definitions/prose/DICTIONARY.md",
+        "tools/definitions/prose/dictionary.ts",
+        "tools/definitions/prose/index.ts",
+        "tools/definitions/prose/rules.ts"
+      ],
+      "bytes": 9986,
+      "lines": 276,
+      "estimatedTokens": 99,
+      "source": "tools/definitions/prose/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/schema",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 1054,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 99,
+      "inputSchemaTokens": 386,
+      "outputSchemaTokens": 569
+    },
+    {
+      "kind": "tool",
+      "id": "goal",
+      "name": "goal",
+      "description": "Arm or inspect the session /goal autonomous loop contract, exit predicate, verification check, and run ledger.\nUse action \"arm\" from a feature worktree in a root session to validate the objective, predicate, and single-line check command, activate the built-in /goal loop, verify read-back state, and initialize .spectre/run.md. Use action \"status\" on resume or completion to read live rounds and ledger state.",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "goal",
+      "files": [
+        "tools/definitions/goal/contract.ts",
+        "tools/definitions/goal/index.ts",
+        "tools/definitions/goal/ledger.ts",
+        "tools/definitions/goal/read.ts"
+      ],
+      "bytes": 11464,
+      "lines": 291,
+      "estimatedTokens": 103,
+      "source": "tools/definitions/goal/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "@opencode/schema/goal",
+          "@opencode/schema/session",
+          "effect"
+        ],
+        "ctx": [
+          "rpc",
+          "session"
+        ]
+      },
+      "modelTokens": 1028,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 103,
+      "inputSchemaTokens": 318,
+      "outputSchemaTokens": 607
+    }
+  ],
+  "commands": [
+    {
+      "kind": "command",
+      "id": "wt",
+      "name": "wt",
+      "description": "open a worktree for a named unit of work, and move this session into it",
+      "files": [
+        "commands/definitions/wt/index.ts",
+        "commands/definitions/wt/prompt.md"
+      ],
+      "bytes": 862,
+      "lines": 26,
+      "estimatedTokens": 216,
+      "source": "commands/definitions/wt/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 216,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "command",
+      "id": "babysit",
+      "name": "babysit",
+      "description": "drive a pull-request stack to merge-ready under the built-in goal loop",
+      "files": [
+        "commands/definitions/babysit/index.ts",
+        "commands/definitions/babysit/prompt.md"
+      ],
+      "bytes": 3354,
+      "lines": 44,
+      "estimatedTokens": 839,
+      "source": "commands/definitions/babysit/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 839,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "command",
+      "id": "drive",
+      "name": "drive",
+      "description": "drive one task to its exit predicate under the built-in goal loop",
+      "files": [
+        "commands/definitions/drive/index.ts",
+        "commands/definitions/drive/prompt.md"
+      ],
+      "bytes": 3708,
+      "lines": 59,
+      "estimatedTokens": 927,
+      "source": "commands/definitions/drive/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 927,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "command",
+      "id": "brain",
+      "name": "brain",
+      "description": "publish or update the canonical Brain connectome canvas for .spectre/brain",
+      "files": [
+        "commands/definitions/brain/index.ts",
+        "commands/definitions/brain/prompt.md"
+      ],
+      "bytes": 989,
+      "lines": 29,
+      "estimatedTokens": 248,
+      "source": "commands/definitions/brain/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 248,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "command",
+      "id": "effect-align",
+      "name": "effect-align",
+      "description": "re-align effect-best-practices with the installed Effect version",
+      "files": [
+        "commands/definitions/effect-align/index.ts",
+        "commands/definitions/effect-align/prompt.md"
+      ],
+      "bytes": 2750,
+      "lines": 72,
+      "estimatedTokens": 688,
+      "source": "commands/definitions/effect-align/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 688,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "command",
+      "id": "session-dag",
+      "name": "session-dag",
+      "description": "publish or update an interactive DAG canvas for the current or named session",
+      "files": [
+        "commands/definitions/session-dag/index.ts",
+        "commands/definitions/session-dag/prompt.md"
+      ],
+      "bytes": 566,
+      "lines": 10,
+      "estimatedTokens": 142,
+      "source": "commands/definitions/session-dag/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 142,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "command",
+      "id": "pr",
+      "name": "pr",
+      "description": "open a pull request for this branch",
+      "files": [
+        "commands/definitions/pr/index.ts",
+        "commands/definitions/pr/preflight.ts",
+        "commands/definitions/pr/prompt.md"
+      ],
+      "bytes": 1466,
+      "lines": 29,
+      "estimatedTokens": 367,
+      "source": "commands/definitions/pr/index.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 367,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    }
+  ],
+  "agents": [
+    {
+      "kind": "agent",
+      "id": "spectre",
+      "name": "spectre",
+      "description": "Operates in Spectre mode, and is the agent model routing spawns. Use it to turn the mode on, or when a routed task should run under it.",
+      "mode": "all",
+      "files": [
+        "agents/definitions/spectre.ts"
+      ],
+      "bytes": 691,
+      "lines": 16,
+      "estimatedTokens": 173,
+      "source": "agents/definitions/spectre.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 173,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "agent",
+      "id": "mnemonic",
+      "name": "mnemonic",
+      "description": "Curates this project's brain at `.spectre/brain`: seeds, reconciles and prunes neurons and synapses over a scan no asking session can afford. Spawn it to hand off a sweep; a session asserts and relates, mnemonic curates.",
+      "mode": "subagent",
+      "files": [
+        "agents/definitions/mnemonic.ts"
+      ],
+      "bytes": 2028,
+      "lines": 41,
+      "estimatedTokens": 507,
+      "source": "agents/definitions/mnemonic.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 507,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "agent",
+      "id": "sicko",
+      "name": "sicko",
+      "description": "A deranged comment-hater that savors deletion and condemns workaround code.",
+      "mode": "subagent",
+      "files": [
+        "agents/definitions/sicko.ts"
+      ],
+      "bytes": 2330,
+      "lines": 52,
+      "estimatedTokens": 583,
+      "source": "agents/definitions/sicko.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 583,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "agent",
+      "id": "nocturna",
+      "name": "nocturna",
+      "description": "Audits past OpenCode sessions and the Spectre codebase over a rolling 7-day window via OpenCode session and storage APIs, skipping already-analyzed sessions unless resumed. Read-only by default.",
+      "mode": "subagent",
+      "files": [
+        "agents/definitions/nocturna.ts"
+      ],
+      "bytes": 6835,
+      "lines": 36,
+      "estimatedTokens": 1709,
+      "source": "agents/definitions/nocturna.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": [
+          "event",
+          "permission",
+          "rpc",
+          "session",
+          "shell",
+          "storage",
+          "tool"
+        ]
+      },
+      "modelTokens": 1709,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "agent",
+      "id": "operator",
+      "name": "operator",
+      "description": "Focused Spectre execution subagent for mechanical, search, and worker profiles without hub bootstrap overhead.",
+      "mode": "subagent",
+      "files": [
+        "agents/definitions/operator.ts"
+      ],
+      "bytes": 1745,
+      "lines": 12,
+      "estimatedTokens": 437,
+      "source": "agents/definitions/operator.ts",
+      "api": {
+        "imports": [
+          "@opencode/plugin/effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 437,
+      "sourceTokens": 0,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    }
+  ],
+  "tui": [
+    {
+      "kind": "tui",
+      "id": "artifacts",
+      "name": "artifacts",
+      "description": "",
+      "files": [
+        "tui/artifacts/index.ts",
+        "tui/artifacts/open.ts",
+        "tui/artifacts/server.ts",
+        "tui/artifacts/store.ts"
+      ],
+      "bytes": 104508,
+      "lines": 0,
+      "estimatedTokens": 26127,
+      "source": "tui/artifacts",
+      "api": {
+        "imports": [
+          "@opencode/client",
+          "@opencode/plugin/tui/context",
+          "effect"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 0,
+      "sourceTokens": 26127,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "tui",
+      "id": "tools",
+      "name": "tools",
+      "description": "",
+      "files": [
+        "tui/tools/blade.tsx",
+        "tui/tools/index.tsx",
+        "tui/tools/sidebar.tsx",
+        "tui/tools/usage.ts"
+      ],
+      "bytes": 9754,
+      "lines": 0,
+      "estimatedTokens": 2439,
+      "source": "tui/tools",
+      "api": {
+        "imports": [
+          "@opencode/client",
+          "@opencode/plugin/tui",
+          "@opentui/solid",
+          "solid-js"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 0,
+      "sourceTokens": 2439,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "tui",
+      "id": "subagents",
+      "name": "subagents",
+      "description": "",
+      "files": [
+        "tui/subagents/blade.tsx",
+        "tui/subagents/index.tsx",
+        "tui/subagents/routing.ts",
+        "tui/subagents/sidebar.tsx",
+        "tui/subagents/usage.ts"
+      ],
+      "bytes": 30378,
+      "lines": 0,
+      "estimatedTokens": 7595,
+      "source": "tui/subagents",
+      "api": {
+        "imports": [
+          "@opencode/client",
+          "@opencode/plugin/effect",
+          "@opencode/plugin/tui",
+          "@opentui/solid",
+          "effect",
+          "solid-js"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 0,
+      "sourceTokens": 7595,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "tui",
+      "id": "savings",
+      "name": "savings",
+      "description": "",
+      "files": [
+        "tui/savings/blade.tsx",
+        "tui/savings/index.tsx",
+        "tui/savings/sidebar.tsx",
+        "tui/savings/usage.ts"
+      ],
+      "bytes": 22648,
+      "lines": 0,
+      "estimatedTokens": 5662,
+      "source": "tui/savings",
+      "api": {
+        "imports": [
+          "@opencode/client",
+          "@opencode/plugin/tui",
+          "@opentui/solid",
+          "solid-js"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 0,
+      "sourceTokens": 5662,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    },
+    {
+      "kind": "tui",
+      "id": "routing",
+      "name": "routing",
+      "description": "",
+      "files": [
+        "tui/routing/blade.tsx",
+        "tui/routing/controller.tsx",
+        "tui/routing/controls.tsx",
+        "tui/routing/data.ts",
+        "tui/routing/history.ts",
+        "tui/routing/page.tsx"
+      ],
+      "bytes": 186925,
+      "lines": 0,
+      "estimatedTokens": 46732,
+      "source": "tui/routing",
+      "api": {
+        "imports": [
+          "@opencode/client",
+          "@opencode/plugin/effect",
+          "@opencode/plugin/tui",
+          "@opencode/plugin/tui/context",
+          "@opencode/theme/tui",
+          "@opentui/core",
+          "@opentui/solid",
+          "effect",
+          "solid-js"
+        ],
+        "ctx": []
+      },
+      "modelTokens": 0,
+      "sourceTokens": 46732,
+      "triggerTokens": 0,
+      "descriptionTokens": 0,
+      "inputSchemaTokens": 0,
+      "outputSchemaTokens": 0
+    }
+  ],
+  "hooks": [
+    {
+      "domain": "agent",
+      "count": 1,
+      "sites": [
+        "agents/index.ts:yield* ctx.agent.transform((editor) => {"
+      ]
+    },
+    {
+      "domain": "app",
+      "count": 1,
+      "sites": [
+        "index.ts:version: ctx.app.version,"
+      ]
+    },
+    {
+      "domain": "command",
+      "count": 1,
+      "sites": [
+        "commands/index.ts:yield* ctx.command.transform((editor) => {"
+      ]
+    },
+    {
+      "domain": "location",
+      "count": 6,
+      "sites": [
+        "tools/index.ts:const configured = yield* load(ctx.location.directory);",
+        "tools/index.ts:const listed = comments(ctx.location.directory);",
+        "tools/index.ts:const said = prose(ctx.location.directory, configured.tables.dictionary?.path);",
+        "tools/index.ts:const prs = stack(ctx.location.directory);",
+        "tools/index.ts:const why = historyTool(ctx.location.directory);"
+      ]
+    },
+    {
+      "domain": "skill",
+      "count": 1,
+      "sites": [
+        "skills/index.ts:yield* ctx.skill.transform((editor) => {"
+      ]
+    },
+    {
+      "domain": "tool",
+      "count": 1,
+      "sites": [
+        "tools/index.ts:yield* ctx.tool.transform((editor) => {"
+      ]
+    }
+  ],
+  "tokenModel": {
+    "note": "modelTokens is what a model pays when the feature is loaded. Skills: body. Tools: description plus input/output JSON Schema. Commands: prompt. Agents: system. TUI: 0 because source is not sent to a model. triggerTokens is the push-catalog slice always present in the Spectre agent prompt. sourceTokens is source size / 4, never a model cost.",
+    "totals": {
+      "all": {
+        "modelTokens": 178643,
+        "sourceTokens": 88555,
+        "triggerTokens": 860
+      },
+      "skills": {
+        "modelTokens": 141051,
+        "sourceTokens": 0,
+        "triggerTokens": 860
+      },
+      "tools": {
+        "modelTokens": 30756,
+        "sourceTokens": 0,
+        "triggerTokens": 0
+      },
+      "commands": {
+        "modelTokens": 3427,
+        "sourceTokens": 0,
+        "triggerTokens": 0
+      },
+      "agents": {
+        "modelTokens": 3409,
+        "sourceTokens": 0,
+        "triggerTokens": 0
+      },
+      "tui": {
+        "modelTokens": 0,
+        "sourceTokens": 88555,
+        "triggerTokens": 0
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@ import { check } from "./check";
 import { clampEffort, effortOf } from "./effort";
 import { hostCatalogue, sessionState } from "./host";
 import { jevJudge } from "./jev";
-import { type Judge, lexicalJudge, surface, type Verdict } from "./judge";
+import { type Judge, surface, type Verdict } from "./judge";
 import { decode, load } from "./load";
 import { FILE_NAME, inheritedConfigPath, writePath } from "./locate";
 import { crosscheckOf, priorityOf } from "./order";
@@ -271,7 +271,6 @@ const criteria = (profiles: Tables["profiles"]): Record<string, string> =>
 const judgeFor = (ctx: Plugin.Context, tables: Tables): Judge | undefined => {
   const settings = tables.judge;
   if (settings === undefined) return undefined;
-  if (settings.kind === "lexical") return lexicalJudge(tables.profiles);
   return jevJudge(
     { model: settings.model, timeout: settings.timeout },
     criteria(tables.profiles),
@@ -716,8 +715,21 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
       });
       if (configuredFallback !== undefined) return configuredFallback;
 
+      const validAliases = new Set(kept.kept.map((one) => one.alias));
+      const knownTables = {
+        ...found.tables,
+        models: Object.fromEntries(
+          Object.entries(found.tables.models).filter(([alias]) => validAliases.has(alias)),
+        ),
+        ...(found.tables.priority === undefined
+          ? {}
+          : { priority: found.tables.priority.filter((alias) => validAliases.has(alias)) }),
+        ...(found.tables.crosscheck === undefined
+          ? {}
+          : { crosscheck: found.tables.crosscheck.filter((alias) => validAliases.has(alias)) }),
+      };
       const checked = check(
-        found.configuredProfiles ? found.tables : { ...found.tables, profiles: {} },
+        found.configuredProfiles ? knownTables : { ...knownTables, profiles: {} },
         listed.models,
         DEFAULT_AGENT,
         agentIds,
@@ -735,9 +747,7 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
         found.problems.length === 0 &&
         listed.problem === undefined &&
         ordered.problems.length === 0 &&
-        checked.models.length === Object.keys(found.tables.models).length &&
-        kept.missing.length === 0 &&
-        allowed.length > 0;
+        kept.kept.length > 0;
       const crosscheckValid = modelsValid && crosscheckOrder.problems.length === 0;
       const failedWithOrder = (lines: ReadonlyArray<string>): { output: Page } =>
         failed(
@@ -746,13 +756,12 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
           crosscheckValid ? crosscheckRows : undefined,
         );
 
+      const missingLines = kept.missing.map((one) => `models.${one.alias}: ${one.reason}`);
       const lines = [...found.problems];
       if (listed.problem !== undefined) lines.push(listed.problem);
-      lines.push(...checked.problems);
-      if (lines.length === 0 && kept.missing.length > 0)
-        lines.push(...kept.missing.map((one) => `models.${one.alias}: ${one.reason}`));
-      if (lines.length === 0 && allowed.length === 0)
-        lines.push(`${FILE_NAME}: models is empty, so no model routes`);
+      lines.push(...crosscheckOrder.problems, ...checked.problems);
+      if (allowed.length === 0) lines.push(`${FILE_NAME}: models is empty, so no model routes`);
+      if (kept.kept.length === 0) lines.push(...missingLines);
       if (lines.length > 0) return failedWithOrder(lines);
 
       const shown: Array<typeof Profile.Type> = [];
@@ -787,6 +796,7 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
           sources: [...found.sources],
           asked: input.profile === undefined ? [] : [input.profile],
           judge: judgement,
+          ...(missingLines.length === 0 ? {} : { warnings: missingLines }),
         },
       };
     }),
@@ -827,7 +837,7 @@ export {
   QUESTION_INSTRUCTIONS,
 } from "./jev";
 export type { Description, Judge, Verdict } from "./judge";
-export { lexicalJudge, rank, surface } from "./judge";
+export { surface } from "./judge";
 export { load, loadProject } from "./load";
 export { FILE_NAME, inheritedConfigPath, LEGACY_NAME, writePath } from "./locate";
 export type { CrosscheckOrder, Ordered, Ranked } from "./order";

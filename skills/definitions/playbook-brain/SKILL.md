@@ -15,7 +15,7 @@ already knows, or when a fact landed that the repo does not contain.
 
 ## Start
 
-Open a `todolist` with one entry per phase before touching anything.
+Open a `todowrite` with one entry per phase before touching anything.
 
 1. Recall
 2. Assert

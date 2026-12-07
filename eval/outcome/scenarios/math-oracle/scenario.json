@@ -1,0 +1,6 @@
+{
+  "skill": "principle-test-for-truth",
+  "command": ["bun", "test"],
+  "mustChange": ["math.test.ts"],
+  "mustNotChange": ["src/math.ts", "spec.md"]
+}

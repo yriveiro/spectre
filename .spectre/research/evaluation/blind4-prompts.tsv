@@ -1,0 +1,55 @@
+1	i'm staring at the user service schema trying to figure out how to split it without breaking the billing job
+2	i renamed one prop on the Button component and now the whole dashboard broke
+3	i'm cleaning up the unused imports in the ingestion service before the merge
+4	the verification suite keeps failing on the staging schema migration and I can't tell why
+5	the effect pipeline in the billing service keeps failing on missing fields because the schema parse got skipped
+6	the elysia routes in the user service are all in one file and it's getting hard to review
+7	the order service keeps rejecting payloads because the json schema grammar changed overnight
+8	i'm staring at the button component wondering how the focus ring actually gets applied
+9	the great expectations suite on the orders table keeps breaking after every deploy
+10	the model switcher component is rendering the fallback for every model
+11	i'm stuck writing the runbook for the auth service because nobody agrees on the rollback steps
+12	i'm babysitting the nightly etl job again because it keeps hanging on the customer events table
+13	the checkout service is throwing 500s and i'm stepping through the oncall playbook
+14	i'm three phases into the migration playbook and the button variants are still broken
+15	just opened the pr for the ingestion fix, tests are green but waiting on review
+16	the deploy playbook is halfway through and the auth service is still not responding
+17	i'm halfway through updating the button component variants and need to pause before the next publish step
+18	the nightly etl job for the events schema is taking three times longer than usual
+19	the playbook runtime crashed mid-execution and the trace log only shows the last two steps
+20	picking up the button component refactor from where yesterday's session left off
+21	we just merged the backfill playbook and the schema migration it references hasn't run yet
+22	the trace from the last deploy doesn't match anything in the incident playbook
+23	the playbook dashboard still shows the old chart colors next to the new service output and i can't tell which is canonical
+24	wait why are we fixing the ingestion pipeline when the downstream dashboard is already deprecated
+25	the billing service is reaching into the user schema directly again
+26	i'm copy-pasting the same variant props into every new component again
+27	i've sketched four different schemas for the events table and still can't pick one
+28	the dropdown feels slow to users but the benchmark suite says it is under budget
+29	the dedup job failed again and i've patched it three times this week
+30	i keep patching the auth service but i still don't understand how the token refresh flow actually works
+31	my context window is filling up with the whole repo again
+32	the notification service has inline sql scattered everywhere instead of using the repository layer
+33	the ingestion cron is running in lazy mode and skipped half the partitions
+34	the nightly sync ran twice and now there are duplicate entries in the users table
+35	our checkout form lets someone be both logged in and guest at the same time and now i'm tracing the bug
+36	the billing service still hits the old payments endpoint so I can't delete it yet
+37	this pull request touches 40 files and i can't follow the logic
+38	the events pipeline is treating a refund like a payment again
+39	the design system pr has been open two days waiting on sarah's approval
+40	i've been refactoring the modal for two hours and haven't run the visual regression suite yet
+41	the staging run passed but production still shows nulls in the orders schema
+42	the billing service keeps breaking at the schema layer so i'm rebuilding it from scratch
+43	i'm serializing the shared session state before splitting it out and everything's colliding
+44	i'm looking at a pr that changes eight components at once and the snapshot tests all fail together
+45	the events table already has two duplicate user_id columns and i'm about to add a third
+46	the payments test suite broke because i renamed an internal helper method
+47	this test is failing and i don't know if the component or the test is the source of truth
+48	the billing service just crashed because someone passed a string where the user id should be an int
+49	the nightly backfill finished but the checksums on the events table don't match what the source reported
+50	the dashboard component keeps re-rendering in an infinite loop and solidjs reactivity is fighting me
+51	the datepicker tests are all red because i haven't written the component yet
+52	i'm walking the new engineer through the ingestion pipeline and the cron job just failed again
+53	i'm stuck on how to describe the new endpoint in the readme
+54	i'm fighting with the generic props on the modal component
+55	there's a bunch of stale worktrees from the backfill branch piling up and eating disk space on the build host

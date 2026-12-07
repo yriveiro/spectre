@@ -408,7 +408,7 @@ describe("the modal draws what the session would spend", () => {
     await setup.dispose();
   });
 
-  test("Profile selection shows the session model, disables JEV when unavailable, toggles JEV on and off when available, and displays Lexical", async () => {
+  test("Profile selection shows the session model, disables JEV when unavailable, and toggles JEV on and off when available", async () => {
     let changed: Draft | undefined;
     const { setup: disabledSetup } = await frame({
       jevAvailable: false,
@@ -466,17 +466,6 @@ describe("the modal draws what the session would spend", () => {
     await enabledSetup.flush();
     expect(changed?.judge).toBeUndefined();
     await enabledSetup.dispose();
-
-    const { setup: lexicalSetup } = await frame({
-      width: 120,
-      jevAvailable: false,
-      sessionModel: "github-copilot/gemini-4-carbon",
-      draft: { ...draft, judge: { kind: "lexical" } },
-    });
-    expect(lexicalSetup.captureCharFrame()).toContain(
-      "( ) Session LLM (gemini-4-carbon)   (●) Lexical (BM25)   (○) JEV unavailable (jev-1.13-free)",
-    );
-    await lexicalSetup.dispose();
   });
 
   test("clicking Esc in the modal closes it", async () => {

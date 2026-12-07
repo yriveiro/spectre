@@ -1,0 +1,383 @@
+{
+  "rows": [
+    {
+      "prompt": "payments and inventory are deadlocking each other on the orders table again",
+      "acceptable": [
+        "principle-separate-before-serializing-shared-state",
+        "playbook-bug-fix",
+        "principle-attack-the-premise"
+      ],
+      "ask": "two services deadlock over one orders table again",
+      "why": "Two writers forced to share one target is exactly the separate-before-serializing trigger; the repeat also invites a premise check, and the deadlock is still an unexplained defect."
+    },
+    {
+      "prompt": "i keep manually regenerating the type definitions every time the schema changes",
+      "acceptable": [
+        "principle-build-the-lever"
+      ],
+      "ask": "stop hand-regenerating type definitions on every schema change",
+      "why": "A pass run by hand every time the schema moves is the build-the-rerunnable-thing case, not a one-off edit."
+    },
+    {
+      "prompt": "the hourly etl job just failed on a null constraint in the orders table",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-fix-root-causes",
+        "ripwire-find-bug"
+      ],
+      "ask": "hourly ETL job failed on a null constraint",
+      "why": "Unexplained defect: hunt it to a mechanism, fix at the cause rather than the crash site, and rank the code by the symptom."
+    },
+    {
+      "prompt": "the canvas migration is halfway through and the backfill job just failed again",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-make-operations-idempotent",
+        "playbook-session-pickup"
+      ],
+      "ask": "backfill failed again mid-migration",
+      "why": "The failing job needs a diagnosis; a re-entered backfill needs a convergence question; half-done migration work needs its resume point named."
+    },
+    {
+      "prompt": "the precommit hook keeps failing on formatting in the etl pipeline",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-encode-lessons-in-structure"
+      ],
+      "ask": "precommit hook keeps failing on formatting",
+      "why": "A red gate to explain, plus a repetition that wants a rule a tool enforces instead of another manual fix."
+    },
+    {
+      "prompt": "the billing service just paged me because the payments webhook is down",
+      "acceptable": [
+        "playbook-bug-fix",
+        "playbook-runtime-forensics"
+      ],
+      "ask": "prod payments webhook is down and paging",
+      "why": "An unexplained production defect; the evidence has to come from the live system rather than from reading source."
+    },
+    {
+      "prompt": "this diagram still shows the old service name for the billing gateway",
+      "acceptable": [
+        "diagram",
+        "canvas"
+      ],
+      "ask": "diagram shows the old service name",
+      "why": "The deliverable is a figure: redraw it from the current truth and republish the artifact in place."
+    },
+    {
+      "prompt": "i'm staring at the checkout service logs and nothing explains why orders are failing",
+      "acceptable": [
+        "playbook-runtime-forensics",
+        "playbook-bug-fix"
+      ],
+      "ask": "checkout logs do not explain failing orders",
+      "why": "A live process misbehaving after reading failed is the instrument-the-running-process case; the fix follows the diagnosis."
+    },
+    {
+      "prompt": "the query parser keeps rejecting valid filters because the grammar doesn't handle nested ors",
+      "acceptable": [
+        "tdd",
+        "playbook-bug-fix"
+      ],
+      "ask": "query parser rejects nested ORs",
+      "why": "The cause is already named, so make the input a failing test and fix it; the broader defect hunt also covers it."
+    },
+    {
+      "prompt": "i'm staring at the button component props and nothing lines up with the figma spec",
+      "acceptable": [
+        "playbook-visual-parity"
+      ],
+      "ask": "component props do not match the Figma spec",
+      "why": "Pixels are the contract here: capture a baseline and diff against it rather than eyeballing the props."
+    },
+    {
+      "prompt": "the migration verification checks are still failing against the new schema",
+      "acceptable": [
+        "playbook-bug-fix",
+        "maintain-verification-skill"
+      ],
+      "ask": "migration verification checks still fail on the new schema",
+      "why": "A red gate to explain; if the checks are a drifted verification harness, they are re-settled by a live drive."
+    },
+    {
+      "prompt": "the model gateway is sending all prod traffic to the fallback model",
+      "acceptable": [
+        "playbook-bug-fix",
+        "playbook-runtime-forensics"
+      ],
+      "ask": "prod traffic pinned to the fallback model",
+      "why": "Wrong behaviour with no stated cause. model-router is for choosing subagent models, not for gateway routing, so it is a name trap."
+    },
+    {
+      "prompt": "the airflow dag ran the full backfill playbook on autopilot and now the raw tables have duplicate rows",
+      "acceptable": [
+        "principle-make-operations-idempotent",
+        "playbook-bug-fix"
+      ],
+      "ask": "rerun backfill left duplicate rows",
+      "why": "Re-execution not converging is the idempotency question verbatim; the duplicates are the defect that follows."
+    },
+    {
+      "prompt": "the autopilot playbook just pushed a new build to staging and i'm watching the smoke tests run",
+      "acceptable": [
+        "playbook-babysit",
+        "playbook-autonomous-run"
+      ],
+      "ask": "watch a staging build's smoke tests",
+      "why": "Supervise a run to green and report a red; one checkable exit condition. The autopilot word points at a PR-queue skill, not this."
+    },
+    {
+      "prompt": "the migration playbook keeps asking me to manually confirm each step and i'm stuck on step four",
+      "acceptable": [
+        "principle-never-block-on-the-human",
+        "playbook-session-pickup"
+      ],
+      "ask": "playbook blocks on manual confirmations, stuck at step four",
+      "why": "Reversible steps should proceed without a human gate, and a half-run procedure wants its resume point named."
+    },
+    {
+      "prompt": "halfway through the postgres migration and the playbook is only in my head",
+      "acceptable": [
+        "figure-it-out",
+        "playbook-multi-phase-plan"
+      ],
+      "ask": "migration procedure lives only in my head",
+      "why": "Write the missing procedure down and run it; a multi-PR migration also needs the written plan it lacks."
+    },
+    {
+      "prompt": "the backfill job is still running and the eval dashboard shows half the rows failed",
+      "acceptable": [
+        "playbook-bug-fix",
+        "playbook-runtime-forensics"
+      ],
+      "ask": "backfill running, half the rows failed",
+      "why": "Half-failed output is a defect to explain, and the job is live right now. The dashboard being called eval does not make playbook-eval fit."
+    },
+    {
+      "prompt": "i keep bumping the button variant weights trying to get the visual regression suite green",
+      "acceptable": [
+        "principle-attack-the-premise",
+        "playbook-visual-parity"
+      ],
+      "ask": "bumping variant weights to get visual regression green",
+      "why": "Repeated parameter nudges against one gate is the premise-attack shape; a nonzero visual diff is for investigating, not threshold tuning."
+    },
+    {
+      "prompt": "phase two of the migration playbook is stuck because the users table schema hasn't landed yet",
+      "acceptable": [
+        "playbook-orchestrate",
+        "playbook-autopilot-stack",
+        "playbook-multi-phase-plan"
+      ],
+      "ask": "phase two blocked on an unlanded schema",
+      "why": "Phase ordering that outlives one sitting is the programme; coupled landings belong to the stacked autopilot; the plan states the landing order."
+    },
+    {
+      "prompt": "the orchestration of the nightly load playbook is stuck at the transform step",
+      "acceptable": [
+        "playbook-runtime-forensics",
+        "playbook-bug-fix"
+      ],
+      "ask": "nightly load stuck at the transform step",
+      "why": "A job hanging now is watched and instrumented, then the mechanism is fixed. The word orchestration does not make playbook-orchestrate the ask."
+    },
+    {
+      "prompt": "the button storybook page is taking eight seconds to load after the last merge",
+      "acceptable": [
+        "playbook-perf-issue",
+        "playbook-hillclimb"
+      ],
+      "ask": "storybook page takes 8s after a merge",
+      "why": "A number and a regression is exactly the measured-slowdown trigger; hillclimb applies if it becomes a target to drive."
+    },
+    {
+      "prompt": "the button variants look off in the storybook playbook prototype",
+      "acceptable": [
+        "playbook-visual-parity",
+        "playbook-prototype"
+      ],
+      "ask": "button variants look off in the prototype",
+      "why": "A look that is off is settled against a captured reference; if the look is still being chosen, a throwaway prototype decides it."
+    },
+    {
+      "prompt": "the ingestion job is half-refactored and the old transforms still run on prod",
+      "acceptable": [
+        "principle-migrate-callers-then-delete-legacy-apis",
+        "principle-outcome-oriented-execution",
+        "playbook-refactoring"
+      ],
+      "ask": "half-refactored ingestion, old transforms live",
+      "why": "Two live paths nobody can disambiguate is the migrate-then-delete trigger, and the partial state needs its named end state."
+    },
+    {
+      "prompt": "the canvas pr keeps failing ci on the rendering tests",
+      "acceptable": [
+        "playbook-babysit",
+        "playbook-bug-fix"
+      ],
+      "ask": "canvas PR red on rendering tests",
+      "why": "A PR that has to go green is babysit; the red check still needs a cause. pr-canvas is for reviewing a PR visually, not for a red run."
+    },
+    {
+      "prompt": "we're halfway through the migration and the same field rename broke the staging deploy again",
+      "acceptable": [
+        "principle-migrate-callers-then-delete-legacy-apis",
+        "principle-attack-the-premise",
+        "blast-radius"
+      ],
+      "ask": "same field rename broke staging again",
+      "why": "The rename's unlisted callers are the commit plan; the repeat invites a premise check; blast-radius finds the untouched site before landing."
+    },
+    {
+      "prompt": "the runbook says this job is idempotent but the table has three duplicate rows from last night",
+      "acceptable": [
+        "principle-make-operations-idempotent",
+        "playbook-bug-fix"
+      ],
+      "ask": "runbook claims idempotent but duplicates exist",
+      "why": "The claim fails on the second run, which is the idempotency question; the duplicate rows are the defect."
+    },
+    {
+      "prompt": "the orders service passes every test but customers are still abandoning carts at checkout",
+      "acceptable": [
+        "principle-prove-it-works",
+        "create-verification-skill",
+        "principle-test-for-truth"
+      ],
+      "ask": "tests green, customers still abandon checkout",
+      "why": "A green suite against a broken real surface: drive the artifact, build the live proof the repo lacks, and ask what the suite actually catches."
+    },
+    {
+      "prompt": "i'm halfway through the billing service migration and the whole thing rests on a schema decision we never actually validated",
+      "acceptable": [
+        "playbook-prototype",
+        "architect",
+        "interrogate"
+      ],
+      "ask": "migration rests on a schema decision never validated",
+      "why": "One load-bearing decision to settle empirically; settle the shape on paper, or put the plan in front of reviewers to break."
+    },
+    {
+      "prompt": "the button variants in storybook all use different naming and i'm not sure which one is canonical",
+      "acceptable": [
+        "playbook-investigation",
+        "principle-model-the-domain"
+      ],
+      "ask": "variant naming has no canonical form",
+      "why": "Which one is canonical is a read-only question with a recommendation, and the variant name is the domain word the code lacks."
+    },
+    {
+      "prompt": "the user service migration script still has the old schema hardcoded and i haven't touched it yet",
+      "acceptable": [
+        "blast-radius",
+        "principle-hygiene"
+      ],
+      "ask": "user-service migration script still hardcodes the old schema",
+      "why": "A data-shape change reaches this untouched caller, which is the blast-radius question; the stale script is the hygiene in front of you."
+    },
+    {
+      "prompt": "i just opened the pr and there's like forty files changed, i have no idea where to start reading",
+      "acceptable": [
+        "pr-canvas",
+        "look-first",
+        "playbook-investigation"
+      ],
+      "ask": "40-file PR, no idea where to start reading",
+      "why": "A reviewer-facing walkthrough of the diff; churn ranking names the first file; the read-only engagement frames the review."
+    },
+    {
+      "prompt": "the button variants pr has been sitting in review for two days waiting on design sign-off",
+      "acceptable": [
+        "playbook-babysit",
+        "communication"
+      ],
+      "ask": "PR waiting two days on design sign-off",
+      "why": "Get the PR merge-ready and name the next action; nothing here is a code defect or a new capability."
+    },
+    {
+      "prompt": "i've been rerunning the backfill for two hours and never actually checked if the output looks right",
+      "acceptable": [
+        "principle-prove-it-works",
+        "principle-verification",
+        "principle-evidence"
+      ],
+      "ask": "reran backfill two hours, never checked the output",
+      "why": "Check the artifact itself rather than the run, claim only what was run, and sample the population not the specimen."
+    },
+    {
+      "prompt": "we're halfway through migrating accounts and the billing and user services still share one table that the serializer dumps as a single blob",
+      "acceptable": [
+        "principle-separate-before-serializing-shared-state",
+        "principle-model-the-domain"
+      ],
+      "ask": "two services share one table serialized as a blob",
+      "why": "One shared serialized blob is the separate-before-serializing trigger; the blob also has no domain shape to model."
+    },
+    {
+      "prompt": "i'm trying to split this dropdown refactor into chunks the qa suite can actually verify one at a time",
+      "acceptable": [
+        "principle-sequence-verifiable-units",
+        "playbook-refactoring"
+      ],
+      "ask": "split the dropdown refactor into QA-verifiable chunks",
+      "why": "Units that each end in a check, with the behaviour held whole across the refactor."
+    },
+    {
+      "prompt": "the autocomplete dropdown already has three overlapping implementations and i'm being asked to add a fourth",
+      "acceptable": [
+        "principle-subtract-before-you-add",
+        "ripwire-reuse-first",
+        "principle-laziness-protocol"
+      ],
+      "ask": "asked to add a fourth overlapping dropdown",
+      "why": "Remove the overlapping ones before the fourth lands; reuse-first finds what already exists; laziness refuses the addition."
+    },
+    {
+      "prompt": "the staging tests pass but prod is still returning old values and i don't know which one is right",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-evidence",
+        "principle-prove-it-works"
+      ],
+      "ask": "staging green, prod returns old values",
+      "why": "Unexplained prod divergence: find the oracle for which one is right, and check the surface users actually hit."
+    },
+    {
+      "prompt": "i'm checking whether the new button variant still passes the accessibility audit before merging",
+      "acceptable": [
+        "principle-verification",
+        "principle-prove-it-works"
+      ],
+      "ask": "check the a11y audit passes before merging",
+      "why": "Run the check before saying safe to merge, and read the audit result rather than the tool that produced it."
+    },
+    {
+      "prompt": "the orders table migration is halfway done and i'm staring at a broken foreign key",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-outcome-oriented-execution"
+      ],
+      "ask": "migration half done, broken foreign key",
+      "why": "The FK break is an unexplained defect, and the partial state needs the end state it is measured against."
+    },
+    {
+      "prompt": "i reran the pipeline job twice but the warehouse table still has yesterday's rows",
+      "acceptable": [
+        "principle-make-operations-idempotent",
+        "playbook-bug-fix"
+      ],
+      "ask": "reran the pipeline twice, warehouse table still stale",
+      "why": "Re-execution does not converge, which is the idempotency question; the stale output is the defect."
+    },
+    {
+      "prompt": "the alert dashboard is lighting up across six services at once and I can't tell which one broke first",
+      "acceptable": [
+        "playbook-runtime-forensics",
+        "playbook-bug-fix"
+      ],
+      "ask": "six services alerting, cannot tell what broke first",
+      "why": "A live cascade wants runtime evidence and a cited first cause before anyone fixes a symptom."
+    }
+  ]
+}

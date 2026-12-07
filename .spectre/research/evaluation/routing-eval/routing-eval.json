@@ -1,0 +1,53 @@
+{
+  "command": "SPECTRE_ROUTING_PROJECT=<repo>/.spectre/research/evaluation/routing-eval/ SPECTRE_ROUTING_PORT=4496 SPECTRE_ROUTING_MODEL=opencode-go/deepseek-v4.1-flash#high bun run eval:routing -- --blind",
+  "lexicalCommand": "SPECTRE_ROUTING_PROJECT=<repo>/.spectre/research/evaluation/routing-eval/ SPECTRE_ROUTING_PORT=4495 bun run eval:routing -- --blind --no-model",
+  "slice": "blind",
+  "rows": 50,
+  "scored": 42,
+  "negativeRows": 8,
+  "profiles": 7,
+  "allowlist": 3,
+  "config": "spectre.json beside this file: muse13, beam, ds41f; the worktree's seven profiles and JEV judge",
+  "reasonForScratchConfig": "A linked worktree reads main's spectre.json unless the local file is dirty. Main's config has no match lines. This directory is not a git worktree, so the eval reads the file here.",
+  "jevModel": "opencode/jev-1.13-free",
+  "modelArm": "opencode-go/deepseek-v4.1-flash#high",
+  "arms": {
+    "lex:match": {
+      "hit": 18,
+      "scored": 42,
+      "rate": 42.9,
+      "regret": 4.282,
+      "regretPerRow": 0.102,
+      "abstain": 0,
+      "fired": 7
+    },
+    "jev": {
+      "hit": 39,
+      "scored": 42,
+      "rate": 92.9,
+      "regret": 0.0,
+      "regretPerRow": 0.0,
+      "abstain": 1,
+      "fired": 0
+    },
+    "model:opencode-go/deepseek-v4.1-flash#high": {
+      "hit": 40,
+      "scored": 42,
+      "rate": 95.2,
+      "regret": 0.0,
+      "regretPerRow": 0.0,
+      "abstain": 0,
+      "fired": 0
+    }
+  },
+  "modelMisses": [
+    "worker -> refactor: rename that setting everywhere it appears, samples included",
+    "worker -> refactor: move that helper into the shared folder and update the imports"
+  ],
+  "jevMisses": [
+    "mechanical -> none: install everything and tell me whether it comes back clean",
+    "worker -> refactor: rename that setting everywhere it appears, samples included",
+    "worker -> refactor: move that helper into the shared folder and update the imports"
+  ],
+  "reading": "The JEV judge and the live model arm both clear the bar. The lexical arm does not. The two model misses are the same boundary: a decided refactor can look like worker execution when the prompt names the edit rather than the design choice. The JEV arm also abstains on one mechanical row."
+}

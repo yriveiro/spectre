@@ -2,7 +2,7 @@ import type { Prediction, Report, ReportUsage } from "./score";
 
 export type Run = {
   readonly at: string;
-  readonly slice: "all" | "held-out" | "blind";
+  readonly slice: "all" | "held-out" | "blind" | `slice:${string}`;
   readonly catalogue: ReadonlyArray<string>;
   readonly arms: ReadonlyArray<{
     readonly name: string;

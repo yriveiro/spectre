@@ -1,0 +1,545 @@
+{
+  "rubric": "scope covers the main ask; adjacent-only rejected; rivals allowed",
+  "rows": [
+    {
+      "prompt": "i'm staring at the user service schema trying to figure out how to split it without breaking the billing job",
+      "ask": "decide how to split the user service schema without breaking the billing job",
+      "acceptable": [
+        "architect",
+        "blast-radius",
+        "principle-foundational-thinking",
+        "ripwire-before-you-build"
+      ],
+      "why": "Settle the data shape first and know what the split breaks; both the pre-build planner and the blast-radius reader are on scope."
+    },
+    {
+      "prompt": "i renamed one prop on the Button component and now the whole dashboard broke",
+      "ask": "one renamed Button prop broke the whole dashboard",
+      "acceptable": [
+        "blast-radius",
+        "ripwire-navigate",
+        "principle-migrate-callers-then-delete-legacy-apis"
+      ],
+      "why": "A rename means finding every caller and migrating them before the old prop can go."
+    },
+    {
+      "prompt": "i'm cleaning up the unused imports in the ingestion service before the merge",
+      "ask": "remove unused imports in the ingestion service before the merge",
+      "acceptable": [
+        "principle-hygiene",
+        "ripwire-quality-bar",
+        "ripwire"
+      ],
+      "why": "Hygiene owns removing what nothing reaches; quality-bar and ripwire supply the pre-merge clean-up pass and the proof the imports are dead."
+    },
+    {
+      "prompt": "the verification suite keeps failing on the staging schema migration and I can't tell why",
+      "ask": "diagnose why the staging schema migration verification suite keeps failing",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-fix-root-causes",
+        "tdd"
+      ],
+      "why": "An unexplained red suite is a defect hunt; root-cause discipline and the fail-first test order sit inside it."
+    },
+    {
+      "prompt": "the effect pipeline in the billing service keeps failing on missing fields because the schema parse got skipped",
+      "ask": "Effect pipeline fails on missing fields because the schema parse was skipped",
+      "acceptable": [
+        "effect-best-practices",
+        "principle-boundary-discipline",
+        "principle-type-system-discipline"
+      ],
+      "why": "Effect Schema parsing at the edge is exactly the boundary the parse skip bypassed."
+    },
+    {
+      "prompt": "the elysia routes in the user service are all in one file and it's getting hard to review",
+      "ask": "one Elysia routes file is too big to review",
+      "acceptable": [
+        "playbook-refactoring",
+        "elysia-best-practices",
+        "ripwire-fresh-eyes",
+        "principle-minimize-reader-load"
+      ],
+      "why": "Code works and reading is the problem: restructure while holding behaviour, with Elysia project structure and reader-load guidance."
+    },
+    {
+      "prompt": "the order service keeps rejecting payloads because the json schema grammar changed overnight",
+      "ask": "order service rejects payloads after the JSON schema grammar changed",
+      "acceptable": [
+        "principle-boundary-discipline",
+        "playbook-bug-fix"
+      ],
+      "why": "Payload validation at the entry edge is the layer that changed, and the rejection is a defect to explain."
+    },
+    {
+      "prompt": "i'm staring at the button component wondering how the focus ring actually gets applied",
+      "ask": "explain how the focus ring is applied in the button component",
+      "acceptable": [
+        "how",
+        "look-first",
+        "ripwire-orient"
+      ],
+      "why": "Explain one mechanism end to end after landing on the right file first."
+    },
+    {
+      "prompt": "the great expectations suite on the orders table keeps breaking after every deploy",
+      "ask": "Great Expectations suite on orders breaks after every deploy",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-fix-root-causes",
+        "principle-test-for-truth"
+      ],
+      "why": "A recurring post-deploy red is a defect to reproduce plus a call on which checks to keep and what each catches."
+    },
+    {
+      "prompt": "the model switcher component is rendering the fallback for every model",
+      "ask": "model switcher renders the fallback for every model",
+      "acceptable": [
+        "solidjs-best-practices",
+        "playbook-bug-fix",
+        "ripwire-find-bug"
+      ],
+      "why": "A Solid component stuck on one branch is a reactivity problem, hunted as a defect."
+    },
+    {
+      "prompt": "i'm stuck writing the runbook for the auth service because nobody agrees on the rollback steps",
+      "ask": "write the auth rollback runbook when the steps are disputed",
+      "acceptable": [
+        "technical-writing",
+        "grammar"
+      ],
+      "why": "The words are the deliverable: document structure first, sentence-level clarity second."
+    },
+    {
+      "prompt": "i'm babysitting the nightly etl job again because it keeps hanging on the customer events table",
+      "ask": "nightly ETL keeps hanging on the customer events table",
+      "acceptable": [
+        "playbook-runtime-forensics",
+        "playbook-bug-fix",
+        "principle-fix-root-causes"
+      ],
+      "why": "A live job that hangs is the runtime-forensics case; the explanation and the fix belong to the bug hunt."
+    },
+    {
+      "prompt": "the checkout service is throwing 500s and i'm stepping through the oncall playbook",
+      "ask": "checkout service throws 500s while working the on-call playbook",
+      "acceptable": [
+        "playbook-bug-fix",
+        "playbook-runtime-forensics",
+        "principle-fix-root-causes"
+      ],
+      "why": "The playbook is incidental; the ask is explaining and fixing a live 500."
+    },
+    {
+      "prompt": "i'm three phases into the migration playbook and the button variants are still broken",
+      "ask": "three phases into a migration, button variants still broken",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-outcome-oriented-execution",
+        "playbook-session-pickup"
+      ],
+      "why": "A broken phase inside a multi-commit plan needs the defect fixed while the named end state and the resume point stay in view."
+    },
+    {
+      "prompt": "just opened the pr for the ingestion fix, tests are green but waiting on review",
+      "ask": "PR just opened, tests green, waiting on review",
+      "acceptable": [
+        "playbook-babysit",
+        "playbook-opening-a-pr"
+      ],
+      "why": "An open PR that needs to stay green and answer review threads is babysitting, with PR-briefing polish alongside."
+    },
+    {
+      "prompt": "the deploy playbook is halfway through and the auth service is still not responding",
+      "ask": "deploy playbook half done, auth service not responding",
+      "acceptable": [
+        "playbook-runtime-forensics",
+        "playbook-bug-fix",
+        "principle-make-operations-idempotent"
+      ],
+      "why": "A service unresponsive mid-deploy is a live diagnosis, then a resumable re-entry of the deploy steps."
+    },
+    {
+      "prompt": "i'm halfway through updating the button component variants and need to pause before the next publish step",
+      "ask": "pause the button-variant work before the next publish step",
+      "acceptable": [
+        "playbook-pause-safely"
+      ],
+      "why": "An explicit request to stop at a clean boundary."
+    },
+    {
+      "prompt": "the nightly etl job for the events schema is taking three times longer than usual",
+      "ask": "nightly ETL for events is three times slower than usual",
+      "acceptable": [
+        "playbook-perf-issue",
+        "playbook-hillclimb",
+        "playbook-runtime-forensics"
+      ],
+      "why": "A measured slowdown brought as a number is the perf-issue case, with hillclimb and live instrumentation as the follow-on instruments."
+    },
+    {
+      "prompt": "the playbook runtime crashed mid-execution and the trace log only shows the last two steps",
+      "ask": "runtime crashed mid-execution and the trace log is truncated",
+      "acceptable": [
+        "playbook-trace-forensics",
+        "playbook-bug-fix",
+        "principle-fix-root-causes"
+      ],
+      "why": "A capture already exists; read it for a cause, then explain the crash it belongs to."
+    },
+    {
+      "prompt": "picking up the button component refactor from where yesterday's session left off",
+      "ask": "resume yesterday's button refactor from where the session stopped",
+      "acceptable": [
+        "playbook-session-pickup"
+      ],
+      "why": "Taking over work left in flight and naming the resume point is the whole ask."
+    },
+    {
+      "prompt": "we just merged the backfill playbook and the schema migration it references hasn't run yet",
+      "ask": "merged backfill depends on a schema migration that has not run",
+      "acceptable": [
+        "principle-outcome-oriented-execution",
+        "principle-make-operations-idempotent",
+        "principle-sequence-verifiable-units"
+      ],
+      "why": "Landing-order and a convergent, safely re-runnable migration step are the issue."
+    },
+    {
+      "prompt": "the trace from the last deploy doesn't match anything in the incident playbook",
+      "ask": "deploy trace matches nothing in the incident playbook",
+      "acceptable": [
+        "playbook-trace-forensics",
+        "figure-it-out",
+        "playbook-bug-fix"
+      ],
+      "why": "Read the trace for a cause; no bundled procedure covers it, so the procedure has to be written."
+    },
+    {
+      "prompt": "the playbook dashboard still shows the old chart colors next to the new service output and i can't tell which is canonical",
+      "ask": "dashboard shows old chart colors beside new service output, unclear which is canonical",
+      "acceptable": [
+        "playbook-visual-parity",
+        "principle-prove-it-works"
+      ],
+      "why": "Dashboard screenshots not matching production is named in visual parity, and canon is settled against the real artifact."
+    },
+    {
+      "prompt": "wait why are we fixing the ingestion pipeline when the downstream dashboard is already deprecated",
+      "ask": "question why the ingestion pipeline is being fixed for a deprecated dashboard",
+      "acceptable": [
+        "playbook-investigation",
+        "principle-attack-the-premise"
+      ],
+      "why": "Answer the premise question read-only before writing another fix against it."
+    },
+    {
+      "prompt": "the billing service is reaching into the user schema directly again",
+      "ask": "billing service reaches into the user schema directly again",
+      "acceptable": [
+        "ripwire-layers",
+        "principle-boundary-discipline",
+        "architect"
+      ],
+      "why": "A recurring dependency violation needs the boundary map, the boundary rule, and the module shape that enforces it."
+    },
+    {
+      "prompt": "i'm copy-pasting the same variant props into every new component again",
+      "ask": "copy-pasting the same variant props into every new component",
+      "acceptable": [
+        "ripwire-reuse-first",
+        "principle-build-the-lever"
+      ],
+      "why": "Repeated hand-copying is either reuse of the existing building block or a lever that does it once."
+    },
+    {
+      "prompt": "i've sketched four different schemas for the events table and still can't pick one",
+      "ask": "four sketched event-table schemas and no pick",
+      "acceptable": [
+        "principle-exhaust-the-design-space",
+        "playbook-prototype",
+        "arena",
+        "principle-foundational-thinking"
+      ],
+      "why": "The design space is open; compare competing shapes on evidence, prototype to decide, and get the data shape right first."
+    },
+    {
+      "prompt": "the dropdown feels slow to users but the benchmark suite says it is under budget",
+      "ask": "dropdown feels slow but the benchmark suite says it is under budget",
+      "acceptable": [
+        "principle-evidence",
+        "playbook-runtime-forensics",
+        "playbook-perf-issue",
+        "principle-experience-first"
+      ],
+      "why": "Distrust the green benchmark, measure the real interaction, and treat the user-felt slowness as the cost."
+    },
+    {
+      "prompt": "the dedup job failed again and i've patched it three times this week",
+      "ask": "dedup job failed again after three patches this week",
+      "acceptable": [
+        "principle-attack-the-premise",
+        "principle-fix-root-causes",
+        "playbook-bug-fix"
+      ],
+      "why": "The third fix on one premise is the signal to attack the premise instead of patching again."
+    },
+    {
+      "prompt": "i keep patching the auth service but i still don't understand how the token refresh flow actually works",
+      "ask": "understand how token refresh works after repeated patching",
+      "acceptable": [
+        "how",
+        "teach",
+        "look-first"
+      ],
+      "why": "Explain the subsystem until the flow is understood rather than summarized."
+    },
+    {
+      "prompt": "my context window is filling up with the whole repo again",
+      "ask": "context window filling up with the whole repo",
+      "acceptable": [
+        "principle-guard-the-context-window",
+        "look-first"
+      ],
+      "why": "Spend context deliberately and start from the few files that matter."
+    },
+    {
+      "prompt": "the notification service has inline sql scattered everywhere instead of using the repository layer",
+      "ask": "replace scattered inline SQL with the repository layer",
+      "acceptable": [
+        "playbook-refactoring",
+        "ripwire-layers",
+        "architect"
+      ],
+      "why": "A structure change that holds behaviour, over a layering violation that needs its boundary defined."
+    },
+    {
+      "prompt": "the ingestion cron is running in lazy mode and skipped half the partitions",
+      "ask": "ingestion cron in lazy mode skipped half the partitions",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-make-operations-idempotent",
+        "principle-fix-root-causes"
+      ],
+      "why": "A scheduled job that skips work needs a cause and a re-runnable, convergent reconciliation."
+    },
+    {
+      "prompt": "the nightly sync ran twice and now there are duplicate entries in the users table",
+      "ask": "nightly sync ran twice and duplicates appeared in users",
+      "acceptable": [
+        "principle-make-operations-idempotent",
+        "principle-separate-before-serializing-shared-state",
+        "playbook-bug-fix"
+      ],
+      "why": "Double execution is the idempotency question; two writers to one target is the separation question."
+    },
+    {
+      "prompt": "our checkout form lets someone be both logged in and guest at the same time and now i'm tracing the bug",
+      "ask": "checkout form allows logged-in and guest at the same time",
+      "acceptable": [
+        "principle-make-states-unrepresentable",
+        "principle-model-the-domain",
+        "playbook-bug-fix",
+        "principle-type-system-discipline"
+      ],
+      "why": "An impossible pair of fields is a domain shape that must become one value, then the trace of the live bug."
+    },
+    {
+      "prompt": "the billing service still hits the old payments endpoint so I can't delete it yet",
+      "ask": "billing still hits the old payments endpoint so it cannot be deleted",
+      "acceptable": [
+        "principle-migrate-callers-then-delete-legacy-apis",
+        "ripwire-navigate",
+        "blast-radius"
+      ],
+      "why": "Find the remaining callers, migrate them, delete in the commit that empties the list."
+    },
+    {
+      "prompt": "this pull request touches 40 files and i can't follow the logic",
+      "ask": "follow the logic of a pull request touching 40 files",
+      "acceptable": [
+        "playbook-investigation",
+        "pr-canvas",
+        "principle-guard-the-context-window"
+      ],
+      "why": "A read-only explanation of the change, optionally turned into a reviewer walkthrough, without pulling 40 files into context."
+    },
+    {
+      "prompt": "the events pipeline is treating a refund like a payment again",
+      "ask": "events pipeline treats a refund like a payment again",
+      "acceptable": [
+        "principle-model-the-domain",
+        "playbook-bug-fix",
+        "principle-fix-root-causes"
+      ],
+      "why": "The event needs a modeled variant, not another branch in the classifier."
+    },
+    {
+      "prompt": "the design system pr has been open two days waiting on sarah's approval",
+      "ask": "design system PR open two days awaiting Sarah's approval",
+      "acceptable": [
+        "playbook-babysit"
+      ],
+      "why": "Keep an already-built PR merge-ready and answer review while it waits."
+    },
+    {
+      "prompt": "i've been refactoring the modal for two hours and haven't run the visual regression suite yet",
+      "ask": "refactoring the modal for two hours without running visual regression",
+      "acceptable": [
+        "playbook-visual-parity",
+        "principle-verification",
+        "playbook-refactoring"
+      ],
+      "why": "The pixels are the contract, and the unrun suite is a claim not yet earned."
+    },
+    {
+      "prompt": "the staging run passed but production still shows nulls in the orders schema",
+      "ask": "staging run passed but production shows nulls in the orders schema",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-prove-it-works",
+        "principle-fix-root-causes"
+      ],
+      "why": "A green proxy is not the artifact; explain why production is the one that differs."
+    },
+    {
+      "prompt": "the billing service keeps breaking at the schema layer so i'm rebuilding it from scratch",
+      "ask": "billing keeps breaking at the schema layer, rebuilding from scratch",
+      "acceptable": [
+        "architect",
+        "principle-redesign-from-first-principles",
+        "principle-foundational-thinking",
+        "principle-attack-the-premise"
+      ],
+      "why": "A rebuild is the moment to settle the shape, redesign as if foundational, and stop patching the premises that keep failing."
+    },
+    {
+      "prompt": "i'm serializing the shared session state before splitting it out and everything's colliding",
+      "ask": "serializing shared session state before splitting it out is colliding",
+      "acceptable": [
+        "principle-separate-before-serializing-shared-state",
+        "playbook-bug-fix"
+      ],
+      "why": "Colliding writers are the shared-target question; the collision itself is the defect."
+    },
+    {
+      "prompt": "i'm looking at a pr that changes eight components at once and the snapshot tests all fail together",
+      "ask": "reviewing an eight-component PR where every snapshot test fails",
+      "acceptable": [
+        "playbook-babysit",
+        "pr-canvas",
+        "principle-test-for-truth",
+        "principle-test-behavior-not-implementation"
+      ],
+      "why": "Classify a red check, walk the diff, and judge whether the snapshots pinned shape rather than behaviour."
+    },
+    {
+      "prompt": "the events table already has two duplicate user_id columns and i'm about to add a third",
+      "ask": "events table already has two duplicate user_id columns and a third is coming",
+      "acceptable": [
+        "principle-subtract-before-you-add",
+        "principle-laziness-protocol",
+        "principle-model-the-domain"
+      ],
+      "why": "Remove the duplicates before adding, refuse the addition, and model the one user reference the table actually means."
+    },
+    {
+      "prompt": "the payments test suite broke because i renamed an internal helper method",
+      "ask": "payments tests broke from renaming an internal helper",
+      "acceptable": [
+        "principle-test-behavior-not-implementation",
+        "principle-migrate-callers-then-delete-legacy-apis",
+        "playbook-refactoring"
+      ],
+      "why": "A rename that reddens tests is an implementation-coupled assertion and a caller-list migration."
+    },
+    {
+      "prompt": "this test is failing and i don't know if the component or the test is the source of truth",
+      "ask": "failing test, unsure whether the component or the test is the source of truth",
+      "acceptable": [
+        "principle-test-for-truth",
+        "principle-test-behavior-not-implementation",
+        "playbook-bug-fix"
+      ],
+      "why": "Triage the red and decide what the test actually observes before editing either side."
+    },
+    {
+      "prompt": "the billing service just crashed because someone passed a string where the user id should be an int",
+      "ask": "crash from a string passed where the user id should be an int",
+      "acceptable": [
+        "principle-type-system-discipline",
+        "principle-make-states-unrepresentable",
+        "principle-boundary-discipline",
+        "typescript-best-practices"
+      ],
+      "why": "Brand the id, parse at the edge, and make the wrong primitive unable to cross."
+    },
+    {
+      "prompt": "the nightly backfill finished but the checksums on the events table don't match what the source reported",
+      "ask": "nightly backfill finished but events checksums do not match the source",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-evidence",
+        "principle-fix-root-causes"
+      ],
+      "why": "A mismatch is a defect to explain; settle which side is the oracle by measuring rather than arguing."
+    },
+    {
+      "prompt": "the dashboard component keeps re-rendering in an infinite loop and solidjs reactivity is fighting me",
+      "ask": "SolidJS dashboard re-renders in an infinite loop",
+      "acceptable": [
+        "solidjs-best-practices",
+        "playbook-bug-fix"
+      ],
+      "why": "An effect or signal writing state it also reads is the Solid checklist; the loop itself is the defect."
+    },
+    {
+      "prompt": "the datepicker tests are all red because i haven't written the component yet",
+      "ask": "datepicker tests are red because the component is not written yet",
+      "acceptable": [
+        "tdd",
+        "playbook-feature",
+        "playbook-autonomous-run"
+      ],
+      "why": "Red tests before implementation is the TDD order, inside a feature build driven to a green exit."
+    },
+    {
+      "prompt": "i'm walking the new engineer through the ingestion pipeline and the cron job just failed again",
+      "ask": "walk a new engineer through the ingestion pipeline; the cron just failed",
+      "acceptable": [
+        "teach",
+        "how",
+        "ripwire-handoff",
+        "playbook-bug-fix"
+      ],
+      "why": "Explain the subsystem so the newcomer could reason through it, and deal with the live failure."
+    },
+    {
+      "prompt": "i'm stuck on how to describe the new endpoint in the readme",
+      "ask": "describe the new endpoint in the README",
+      "acceptable": [
+        "technical-writing",
+        "grammar"
+      ],
+      "why": "A README section is a writing deliverable; structure then sentence clarity."
+    },
+    {
+      "prompt": "i'm fighting with the generic props on the modal component",
+      "ask": "fighting the generic props on the modal component",
+      "acceptable": [
+        "typescript-best-practices",
+        "principle-type-system-discipline"
+      ],
+      "why": "Generic prop typing is the TypeScript type-discipline case."
+    },
+    {
+      "prompt": "there's a bunch of stale worktrees from the backfill branch piling up and eating disk space on the build host",
+      "ask": "stale backfill worktrees eating disk on the build host",
+      "acceptable": [
+        "worktree-cleanup"
+      ],
+      "why": "Exactly the abandoned-worktree reclaim case."
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "command": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4492 bun run eval -- --blind --agent=spectre",
+  "slice": "blind",
+  "rows": 32,
+  "positiveRows": 27,
+  "skills": 85,
+  "model": "opencode-go/deepseek-v4.1-flash#high",
+  "lexicalArms": {
+    "bm25-desc": {
+      "hit1": 7,
+      "rows": 27,
+      "rate": 25.9
+    },
+    "bm25-full": {
+      "hit1": 5,
+      "rows": 27,
+      "rate": 18.5
+    },
+    "overlap": {
+      "hit1": 1,
+      "rows": 27,
+      "rate": 3.7
+    },
+    "for-routed": {
+      "hit1": 5,
+      "rows": 27,
+      "rate": 18.5
+    },
+    "random": {
+      "hit1": 0,
+      "rows": 27,
+      "rate": 1
+    }
+  },
+  "offCatalogueExamples": [
+    "ripwire-quality-bar",
+    "ripwire-reuse-first",
+    "ripwire-find-bug",
+    "ripwire-orient",
+    "ripwire-before-you-build",
+    "ripwire-fresh-eyes",
+    "lavish",
+    "motel-debug"
+  ],
+  "reading": "Blind4 splits into push 7/29 = 24.1% and pull 4/26 = 15.4%. On pull rows the model is below bm25-full at 23.1%. Most off-catalogue picks are external ripwire-* skills on both tiers, so the failure is a head-to-head naming contest, not hidden discovery. Some blind4 labels are invalid: a runtime schema rejection is labelled grammar, and a failing verification suite is labelled create-verification-skill.",
+  "preferenceRuleTest": {
+    "change": "When a Spectre skill matches the task, load it. Do not substitute a similarly named external skill.",
+    "before": "16/32",
+    "after": "16/32",
+    "offCatalogueBefore": 10,
+    "offCatalogueAfter": 11,
+    "reverted": true
+  },
+  "commandAfterPlaybookMigration": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4494 bun run eval -- --blind --agent=spectre",
+  "commandAfterTriggerRewrite": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4495 bun run eval -- --blind --agent=spectre",
+  "commandBlind4": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4496 SPECTRE_EVAL_SLICE=eval/blind4.json bun run eval -- --agent=spectre",
+  "commandBlind4Push": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4497 SPECTRE_EVAL_SLICE=eval/blind4-push.json bun run eval -- --agent=spectre",
+  "commandBlind4Pull": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4498 SPECTRE_EVAL_SLICE=eval/blind4-pull.json bun run eval -- --agent=spectre",
+  "commandBlind4Run2": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4499 SPECTRE_EVAL_SLICE=eval/blind4.json SPECTRE_EVAL_BASELINE=eval/blind4-run2.json bun run eval -- --agent=spectre",
+  "variance": "Two runs of blind4 with the same prompt: 14/60 = 23.3% and 17/60 = 28.3%. By tier: push 7/29 then 8/29, pull 4/26 then 5/26, negatives 3/5 then 4/5. A single 60-row run moves about 5 points. Use the two-run estimate: push 15/58 = 25.9%, pull 9/52 = 17.3%, positive rows 24/110 = 21.8%.",
+  "review": {
+    "batch": "blind4",
+    "rows": 55,
+    "labelValid": 35,
+    "invalidLabels": 20,
+    "exactOnValid": 13,
+    "acceptableOnValid": 18,
+    "bm25DescOnValid": 22.9,
+    "run": "eval/blind4-run2.json",
+    "reviewFile": "eval/blind4.review.json",
+    "reviewedSlice": "eval/blind4-reviewed.json",
+    "gate": "eval/tests/slice.test.ts",
+    "reading": "A blind judge reviewed all 55 blind4 rows without seeing labels or picks. 20 labels are off-scope, so 36.4% of the batch is noise. On the 35 fair rows the model is 13/35 = 37.1% exact and 18/35 = 51.4% acceptable. bm25-desc is 22.9% exact on the same rows. The reviewed slice is the mechanical product of the raw slice and the review, and a test refuses drift."
+  },
+  "commandBlind4Run3": "SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4503 SPECTRE_EVAL_SLICE=eval/blind4.json SPECTRE_EVAL_BASELINE=eval/blind4-run3.json bun run eval -- --agent=spectre",
+  "dev5Triggers": "After rewriting five principle triggers to name the symptom, blind4 run3 (dev) moved from 13/35 = 37.1% exact and 18/35 = 51.4% acceptable to 16/35 = 45.7% exact and 22/35 = 62.9% acceptable on the 35 fair rows. Push rows moved from about 8/29 to 12/29. Pull rows stayed at 4/26. Blind4 is a dev set now; batch 5 is the test.",
+  "blind5Ab": "Batch 5 was generated before the trigger edits and reviewed blind: 84 rows, 49 fair, 35 off-scope. On the 49 fair rows the five edited triggers scored 12/49 = 24.5% exact and 19/49 = 38.8% acceptable. The five old triggers scored the same 12/49 and 19/49. The blind4 dev gain (37.1% to 45.7% exact, 51.4% to 62.9% acceptable) did not generalize. Trigger text is not the bottleneck.",
+  "blind5Taxonomy": {
+    "accepted": 19,
+    "none": 11,
+    "rival": 17,
+    "ownWrong": 2,
+    "note": "On 49 fair rows. Every none target is a pull playbook: autopilot-full, autopilot-stack, babysit, eval, pause-safely, prototype, session-pickup, opening-a-pr. Rival picks are mostly ripwire-find-bug."
+  },
+  "playbookIndex": "Listing the 25 playbook ids in the agent catalog costs 138 net tokens (1,309 -> 1,447, cap 1,500). On blind5 dev, acceptable picks rose from 19/49 = 38.8% to 27/49 = 55.1%, exact from 12/49 to 18/49. none fell from 11 to 4, rivals from 17 to 12, wrong Spectre picks rose from 2 to 6. Batch 6 is the fresh test.",
+  "blind6Ab": "Batch 6: 84 generated, 43 fair. With the playbook index 15/43 = 34.9% exact and 23/43 = 53.5% acceptable. Without it 13/43 = 30.2% exact and 22/43 = 51.2% acceptable. Per row the index wins 9 and loses 8 on blind6, so the aggregate is not significant. On blind5 it wins 12 and loses 4, almost all none -> playbook. The index is a targeted fix for playbook-shaped declines, not a general lift.",
+  "leanSelection": "The lean agent removes the catalog and keeps tools.spectre.skills. On blind6 it scores 5/48 = 10.4% exact and 8/43 = 18.6% acceptable, against 20/48 = 41.7% and 23/43 = 53.5% for the full agent. It declines 12 rows. The catalog is the routing surface, so lean cannot be the default.",
+  "blind7": "Batch 7 used the full writer recipe: 84 generated, 46 fair on the first pass, 11 of 38 drops recovered on the re-ask, 57/84 = 67.9% fair. The live Spectre arm on the 57 fair rows is 24/57 = 42.1% exact and 33/57 = 57.9% acceptable, with 3 declines. It confirms blind6 at 53.5% acceptable and raises exact from 34.9%.",
+  "arms": {
+    "spectre-agent": {"hit1":16,"rows":32,"rate":50,"skill":0,"tool":28,"text":4,"silent":0,"offCatalogue":10,"tokens":720512,"cacheRead":420096,"cacheWrite":0,"tokensPerHit":45032,"cost":0},
+    "default-agent": {"hit1":5,"rows":32,"rate":15.6,"skill":0,"tool":26,"text":6,"silent":0,"offCatalogue":25,"tokens":590711,"cacheRead":346752,"cacheWrite":0,"tokensPerHit":118142,"cost":0},
+    "spectre-agent-after-playbook-migration": {"hit1":17,"rows":32,"rate":53.1,"skill":0,"tool":28,"text":4,"silent":0,"offCatalogue":9,"tokens":722742,"cacheRead":503296,"cacheWrite":0,"tokensPerHit":42514,"cost":0},
+    "spectre-agent-after-trigger-rewrite": {"hit1":23,"rows":32,"rate":71.9,"skill":0,"tool":26,"text":6,"silent":0,"offCatalogue":4,"tokens":698629,"cacheRead":431104,"cacheWrite":0,"tokensPerHit":30375,"cost":0},
+    "spectre-agent-blind4": {"hit1":14,"rows":60,"rate":23.3,"skill":0,"tool":51,"text":9,"silent":0,"offCatalogue":36,"tokens":1299375,"cacheRead":887680,"cacheWrite":0,"tokensPerHit":92813,"cost":0},
+    "spectre-agent-blind4-push": {"hit1":7,"rows":29,"rate":24.1,"skill":0,"tool":28,"text":1,"silent":0,"offCatalogue":20,"tokens":654251,"cacheRead":467840,"cacheWrite":0,"tokensPerHit":93464,"cost":0},
+    "spectre-agent-blind4-pull": {"hit1":4,"rows":26,"rate":15.4,"skill":0,"tool":21,"text":5,"silent":0,"offCatalogue":16,"tokens":594495,"cacheRead":390656,"cacheWrite":0,"tokensPerHit":148624,"cost":0},
+    "spectre-agent-blind4-run2": {"hit1":17,"rows":60,"rate":28.3,"skill":0,"tool":49,"text":11,"silent":0,"offCatalogue":33,"tokens":1317743,"cacheRead":903936,"cacheWrite":0,"tokensPerHit":77514,"cost":0},
+    "spectre-agent-blind4-run3": {"hit1":20,"rows":60,"rate":33.3,"skill":0,"tool":51,"text":9,"silent":0,"offCatalogue":29,"tokens":1346219,"cacheRead":949760,"cacheWrite":0,"tokensPerHit":67311,"cost":0,"exactFair":"16/35","acceptableFair":"22/35"},
+    "spectre-agent-blind5-new": {"hit1":15,"rows":54,"rate":27.8,"skill":0,"tool":40,"text":14,"silent":0,"offCatalogue":20,"tokens":1151803,"cacheRead":767104,"cacheWrite":0,"tokensPerHit":76787,"cost":0,"exactFair":"12/49","acceptableFair":"19/49"},
+    "spectre-agent-blind5-old": {"hit1":16,"rows":54,"rate":29.6,"skill":0,"tool":40,"text":14,"silent":0,"offCatalogue":19,"tokens":1117826,"cacheRead":856960,"cacheWrite":0,"tokensPerHit":69864,"cost":0,"exactFair":"12/49","acceptableFair":"19/49"},
+    "spectre-agent-blind5-playbooks": {"hit1":22,"rows":54,"rate":40.7,"skill":0,"tool":46,"text":8,"silent":0,"offCatalogue":16,"tokens":1220842,"cacheRead":861952,"cacheWrite":0,"tokensPerHit":55493,"cost":0,"exactFair":"18/49","acceptableFair":"27/49"},
+    "spectre-agent-blind6-index": {"hit1":20,"rows":48,"rate":41.7,"skill":0,"tool":39,"text":9,"silent":0,"offCatalogue":19,"tokens":1054676,"cacheRead":723968,"cacheWrite":0,"tokensPerHit":52734,"cost":0,"exactFair":"15/43","acceptableFair":"23/43"},
+    "spectre-agent-blind6-noindex": {"hit1":18,"rows":48,"rate":37.5,"skill":0,"tool":40,"text":8,"silent":0,"offCatalogue":20,"tokens":1068179,"cacheRead":757248,"cacheWrite":0,"tokensPerHit":59343,"cost":0,"exactFair":"13/43","acceptableFair":"22/43"},
+    "spectre-lean-blind6": {"hit1":5,"rows":48,"rate":10.4,"skill":0,"tool":31,"text":17,"silent":0,"offCatalogue":26,"tokens":796462,"cacheRead":0,"cacheWrite":0,"tokensPerHit":159292,"cost":0,"exactFair":"0/43","acceptableFair":"8/43"},
+    "spectre-agent-blind7": {"hit1":27,"rows":62,"rate":43.5,"skill":0,"tool":56,"text":6,"silent":0,"offCatalogue":19,"tokens":1443804,"cacheRead":766976,"cacheWrite":0,"tokensPerHit":53474,"cost":0,"exactFair":"24/57","acceptableFair":"33/57"}
+  }
+}

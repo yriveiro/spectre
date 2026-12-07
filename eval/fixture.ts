@@ -673,6 +673,221 @@ export const tuned: ReadonlyArray<Row> = [
     label: "principle-outcome-oriented-execution",
     provenance: "judged",
   },
+  {
+    prompt: "we're about to add a second caller to this module and i don't want to lock in the wrong shape",
+    label: "architect",
+    provenance: "judged",
+  },
+  {
+    prompt: "i want three different models to answer this design question and pick the strongest answer",
+    label: "arena",
+    provenance: "judged",
+  },
+  {
+    prompt: "i keep asking for the same commit message format, can we make that automatic",
+    label: "automate-me",
+    provenance: "judged",
+  },
+  {
+    prompt: "i just changed the events schema and now half the dashboards are red",
+    label: "blast-radius",
+    provenance: "judged",
+  },
+  {
+    prompt: "explain that last paragraph like i'm not a compiler person",
+    label: "bro",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm wiring up a verification step for the button component suite before merging the pr",
+    label: "create-verification-skill",
+    provenance: "judged",
+  },
+  {
+    prompt: "the effect pipeline refactor is still failing typecheck and i can't figure out the layer composition",
+    label: "effect-best-practices",
+    provenance: "judged",
+  },
+  {
+    prompt: "the elysia service is throwing validation errors on the /orders route again",
+    label: "elysia-best-practices",
+    provenance: "judged",
+  },
+  {
+    prompt: "there's no playbook for this migration, can you write the steps first",
+    label: "figure-it-out",
+    provenance: "judged",
+  },
+  {
+    prompt: "walk me through how the billing service works end to end",
+    label: "how",
+    provenance: "judged",
+  },
+  {
+    prompt: "put this diff in front of a few reviewers and tell me what actually matters",
+    label: "interrogate",
+    provenance: "judged",
+  },
+  {
+    prompt: "i just landed in this repo, where should i look first",
+    label: "look-first",
+    provenance: "judged",
+  },
+  {
+    prompt: "the verification skill for checkout is stale because the app changed",
+    label: "maintain-verification-skill",
+    provenance: "judged",
+  },
+  {
+    prompt: "does a plugin hook still get this ctx field in 2.4.5",
+    label: "opencode-platform",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm trying to write the onboarding playbook for the new component library but keep getting stuck on the first step",
+    label: "playbook-authoring-a-skill",
+    provenance: "judged",
+  },
+  {
+    prompt: "drive this task to a checkable exit condition and keep going",
+    label: "playbook-autonomous-run",
+    provenance: "judged",
+  },
+  {
+    prompt: "take this queue of prs and get them merge ready",
+    label: "playbook-autopilot-full",
+    provenance: "judged",
+  },
+  {
+    prompt: "build a verified stack of prs for me to review",
+    label: "playbook-autopilot-stack",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm babysitting the component library release playbook while ci keeps hanging on visual tests",
+    label: "playbook-babysit",
+    provenance: "judged",
+  },
+  {
+    prompt: "the billing service is throwing 500s again and the runbook steps don't match what's actually broken",
+    label: "playbook-bug-fix",
+    provenance: "judged",
+  },
+  {
+    prompt: "we've agreed on the new behavior, build it and verify the branch",
+    label: "playbook-feature",
+    provenance: "judged",
+  },
+  {
+    prompt: "answer this read-only question with cited code and history",
+    label: "playbook-investigation",
+    provenance: "judged",
+  },
+  {
+    prompt: "we're halfway through the backfill plan and the silver layer schema migration is blocked on the dedupe job",
+    label: "playbook-multi-phase-plan",
+    provenance: "judged",
+  },
+  {
+    prompt: "i just opened the pr for the billing-service retry logic and the ci checks are still running",
+    label: "playbook-opening-a-pr",
+    provenance: "judged",
+  },
+  {
+    prompt: "the release playbook is stuck waiting on the design tokens sync job",
+    label: "playbook-orchestrate",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm pausing the rollout playbook for the payments service before it touches prod",
+    label: "playbook-pause-safely",
+    provenance: "judged",
+  },
+  {
+    prompt: "the nightly ingestion playbook is timing out on the staging cluster and i'm not sure why",
+    label: "playbook-perf-issue",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm mocking up the button component states in storybook before wiring them to the design tokens",
+    label: "playbook-prototype",
+    provenance: "judged",
+  },
+  {
+    prompt: "the spark job died halfway and the runbook steps are not matching what i see",
+    label: "playbook-runtime-forensics",
+    provenance: "judged",
+  },
+  {
+    prompt: "i just reopened the billing reconciliation runbook and half the commands are out of date",
+    label: "playbook-session-pickup",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm cutting the v2 release of the design system and the changelog is half written",
+    label: "playbook-shipping",
+    provenance: "judged",
+  },
+  {
+    prompt: "the checkout trace dies at the payments-service span and i can't see why",
+    label: "playbook-trace-forensics",
+    provenance: "judged",
+  },
+  {
+    prompt: "the new dashboard doesn't match the playbook screenshots and i can't tell which one is right",
+    label: "playbook-visual-parity",
+    provenance: "judged",
+  },
+  {
+    prompt: "just initialized the migration worktree and the db schema diff is already showing conflicts",
+    label: "playbook-worktree-init",
+    provenance: "judged",
+  },
+  {
+    prompt: "keep a decision ledger with reasons and evidence as we go",
+    label: "show-me-your-work",
+    provenance: "judged",
+  },
+  {
+    prompt: "the profile page re-renders the whole list every time the search box changes",
+    label: "solidjs-best-practices",
+    provenance: "judged",
+  },
+  {
+    prompt: "fan this work out to several agents and merge their reports",
+    label: "swarm",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm writing the tests for the ingestion validator before touching the transform code",
+    label: "tdd",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm walking through the color token schema with the new hire",
+    label: "teach",
+    provenance: "judged",
+  },
+  {
+    prompt: "the auth service readme still says v1 but we shipped v2 last week",
+    label: "technical-writing",
+    provenance: "judged",
+  },
+  {
+    prompt: "this type has three optional fields and a cast, how do i make the states impossible",
+    label: "typescript-best-practices",
+    provenance: "judged",
+  },
+  {
+    prompt: "why is this function shaped this way, check the git history",
+    label: "why",
+    provenance: "judged",
+  },
+  {
+    prompt: "i'm cleaning up stale worktrees from the etl repo and there's still unmerged changes in one",
+    label: "worktree-cleanup",
+    provenance: "judged",
+  },
 ];
 
 export const heldOut: ReadonlyArray<Row> = [

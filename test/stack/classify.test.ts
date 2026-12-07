@@ -24,6 +24,17 @@ describe("one PR at a time", () => {
     expect(decide(open(), false)).toEqual({ kind: "ready", pr: 1 });
   });
 
+  test("unknown mergeability waits instead of reporting ready", () => {
+    expect(decide(open({ mergeable: "UNKNOWN" }), false)).toEqual({ kind: "waiting", pr: 1 });
+  });
+
+  test("a failing check outranks an unknown mergeability", () => {
+    expect(decide(open({ mergeable: "UNKNOWN", ci: "failing" }), false)).toEqual({
+      kind: "blocker",
+      blocker: { kind: "failing-checks", pr: 1, detail: "ci failing" },
+    });
+  });
+
   test("a conflict is a blocker even when everything else is fine", () => {
     expect(decide(open({ mergeable: "CONFLICTING" }), false)).toEqual({
       kind: "blocker",
@@ -155,6 +166,12 @@ describe("the stack is tier-major", () => {
       kind: "waiting",
       pr: 2,
     });
+  });
+
+  test("one unknown mergeability makes the stack waiting, not clear", () => {
+    expect(
+      decideStack([open({ number: 1 }), open({ number: 2, mergeable: "UNKNOWN" })], false),
+    ).toEqual({ kind: "waiting", pr: 2 });
   });
 
   test("every PR landable is clear, in the order given", () => {

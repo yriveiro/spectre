@@ -1,0 +1,451 @@
+{
+  "rows": [
+    {
+      "prompt": "i'm trying to map out how the new billing service talks to the user service",
+      "label": "architect",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button variants in the storybook arena all broke after the token rename",
+      "label": "arena",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm still kicking off the daily etl run by hand every morning",
+      "label": "automate-me",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i did not realize the orders migration would take down the checkout service too",
+      "label": "blast-radius",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the payments service is throwing 500s and i have no idea why",
+      "label": "bro",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas preview in storybook is rendering blank for the new chart component",
+      "label": "canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingestion job is failing ci because of a lint error in the transform module",
+      "label": "code-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dashboard still shows stale numbers because nobody told me the schema changed",
+      "label": "communication",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm stuck halfway through migrating the payment service and need to figure out how to verify the new schema before flipping traffic",
+      "label": "create-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the component hierarchy diagram and the button group still doesn't match the figma spec",
+      "label": "diagram",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingestion worker keeps retrying the same bad row because the effect pipeline swallows the validation error",
+      "label": "effect-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the elysia auth service is rejecting every request with a 400 on the login route",
+      "label": "elysia-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the payments service migration and the foreign key constraints make no sense",
+      "label": "figure-it-out",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the type checker keeps rejecting my new dialog props",
+      "label": "grammar",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the billing service logs trying to figure out how a charge got double applied",
+      "label": "how",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the staging table and the row counts don't match what the airflow dag claims it loaded yesterday",
+      "label": "interrogate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i need to check the payments schema before i touch anything",
+      "label": "look-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the verification checklist for the ingest job is three versions behind again",
+      "label": "maintain-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the model picker keeps sending autocomplete requests to the expensive model",
+      "label": "model-router",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the opencode platform deploy is stuck and three of my services are waiting on it",
+      "label": "opencode-platform",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the runbook for failover keeps referencing the old api gateway and nobody updated it",
+      "label": "playbook",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through writing the runbook for the nightly etl job and the steps keep changing",
+      "label": "playbook-authoring-a-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the autonomous deploy playbook just started and it's already past the database migration step",
+      "label": "playbook-autonomous-run",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration playbook autopilot queue is full and steps are backing up",
+      "label": "playbook-autopilot-full",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly etl job failed again and the oncall playbook just says restart it",
+      "label": "playbook-autopilot-stack",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the postgres migration and the cutover playbook is hanging on step four",
+      "label": "playbook-babysit",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the card component and i realize i'm just following the playbook in my head",
+      "label": "playbook-brain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the revenue dashboard is showing nulls again and the fix from last week's pr didn't stick",
+      "label": "playbook-bug-fix",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the playbook eval harness is green but the migration still has three services on the old schema",
+      "label": "playbook-eval",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service migration is half done and the test suite is red on three endpoints",
+      "label": "playbook-feature",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the backfill keeps failing at partition 47 and the runbook steps are not getting us past it",
+      "label": "playbook-hillclimb",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the migration and the playbook steps don't match what's actually deployed",
+      "label": "playbook-investigation",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're on step two of the three phase rollout and the dark mode tokens aren't ready",
+      "label": "playbook-multi-phase-plan",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm about to open the pr for the new schema migration but the tests are still running",
+      "label": "playbook-opening-a-pr",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration playbook is stuck on step four and the auth service is still pointing at the old cluster",
+      "label": "playbook-orchestrate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm pausing the deploy playbook halfway through because the canary is throwing errors",
+      "label": "playbook-pause-safely",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly etl job is running three hours behind and the dashboard is showing stale numbers",
+      "label": "playbook-perf-issue",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through prototyping the button variants from the design playbook and the tokens aren't matching up",
+      "label": "playbook-prototype",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through refactoring the incident playbook and three services still point at the old steps",
+      "label": "playbook-refactoring",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the migration playbook and the api gateway traces don't match what the runbook expects",
+      "label": "playbook-runtime-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i picked up the playbook session on the button component and half the tests are red",
+      "label": "playbook-session-pickup",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the shipping playbook run just failed on the staging deploy and the on-call alarm is going off",
+      "label": "playbook-shipping",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the checkout service trace shows a 400 from the inventory call but the logs don't match",
+      "label": "playbook-trace-forensics",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dashboard renders differently on staging than in the playbook screenshots",
+      "label": "playbook-visual-parity",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "halfway through the migration playbook and the worktree init step just hung on staging",
+      "label": "playbook-worktree-init",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas pr is still open and the dashboard deploy is waiting on it",
+      "label": "pr-canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "why are we building a custom dropdown when the native one works fine on mobile",
+      "label": "principle-attack-the-premise",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service is reading straight from the users database again",
+      "label": "principle-boundary-discipline",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've written the same backfill script three times this week and it's only wednesday",
+      "label": "principle-build-the-lever",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're halfway through migrating the billing service and the same schema drift issue from last quarter just bit us again",
+      "label": "principle-encode-lessons-in-structure",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the metrics dashboard is green but the postmortem says this pattern caused the outage",
+      "label": "principle-evidence",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just shipped the accordion with the first animation approach i tried, no alternatives explored",
+      "label": "principle-exhaust-the-design-space",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're halfway through the migration and the staging dashboard is already showing errors the runbook never mentioned",
+      "label": "principle-experience-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dashboard keeps showing stale data but the cache invalidation in the api gateway is the actual bug",
+      "label": "principle-fix-root-causes",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the staging table schema changed and every downstream job is broken",
+      "label": "principle-foundational-thinking",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration script is dumping the whole prod schema into my context window and i'm running out of room",
+      "label": "principle-guard-the-context-window",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "our modal has three different prop names for the same open state and i just found a fourth",
+      "label": "principle-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the user service is lazily loading the permissions table and the first request after deploy takes forty seconds",
+      "label": "principle-laziness-protocol",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the backfill job ran twice overnight and the events table now has duplicate rows",
+      "label": "principle-make-operations-idempotent",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the users table lets someone be both active and deleted at the same time",
+      "label": "principle-make-states-unrepresentable",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through updating all the callers to the new endpoint and the old one is still live",
+      "label": "principle-migrate-callers-then-delete-legacy-apis",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button component has fourteen props and i can't figure out which ones matter for the disabled state",
+      "label": "principle-minimize-reader-load",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the invoice service has three different meanings for status and none of them match what finance calls it",
+      "label": "principle-model-the-domain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the daily etl job is paused on a human review gate and nothing downstream is moving",
+      "label": "principle-never-block-on-the-human",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the deploy pipeline went green but users still can't check out",
+      "label": "principle-outcome-oriented-execution",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just merged the dropdown PR and now the snapshot tests are failing on CI",
+      "label": "principle-prove-it-works",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the auth migration and the existing schema assumptions don't hold anymore",
+      "label": "principle-redesign-from-first-principles",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the dashboard job and the schema writer keep colliding because they both dump the same cache to redis",
+      "label": "principle-separate-before-serializing-shared-state",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just moved the entire orders schema over and haven't verified a single row yet",
+      "label": "principle-sequence-verifiable-units",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just realized we have three button variants doing the same thing",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "every time I rename a private method the billing test suite lights up red",
+      "label": "principle-test-behavior-not-implementation",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the reconciliation test suite is green but the revenue numbers still don't match the warehouse",
+      "label": "principle-test-for-truth",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i keep finding any in the shared button props and nobody noticed",
+      "label": "principle-type-system-discipline",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm checking the new orders service against the old one and the totals don't match yet",
+      "label": "principle-verification",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "ripwire just threw a 500 on the payments webhook and I have no idea why",
+      "label": "ripwire",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "my teammate is asking me to show the exact query that produced the bad dashboard number",
+      "label": "show-me-your-work",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the modal component re-renders every child on open because the context value isn't memoized",
+      "label": "solidjs-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "halfway through the migration and now there's a swarm of alerts from the auth service",
+      "label": "swarm",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i wrote fifteen tests for the invoice endpoint and none of them pass yet",
+      "label": "tdd",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm walking the new hire through the payment service and they keep asking why we retry",
+      "label": "teach",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm rewriting the runbook for the ingestion cron because the steps are wrong",
+      "label": "technical-writing",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button props interface is getting out of sync with the figma spec again",
+      "label": "typescript-best-practices",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "why did the latency spike on the payments service right after i cut over the first shard",
+      "label": "why",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've got four stale worktrees from last week's deploys and they're eating disk",
+      "label": "worktree-cleanup",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": [
+    {
+      "prompt": "i'm moving the logs to archive before the deploy",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "i need to update the lockfile before pushing",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "i need to update the env file before pushing",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "i renamed the config file and updated the env vars",
+      "label": "none",
+      "provenance": "neg"
+    },
+    {
+      "prompt": "moving the old logs into the archive folder now",
+      "label": "none",
+      "provenance": "neg"
+    }
+  ]
+}

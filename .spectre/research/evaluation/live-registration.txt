@@ -1,0 +1,22 @@
+Command:
+OPENCODE_CONFIG_DIR=<scratch>/config opencode run --standalone --log-level info --print-logs --auto -m opencode-go/subq-savant-1.4-free#max "reply with the single word: ok"
+
+Plugin list:
+ID                VERSION  SOURCE
+yriveiro.spectre  local    /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive
+yriveiro.spectre  0c5fce4  github:yriveiro/spectre
+
+Registration lines:
+level=INFO run=f7099ddc message="Effect plugin loaded" version=2.4.5
+level=INFO run=f7099ddc message="Registered agents" agents="[\"spectre\",\"operator\",\"sicko\",\"mnemonic\",\"nocturna\"]"
+level=INFO run=f7099ddc message="Registered skills" skills="[\"architect\",\"why\",\"worktree-cleanup\",\"automate-me\",\"blast-radius\",\"create-verification-skill\",\"figure-it-out\",\"how\",\"interrogate\",\"maintain-verification-skill\",\"show-me-your-work\",\"tdd\",\"teach\",\"technical-writing\",\"typescript-best-practices\",\"effect-best-practices\",\"elysia-best-practices\",\"solidjs-best-practices\",\"opencode-platform\",\"playbook\",\"playbook-authoring-a-skill\",\"playbook-autonomous-run\",\"playbook-autopilot-full\",\"playbook-autopilot-stack\",\"playbook-babysit\",\"playbook-brain\",\"playbook-bug-fix\",\"playbook-eval\",\"playbook-feature\",\"playbook-hillclimb\",\"playbook-investigation\",\"playbook-multi-phase-plan\",\"playbook-opening-a-pr\",\"playbook-orchestrate\",\"playbook-pause-safely\",\"playbook-perf-issue\",\"playbook-prototype\",\"playbook-refactoring\",\"playbook-runtime-forensics\",\"playbook-session-pickup\",\"playbook-shipping\",\"playbook-trace-forensics\",\"playbook-visual-parity\",\"playbook-worktree-init\",\"pr-canvas\",\"arena\",\"bro\",\"canvas\",\"diagram\",\"code-hygiene\",\"communication\",\"grammar\",\"look-first\",\"model-router\",\"principle-boundary-discipline\",\"principle-evidence\",\"principle-hygiene\",\"principle-attack-the-premise\",\"principle-build-the-lever\",\"principle-encode-lessons-in-structure\",\"principle-exhaust-the-design-space\",\"principle-experience-first\",\"principle-fix-root-causes\",\"principle-foundational-thinking\",\"principle-minimize-reader-load\",\"principle-model-the-domain\",\"principle-never-block-on-the-human\",\"principle-prove-it-works\",\"principle-redesign-from-first-principles\",\"principle-separate-before-serializing-shared-state\",\"principle-sequence-verifiable-units\",\"principle-subtract-before-you-add\",\"principle-type-system-discipline\",\"principle-laziness-protocol\",\"principle-make-operations-idempotent\",\"principle-make-states-unrepresentable\",\"principle-migrate-callers-then-delete-legacy-apis\",\"principle-outcome-oriented-execution\",\"principle-test-behavior-not-implementation\",\"principle-test-for-truth\",\"principle-verification\",\"spectre-mode\",\"principle-guard-the-context-window\",\"ripwire\",\"swarm\"]"
+level=INFO run=f7099ddc message="Registered tools" tools="[\"spectre_comments\",\"spectre_prose\",\"spectre_routing\",\"spectre_worktrees\",\"spectre_stack\",\"spectre_pr\",\"spectre_history\",\"spectre_canvas\",\"spectre_brain\",\"spectre_goal\",\"spectre_solidjs\",\"spectre_search\",\"spectre_ripwire\",\"spectre_skills\",\"spectre_nocturna\",\"spectre_papercuts\"]"
+level=INFO run=f7099ddc message="Registered session return" triggers="[\"session.prompt\",\"tool.execute.before\"]"
+level=INFO run=f7099ddc message="Registered brain injection" trigger=session.prompt
+level=INFO run=f7099ddc message="Registered search context" trigger=session.context
+level=INFO run=f7099ddc message="Registered search guard" trigger=tool.execute.before
+level=INFO run=f7099ddc message="Registered search measurement" trigger=tool.execute.after
+level=INFO run=f7099ddc message="Registered commands" commands="[\"/pr\",\"/effect-align\",\"/wt\",\"/drive\",\"/babysit\",\"/brain\",\"/session-dag\"]"
+
+Model reply:
+ok

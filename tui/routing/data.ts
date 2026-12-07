@@ -200,7 +200,6 @@ export const resolveEffectiveDraft = (
 
 export type SelectionMethod =
   | { readonly kind: "jev"; readonly badge: "JEV"; readonly model: string }
-  | { readonly kind: "lexical"; readonly badge: "Lexical" }
   | { readonly kind: "session"; readonly badge: "Session"; readonly model: string | undefined };
 
 export const selectionMethodOf = (input: {
@@ -208,9 +207,6 @@ export const selectionMethodOf = (input: {
   readonly jevAvailable: boolean;
   readonly sessionModel?: string | undefined;
 }): SelectionMethod => {
-  if (input.draft.judge?.kind === "lexical") {
-    return { kind: "lexical", badge: "Lexical" };
-  }
   if (input.jevAvailable && input.draft.judge !== undefined) {
     return { kind: "jev", badge: "JEV", model: input.draft.judge.model ?? JEV_MODEL };
   }

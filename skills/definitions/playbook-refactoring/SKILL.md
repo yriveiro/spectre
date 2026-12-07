@@ -13,7 +13,7 @@ against the pinned contract, then the other one on its own branch.
 
 ## Start
 
-Open a `todolist` with one entry per phase before touching structure.
+Open a `todowrite` with one entry per phase before touching structure.
 
 1. Pin
 2. Target
@@ -103,7 +103,7 @@ refactor that made the file longer and the call graph deeper has not paid, and
 
 Then rebase into small ordered commits: the subtraction, then the reshape, then
 any follow-on cleanup. Order the branch with `tools.spectre.stack` and open it
-with `gh pr create`.
+with `tools.spectre.pr`.
 
 ## Outputs
 

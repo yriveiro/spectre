@@ -1,0 +1,23 @@
+{
+  "batch": "blind6",
+  "generated": 41,
+  "fair": 10,
+  "yield": 24.4,
+  "firstAttempt": { "rows": 41, "fair": 0, "yield": 0 },
+  "batchBefore": { "rows": 84, "fair": 43, "yield": 51.2 },
+  "batchAfter": { "rows": 84, "fair": 53, "yield": 63.1 },
+  "recovered": [
+    "diagram",
+    "maintain-verification-skill",
+    "playbook-multi-phase-plan",
+    "playbook-perf-issue",
+    "playbook-prototype",
+    "playbook-refactoring",
+    "principle-separate-before-serializing-shared-state",
+    "principle-sequence-verifiable-units",
+    "principle-subtract-before-you-add",
+    "principle-verification"
+  ],
+  "residual": 31,
+  "reading": "One re-ask round with the old prompts blocked recovers 10 of the 41 blind6 drops. The remaining 31 are the opaque ids the writer cannot instantiate: diagram, playbook-prototype, principle-verification and similar. A second round is diminishing."
+}

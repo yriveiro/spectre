@@ -5,6 +5,7 @@ import { blind, heldOut, type Row, rows } from "./fixture";
 import { complete, head, systemic } from "./guard";
 import { ref, select } from "./models";
 import { observe } from "./observe";
+import { readSlice } from "./slice";
 import type { Opencode } from "./opencode";
 import { plan } from "./progress";
 import { deltas, deltaTable, flips, type Run, snapshot } from "./record";
@@ -31,6 +32,7 @@ const ABORT_AFTER = Number(Bun.env.SPECTRE_EVAL_ABORT_AFTER ?? 3);
 const BASELINE = Bun.env.SPECTRE_EVAL_BASELINE;
 const HELD_OUT = Bun.argv.includes("--held-out");
 const BLIND = Bun.argv.includes("--blind");
+const SLICE = Bun.env.SPECTRE_EVAL_SLICE ?? Bun.argv.find((a) => a.startsWith("--slice="))?.slice("--slice=".length);
 const ONLY = Bun.argv.find((a) => a.startsWith("--model="))?.slice("--model=".length);
 const AGENT = Bun.argv.find((a) => a.startsWith("--agent="))?.slice("--agent=".length);
 const SKIP_LEXICAL = Bun.argv.includes("--no-ripwire");
@@ -108,13 +110,24 @@ const evaluate = async (
   return out;
 };
 
-const corpus: ReadonlyArray<Row> = BLIND
+if (SLICE !== undefined && (BLIND || HELD_OUT))
+  throw new Error("--slice cannot be combined with --blind or --held-out");
+const slice = SLICE === undefined ? undefined : await readSlice(SLICE);
+const sliceName: Run["slice"] =
+  SLICE === undefined
+    ? BLIND
+      ? "blind"
+      : HELD_OUT
+        ? "held-out"
+        : "all"
+    : `slice:${SLICE.split(/[\\/]/).pop()}`;
+const corpus: ReadonlyArray<Row> = slice ?? (BLIND
   ? blind
   : HELD_OUT
     ? heldOut
     : ROWS === 0
       ? rows
-      : head(rows, ROWS);
+      : head(rows, ROWS));
 
 // ripwire scores its hit rate over the judged rows, the ones that name a leaf.
 // A negative row asks whether a matcher stays quiet, and a lexical matcher
@@ -181,7 +194,7 @@ try {
   log.say(`  verified  ${ours.length} skills, source: the ${source}\n`);
 
   log.say(
-    `  ${corpus.length} rows (${HELD_OUT ? "held out" : "all"}), ${ours.length} skills, ${models.length} free model${models.length === 1 ? "" : "s"}`,
+    `  ${corpus.length} rows (${sliceName}), ${ours.length} skills, ${models.length} free model${models.length === 1 ? "" : "s"}`,
   );
   log.say(plan({ models: models.length, rows: corpus.length, concurrency: CONCURRENCY }) + "\n");
 
@@ -272,7 +285,7 @@ try {
     }
   }
 
-  const current = snapshot(BLIND ? "blind" : HELD_OUT ? "held-out" : "all", ours, arms);
+  const current = snapshot(sliceName, ours, arms);
   if (BASELINE !== undefined) {
     const previous = (await Bun.file(BASELINE).exists())
       ? ((await Bun.file(BASELINE).json()) as Run)

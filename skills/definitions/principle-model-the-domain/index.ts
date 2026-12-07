@@ -10,7 +10,7 @@ export const principleModelTheDomain: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "growing if/else chains and scattered flag checks — use unions or tables",
+    trigger: "the same wrong value keeps coming back — the type allows too many cases",
   },
   path: anchor(import.meta.dir),
 };

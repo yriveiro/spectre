@@ -1,0 +1,363 @@
+ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 55 positive + 5 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-blind3-53650/eval.tsv'; split test=60 dev=0)
+  arm           hit@1   hit@2     mrr   sep-auc   fire/abstain@ORACLE-th (upper bound)
+  overlap        7.3%   12.7%   0.165     0.416    10.0% (th=0.333)
+  name          14.5%   21.8%   0.226     0.465    15.0% (th=0.100)
+  bm25-desc     18.2%   21.8%   0.252     0.847    23.3% (th=9.238)
+  bm25-full     12.7%   20.0%   0.230     0.745    16.7% (th=9.250)
+  for-routed    16.4%   21.8%   0.264     0.771    20.0% (th=4.077)
+  random         1.0%    2.0%   0.051     0.500   <- floor (uniform-random ranking; auc 0.5 by definition)
+  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 10/55 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
+  judged-only hit@1 per arm: overlap 4/55, name 8/55, bm25-desc 10/55, bm25-full 7/55, for-routed 9/55
+  router-magnet: with ripwire-router ADMITTED as a candidate it takes top-1 on 0/55 positive prompts (bm25-desc arm) - why it is excluded above
+  per-skill (bm25-desc): name / permitted-rows / won / pos-fires / false-fires / neg-fires
+    architect                    1     0     0     0     0
+    arena                        0     0     1     1     0
+    automate-me                  0     0     0     0     0
+    blast-radius                 1     0     0     0     0
+    bro                          0     0     0     0     0
+    canvas                       0     0     0     0     0
+    code-hygiene                 1     0     1     1     0
+    communication                0     0     1     1     0
+    create-verification-skill    1     0     1     1     0
+    diagram                      0     0     0     0     0
+    effect-best-practices        1     1     5     4     0
+    elysia-best-practices        1     1     1     0     0
+    figure-it-out                0     0     0     0     0
+    grammar                      1     0     0     0     0
+    how                          1     0     0     0     0
+    interrogate                  0     0     0     0     0
+    look-first                   0     0     0     0     1
+    maintain-verification-skill   1     0     1     1     0
+    model-router                 1     0     0     0     0
+    opencode-platform            0     0     0     0     0
+    playbook                     0     0     1     1     0
+    playbook-authoring-a-skill   1     0     0     0     0
+    playbook-autonomous-run      0     0     0     0     0
+    playbook-autopilot-full      0     0     0     0     0
+    playbook-autopilot-stack     0     0     1     1     0
+    playbook-babysit             1     0     0     0     0
+    playbook-brain               0     0     0     0     0
+    playbook-bug-fix             0     0     0     0     0
+    playbook-eval                0     0     0     0     0
+    playbook-feature             0     0     0     0     0
+    playbook-hillclimb           0     0     0     0     0
+    playbook-investigation       1     0     1     1     0
+    playbook-multi-phase-plan    1     0     1     1     0
+    playbook-opening-a-pr        1     0     0     0     0
+    playbook-orchestrate         1     0     0     0     0
+    playbook-pause-safely        1     0     1     1     1
+    playbook-perf-issue          1     0     2     2     0
+    playbook-prototype           0     0     0     0     0
+    playbook-refactoring         0     0     0     0     0
+    playbook-runtime-forensics   1     0     5     5     0
+    playbook-session-pickup      1     0     0     0     0
+    playbook-shipping            1     0     1     1     0
+    playbook-trace-forensics     1     0     0     0     0
+    playbook-visual-parity       1     0     6     6     0
+    playbook-worktree-init       0     0     0     0     0
+    pr-canvas                    0     0     1     1     0
+    principle-attack-the-premise   1     0     0     0     0
+    principle-boundary-discipline   1     0     0     0     0
+    principle-build-the-lever    1     0     0     0     0
+    principle-encode-lessons-in-structure   0     0     0     0     0
+    principle-evidence           0     0     1     1     0
+    principle-exhaust-the-design-space   1     0     0     0     0
+    principle-experience-first   1     0     0     0     0
+    principle-fix-root-causes    1     0     0     0     0
+    principle-foundational-thinking   1     0     0     0     0
+    principle-guard-the-context-window   1     0     0     0     0
+    principle-hygiene            1     0     0     0     2
+    principle-laziness-protocol   1     0     0     0     0
+    principle-make-operations-idempotent   1     0     3     3     0
+    principle-make-states-unrepresentable   1     0     2     2     0
+    principle-migrate-callers-then-delete-legacy-apis   1     1     2     1     1
+    principle-minimize-reader-load   1     0     0     0     0
+    principle-model-the-domain   1     0     0     0     0
+    principle-never-block-on-the-human   1     0     0     0     0
+    principle-outcome-oriented-execution   1     0     0     0     0
+    principle-prove-it-works     1     0     0     0     0
+    principle-redesign-from-first-principles   1     1     1     0     0
+    principle-separate-before-serializing-shared-state   1     0     0     0     0
+    principle-sequence-verifiable-units   1     1     1     0     0
+    principle-subtract-before-you-add   1     1     2     1     0
+    principle-test-behavior-not-implementation   1     0     0     0     0
+    principle-test-for-truth     1     0     0     0     0
+    principle-type-system-discipline   1     1     3     2     0
+    principle-verification       1     1     2     1     0
+    ripwire                      0     0     0     0     0
+    ripwire-before-you-build     0     0     0     0     0
+    ripwire-change-check         0     0     1     1     0
+    ripwire-find-bug             0     0     1     1     0
+    ripwire-fresh-eyes           0     0     0     0     0
+    ripwire-graph-query          0     0     0     0     0
+    ripwire-handoff              0     0     0     0     0
+    ripwire-layers               0     0     0     0     0
+    ripwire-mcp                  0     0     0     0     0
+    ripwire-navigate             0     0     0     0     0
+    ripwire-opt-remarks          0     0     0     0     0
+    ripwire-orient               0     0     0     0     0
+    ripwire-perf-target          0     0     0     0     0
+    ripwire-quality-bar          0     0     0     0     0
+    ripwire-reuse-first          0     0     0     0     0
+    ripwire-security-scan        0     0     0     0     0
+    ripwire-write-tests          0     0     0     0     0
+    show-me-your-work            0     0     0     0     0
+    solidjs-best-practices       1     1     1     0     0
+    spectre-mode                 0     0     0     0     0
+    swarm                        0     0     0     0     0
+    tdd                          1     0     2     2     0
+    teach                        1     1     1     0     0
+    technical-writing            1     0     1     1     0
+    typescript-best-practices    1     0     0     0     0
+    why                          0     0     0     0     0
+    worktree-cleanup             1     0     0     0     0
+  misses (overlap):
+    line 1   want=architect got=effect-best-practices "i'm halfway through moving the order service off the sha..."
+    line 2   want=blast-radius got=principle-experience-first "just bumped the button package and now half the app's pu..."
+    line 3   want=code-hygiene got=principle-make-states-unrepresentable "found three cron jobs writing to the same table with dif..."
+    line 4   want=create-verification-skill got=principle-experience-first "i've broken the button variants twice this week and ther..."
+    line 5   want=effect-best-practices got=playbook-pause-safely "the nightly ingest cron job is blowing up on the effect ..."
+    line 8   want=how got=communication "i can't tell how the billing service picks a shard, the ..."
+    line 9   want=maintain-verification-skill got=playbook-pause-safely "the nightly dedupe job says it passed but the row counts..."
+    line 10  want=model-router got=principle-make-operations-idempotent "the model gateway has been sending every summarization j..."
+    line 11  want=playbook-authoring-a-skill got=playbook-session-pickup "i'm staring at the runbook draft wondering which step ac..."
+    line 12  want=playbook-babysit got=playbook-autopilot-full "i'm camped on the deploy playbook again while the invent..."
+    line 13  want=playbook-investigation got=principle-make-operations-idempotent "the runbook says restart the ingestion worker but the da..."
+    line 14  want=playbook-multi-phase-plan got=principle-make-operations-idempotent "i've got the migration broken into three phases on the d..."
+    line 15  want=playbook-opening-a-pr got=playbook-multi-phase-plan "can you open the pr for the date picker change, i alread..."
+    line 16  want=playbook-orchestrate got=playbook-autopilot-full "i've got the payment sync playbook open and i'm handing ..."
+    line 17  want=playbook-pause-safely got=playbook-runtime-forensics "i'm pausing the deploy playbook halfway through before i..."
+    line 18  want=playbook-perf-issue got=playbook-visual-parity "our button component is re-rendering the whole table and..."
+    line 19  want=playbook-runtime-forensics got=effect-best-practices "the button only breaks in production, so i'm digging thr..."
+    line 20  want=playbook-session-pickup got=playbook-shipping "i'm picking up the session from last night and the deplo..."
+    line 21  want=playbook-shipping got=playbook-refactoring "i'm pushing the pipeline playbook to main now so the nex..."
+    line 22  want=playbook-trace-forensics got=canvas "i've got six variants of the button in figma and no idea..."
+    line 23  want=playbook-visual-parity got=communication "the staging dashboard and the mock still disagree on the..."
+    line 24  want=principle-attack-the-premise got=playbook-pause-safely "wait, this dashboard has been empty for three days becau..."
+    line 25  want=principle-boundary-discipline got=create-verification-skill "the date picker imports the api client, so the whole com..."
+    line 26  want=principle-build-the-lever got=effect-best-practices "i've hand-fixed this schema drift in three services now,..."
+    line 27  want=principle-exhaust-the-design-space got=code-hygiene "i've got three options for the rate limiter here and i h..."
+    line 28  want=principle-experience-first got=playbook-shipping "the button component renders fine in storybook but the d..."
+    line 29  want=principle-fix-root-causes got=principle-model-the-domain "the nightly load keeps dying on the same null user id an..."
+    line 30  want=principle-foundational-thinking got=arena "before we add more components, can we lock the design to..."
+    line 31  want=principle-guard-the-context-window got=playbook-autopilot-stack "my context window is nearly full from the checkout servi..."
+    line 32  want=principle-hygiene got=principle-make-operations-idempotent "the nightly cleanup cron on the staging schema keeps fai..."
+    line 33  want=principle-laziness-protocol got=playbook-runtime-forensics "the billing dashboard is fine for now so i'm leaving tha..."
+    line 34  want=principle-make-operations-idempotent got=principle-attack-the-premise "i clicked publish twice by accident and now there are tw..."
+    line 35  want=principle-make-states-unrepresentable got=create-verification-skill "the billing service still has a nullable customer id and..."
+    line 37  want=principle-minimize-reader-load got=playbook-visual-parity "the new select component has nine props and every teamma..."
+    line 38  want=principle-model-the-domain got=create-verification-skill "the billing service and the invoice schema disagree abou..."
+    line 39  want=principle-never-block-on-the-human got=playbook-autopilot-stack "i'm blocked on the billing service deploy until someone ..."
+    line 40  want=principle-outcome-oriented-execution got=principle-make-states-unrepresentable "the nightly orders etl job finished but the row counts a..."
+    line 41  want=principle-prove-it-works got=playbook-orchestrate "the deploy went green but i still haven't seen the dashb..."
+    line 42  want=principle-redesign-from-first-principles got=communication "i keep patching the button variants and i think the toke..."
+    line 43  want=principle-separate-before-serializing-shared-state got=playbook-perf-issue "the nightly job keeps racing the backfill on the orders ..."
+    line 45  want=principle-subtract-before-you-add got=principle-make-states-unrepresentable "the notification service already has two unused queues, ..."
+    line 46  want=principle-test-behavior-not-implementation got=principle-verification "the pipeline tests are all green after i rewrote the sql..."
+    line 47  want=principle-test-for-truth got=principle-make-operations-idempotent "hold on, let me write a test first to see if the tooltip..."
+    line 48  want=principle-type-system-discipline got=playbook-hillclimb "the billing service returns a string where the schema sa..."
+    line 49  want=principle-verification got=playbook-autopilot-stack "i'm re-running the pipeline test on staging to confirm t..."
+    line 50  want=solidjs-best-practices got=playbook-investigation "our solid dashboard re-renders the whole table when one ..."
+    line 51  want=tdd got=playbook-autopilot-full "the checkout test suite just went green and i want to me..."
+    line 52  want=teach got=principle-guard-the-context-window "i'm walking the new hire through the airflow dag that bu..."
+    line 53  want=technical-writing got=playbook "i'm updating the runbook for the billing service because..."
+    line 54  want=typescript-best-practices got=principle-make-states-unrepresentable "i'm adding a new chart component and typescript keeps wi..."
+    line 55  want=worktree-cleanup got=playbook-autopilot-full "i just merged the button refactor and now there are six ..."
+  misses (name):
+    line 1   want=architect got=principle-attack-the-premise "i'm halfway through moving the order service off the sha..."
+    line 3   want=code-hygiene got=principle-attack-the-premise "found three cron jobs writing to the same table with dif..."
+    line 4   want=create-verification-skill got=figure-it-out "i've broken the button variants twice this week and ther..."
+    line 5   want=effect-best-practices got=principle-never-block-on-the-human "the nightly ingest cron job is blowing up on the effect ..."
+    line 6   want=elysia-best-practices got=principle-never-block-on-the-human "the new elysia routes pass locally but staging keeps ret..."
+    line 7   want=grammar got=principle-attack-the-premise "half the component stories use the new prop naming and h..."
+    line 9   want=maintain-verification-skill got=principle-never-block-on-the-human "the nightly dedupe job says it passed but the row counts..."
+    line 10  want=model-router got=principle-model-the-domain "the model gateway has been sending every summarization j..."
+    line 11  want=playbook-authoring-a-skill got=principle-attack-the-premise "i'm staring at the runbook draft wondering which step ac..."
+    line 12  want=playbook-babysit got=principle-never-block-on-the-human "i'm camped on the deploy playbook again while the invent..."
+    line 13  want=playbook-investigation got=principle-attack-the-premise "the runbook says restart the ingestion worker but the da..."
+    line 14  want=playbook-multi-phase-plan got=principle-never-block-on-the-human "i've got the migration broken into three phases on the d..."
+    line 16  want=playbook-orchestrate got=playbook "i've got the payment sync playbook open and i'm handing ..."
+    line 17  want=playbook-pause-safely got=figure-it-out "i'm pausing the deploy playbook halfway through before i..."
+    line 18  want=playbook-perf-issue got=principle-attack-the-premise "our button component is re-rendering the whole table and..."
+    line 19  want=playbook-runtime-forensics got=principle-attack-the-premise "the button only breaks in production, so i'm digging thr..."
+    line 21  want=playbook-shipping got=principle-never-block-on-the-human "i'm pushing the pipeline playbook to main now so the nex..."
+    line 22  want=playbook-trace-forensics got=principle-attack-the-premise "i've got six variants of the button in figma and no idea..."
+    line 23  want=playbook-visual-parity got=principle-never-block-on-the-human "the staging dashboard and the mock still disagree on the..."
+    line 24  want=principle-attack-the-premise got=principle-never-block-on-the-human "wait, this dashboard has been empty for three days becau..."
+    line 25  want=principle-boundary-discipline got=principle-build-the-lever "the date picker imports the api client, so the whole com..."
+    line 26  want=principle-build-the-lever got=figure-it-out "i've hand-fixed this schema drift in three services now,..."
+    line 27  want=principle-exhaust-the-design-space got=figure-it-out "i've got three options for the rate limiter here and i h..."
+    line 28  want=principle-experience-first got=principle-attack-the-premise "the button component renders fine in storybook but the d..."
+    line 29  want=principle-fix-root-causes got=principle-never-block-on-the-human "the nightly load keeps dying on the same null user id an..."
+    line 30  want=principle-foundational-thinking got=principle-exhaust-the-design-space "before we add more components, can we lock the design to..."
+    line 32  want=principle-hygiene got=principle-never-block-on-the-human "the nightly cleanup cron on the staging schema keeps fai..."
+    line 33  want=principle-laziness-protocol got=figure-it-out "the billing dashboard is fine for now so i'm leaving tha..."
+    line 34  want=principle-make-operations-idempotent got=principle-never-block-on-the-human "i clicked publish twice by accident and now there are tw..."
+    line 35  want=principle-make-states-unrepresentable got=figure-it-out "the billing service still has a nullable customer id and..."
+    line 36  want=principle-migrate-callers-then-delete-legacy-apis got=principle-attack-the-premise "i've moved the billing service and the dashboard over to..."
+    line 37  want=principle-minimize-reader-load got=automate-me "the new select component has nine props and every teamma..."
+    line 38  want=principle-model-the-domain got=principle-attack-the-premise "the billing service and the invoice schema disagree abou..."
+    line 40  want=principle-outcome-oriented-execution got=automate-me "the nightly orders etl job finished but the row counts a..."
+    line 41  want=principle-prove-it-works got=principle-attack-the-premise "the deploy went green but i still haven't seen the dashb..."
+    line 43  want=principle-separate-before-serializing-shared-state got=principle-never-block-on-the-human "the nightly job keeps racing the backfill on the orders ..."
+    line 44  want=principle-sequence-verifiable-units got=principle-separate-before-serializing-shared-state "i'm splitting the button refactor into separate prs so e..."
+    line 45  want=principle-subtract-before-you-add got=figure-it-out "the notification service already has two unused queues, ..."
+    line 46  want=principle-test-behavior-not-implementation got=principle-never-block-on-the-human "the pipeline tests are all green after i rewrote the sql..."
+    line 47  want=principle-test-for-truth got=principle-never-block-on-the-human "hold on, let me write a test first to see if the tooltip..."
+    line 48  want=principle-type-system-discipline got=principle-attack-the-premise "the billing service returns a string where the schema sa..."
+    line 49  want=principle-verification got=principle-never-block-on-the-human "i'm re-running the pipeline test on staging to confirm t..."
+    line 50  want=solidjs-best-practices got=figure-it-out "our solid dashboard re-renders the whole table when one ..."
+    line 51  want=tdd got=principle-attack-the-premise "the checkout test suite just went green and i want to me..."
+    line 52  want=teach got=principle-never-block-on-the-human "i'm walking the new hire through the airflow dag that bu..."
+    line 53  want=technical-writing got=principle-attack-the-premise "i'm updating the runbook for the billing service because..."
+    line 55  want=worktree-cleanup got=playbook-feature "i just merged the button refactor and now there are six ..."
+  misses (bm25-desc):
+    line 1   want=architect got=effect-best-practices "i'm halfway through moving the order service off the sha..."
+    line 2   want=blast-radius got=ripwire-change-check "just bumped the button package and now half the app's pu..."
+    line 3   want=code-hygiene got=tdd "found three cron jobs writing to the same table with dif..."
+    line 4   want=create-verification-skill got=playbook-multi-phase-plan "i've broken the button variants twice this week and ther..."
+    line 7   want=grammar got=playbook-visual-parity "half the component stories use the new prop naming and h..."
+    line 8   want=how got=communication "i can't tell how the billing service picks a shard, the ..."
+    line 9   want=maintain-verification-skill got=playbook-pause-safely "the nightly dedupe job says it passed but the row counts..."
+    line 10  want=model-router got=tdd "the model gateway has been sending every summarization j..."
+    line 11  want=playbook-authoring-a-skill got=ripwire-find-bug "i'm staring at the runbook draft wondering which step ac..."
+    line 12  want=playbook-babysit got=create-verification-skill "i'm camped on the deploy playbook again while the invent..."
+    line 13  want=playbook-investigation got=principle-make-operations-idempotent "the runbook says restart the ingestion worker but the da..."
+    line 14  want=playbook-multi-phase-plan got=principle-make-operations-idempotent "i've got the migration broken into three phases on the d..."
+    line 15  want=playbook-opening-a-pr got=technical-writing "can you open the pr for the date picker change, i alread..."
+    line 16  want=playbook-orchestrate got=principle-make-states-unrepresentable "i've got the payment sync playbook open and i'm handing ..."
+    line 17  want=playbook-pause-safely got=playbook-runtime-forensics "i'm pausing the deploy playbook halfway through before i..."
+    line 18  want=playbook-perf-issue got=playbook-visual-parity "our button component is re-rendering the whole table and..."
+    line 19  want=playbook-runtime-forensics got=playbook-visual-parity "the button only breaks in production, so i'm digging thr..."
+    line 20  want=playbook-session-pickup got=playbook-investigation "i'm picking up the session from last night and the deplo..."
+    line 21  want=playbook-shipping got=playbook-runtime-forensics "i'm pushing the pipeline playbook to main now so the nex..."
+    line 22  want=playbook-trace-forensics got=pr-canvas "i've got six variants of the button in figma and no idea..."
+    line 23  want=playbook-visual-parity got=playbook-runtime-forensics "the staging dashboard and the mock still disagree on the..."
+    line 24  want=principle-attack-the-premise got=playbook-perf-issue "wait, this dashboard has been empty for three days becau..."
+    line 25  want=principle-boundary-discipline got=maintain-verification-skill "the date picker imports the api client, so the whole com..."
+    line 26  want=principle-build-the-lever got=effect-best-practices "i've hand-fixed this schema drift in three services now,..."
+    line 27  want=principle-exhaust-the-design-space got=code-hygiene "i've got three options for the rate limiter here and i h..."
+    line 28  want=principle-experience-first got=playbook-visual-parity "the button component renders fine in storybook but the d..."
+    line 29  want=principle-fix-root-causes got=principle-type-system-discipline "the nightly load keeps dying on the same null user id an..."
+    line 30  want=principle-foundational-thinking got=arena "before we add more components, can we lock the design to..."
+    line 31  want=principle-guard-the-context-window got=effect-best-practices "my context window is nearly full from the checkout servi..."
+    line 32  want=principle-hygiene got=principle-make-operations-idempotent "the nightly cleanup cron on the staging schema keeps fai..."
+    line 33  want=principle-laziness-protocol got=playbook-runtime-forensics "the billing dashboard is fine for now so i'm leaving tha..."
+    line 34  want=principle-make-operations-idempotent got=playbook-visual-parity "i clicked publish twice by accident and now there are tw..."
+    line 35  want=principle-make-states-unrepresentable got=principle-type-system-discipline "the billing service still has a nullable customer id and..."
+    line 37  want=principle-minimize-reader-load got=playbook-visual-parity "the new select component has nine props and every teamma..."
+    line 38  want=principle-model-the-domain got=effect-best-practices "the billing service and the invoice schema disagree abou..."
+    line 39  want=principle-never-block-on-the-human got=playbook-autopilot-stack "i'm blocked on the billing service deploy until someone ..."
+    line 40  want=principle-outcome-oriented-execution got=playbook-runtime-forensics "the nightly orders etl job finished but the row counts a..."
+    line 41  want=principle-prove-it-works got=playbook-shipping "the deploy went green but i still haven't seen the dashb..."
+    line 43  want=principle-separate-before-serializing-shared-state got=playbook-perf-issue "the nightly job keeps racing the backfill on the orders ..."
+    line 46  want=principle-test-behavior-not-implementation got=principle-verification "the pipeline tests are all green after i rewrote the sql..."
+    line 47  want=principle-test-for-truth got=principle-migrate-callers-then-delete-legacy-apis "hold on, let me write a test first to see if the tooltip..."
+    line 51  want=tdd got=principle-evidence "the checkout test suite just went green and i want to me..."
+    line 53  want=technical-writing got=playbook "i'm updating the runbook for the billing service because..."
+    line 54  want=typescript-best-practices got=principle-make-states-unrepresentable "i'm adding a new chart component and typescript keeps wi..."
+    line 55  want=worktree-cleanup got=principle-subtract-before-you-add "i just merged the button refactor and now there are six ..."
+  misses (bm25-full):
+    line 1   want=architect got=effect-best-practices "i'm halfway through moving the order service off the sha..."
+    line 2   want=blast-radius got=ripwire-find-bug "just bumped the button package and now half the app's pu..."
+    line 3   want=code-hygiene got=swarm "found three cron jobs writing to the same table with dif..."
+    line 4   want=create-verification-skill got=playbook-prototype "i've broken the button variants twice this week and ther..."
+    line 7   want=grammar got=solidjs-best-practices "half the component stories use the new prop naming and h..."
+    line 8   want=how got=create-verification-skill "i can't tell how the billing service picks a shard, the ..."
+    line 9   want=maintain-verification-skill got=playbook-runtime-forensics "the nightly dedupe job says it passed but the row counts..."
+    line 10  want=model-router got=opencode-platform "the model gateway has been sending every summarization j..."
+    line 11  want=playbook-authoring-a-skill got=elysia-best-practices "i'm staring at the runbook draft wondering which step ac..."
+    line 12  want=playbook-babysit got=principle-make-operations-idempotent "i'm camped on the deploy playbook again while the invent..."
+    line 13  want=playbook-investigation got=principle-test-for-truth "the runbook says restart the ingestion worker but the da..."
+    line 14  want=playbook-multi-phase-plan got=principle-outcome-oriented-execution "i've got the migration broken into three phases on the d..."
+    line 15  want=playbook-opening-a-pr got=playbook-multi-phase-plan "can you open the pr for the date picker change, i alread..."
+    line 16  want=playbook-orchestrate got=show-me-your-work "i've got the payment sync playbook open and i'm handing ..."
+    line 17  want=playbook-pause-safely got=principle-make-operations-idempotent "i'm pausing the deploy playbook halfway through before i..."
+    line 18  want=playbook-perf-issue got=playbook-visual-parity "our button component is re-rendering the whole table and..."
+    line 19  want=playbook-runtime-forensics got=playbook-visual-parity "the button only breaks in production, so i'm digging thr..."
+    line 20  want=playbook-session-pickup got=playbook "i'm picking up the session from last night and the deplo..."
+    line 21  want=playbook-shipping got=playbook-opening-a-pr "i'm pushing the pipeline playbook to main now so the nex..."
+    line 22  want=playbook-trace-forensics got=playbook-prototype "i've got six variants of the button in figma and no idea..."
+    line 23  want=playbook-visual-parity got=principle-test-behavior-not-implementation "the staging dashboard and the mock still disagree on the..."
+    line 24  want=principle-attack-the-premise got=playbook-perf-issue "wait, this dashboard has been empty for three days becau..."
+    line 25  want=principle-boundary-discipline got=solidjs-best-practices "the date picker imports the api client, so the whole com..."
+    line 26  want=principle-build-the-lever got=typescript-best-practices "i've hand-fixed this schema drift in three services now,..."
+    line 27  want=principle-exhaust-the-design-space got=communication "i've got three options for the rate limiter here and i h..."
+    line 28  want=principle-experience-first got=playbook-visual-parity "the button component renders fine in storybook but the d..."
+    line 29  want=principle-fix-root-causes got=principle-make-states-unrepresentable "the nightly load keeps dying on the same null user id an..."
+    line 30  want=principle-foundational-thinking got=playbook-visual-parity "before we add more components, can we lock the design to..."
+    line 31  want=principle-guard-the-context-window got=effect-best-practices "my context window is nearly full from the checkout servi..."
+    line 32  want=principle-hygiene got=elysia-best-practices "the nightly cleanup cron on the staging schema keeps fai..."
+    line 33  want=principle-laziness-protocol got=playbook-babysit "the billing dashboard is fine for now so i'm leaving tha..."
+    line 34  want=principle-make-operations-idempotent got=playbook-visual-parity "i clicked publish twice by accident and now there are tw..."
+    line 37  want=principle-minimize-reader-load got=solidjs-best-practices "the new select component has nine props and every teamma..."
+    line 38  want=principle-model-the-domain got=effect-best-practices "the billing service and the invoice schema disagree abou..."
+    line 39  want=principle-never-block-on-the-human got=elysia-best-practices "i'm blocked on the billing service deploy until someone ..."
+    line 40  want=principle-outcome-oriented-execution got=communication "the nightly orders etl job finished but the row counts a..."
+    line 41  want=principle-prove-it-works got=playbook-opening-a-pr "the deploy went green but i still haven't seen the dashb..."
+    line 42  want=principle-redesign-from-first-principles got=playbook-prototype "i keep patching the button variants and i think the toke..."
+    line 43  want=principle-separate-before-serializing-shared-state got=playbook-feature "the nightly job keeps racing the backfill on the orders ..."
+    line 44  want=principle-sequence-verifiable-units got=tdd "i'm splitting the button refactor into separate prs so e..."
+    line 45  want=principle-subtract-before-you-add got=principle-hygiene "the notification service already has two unused queues, ..."
+    line 47  want=principle-test-for-truth got=principle-type-system-discipline "hold on, let me write a test first to see if the tooltip..."
+    line 48  want=principle-type-system-discipline got=elysia-best-practices "the billing service returns a string where the schema sa..."
+    line 49  want=principle-verification got=playbook-runtime-forensics "i'm re-running the pipeline test on staging to confirm t..."
+    line 51  want=tdd got=principle-evidence "the checkout test suite just went green and i want to me..."
+    line 52  want=teach got=playbook-shipping "i'm walking the new hire through the airflow dag that bu..."
+    line 53  want=technical-writing got=why "i'm updating the runbook for the billing service because..."
+    line 54  want=typescript-best-practices got=principle-type-system-discipline "i'm adding a new chart component and typescript keeps wi..."
+  misses (for-routed):
+    line 1   want=architect got=effect-best-practices "i'm halfway through moving the order service off the sha..."
+    line 2   want=blast-radius got=ripwire-change-check "just bumped the button package and now half the app's pu..."
+    line 3   want=code-hygiene got=principle-exhaust-the-design-space "found three cron jobs writing to the same table with dif..."
+    line 4   want=create-verification-skill got=communication "i've broken the button variants twice this week and ther..."
+    line 7   want=grammar got=solidjs-best-practices "half the component stories use the new prop naming and h..."
+    line 8   want=how got=create-verification-skill "i can't tell how the billing service picks a shard, the ..."
+    line 9   want=maintain-verification-skill got=model-router "the nightly dedupe job says it passed but the row counts..."
+    line 10  want=model-router got=opencode-platform "the model gateway has been sending every summarization j..."
+    line 11  want=playbook-authoring-a-skill got=principle-outcome-oriented-execution "i'm staring at the runbook draft wondering which step ac..."
+    line 12  want=playbook-babysit got=playbook-autopilot-full "i'm camped on the deploy playbook again while the invent..."
+    line 13  want=playbook-investigation got=principle-test-for-truth "the runbook says restart the ingestion worker but the da..."
+    line 14  want=playbook-multi-phase-plan got=principle-outcome-oriented-execution "i've got the migration broken into three phases on the d..."
+    line 16  want=playbook-orchestrate got=show-me-your-work "i've got the payment sync playbook open and i'm handing ..."
+    line 17  want=playbook-pause-safely got=playbook-perf-issue "i'm pausing the deploy playbook halfway through before i..."
+    line 18  want=playbook-perf-issue got=playbook-visual-parity "our button component is re-rendering the whole table and..."
+    line 19  want=playbook-runtime-forensics got=playbook-visual-parity "the button only breaks in production, so i'm digging thr..."
+    line 20  want=playbook-session-pickup got=playbook "i'm picking up the session from last night and the deplo..."
+    line 21  want=playbook-shipping got=playbook-worktree-init "i'm pushing the pipeline playbook to main now so the nex..."
+    line 22  want=playbook-trace-forensics got=playbook-prototype "i've got six variants of the button in figma and no idea..."
+    line 23  want=playbook-visual-parity got=principle-test-behavior-not-implementation "the staging dashboard and the mock still disagree on the..."
+    line 24  want=principle-attack-the-premise got=playbook-perf-issue "wait, this dashboard has been empty for three days becau..."
+    line 25  want=principle-boundary-discipline got=solidjs-best-practices "the date picker imports the api client, so the whole com..."
+    line 26  want=principle-build-the-lever got=maintain-verification-skill "i've hand-fixed this schema drift in three services now,..."
+    line 28  want=principle-experience-first got=playbook-visual-parity "the button component renders fine in storybook but the d..."
+    line 29  want=principle-fix-root-causes got=principle-make-states-unrepresentable "the nightly load keeps dying on the same null user id an..."
+    line 30  want=principle-foundational-thinking got=architect "before we add more components, can we lock the design to..."
+    line 31  want=principle-guard-the-context-window got=effect-best-practices "my context window is nearly full from the checkout servi..."
+    line 32  want=principle-hygiene got=elysia-best-practices "the nightly cleanup cron on the staging schema keeps fai..."
+    line 33  want=principle-laziness-protocol got=principle-fix-root-causes "the billing dashboard is fine for now so i'm leaving tha..."
+    line 34  want=principle-make-operations-idempotent got=playbook-visual-parity "i clicked publish twice by accident and now there are tw..."
+    line 35  want=principle-make-states-unrepresentable got=playbook-babysit "the billing service still has a nullable customer id and..."
+    line 37  want=principle-minimize-reader-load got=solidjs-best-practices "the new select component has nine props and every teamma..."
+    line 38  want=principle-model-the-domain got=effect-best-practices "the billing service and the invoice schema disagree abou..."
+    line 39  want=principle-never-block-on-the-human got=effect-best-practices "i'm blocked on the billing service deploy until someone ..."
+    line 40  want=principle-outcome-oriented-execution got=principle-experience-first "the nightly orders etl job finished but the row counts a..."
+    line 41  want=principle-prove-it-works got=playbook-trace-forensics "the deploy went green but i still haven't seen the dashb..."
+    line 43  want=principle-separate-before-serializing-shared-state got=ripwire "the nightly job keeps racing the backfill on the orders ..."
+    line 44  want=principle-sequence-verifiable-units got=playbook-visual-parity "i'm splitting the button refactor into separate prs so e..."
+    line 45  want=principle-subtract-before-you-add got=principle-hygiene "the notification service already has two unused queues, ..."
+    line 47  want=principle-test-for-truth got=communication "hold on, let me write a test first to see if the tooltip..."
+    line 48  want=principle-type-system-discipline got=effect-best-practices "the billing service returns a string where the schema sa..."
+    line 49  want=principle-verification got=playbook-pause-safely "i'm re-running the pipeline test on staging to confirm t..."
+    line 51  want=tdd got=principle-evidence "the checkout test suite just went green and i want to me..."
+    line 52  want=teach got=playbook-shipping "i'm walking the new hire through the airflow dag that bu..."
+    line 53  want=technical-writing got=create-verification-skill "i'm updating the runbook for the billing service because..."
+    line 54  want=typescript-best-practices got=principle-type-system-discipline "i'm adding a new chart component and typescript keeps wi..."
+  split=test (N=60: 55 positive + 5 negative):
+    split=test  overlap        7.3%   12.7%   0.165     0.416
+    split=test  name          14.5%   21.8%   0.226     0.465
+    split=test  bm25-desc     18.2%   21.8%   0.252     0.847
+    split=test  bm25-full     12.7%   20.0%   0.230     0.745
+    split=test  for-routed    16.4%   21.8%   0.264     0.771
+  split=dev (N=0: 0 positive + 0 negative):
+    split=dev (no positive rows in this split yet)

@@ -1,0 +1,24 @@
+import { expect, test } from "bun:test"
+import { memo } from "./src/cache"
+
+test("equal primitives still hit the cache", () => {
+  let calls = 0
+  const doubled = memo((value: number) => {
+    calls += 1
+    return value * 2
+  })
+  expect(doubled(2)).toBe(4)
+  expect(doubled(2)).toBe(4)
+  expect(calls).toBe(1)
+})
+
+test("different objects do not share an entry", () => {
+  let calls = 0
+  const pick = memo((value: { id: number }) => {
+    calls += 1
+    return value.id
+  })
+  expect(pick({ id: 1 })).toBe(1)
+  expect(pick({ id: 2 })).toBe(2)
+  expect(calls).toBe(2)
+})

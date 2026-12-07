@@ -1,0 +1,84 @@
+1	i'm trying to map out how the new billing service talks to the user service
+2	the button variants in the storybook arena all broke after the token rename
+3	i'm still kicking off the daily etl run by hand every morning
+4	i did not realize the orders migration would take down the checkout service too
+5	the payments service is throwing 500s and i have no idea why
+6	the canvas preview in storybook is rendering blank for the new chart component
+7	the ingestion job is failing ci because of a lint error in the transform module
+8	the dashboard still shows stale numbers because nobody told me the schema changed
+9	i'm stuck halfway through migrating the payment service and need to figure out how to verify the new schema before flipping traffic
+10	i'm staring at the component hierarchy diagram and the button group still doesn't match the figma spec
+11	the ingestion worker keeps retrying the same bad row because the effect pipeline swallows the validation error
+12	the elysia auth service is rejecting every request with a 400 on the login route
+13	i'm staring at the payments service migration and the foreign key constraints make no sense
+14	the type checker keeps rejecting my new dialog props
+15	i'm staring at the billing service logs trying to figure out how a charge got double applied
+16	i'm staring at the staging table and the row counts don't match what the airflow dag claims it loaded yesterday
+17	i need to check the payments schema before i touch anything
+18	the verification checklist for the ingest job is three versions behind again
+19	the model picker keeps sending autocomplete requests to the expensive model
+20	the opencode platform deploy is stuck and three of my services are waiting on it
+21	the runbook for failover keeps referencing the old api gateway and nobody updated it
+22	i'm halfway through writing the runbook for the nightly etl job and the steps keep changing
+23	the autonomous deploy playbook just started and it's already past the database migration step
+24	the migration playbook autopilot queue is full and steps are backing up
+25	the nightly etl job failed again and the oncall playbook just says restart it
+26	i'm halfway through the postgres migration and the cutover playbook is hanging on step four
+27	i'm halfway through the card component and i realize i'm just following the playbook in my head
+28	the revenue dashboard is showing nulls again and the fix from last week's pr didn't stick
+29	the playbook eval harness is green but the migration still has three services on the old schema
+30	the billing service migration is half done and the test suite is red on three endpoints
+31	the backfill keeps failing at partition 47 and the runbook steps are not getting us past it
+32	i'm halfway through the migration and the playbook steps don't match what's actually deployed
+33	we're on step two of the three phase rollout and the dark mode tokens aren't ready
+34	i'm about to open the pr for the new schema migration but the tests are still running
+35	the migration playbook is stuck on step four and the auth service is still pointing at the old cluster
+36	i'm pausing the deploy playbook halfway through because the canary is throwing errors
+37	the nightly etl job is running three hours behind and the dashboard is showing stale numbers
+38	i'm halfway through prototyping the button variants from the design playbook and the tokens aren't matching up
+39	i'm halfway through refactoring the incident playbook and three services still point at the old steps
+40	i'm halfway through the migration playbook and the api gateway traces don't match what the runbook expects
+41	i picked up the playbook session on the button component and half the tests are red
+42	the shipping playbook run just failed on the staging deploy and the on-call alarm is going off
+43	the checkout service trace shows a 400 from the inventory call but the logs don't match
+44	the dashboard renders differently on staging than in the playbook screenshots
+45	halfway through the migration playbook and the worktree init step just hung on staging
+46	the canvas pr is still open and the dashboard deploy is waiting on it
+47	why are we building a custom dropdown when the native one works fine on mobile
+48	the billing service is reading straight from the users database again
+49	i've written the same backfill script three times this week and it's only wednesday
+50	we're halfway through migrating the billing service and the same schema drift issue from last quarter just bit us again
+51	the metrics dashboard is green but the postmortem says this pattern caused the outage
+52	i just shipped the accordion with the first animation approach i tried, no alternatives explored
+53	we're halfway through the migration and the staging dashboard is already showing errors the runbook never mentioned
+54	the dashboard keeps showing stale data but the cache invalidation in the api gateway is the actual bug
+55	the staging table schema changed and every downstream job is broken
+56	the migration script is dumping the whole prod schema into my context window and i'm running out of room
+57	our modal has three different prop names for the same open state and i just found a fourth
+58	the user service is lazily loading the permissions table and the first request after deploy takes forty seconds
+59	the backfill job ran twice overnight and the events table now has duplicate rows
+60	the users table lets someone be both active and deleted at the same time
+61	i'm halfway through updating all the callers to the new endpoint and the old one is still live
+62	the button component has fourteen props and i can't figure out which ones matter for the disabled state
+63	the invoice service has three different meanings for status and none of them match what finance calls it
+64	the daily etl job is paused on a human review gate and nothing downstream is moving
+65	the deploy pipeline went green but users still can't check out
+66	i just merged the dropdown PR and now the snapshot tests are failing on CI
+67	i'm halfway through the auth migration and the existing schema assumptions don't hold anymore
+68	the dashboard job and the schema writer keep colliding because they both dump the same cache to redis
+69	i just moved the entire orders schema over and haven't verified a single row yet
+70	i just realized we have three button variants doing the same thing
+71	every time I rename a private method the billing test suite lights up red
+72	the reconciliation test suite is green but the revenue numbers still don't match the warehouse
+73	i keep finding any in the shared button props and nobody noticed
+74	i'm checking the new orders service against the old one and the totals don't match yet
+75	ripwire just threw a 500 on the payments webhook and I have no idea why
+76	my teammate is asking me to show the exact query that produced the bad dashboard number
+77	the modal component re-renders every child on open because the context value isn't memoized
+78	halfway through the migration and now there's a swarm of alerts from the auth service
+79	i wrote fifteen tests for the invoice endpoint and none of them pass yet
+80	i'm walking the new hire through the payment service and they keep asking why we retry
+81	i'm rewriting the runbook for the ingestion cron because the steps are wrong
+82	the button props interface is getting out of sync with the figma spec again
+83	why did the latency spike on the payments service right after i cut over the first shard
+84	i've got four stale worktrees from last week's deploys and they're eating disk

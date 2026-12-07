@@ -1,0 +1,196 @@
+{
+  "method": "UTF-8 bytes / 4 on description plus JSON Schema from Schema.toJsonSchemaDocument",
+  "namespaceDescription": "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and affected-test check, session usage audit), skills (skill catalog search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).",
+  "namespaceDescriptionTokens": 200,
+  "tools": [
+    {
+      "name": "brain",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "brain",
+      "description": "Query and record persistent project memory for architecture decisions, gotchas, lessons, constraints, and features.\nStores immutable markdown notes under .spectre/brain/neurons and typed edges in synapses.ndjson. Use action=recall to search headlines and paths, action=status to inspect brain totals and anomalies, action=assert to record a verified claim with git co-change evidence, action=relate to link or contradict claims, action=supersede to replace outdated notes, and action=demote to mute untrusted claims.",
+      "descriptionTokens": 129,
+      "inputSchemaTokens": 1007,
+      "outputSchemaTokens": 1467,
+      "totalTokens": 2603
+    },
+    {
+      "name": "canvas",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "canvas",
+      "description": "Publish or update visual HTML pages, Mermaid diagrams, Markdown reports, dashboards, brain graphs, and PR reviews.\nUse action \"diff\" to parse a pull request or local diff into review evidence, \"publish\" to create a visual OpenCode artifact URL, \"update\" to replace an art_ artifact, and \"patch\" to edit saved canvas state.\nContent kinds cover \"page\" (with bundled d3.min.js), \"report\", \"diagram\", \"pr\", \"board\" dashboards, \"brain\" connectome graphs, \"session\" active-context DAGs, and \"nocturna\" for a Nocturna telemetry dashboard.",
+      "descriptionTokens": 133,
+      "inputSchemaTokens": 6272,
+      "outputSchemaTokens": 1511,
+      "totalTokens": 7916
+    },
+    {
+      "name": "comments",
+      "namespace": "spectre",
+      "codemode": {
+        "idempotent": true
+      },
+      "permission": "read",
+      "description": "Scan source files and directories to inventory code comments, docblocks, and lint or type suppressions.\nLexically extracts //, /* */, and # comments without failing on mid-edit syntax, classifying eslint-disable, biome-ignore, prettier-ignore, @ts-ignore, @ts-expect-error, @ts-nocheck, noqa, ruff, pylint, rubocop, shellcheck, and nolint directives as suppressions with paged file and line hits.",
+      "descriptionTokens": 99,
+      "inputSchemaTokens": 146,
+      "outputSchemaTokens": 259,
+      "totalTokens": 504
+    },
+    {
+      "name": "goal",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "goal",
+      "description": "Arm or inspect the session /goal autonomous loop contract, exit predicate, verification check, and run ledger.\nUse action \"arm\" from a feature worktree in a root session to validate the objective, predicate, and single-line check command, activate the built-in /goal loop, verify read-back state, and initialize .spectre/run.md. Use action \"status\" on resume or completion to read live rounds and ledger state.",
+      "descriptionTokens": 103,
+      "inputSchemaTokens": 318,
+      "outputSchemaTokens": 607,
+      "totalTokens": 1028
+    },
+    {
+      "name": "history",
+      "namespace": "spectre",
+      "codemode": {
+        "idempotent": true
+      },
+      "permission": "read",
+      "description": "Read a file's git commit history, line blame, diff pickaxe origin, and authorship to explain why code exists.\nReturns commits with full message bodies, file creation commit (introducedBy), single-line blame, revert counts, and contributor ownership share. Filter commit messages with contains, or search diffs with matches (git pickaxe) to find which commit introduced or removed an unexplained line.",
+      "descriptionTokens": 100,
+      "inputSchemaTokens": 290,
+      "outputSchemaTokens": 601,
+      "totalTokens": 991
+    },
+    {
+      "name": "nocturna",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "read",
+      "description": "Collect, inspect, and watermark past OpenCode sessions for Nocturna audits over a rolling lookback window.\nUses ctx.session to digest root and subagent token spend, tool errors, retries, compactions, and loaded skills over the last 7 days by default, and tracks analyzed session updatedAt watermarks in ctx.storage so unchanged sessions are skipped until resumed.",
+      "descriptionTokens": 91,
+      "inputSchemaTokens": 498,
+      "outputSchemaTokens": 2817,
+      "totalTokens": 3406
+    },
+    {
+      "name": "papercuts",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "papercuts",
+      "description": "Log cross-project Spectre friction reports (papercuts), query known workarounds, and resolve grouped defects.\nUse action=query before retrying when a Spectre skill, tool, flag, agent, hook, or doc misbehaves to check known workarounds across repositories. Use action=log to file structured tried/expected/actual friction reports with exact deduplication, and action=resolve to close or reopen grouped papercuts after a fix lands.",
+      "descriptionTokens": 108,
+      "inputSchemaTokens": 1097,
+      "outputSchemaTokens": 1179,
+      "totalTokens": 2384
+    },
+    {
+      "name": "pr",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "pr",
+      "description": "Compose, lint, commit, push, and open or update a GitHub pull request from structured conventional-commit fields.\nAction \"compose\" validates title, body, and ASD-STE100 prose in memory without calling git or gh. Action \"open\" optionally stages and commits named files, retries SSH key refusals over gh HTTPS credentials, and converges idempotently. Code changes require validation entries for `ripwire . --quality-delta` and `ripwire . --affected=<paths>`. A branch that changed no code file states that fact in its test validation entry.",
+      "descriptionTokens": 135,
+      "inputSchemaTokens": 940,
+      "outputSchemaTokens": 510,
+      "totalTokens": 1585
+    },
+    {
+      "name": "prose",
+      "namespace": "spectre",
+      "codemode": {
+        "idempotent": true
+      },
+      "permission": "read",
+      "description": "Check Markdown prose against ASD-STE100 Simplified Technical English grammar rules and approved-word dictionaries.\nReports hard violations (semicolons, phrasal verbs, nominalizations, marketing adjectives, sentences over 25 words) and advisory findings (passive voice, present perfect) across .md and .mdx files, plus optional lexical word rulings against a configured STE dictionary JSON export.",
+      "descriptionTokens": 99,
+      "inputSchemaTokens": 386,
+      "outputSchemaTokens": 569,
+      "totalTokens": 1054
+    },
+    {
+      "name": "ripwire",
+      "namespace": "spectre",
+      "codemode": true,
+      "description": "Run pre-landing ripwire quality-delta and affected-test checks, or audit session ripwire usage.\nDefault action=check runs ripwire --quality-delta and --affected over edited code files, returning gating regressions, new-symbol debt rows, the measured at SHA, and affected test paths to run before commit or PR. Pass action=report to list project sessions that skipped ripwire verbs.",
+      "descriptionTokens": 96,
+      "inputSchemaTokens": 150,
+      "outputSchemaTokens": 417,
+      "totalTokens": 663
+    },
+    {
+      "name": "search",
+      "namespace": "spectre",
+      "codemode": false,
+      "permission": "read",
+      "description": "Find code: the symbol, the definition, the call sites, or the rank of\nwhat to read first. One call, and it answers with the enclosing symbol and its\ncall graph, which a line match cannot. `status` says what the answer is worth:\nanswered, empty, partial, absent, refused. Use `ripgrep` for plain text.",
+      "descriptionTokens": 75,
+      "inputSchemaTokens": 550,
+      "outputSchemaTokens": 227,
+      "totalTokens": 852
+    },
+    {
+      "name": "routing",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "read",
+      "description": "Resolve subagent model selection from spectre.json profiles, effort rungs, allowlist priority, and task judging.\nReturns each profile's resolved provider/model#rung ref, agent, cost, and crosscheck model, or runs the configured task judge when task is given. Also handles initial routing setup (\"accepted\" or \"declined\") and reports config validation problems before spawning subagents.",
+      "descriptionTokens": 97,
+      "inputSchemaTokens": 172,
+      "outputSchemaTokens": 2084,
+      "totalTokens": 2353
+    },
+    {
+      "name": "skills",
+      "namespace": "spectre",
+      "codemode": {
+        "idempotent": true
+      },
+      "permission": "read",
+      "description": "Search, list, and inspect registered Spectre skills across push principles, playbooks, hubs, and pull workflows.\nRanks all 85 skill definitions by BM25 over ids, triggers, summaries, and full descriptions so you can pick the exact id before calling the native skill tool. Filter by tier or pull category (playbook, stack, visual, design, verification, writing), or inspect one id to preview headings, opening lines, and reference files without loading the full SKILL.md body.",
+      "descriptionTokens": 119,
+      "inputSchemaTokens": 648,
+      "outputSchemaTokens": 741,
+      "totalTokens": 1508
+    },
+    {
+      "name": "solidjs",
+      "namespace": "spectre",
+      "codemode": {
+        "idempotent": true
+      },
+      "permission": "read",
+      "description": "Detect whether a project runs Solid 1 or Solid 2 and SolidStart, and audit JSX reactivity and API anti-patterns.\nUse action \"detect\" to inspect package manifests, lockfiles, Vite plugins, and JSX config for version compatibility, or action \"audit\" to scan SolidJS source files for version-mixing bugs, broken reactivity, and rule-specific fixes.",
+      "descriptionTokens": 87,
+      "inputSchemaTokens": 329,
+      "outputSchemaTokens": 1473,
+      "totalTokens": 1889
+    },
+    {
+      "name": "stack",
+      "namespace": "spectre",
+      "codemode": {
+        "idempotent": true
+      },
+      "permission": "read",
+      "description": "Evaluate stacked pull requests to determine merge order, ready PRs, CI status, and the highest-priority blocker.\nInspects open PRs via gh and returns stack status \"clear\" (with bottom-up merge order in ready), \"waiting\" (checks pending), or \"blocker\", ranking merge-conflicts ahead of review-threads, failing-checks, and merge-gate across the PR stack.",
+      "descriptionTokens": 88,
+      "inputSchemaTokens": 105,
+      "outputSchemaTokens": 444,
+      "totalTokens": 637
+    },
+    {
+      "name": "worktrees",
+      "namespace": "spectre",
+      "codemode": true,
+      "permission": "worktree",
+      "description": "List, open, and remove git worktrees for isolated feature branches, session directory moves, and safe cleanup.\nDefault action \"list\" classifies worktrees into hold-wip, hold-unpushed, safe, and review buckets. Action \"start\" creates or attaches a branch worktree off main and moves this session into it, and \"remove\" escorts the session back to main before deleting clean directories without force.",
+      "descriptionTokens": 100,
+      "inputSchemaTokens": 415,
+      "outputSchemaTokens": 868,
+      "totalTokens": 1383
+    }
+  ],
+  "totalTokens": 30756,
+  "note": "The host shows descriptions and input schemas to the model. Output schemas are counted separately and may not be sent."
+}

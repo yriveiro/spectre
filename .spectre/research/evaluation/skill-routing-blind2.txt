@@ -1,0 +1,367 @@
+ripwire --eval-skills  (skill routing over K=101 candidate skills [ripwire-router excluded]; 55 positive + 5 negative prompts; corpus '/var/folders/ny/lzqssbhj17q6qkhfft0gsw9w0000gn/T//spectre-routing-blind2-39669/eval.tsv'; split test=60 dev=0)
+  arm           hit@1   hit@2     mrr   sep-auc   fire/abstain@ORACLE-th (upper bound)
+  overlap       12.7%   16.4%   0.198     0.656    18.3% (th=0.444)
+  name           7.3%   14.5%   0.165     0.167     8.3% (th=0.125)
+  bm25-desc     16.4%   20.0%   0.241     0.873    21.7% (th=9.148)
+  bm25-full     12.7%   18.2%   0.229     0.811    16.7% (th=8.894)
+  for-routed    12.7%   23.6%   0.242     0.796    15.0% (th=3.653)
+  random         1.0%    2.0%   0.051     0.500   <- floor (uniform-random ranking; auc 0.5 by definition)
+  provenance hit@1 (bm25-desc): router 0/0, desc 0/0, judged 9/55 (desc rows quote the descriptions - expect them easiest; judged is the honest number)
+  judged-only hit@1 per arm: overlap 7/55, name 4/55, bm25-desc 9/55, bm25-full 7/55, for-routed 7/55
+  router-magnet: with ripwire-router ADMITTED as a candidate it takes top-1 on 0/55 positive prompts (bm25-desc arm) - why it is excluded above
+  per-skill (bm25-desc): name / permitted-rows / won / pos-fires / false-fires / neg-fires
+    architect                    1     0     0     0     0
+    arena                        0     0     0     0     0
+    automate-me                  0     0     0     0     0
+    blast-radius                 1     0     0     0     0
+    bro                          0     0     0     0     1
+    canvas                       0     0     0     0     0
+    code-hygiene                 1     0     0     0     0
+    communication                0     0     2     2     0
+    create-verification-skill    1     0     1     1     0
+    diagram                      0     0     0     0     0
+    effect-best-practices        1     0     1     1     0
+    elysia-best-practices        1     1     1     0     0
+    figure-it-out                0     0     0     0     0
+    grammar                      1     0     0     0     0
+    how                          1     0     0     0     0
+    interrogate                  0     0     0     0     0
+    look-first                   0     0     0     0     0
+    maintain-verification-skill   1     0     0     0     0
+    model-router                 1     1     1     0     0
+    opencode-platform            0     0     0     0     0
+    playbook                     0     0     0     0     0
+    playbook-authoring-a-skill   1     0     0     0     0
+    playbook-autonomous-run      0     0     2     2     0
+    playbook-autopilot-full      0     0     0     0     0
+    playbook-autopilot-stack     0     0     0     0     1
+    playbook-babysit             1     0     0     0     0
+    playbook-brain               0     0     0     0     0
+    playbook-bug-fix             0     0     2     2     0
+    playbook-eval                0     0     0     0     0
+    playbook-feature             0     0     0     0     0
+    playbook-hillclimb           0     0     1     1     0
+    playbook-investigation       1     0     2     2     0
+    playbook-multi-phase-plan    1     0     0     0     0
+    playbook-opening-a-pr        1     0     2     2     0
+    playbook-orchestrate         1     0     1     1     0
+    playbook-pause-safely        1     0     1     1     0
+    playbook-perf-issue          1     1     7     6     0
+    playbook-prototype           0     0     0     0     0
+    playbook-refactoring         0     0     0     0     0
+    playbook-runtime-forensics   1     1     3     2     0
+    playbook-session-pickup      1     0     1     1     0
+    playbook-shipping            1     0     5     5     0
+    playbook-trace-forensics     1     0     0     0     0
+    playbook-visual-parity       1     1     3     2     1
+    playbook-worktree-init       0     0     2     2     0
+    pr-canvas                    0     0     3     3     0
+    principle-attack-the-premise   1     0     0     0     0
+    principle-boundary-discipline   1     0     0     0     0
+    principle-build-the-lever    1     0     0     0     0
+    principle-encode-lessons-in-structure   0     0     2     2     0
+    principle-evidence           0     0     0     0     0
+    principle-exhaust-the-design-space   1     0     0     0     0
+    principle-experience-first   1     0     0     0     0
+    principle-fix-root-causes    1     0     0     0     1
+    principle-foundational-thinking   1     0     1     1     0
+    principle-guard-the-context-window   1     0     0     0     1
+    principle-hygiene            1     0     0     0     0
+    principle-laziness-protocol   1     0     1     1     0
+    principle-make-operations-idempotent   1     0     1     1     0
+    principle-make-states-unrepresentable   1     1     1     0     0
+    principle-migrate-callers-then-delete-legacy-apis   1     1     1     0     0
+    principle-minimize-reader-load   1     0     0     0     0
+    principle-model-the-domain   1     0     0     0     0
+    principle-never-block-on-the-human   1     0     0     0     0
+    principle-outcome-oriented-execution   1     0     0     0     0
+    principle-prove-it-works     1     0     0     0     0
+    principle-redesign-from-first-principles   1     0     0     0     0
+    principle-separate-before-serializing-shared-state   1     0     0     0     0
+    principle-sequence-verifiable-units   1     0     0     0     0
+    principle-subtract-before-you-add   1     0     0     0     0
+    principle-test-behavior-not-implementation   1     1     1     0     0
+    principle-test-for-truth     1     0     0     0     0
+    principle-type-system-discipline   1     0     0     0     0
+    principle-verification       1     0     0     0     0
+    ripwire                      0     0     0     0     0
+    ripwire-before-you-build     0     0     0     0     0
+    ripwire-change-check         0     0     0     0     0
+    ripwire-find-bug             0     0     3     3     0
+    ripwire-fresh-eyes           0     0     0     0     0
+    ripwire-graph-query          0     0     1     1     0
+    ripwire-handoff              0     0     0     0     0
+    ripwire-layers               0     0     0     0     0
+    ripwire-mcp                  0     0     0     0     0
+    ripwire-navigate             0     0     0     0     0
+    ripwire-opt-remarks          0     0     0     0     0
+    ripwire-orient               0     0     0     0     0
+    ripwire-perf-target          0     0     0     0     0
+    ripwire-quality-bar          0     0     0     0     0
+    ripwire-reuse-first          0     0     0     0     0
+    ripwire-security-scan        0     0     0     0     0
+    ripwire-write-tests          0     0     0     0     0
+    show-me-your-work            0     0     0     0     0
+    solidjs-best-practices       1     0     0     0     0
+    spectre-mode                 0     0     1     1     0
+    swarm                        0     0     0     0     0
+    tdd                          1     1     1     0     0
+    teach                        1     0     0     0     0
+    technical-writing            1     0     0     0     0
+    typescript-best-practices    1     0     0     0     0
+    why                          0     0     0     0     0
+    worktree-cleanup             1     0     0     0     0
+  misses (overlap):
+    line 1   want=architect got=playbook-runtime-forensics "i am trying to split the billing cron job out of the mon..."
+    line 2   want=blast-radius got=interrogate "i'm worried this pull request touching the auth service ..."
+    line 3   want=code-hygiene got=playbook-autonomous-run "the checkout test suite is failing again because i left ..."
+    line 4   want=create-verification-skill got=principle-encode-lessons-in-structure "i am tired of manually checking the billing cron job so ..."
+    line 5   want=effect-best-practices got=canvas "my checkout pipeline pr keeps failing because the effect..."
+    line 7   want=grammar got=effect-best-practices "my pull request failed the lint check over a missing com..."
+    line 8   want=how got=automate-me "can someone show me how the nightly cron job actually ki..."
+    line 9   want=maintain-verification-skill got=playbook-bug-fix "the nightly cron job for the billing service keeps faili..."
+    line 10  want=model-router got=architect "our checkout summary keeps picking the pricey model for ..."
+    line 11  want=playbook-authoring-a-skill got=figure-it-out "i'm turning the midnight cron job recovery steps into a ..."
+    line 12  want=playbook-babysit got=playbook-perf-issue "i'm babysitting the backfill playbook and watching the d..."
+    line 13  want=playbook-investigation got=playbook-shipping "i am following the incident playbook but the orders dash..."
+    line 14  want=playbook-multi-phase-plan got=principle-make-operations-idempotent "i'm on step three of the backfill playbook and the wareh..."
+    line 15  want=playbook-opening-a-pr got=pr-canvas "just opened the pull request for the button variant clea..."
+    line 16  want=playbook-orchestrate got=playbook-feature "i'm working through the incident playbook to restart the..."
+    line 17  want=playbook-pause-safely got=communication "i am pausing the deploy playbook because the checkout da..."
+    line 20  want=playbook-session-pickup got=playbook-autonomous-run "i just picked up the playbook for the failed orders pipe..."
+    line 21  want=playbook-shipping got=playbook-autopilot-stack "my pull request for the orders schema is stuck waiting o..."
+    line 22  want=playbook-trace-forensics got=playbook-session-pickup "i'm digging through the checkout traces in jaeger trying..."
+    line 24  want=principle-attack-the-premise got=playbook-investigation "wait why are we building a custom date picker for the da..."
+    line 25  want=principle-boundary-discipline got=playbook-shipping "i could hotfix the dashboard by tweaking the warehouse p..."
+    line 26  want=principle-build-the-lever got=principle-make-states-unrepresentable "i keep patching the modal in three apps so i am adding i..."
+    line 27  want=principle-exhaust-the-design-space got=grammar "i keep going back and forth on how to model the billing ..."
+    line 28  want=principle-experience-first got=interrogate "the schema validation pull request looks fine on paper b..."
+    line 29  want=principle-fix-root-causes got=maintain-verification-skill "the checkout modal keeps breaking because that date pars..."
+    line 30  want=principle-foundational-thinking got=playbook-investigation "i'm stuck on this checkout schema so i'm stripping it ba..."
+    line 31  want=principle-guard-the-context-window got=create-verification-skill "i cannot paste the whole auth service in here so let me ..."
+    line 32  want=principle-hygiene got=playbook-autonomous-run "i just merged that pull request for the orders table wit..."
+    line 33  want=principle-laziness-protocol got=communication "i just reran the billing cron job instead of digging thr..."
+    line 34  want=principle-make-operations-idempotent got=automate-me "my webhook handler charged the customer twice when strip..."
+    line 35  want=principle-make-states-unrepresentable got=canvas "my pull request keeps checking for a loading error that ..."
+    line 37  want=principle-minimize-reader-load got=playbook-investigation "i can't tell what this pull request is changing with all..."
+    line 38  want=principle-model-the-domain got=playbook-feature "i am trying to map our billing states to the new pricing..."
+    line 39  want=principle-never-block-on-the-human got=communication "i'm stuck waiting on priya to approve the pull request f..."
+    line 40  want=principle-outcome-oriented-execution got=diagram "i don't care if the pull request is messy as long as the..."
+    line 41  want=principle-prove-it-works got=playbook-autonomous-run "i merged the checkout pull request but i still have not ..."
+    line 42  want=principle-redesign-from-first-principles got=playbook-investigation "im scrapping this billing service and starting over from..."
+    line 43  want=principle-separate-before-serializing-shared-state got=bro "my dashboard save keeps bundling the shared filters toge..."
+    line 44  want=principle-sequence-verifiable-units got=communication "i am stuck checking the nightly cron job because i canno..."
+    line 45  want=principle-subtract-before-you-add got=canvas "my pull request keeps growing and i still haven't delete..."
+    line 47  want=principle-test-for-truth got=playbook-authoring-a-skill "i thought the nightly cron job was idempotent but the da..."
+    line 48  want=principle-type-system-discipline got=playbook-orchestrate "my pull request keeps failing because the checkout schem..."
+    line 49  want=principle-verification got=playbook-orchestrate "i'm double checking the pull request to see if it actual..."
+    line 50  want=solidjs-best-practices got=diagram "my shopping cart pull request keeps retriggering effects..."
+    line 52  want=teach got=canvas "i'm walking priya through the date picker props in this ..."
+    line 53  want=technical-writing got=communication "im stuck trying to explain how the nightly billing cron ..."
+    line 54  want=typescript-best-practices got=playbook-orchestrate "my pull request keeps failing because the user schema ha..."
+    line 55  want=worktree-cleanup got=principle-laziness-protocol "i have like five stale worktrees sitting around from the..."
+  misses (name):
+    line 1   want=architect got=figure-it-out "i am trying to split the billing cron job out of the mon..."
+    line 2   want=blast-radius got=principle-attack-the-premise "i'm worried this pull request touching the auth service ..."
+    line 3   want=code-hygiene got=figure-it-out "the checkout test suite is failing again because i left ..."
+    line 4   want=create-verification-skill got=principle-attack-the-premise "i am tired of manually checking the billing cron job so ..."
+    line 6   want=elysia-best-practices got=principle-never-block-on-the-human "my elysia user route keeps failing validation on the sig..."
+    line 7   want=grammar got=principle-attack-the-premise "my pull request failed the lint check over a missing com..."
+    line 8   want=how got=show-me-your-work "can someone show me how the nightly cron job actually ki..."
+    line 9   want=maintain-verification-skill got=create-verification-skill "the nightly cron job for the billing service keeps faili..."
+    line 10  want=model-router got=principle-model-the-domain "our checkout summary keeps picking the pricey model for ..."
+    line 11  want=playbook-authoring-a-skill got=playbook "i'm turning the midnight cron job recovery steps into a ..."
+    line 12  want=playbook-babysit got=playbook "i'm babysitting the backfill playbook and watching the d..."
+    line 13  want=playbook-investigation got=playbook "i am following the incident playbook but the orders dash..."
+    line 14  want=playbook-multi-phase-plan got=principle-never-block-on-the-human "i'm on step three of the backfill playbook and the wareh..."
+    line 15  want=playbook-opening-a-pr got=look-first "just opened the pull request for the button variant clea..."
+    line 16  want=playbook-orchestrate got=playbook "i'm working through the incident playbook to restart the..."
+    line 17  want=playbook-pause-safely got=playbook "i am pausing the deploy playbook because the checkout da..."
+    line 18  want=playbook-perf-issue got=playbook "i followed the playbook for the orders pipeline but the ..."
+    line 19  want=playbook-runtime-forensics got=figure-it-out "i'm digging through the payments dashboard trying to fig..."
+    line 20  want=playbook-session-pickup got=playbook "i just picked up the playbook for the failed orders pipe..."
+    line 21  want=playbook-shipping got=principle-never-block-on-the-human "my pull request for the orders schema is stuck waiting o..."
+    line 22  want=playbook-trace-forensics got=principle-attack-the-premise "i'm digging through the checkout traces in jaeger trying..."
+    line 23  want=playbook-visual-parity got=principle-attack-the-premise "hey the runbook screenshot for the billing dashboard doe..."
+    line 25  want=principle-boundary-discipline got=principle-attack-the-premise "i could hotfix the dashboard by tweaking the warehouse p..."
+    line 26  want=principle-build-the-lever got=figure-it-out "i keep patching the modal in three apps so i am adding i..."
+    line 27  want=principle-exhaust-the-design-space got=principle-model-the-domain "i keep going back and forth on how to model the billing ..."
+    line 28  want=principle-experience-first got=principle-never-block-on-the-human "the schema validation pull request looks fine on paper b..."
+    line 29  want=principle-fix-root-causes got=principle-attack-the-premise "the checkout modal keeps breaking because that date pars..."
+    line 30  want=principle-foundational-thinking got=figure-it-out "i'm stuck on this checkout schema so i'm stripping it ba..."
+    line 31  want=principle-guard-the-context-window got=automate-me "i cannot paste the whole auth service in here so let me ..."
+    line 32  want=principle-hygiene got=principle-test-for-truth "i just merged that pull request for the orders table wit..."
+    line 33  want=principle-laziness-protocol got=principle-attack-the-premise "i just reran the billing cron job instead of digging thr..."
+    line 34  want=principle-make-operations-idempotent got=principle-attack-the-premise "my webhook handler charged the customer twice when strip..."
+    line 35  want=principle-make-states-unrepresentable got=principle-never-block-on-the-human "my pull request keeps checking for a loading error that ..."
+    line 36  want=principle-migrate-callers-then-delete-legacy-apis got=figure-it-out "i moved the last billing caller off the old endpoint and..."
+    line 37  want=principle-minimize-reader-load got=architect "i can't tell what this pull request is changing with all..."
+    line 38  want=principle-model-the-domain got=principle-attack-the-premise "i am trying to map our billing states to the new pricing..."
+    line 40  want=principle-outcome-oriented-execution got=principle-attack-the-premise "i don't care if the pull request is messy as long as the..."
+    line 41  want=principle-prove-it-works got=figure-it-out "i merged the checkout pull request but i still have not ..."
+    line 43  want=principle-separate-before-serializing-shared-state got=principle-attack-the-premise "my dashboard save keeps bundling the shared filters toge..."
+    line 44  want=principle-sequence-verifiable-units got=principle-attack-the-premise "i am stuck checking the nightly cron job because i canno..."
+    line 45  want=principle-subtract-before-you-add got=architect "my pull request keeps growing and i still haven't delete..."
+    line 46  want=principle-test-behavior-not-implementation got=principle-attack-the-premise "the checkout test suite fails whenever i rename that int..."
+    line 47  want=principle-test-for-truth got=principle-attack-the-premise "i thought the nightly cron job was idempotent but the da..."
+    line 48  want=principle-type-system-discipline got=principle-attack-the-premise "my pull request keeps failing because the checkout schem..."
+    line 49  want=principle-verification got=figure-it-out "i'm double checking the pull request to see if it actual..."
+    line 50  want=solidjs-best-practices got=principle-attack-the-premise "my shopping cart pull request keeps retriggering effects..."
+    line 51  want=tdd got=principle-test-for-truth "i wrote a failing test for the checkout cart before chan..."
+    line 52  want=teach got=principle-attack-the-premise "i'm walking priya through the date picker props in this ..."
+    line 53  want=technical-writing got=how "im stuck trying to explain how the nightly billing cron ..."
+    line 54  want=typescript-best-practices got=principle-attack-the-premise "my pull request keeps failing because the user schema ha..."
+    line 55  want=worktree-cleanup got=principle-attack-the-premise "i have like five stale worktrees sitting around from the..."
+  misses (bm25-desc):
+    line 1   want=architect got=playbook-runtime-forensics "i am trying to split the billing cron job out of the mon..."
+    line 2   want=blast-radius got=principle-foundational-thinking "i'm worried this pull request touching the auth service ..."
+    line 3   want=code-hygiene got=playbook-bug-fix "the checkout test suite is failing again because i left ..."
+    line 4   want=create-verification-skill got=principle-encode-lessons-in-structure "i am tired of manually checking the billing cron job so ..."
+    line 5   want=effect-best-practices got=ripwire-find-bug "my checkout pipeline pr keeps failing because the effect..."
+    line 7   want=grammar got=effect-best-practices "my pull request failed the lint check over a missing com..."
+    line 8   want=how got=playbook-perf-issue "can someone show me how the nightly cron job actually ki..."
+    line 9   want=maintain-verification-skill got=playbook-bug-fix "the nightly cron job for the billing service keeps faili..."
+    line 11  want=playbook-authoring-a-skill got=playbook-perf-issue "i'm turning the midnight cron job recovery steps into a ..."
+    line 12  want=playbook-babysit got=playbook-perf-issue "i'm babysitting the backfill playbook and watching the d..."
+    line 13  want=playbook-investigation got=playbook-shipping "i am following the incident playbook but the orders dash..."
+    line 14  want=playbook-multi-phase-plan got=principle-make-operations-idempotent "i'm on step three of the backfill playbook and the wareh..."
+    line 15  want=playbook-opening-a-pr got=pr-canvas "just opened the pull request for the button variant clea..."
+    line 16  want=playbook-orchestrate got=spectre-mode "i'm working through the incident playbook to restart the..."
+    line 17  want=playbook-pause-safely got=communication "i am pausing the deploy playbook because the checkout da..."
+    line 20  want=playbook-session-pickup got=playbook-hillclimb "i just picked up the playbook for the failed orders pipe..."
+    line 21  want=playbook-shipping got=playbook-opening-a-pr "my pull request for the orders schema is stuck waiting o..."
+    line 22  want=playbook-trace-forensics got=playbook-worktree-init "i'm digging through the checkout traces in jaeger trying..."
+    line 24  want=principle-attack-the-premise got=playbook-runtime-forensics "wait why are we building a custom date picker for the da..."
+    line 25  want=principle-boundary-discipline got=playbook-shipping "i could hotfix the dashboard by tweaking the warehouse p..."
+    line 26  want=principle-build-the-lever got=playbook-visual-parity "i keep patching the modal in three apps so i am adding i..."
+    line 27  want=principle-exhaust-the-design-space got=playbook-pause-safely "i keep going back and forth on how to model the billing ..."
+    line 28  want=principle-experience-first got=playbook-shipping "the schema validation pull request looks fine on paper b..."
+    line 29  want=principle-fix-root-causes got=playbook-worktree-init "the checkout modal keeps breaking because that date pars..."
+    line 30  want=principle-foundational-thinking got=playbook-investigation "i'm stuck on this checkout schema so i'm stripping it ba..."
+    line 31  want=principle-guard-the-context-window got=create-verification-skill "i cannot paste the whole auth service in here so let me ..."
+    line 32  want=principle-hygiene got=playbook-autonomous-run "i just merged that pull request for the orders table wit..."
+    line 33  want=principle-laziness-protocol got=playbook-perf-issue "i just reran the billing cron job instead of digging thr..."
+    line 34  want=principle-make-operations-idempotent got=ripwire-find-bug "my webhook handler charged the customer twice when strip..."
+    line 37  want=principle-minimize-reader-load got=playbook-investigation "i can't tell what this pull request is changing with all..."
+    line 38  want=principle-model-the-domain got=playbook-visual-parity "i am trying to map our billing states to the new pricing..."
+    line 39  want=principle-never-block-on-the-human got=playbook-opening-a-pr "i'm stuck waiting on priya to approve the pull request f..."
+    line 40  want=principle-outcome-oriented-execution got=pr-canvas "i don't care if the pull request is messy as long as the..."
+    line 41  want=principle-prove-it-works got=playbook-autonomous-run "i merged the checkout pull request but i still have not ..."
+    line 42  want=principle-redesign-from-first-principles got=playbook-session-pickup "im scrapping this billing service and starting over from..."
+    line 43  want=principle-separate-before-serializing-shared-state got=ripwire-graph-query "my dashboard save keeps bundling the shared filters toge..."
+    line 44  want=principle-sequence-verifiable-units got=communication "i am stuck checking the nightly cron job because i canno..."
+    line 45  want=principle-subtract-before-you-add got=playbook-shipping "my pull request keeps growing and i still haven't delete..."
+    line 47  want=principle-test-for-truth got=playbook-perf-issue "i thought the nightly cron job was idempotent but the da..."
+    line 48  want=principle-type-system-discipline got=ripwire-find-bug "my pull request keeps failing because the checkout schem..."
+    line 49  want=principle-verification got=playbook-orchestrate "i'm double checking the pull request to see if it actual..."
+    line 50  want=solidjs-best-practices got=principle-encode-lessons-in-structure "my shopping cart pull request keeps retriggering effects..."
+    line 52  want=teach got=pr-canvas "i'm walking priya through the date picker props in this ..."
+    line 53  want=technical-writing got=playbook-perf-issue "im stuck trying to explain how the nightly billing cron ..."
+    line 54  want=typescript-best-practices got=playbook-shipping "my pull request keeps failing because the user schema ha..."
+    line 55  want=worktree-cleanup got=principle-laziness-protocol "i have like five stale worktrees sitting around from the..."
+  misses (bm25-full):
+    line 1   want=architect got=playbook-perf-issue "i am trying to split the billing cron job out of the mon..."
+    line 2   want=blast-radius got=elysia-best-practices "i'm worried this pull request touching the auth service ..."
+    line 3   want=code-hygiene got=tdd "the checkout test suite is failing again because i left ..."
+    line 4   want=create-verification-skill got=elysia-best-practices "i am tired of manually checking the billing cron job so ..."
+    line 5   want=effect-best-practices got=opencode-platform "my checkout pipeline pr keeps failing because the effect..."
+    line 7   want=grammar got=principle-encode-lessons-in-structure "my pull request failed the lint check over a missing com..."
+    line 8   want=how got=playbook-perf-issue "can someone show me how the nightly cron job actually ki..."
+    line 9   want=maintain-verification-skill got=elysia-best-practices "the nightly cron job for the billing service keeps faili..."
+    line 10  want=model-router got=playbook-hillclimb "our checkout summary keeps picking the pricey model for ..."
+    line 11  want=playbook-authoring-a-skill got=principle-make-operations-idempotent "i'm turning the midnight cron job recovery steps into a ..."
+    line 13  want=playbook-investigation got=principle-prove-it-works "i am following the incident playbook but the orders dash..."
+    line 14  want=playbook-multi-phase-plan got=playbook-perf-issue "i'm on step three of the backfill playbook and the wareh..."
+    line 15  want=playbook-opening-a-pr got=canvas "just opened the pull request for the button variant clea..."
+    line 16  want=playbook-orchestrate got=playbook-feature "i'm working through the incident playbook to restart the..."
+    line 17  want=playbook-pause-safely got=playbook-refactoring "i am pausing the deploy playbook because the checkout da..."
+    line 20  want=playbook-session-pickup got=playbook-orchestrate "i just picked up the playbook for the failed orders pipe..."
+    line 21  want=playbook-shipping got=playbook-autopilot-stack "my pull request for the orders schema is stuck waiting o..."
+    line 22  want=playbook-trace-forensics got=playbook-perf-issue "i'm digging through the checkout traces in jaeger trying..."
+    line 24  want=principle-attack-the-premise got=playbook-babysit "wait why are we building a custom date picker for the da..."
+    line 25  want=principle-boundary-discipline got=playbook-shipping "i could hotfix the dashboard by tweaking the warehouse p..."
+    line 26  want=principle-build-the-lever got=playbook-visual-parity "i keep patching the modal in three apps so i am adding i..."
+    line 27  want=principle-exhaust-the-design-space got=effect-best-practices "i keep going back and forth on how to model the billing ..."
+    line 28  want=principle-experience-first got=elysia-best-practices "the schema validation pull request looks fine on paper b..."
+    line 29  want=principle-fix-root-causes got=principle-migrate-callers-then-delete-legacy-apis "the checkout modal keeps breaking because that date pars..."
+    line 30  want=principle-foundational-thinking got=communication "i'm stuck on this checkout schema so i'm stripping it ba..."
+    line 31  want=principle-guard-the-context-window got=playbook-bug-fix "i cannot paste the whole auth service in here so let me ..."
+    line 32  want=principle-hygiene got=playbook-autopilot-full "i just merged that pull request for the orders table wit..."
+    line 33  want=principle-laziness-protocol got=elysia-best-practices "i just reran the billing cron job instead of digging thr..."
+    line 34  want=principle-make-operations-idempotent got=ripwire-find-bug "my webhook handler charged the customer twice when strip..."
+    line 35  want=principle-make-states-unrepresentable got=principle-encode-lessons-in-structure "my pull request keeps checking for a loading error that ..."
+    line 37  want=principle-minimize-reader-load got=playbook-investigation "i can't tell what this pull request is changing with all..."
+    line 38  want=principle-model-the-domain got=playbook-visual-parity "i am trying to map our billing states to the new pricing..."
+    line 39  want=principle-never-block-on-the-human got=playbook-babysit "i'm stuck waiting on priya to approve the pull request f..."
+    line 40  want=principle-outcome-oriented-execution got=playbook-opening-a-pr "i don't care if the pull request is messy as long as the..."
+    line 41  want=principle-prove-it-works got=playbook-shipping "i merged the checkout pull request but i still have not ..."
+    line 42  want=principle-redesign-from-first-principles got=playbook-investigation "im scrapping this billing service and starting over from..."
+    line 43  want=principle-separate-before-serializing-shared-state got=canvas "my dashboard save keeps bundling the shared filters toge..."
+    line 44  want=principle-sequence-verifiable-units got=maintain-verification-skill "i am stuck checking the nightly cron job because i canno..."
+    line 45  want=principle-subtract-before-you-add got=elysia-best-practices "my pull request keeps growing and i still haven't delete..."
+    line 46  want=principle-test-behavior-not-implementation got=create-verification-skill "the checkout test suite fails whenever i rename that int..."
+    line 47  want=principle-test-for-truth got=playbook-perf-issue "i thought the nightly cron job was idempotent but the da..."
+    line 48  want=principle-type-system-discipline got=elysia-best-practices "my pull request keeps failing because the checkout schem..."
+    line 49  want=principle-verification got=principle-boundary-discipline "i'm double checking the pull request to see if it actual..."
+    line 50  want=solidjs-best-practices got=playbook-opening-a-pr "my shopping cart pull request keeps retriggering effects..."
+    line 52  want=teach got=solidjs-best-practices "i'm walking priya through the date picker props in this ..."
+    line 53  want=technical-writing got=playbook-perf-issue "im stuck trying to explain how the nightly billing cron ..."
+    line 54  want=typescript-best-practices got=elysia-best-practices "my pull request keeps failing because the user schema ha..."
+    line 55  want=worktree-cleanup got=principle-sequence-verifiable-units "i have like five stale worktrees sitting around from the..."
+  misses (for-routed):
+    line 1   want=architect got=elysia-best-practices "i am trying to split the billing cron job out of the mon..."
+    line 2   want=blast-radius got=playbook-babysit "i'm worried this pull request touching the auth service ..."
+    line 3   want=code-hygiene got=tdd "the checkout test suite is failing again because i left ..."
+    line 4   want=create-verification-skill got=grammar "i am tired of manually checking the billing cron job so ..."
+    line 5   want=effect-best-practices got=opencode-platform "my checkout pipeline pr keeps failing because the effect..."
+    line 7   want=grammar got=principle-encode-lessons-in-structure "my pull request failed the lint check over a missing com..."
+    line 8   want=how got=elysia-best-practices "can someone show me how the nightly cron job actually ki..."
+    line 9   want=maintain-verification-skill got=elysia-best-practices "the nightly cron job for the billing service keeps faili..."
+    line 10  want=model-router got=playbook-hillclimb "our checkout summary keeps picking the pricey model for ..."
+    line 11  want=playbook-authoring-a-skill got=elysia-best-practices "i'm turning the midnight cron job recovery steps into a ..."
+    line 12  want=playbook-babysit got=elysia-best-practices "i'm babysitting the backfill playbook and watching the d..."
+    line 13  want=playbook-investigation got=grammar "i am following the incident playbook but the orders dash..."
+    line 14  want=playbook-multi-phase-plan got=playbook-perf-issue "i'm on step three of the backfill playbook and the wareh..."
+    line 15  want=playbook-opening-a-pr got=playbook-prototype "just opened the pull request for the button variant clea..."
+    line 16  want=playbook-orchestrate got=playbook-feature "i'm working through the incident playbook to restart the..."
+    line 17  want=playbook-pause-safely got=playbook-refactoring "i am pausing the deploy playbook because the checkout da..."
+    line 18  want=playbook-perf-issue got=elysia-best-practices "i followed the playbook for the orders pipeline but the ..."
+    line 19  want=playbook-runtime-forensics got=figure-it-out "i'm digging through the payments dashboard trying to fig..."
+    line 22  want=playbook-trace-forensics got=principle-never-block-on-the-human "i'm digging through the checkout traces in jaeger trying..."
+    line 24  want=principle-attack-the-premise got=playbook-perf-issue "wait why are we building a custom date picker for the da..."
+    line 25  want=principle-boundary-discipline got=playbook-opening-a-pr "i could hotfix the dashboard by tweaking the warehouse p..."
+    line 26  want=principle-build-the-lever got=playbook-visual-parity "i keep patching the modal in three apps so i am adding i..."
+    line 27  want=principle-exhaust-the-design-space got=effect-best-practices "i keep going back and forth on how to model the billing ..."
+    line 28  want=principle-experience-first got=elysia-best-practices "the schema validation pull request looks fine on paper b..."
+    line 29  want=principle-fix-root-causes got=playbook-opening-a-pr "the checkout modal keeps breaking because that date pars..."
+    line 30  want=principle-foundational-thinking got=principle-prove-it-works "i'm stuck on this checkout schema so i'm stripping it ba..."
+    line 31  want=principle-guard-the-context-window got=playbook-bug-fix "i cannot paste the whole auth service in here so let me ..."
+    line 32  want=principle-hygiene got=playbook-babysit "i just merged that pull request for the orders table wit..."
+    line 33  want=principle-laziness-protocol got=elysia-best-practices "i just reran the billing cron job instead of digging thr..."
+    line 35  want=principle-make-states-unrepresentable got=playbook-visual-parity "my pull request keeps checking for a loading error that ..."
+    line 37  want=principle-minimize-reader-load got=playbook-investigation "i can't tell what this pull request is changing with all..."
+    line 38  want=principle-model-the-domain got=playbook-visual-parity "i am trying to map our billing states to the new pricing..."
+    line 39  want=principle-never-block-on-the-human got=playbook-babysit "i'm stuck waiting on priya to approve the pull request f..."
+    line 40  want=principle-outcome-oriented-execution got=playbook-shipping "i don't care if the pull request is messy as long as the..."
+    line 41  want=principle-prove-it-works got=playbook-autonomous-run "i merged the checkout pull request but i still have not ..."
+    line 42  want=principle-redesign-from-first-principles got=create-verification-skill "im scrapping this billing service and starting over from..."
+    line 43  want=principle-separate-before-serializing-shared-state got=elysia-best-practices "my dashboard save keeps bundling the shared filters toge..."
+    line 44  want=principle-sequence-verifiable-units got=elysia-best-practices "i am stuck checking the nightly cron job because i canno..."
+    line 45  want=principle-subtract-before-you-add got=elysia-best-practices "my pull request keeps growing and i still haven't delete..."
+    line 46  want=principle-test-behavior-not-implementation got=create-verification-skill "the checkout test suite fails whenever i rename that int..."
+    line 47  want=principle-test-for-truth got=principle-make-operations-idempotent "i thought the nightly cron job was idempotent but the da..."
+    line 48  want=principle-type-system-discipline got=elysia-best-practices "my pull request keeps failing because the checkout schem..."
+    line 49  want=principle-verification got=principle-boundary-discipline "i'm double checking the pull request to see if it actual..."
+    line 50  want=solidjs-best-practices got=playbook-autopilot-full "my shopping cart pull request keeps retriggering effects..."
+    line 52  want=teach got=solidjs-best-practices "i'm walking priya through the date picker props in this ..."
+    line 53  want=technical-writing got=elysia-best-practices "im stuck trying to explain how the nightly billing cron ..."
+    line 54  want=typescript-best-practices got=opencode-platform "my pull request keeps failing because the user schema ha..."
+    line 55  want=worktree-cleanup got=create-verification-skill "i have like five stale worktrees sitting around from the..."
+  split=test (N=60: 55 positive + 5 negative):
+    split=test  overlap       12.7%   16.4%   0.198     0.656
+    split=test  name           7.3%   14.5%   0.165     0.167
+    split=test  bm25-desc     16.4%   20.0%   0.241     0.873
+    split=test  bm25-full     12.7%   18.2%   0.229     0.811
+    split=test  for-routed    12.7%   23.6%   0.242     0.796
+  split=dev (N=0: 0 positive + 0 negative):
+    split=dev (no positive rows in this split yet)

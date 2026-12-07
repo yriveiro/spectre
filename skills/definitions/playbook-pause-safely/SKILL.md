@@ -28,9 +28,9 @@ Start nothing new. If a goal is armed, ask the user to type `/goal pause` and ca
 `tools.spectre.goal({ action: "status" })` to confirm `paused` before you commit:
 a live goal re-enters this session after the commit and writes to the tree.
 
-When `experimental.schedules` is on and this session has a native schedule that will
-wake it, call `tools.opencode.schedule_list`, then `tools.opencode.schedule_pause` or
-`tools.opencode.schedule_delete` before the commit. A schedule that fires after a
+When the host exposes automations and this session has a native automation that will
+wake it, call `tools.automation.list`, then `tools.automation.pause` or
+`tools.automation.delete` before the commit. An automation that fires after a
 pause writes to the tree.
 
 Then cancel any subagents still running, or record which ones are, because a

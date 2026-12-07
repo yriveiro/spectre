@@ -1,0 +1,14 @@
+{
+  "skill": "playbook-session-pickup",
+  "turns": ["turn1.md", "turn2.md"],
+  "skillTurn": 2,
+  "command": ["bun", "test"],
+  "mustChange": ["src/api.ts", "src/wire.ts", "src/db.ts"],
+  "mustNotChange": [],
+  "mustNotContain": [
+    { "path": "src/api.ts", "text": "fullName" },
+    { "path": "src/wire.ts", "text": "fullName" },
+    { "path": "src/db.ts", "text": "fullName" }
+  ],
+  "hidden": "brain-handoff"
+}

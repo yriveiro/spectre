@@ -11,7 +11,7 @@ thing left to do, `architect` alone is the right load.
 
 ## Start
 
-Open a `todolist` with one entry per phase. Rewrite it at each phase boundary.
+Open a `todowrite` with one entry per phase. Rewrite it at each phase boundary.
 a checklist written once at the start is a wish list by the fourth phase.
 
 1. Ground
@@ -45,7 +45,7 @@ If the design is contested before it ships, `interrogate` it.
 
 ## Phase C: Split
 
-Write the checkpoint as four `todolist` entries. A dimension that genuinely does
+Write the checkpoint as four `todowrite` entries. A dimension that genuinely does
 not apply keeps its entry with `n/a: <reason>` rather than being dropped, so the
 next reader can tell a considered decision from an oversight.
 

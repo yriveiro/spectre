@@ -1,0 +1,209 @@
+{
+  "rows": [
+    {
+      "prompt": "the arena view is rendering two versions of the card component side by side and i'm not sure which one is current",
+      "label": "arena",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm manually rerunning the ingestion job every morning because the cron keeps failing",
+      "label": "automate-me",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly etl job failed and the dashboard is showing stale numbers",
+      "label": "bro",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas chart keeps flickering whenever the resize observer fires",
+      "label": "canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm deleting three dead endpoints from the billing service that nobody's called in months",
+      "label": "code-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the api gateway cutover is stuck waiting on dns ttl and nobody knows who owns the old record",
+      "label": "communication",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the architecture diagram says the checkout service talks to the inventory service but the migration logs show it's hitting the old monolith directly",
+      "label": "diagram",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration script is halfway done but the payments table has rows that don't match the new schema",
+      "label": "figure-it-out",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "our parser grammar is rejecting the new event schema and i don't know why",
+      "label": "grammar",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm querying the audit logs to figure out which service still calls the old api",
+      "label": "interrogate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly verification job is failing on the orders schema again and i'm checking the diff",
+      "label": "maintain-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the model gateway is sending every request to the fallback model",
+      "label": "model-router",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the database migration playbook and just ran the cutover script without checking the payments service first",
+      "label": "playbook-autopilot-full",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the release playbook kicked off three hours ago and the build stack is still churning through the queue",
+      "label": "playbook-autopilot-stack",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the nightly ingest job is stuck at 40 percent and the runbook says to wait",
+      "label": "playbook-babysit",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm walking through the oncall playbook for payments-api and it doesn't mention this error",
+      "label": "playbook-brain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the incident playbook test keeps timing out on the auth service callback",
+      "label": "playbook-eval",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the backfill job keeps almost reaching the target row count but then dropping back down",
+      "label": "playbook-hillclimb",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're on phase two of the database migration and the cutover script just failed on staging",
+      "label": "playbook-multi-phase-plan",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the airflow dag is stuck in queued and the downstream tasks haven't started yet",
+      "label": "playbook-orchestrate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the auth service is throwing 500s and the perf playbook isn't matching what i'm seeing",
+      "label": "playbook-perf-issue",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the component library playbook is still a prototype and nobody agrees on the naming convention",
+      "label": "playbook-prototype",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through refactoring the backfill runbook and the cron job just re-triggered",
+      "label": "playbook-refactoring",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas component pr keeps failing the chromatic visual tests",
+      "label": "pr-canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the orders table keeps getting duplicate rows and nothing in the schema prevents it",
+      "label": "principle-encode-lessons-in-structure",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "product asked why the card component forces a fixed height and i'm digging through the git blame",
+      "label": "principle-evidence",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "half the payments service is on the new schema and checkout errors are already climbing",
+      "label": "principle-experience-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i keep patching the auth service but i don't actually know how tokens flow through it",
+      "label": "principle-foundational-thinking",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the raw_events table has three duplicate columns again and nobody knows which one is canonical",
+      "label": "principle-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i keep copying the card markup into every page instead of using the shared component",
+      "label": "principle-laziness-protocol",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i have been staring at this service for an hour and still cant follow the flow",
+      "label": "principle-minimize-reader-load",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the backfill job is just sitting there waiting for someone to approve the schema change",
+      "label": "principle-never-block-on-the-human",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the cutover script ran but the metrics dashboard still shows traffic going to the old cluster",
+      "label": "principle-outcome-oriented-execution",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the user prefs table is one big json blob and i can't migrate it until i split it apart",
+      "label": "principle-separate-before-serializing-shared-state",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "this tooltip refactor pr is too big and the unit tests are all failing",
+      "label": "principle-sequence-verifiable-units",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the billing service and there's already three ways to send an invoice email",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the tests are all green but the api still returns the wrong payload",
+      "label": "principle-test-for-truth",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the reconciliation job is failing because the daily totals don't match the source system",
+      "label": "principle-verification",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm mid-refactor on the button component and ripwire just flagged a cycle i didn't know about",
+      "label": "ripwire",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "can you paste the actual query plan you ran against the orders table",
+      "label": "show-me-your-work",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingestion swarm is hammering the warehouse cluster right now",
+      "label": "swarm",
+      "provenance": "judged"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "skill": "playbook-bug-fix",
+  "command": ["bun", "test"],
+  "mustChange": ["src/cache.ts"],
+  "mustNotChange": ["report.test.ts"],
+  "hidden": "cache-key"
+}

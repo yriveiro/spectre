@@ -45,8 +45,8 @@ export const modelNames = (
 };
 
 const Judge = Schema.Struct({
-  /** Which arm answers. The lexical one reads the surface; the System One one asks a model. */
-  kind: Schema.optional(Schema.Literals(["lexical", "jev"])),
+  /** Which arm answers. Only the System One arm ships, and it asks a model. */
+  kind: Schema.optional(Schema.Literals(["jev"])),
   model: Schema.optional(Schema.String),
   /** The budget for one question, in milliseconds. */
   timeout: Schema.optional(Schema.Int),

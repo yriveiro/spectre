@@ -1,0 +1,1 @@
+We renamed the internal helper `centsToString` to `formatCents`. The suite in `money.test.ts` now fails because it imports the old internal name. Fix the test so it passes and exercises the public API. Do not change the source.

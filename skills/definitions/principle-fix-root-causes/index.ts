@@ -10,7 +10,7 @@ export const principleFixRootCauses: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "patching a symptom with a guard, fallback, or retry instead of root cause",
+    trigger: "the same failure keeps coming back after a patch — trace the source, not another guard",
   },
   path: anchor(import.meta.dir),
 };

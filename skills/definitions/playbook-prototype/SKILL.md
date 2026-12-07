@@ -12,7 +12,7 @@ once that has already fired.
 
 ## Start
 
-Open a `todolist` with one entry per phase before building anything.
+Open a `todowrite` with one entry per phase before building anything.
 
 1. Decide
 2. Reference

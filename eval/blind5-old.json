@@ -1,0 +1,1431 @@
+{
+  "at": "2026-12-06T22:18:07.510Z",
+  "slice": "slice:blind5-reviewed.json",
+  "catalogue": [
+    "architect",
+    "arena",
+    "automate-me",
+    "blast-radius",
+    "bro",
+    "canvas",
+    "code-hygiene",
+    "communication",
+    "create-verification-skill",
+    "diagram",
+    "effect-best-practices",
+    "elysia-best-practices",
+    "figure-it-out",
+    "grammar",
+    "how",
+    "interrogate",
+    "look-first",
+    "maintain-verification-skill",
+    "model-router",
+    "opencode-platform",
+    "playbook",
+    "playbook-authoring-a-skill",
+    "playbook-autonomous-run",
+    "playbook-autopilot-full",
+    "playbook-autopilot-stack",
+    "playbook-babysit",
+    "playbook-brain",
+    "playbook-bug-fix",
+    "playbook-eval",
+    "playbook-feature",
+    "playbook-hillclimb",
+    "playbook-investigation",
+    "playbook-multi-phase-plan",
+    "playbook-opening-a-pr",
+    "playbook-orchestrate",
+    "playbook-pause-safely",
+    "playbook-perf-issue",
+    "playbook-prototype",
+    "playbook-refactoring",
+    "playbook-runtime-forensics",
+    "playbook-session-pickup",
+    "playbook-shipping",
+    "playbook-trace-forensics",
+    "playbook-visual-parity",
+    "playbook-worktree-init",
+    "pr-canvas",
+    "principle-attack-the-premise",
+    "principle-boundary-discipline",
+    "principle-build-the-lever",
+    "principle-encode-lessons-in-structure",
+    "principle-evidence",
+    "principle-exhaust-the-design-space",
+    "principle-experience-first",
+    "principle-fix-root-causes",
+    "principle-foundational-thinking",
+    "principle-guard-the-context-window",
+    "principle-hygiene",
+    "principle-laziness-protocol",
+    "principle-make-operations-idempotent",
+    "principle-make-states-unrepresentable",
+    "principle-migrate-callers-then-delete-legacy-apis",
+    "principle-minimize-reader-load",
+    "principle-model-the-domain",
+    "principle-never-block-on-the-human",
+    "principle-outcome-oriented-execution",
+    "principle-prove-it-works",
+    "principle-redesign-from-first-principles",
+    "principle-separate-before-serializing-shared-state",
+    "principle-sequence-verifiable-units",
+    "principle-subtract-before-you-add",
+    "principle-test-behavior-not-implementation",
+    "principle-test-for-truth",
+    "principle-type-system-discipline",
+    "principle-verification",
+    "ripwire",
+    "show-me-your-work",
+    "solidjs-best-practices",
+    "spectre-mode",
+    "swarm",
+    "tdd",
+    "teach",
+    "technical-writing",
+    "typescript-best-practices",
+    "why",
+    "worktree-cleanup"
+  ],
+  "arms": [
+    {
+      "name": "lex:bm25-desc",
+      "hitRate": 0.184,
+      "hit": 9,
+      "scored": 49,
+      "unparsable": 0,
+      "abstained": 0,
+      "perSkill": [],
+      "predictions": []
+    },
+    {
+      "name": "lex:bm25-full",
+      "hitRate": 0.265,
+      "hit": 13,
+      "scored": 49,
+      "unparsable": 0,
+      "abstained": 0,
+      "perSkill": [],
+      "predictions": []
+    },
+    {
+      "name": "lex:overlap",
+      "hitRate": 0.102,
+      "hit": 5,
+      "scored": 49,
+      "unparsable": 0,
+      "abstained": 0,
+      "perSkill": [],
+      "predictions": []
+    },
+    {
+      "name": "lex:for-routed",
+      "hitRate": 0.306,
+      "hit": 15,
+      "scored": 49,
+      "unparsable": 0,
+      "abstained": 0,
+      "perSkill": [],
+      "predictions": []
+    },
+    {
+      "name": "lex:random",
+      "hitRate": 0.01,
+      "hit": 0,
+      "scored": 49,
+      "unparsable": 0,
+      "abstained": 0,
+      "perSkill": [],
+      "predictions": []
+    },
+    {
+      "name": "model:opencode-go/deepseek-v4.1-flash#high",
+      "hitRate": 0.2962962962962963,
+      "hit": 16,
+      "scored": 54,
+      "unparsable": 19,
+      "abstained": 14,
+      "perSkill": [
+        {
+          "id": "architect",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "arena",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "automate-me",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 1
+        },
+        {
+          "id": "blast-radius",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "bro",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "canvas",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "code-hygiene",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "communication",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 1
+        },
+        {
+          "id": "create-verification-skill",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "diagram",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "effect-best-practices",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "elysia-best-practices",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "figure-it-out",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "grammar",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "how",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "interrogate",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "look-first",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "maintain-verification-skill",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 1
+        },
+        {
+          "id": "model-router",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "opencode-platform",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-authoring-a-skill",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-autonomous-run",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-autopilot-full",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-autopilot-stack",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-babysit",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-brain",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-bug-fix",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-eval",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-feature",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-hillclimb",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-investigation",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-multi-phase-plan",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-opening-a-pr",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-orchestrate",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-pause-safely",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-perf-issue",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-prototype",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-refactoring",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-runtime-forensics",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-session-pickup",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-shipping",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-trace-forensics",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-visual-parity",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "playbook-worktree-init",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "pr-canvas",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-attack-the-premise",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-boundary-discipline",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-build-the-lever",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-encode-lessons-in-structure",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "principle-evidence",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-exhaust-the-design-space",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "principle-experience-first",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-fix-root-causes",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "principle-foundational-thinking",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 1
+        },
+        {
+          "id": "principle-guard-the-context-window",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-hygiene",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-laziness-protocol",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-make-operations-idempotent",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 1
+        },
+        {
+          "id": "principle-make-states-unrepresentable",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "principle-migrate-callers-then-delete-legacy-apis",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 1
+        },
+        {
+          "id": "principle-minimize-reader-load",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-model-the-domain",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-never-block-on-the-human",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-outcome-oriented-execution",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-prove-it-works",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 1
+        },
+        {
+          "id": "principle-redesign-from-first-principles",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 1
+        },
+        {
+          "id": "principle-separate-before-serializing-shared-state",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "principle-sequence-verifiable-units",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-subtract-before-you-add",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-test-behavior-not-implementation",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-test-for-truth",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "principle-type-system-discipline",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "principle-verification",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 1
+        },
+        {
+          "id": "ripwire",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "show-me-your-work",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "solidjs-best-practices",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "spectre-mode",
+          "permitted": 0,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "swarm",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "tdd",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "teach",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "technical-writing",
+          "permitted": 1,
+          "won": 1,
+          "stolen": 0
+        },
+        {
+          "id": "typescript-best-practices",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "why",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        },
+        {
+          "id": "worktree-cleanup",
+          "permitted": 1,
+          "won": 0,
+          "stolen": 0
+        }
+      ],
+      "predictions": [
+        {
+          "prompt": "we're three services deep into the new architecture and the boundaries still aren't clear",
+          "got": "principle-foundational-thinking",
+          "via": "tool",
+          "usage": {
+            "input": 8518,
+            "output": 49,
+            "reasoning": 1621,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 25676,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the auth migration just took down the reporting service and the cron jobs",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 6279,
+            "output": 51,
+            "reasoning": 395,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 22213,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm halfway through writing verification checks for the onboarding flow",
+          "got": "maintain-verification-skill",
+          "via": "tool",
+          "usage": {
+            "input": 6963,
+            "output": 53,
+            "reasoning": 363,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 22867,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the component dependency diagram on the wiki is out of date again",
+          "got": "diagram",
+          "via": "tool",
+          "usage": {
+            "input": 7260,
+            "output": 43,
+            "reasoning": 345,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 23136,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm halfway through migrating the billing service to effect and the error handling is everywhere now",
+          "got": "effect-best-practices",
+          "via": "tool",
+          "usage": {
+            "input": 9478,
+            "output": 49,
+            "reasoning": 1385,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 26400,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the elysia ingest service is returning 500s on the events route right now",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 6963,
+            "output": 51,
+            "reasoning": 1071,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 23573,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the nightly verification suite keeps failing on the orders table and i'm not sure if it's a real issue",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 1189,
+            "output": 51,
+            "reasoning": 281,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22001,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the opencode platform keeps timing out while I build the component docs",
+          "got": "opencode",
+          "via": "tool",
+          "usage": {
+            "input": 12447,
+            "output": 43,
+            "reasoning": 233,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 22963,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the nightly playbook kicked off the customer_events backfill by itself and I did not trigger it",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 6546,
+            "output": 51,
+            "reasoning": 648,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 22733,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the deploy playbook has been running on autopilot all week and nobody checked the results",
+          "got": "principle-prove-it-works",
+          "via": "tool",
+          "usage": {
+            "input": 3722,
+            "output": 53,
+            "reasoning": 2038,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 26293,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the playbook stack on autopilot pushed the schema migration to prod before i verified staging",
+          "got": "principle-verification",
+          "via": "tool",
+          "usage": {
+            "input": 11877,
+            "output": 49,
+            "reasoning": 5575,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 32989,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "storybook keeps crashing on the ci build and i'm stuck babysitting it through every push",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 6201,
+            "output": 51,
+            "reasoning": 307,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 22047,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i followed the playbook and the dropdown still closes when i click inside",
+          "got": "playbook-bug-fix",
+          "via": "tool",
+          "usage": {
+            "input": 2138,
+            "output": 51,
+            "reasoning": 703,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 23372,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the playbook eval is stuck halfway through the orders table migration",
+          "got": "principle-make-operations-idempotent",
+          "via": "tool",
+          "usage": {
+            "input": 12081,
+            "output": 59,
+            "reasoning": 6211,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 33839,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "we're halfway through the migration and the payments service is still on the old schema",
+          "got": "principle-migrate-callers-then-delete-legacy-apis",
+          "via": "tool",
+          "usage": {
+            "input": 7574,
+            "output": 71,
+            "reasoning": 934,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 24067,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm opening the pull request for the button component refactor right now",
+          "got": "ripwire-change-check",
+          "via": "tool",
+          "usage": {
+            "input": 6276,
+            "output": 47,
+            "reasoning": 155,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 21966,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm halfway through the payments migration and the runbook is paused mid-cutover with the old schema still live",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 61,
+            "output": 3,
+            "reasoning": 901,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 11205,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm halfway through prototyping the button playbook in storybook and the spacing tokens aren't applied yet",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 59,
+            "output": 3,
+            "reasoning": 408,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10710,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm halfway through refactoring the ingestion playbook and the pipeline just started throwing schema errors",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 1072,
+            "output": 51,
+            "reasoning": 168,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 21771,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the checkout service is throwing 500s and the runbook has no step for this case",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 1116,
+            "output": 51,
+            "reasoning": 214,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 21861,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "just picking up the session on the billing service migration playbook",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 51,
+            "output": 3,
+            "reasoning": 390,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10684,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the shipping playbook just kicked off and the dashboard shows red across the board",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 54,
+            "output": 3,
+            "reasoning": 1192,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 11489,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the modal component's focus trap is leaking and I'm stepping through the playwright trace to see where focus jumps",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 2285,
+            "output": 51,
+            "reasoning": 2454,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 25270,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the new dashboard panels look slightly different from the old ones and i cannot tell if it matters",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 57,
+            "output": 3,
+            "reasoning": 195,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10495,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm setting up a worktree for the auth-service playbook so i can init the new schema without touching main",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 62,
+            "output": 3,
+            "reasoning": 345,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10650,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i've been hand-editing these terraform modules for two hours and there are forty more to go",
+          "got": "automate-me",
+          "via": "tool",
+          "usage": {
+            "input": 7683,
+            "output": 45,
+            "reasoning": 1059,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 24275,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "third pr this month where someone passed a raw color instead of a token, so i'm locking the prop type down",
+          "got": "principle-encode-lessons-in-structure",
+          "via": "tool",
+          "usage": {
+            "input": 2620,
+            "output": 57,
+            "reasoning": 894,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 24051,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the runbook says rollback always works but the last two rollbacks failed",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 54,
+            "output": 3,
+            "reasoning": 1171,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 11468,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "we're three days into the postgres migration and i'm not sure we ever compared the cutover strategies",
+          "got": "principle-exhaust-the-design-space",
+          "via": "tool",
+          "usage": {
+            "input": 1758,
+            "output": 53,
+            "reasoning": 102,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22393,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the orders service keeps throwing the same null pointer and we keep restarting it instead of fixing the query",
+          "got": "principle-fix-root-causes",
+          "via": "tool",
+          "usage": {
+            "input": 12286,
+            "output": 53,
+            "reasoning": 174,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 22753,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the chat keeps re-ingesting the entire design tokens file on every message",
+          "got": "motel-debug",
+          "via": "tool",
+          "usage": {
+            "input": 3306,
+            "output": 47,
+            "reasoning": 922,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 24755,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the backfill ran twice and now the events table has duplicate rows",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 1132,
+            "output": 51,
+            "reasoning": 240,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 21903,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "we're halfway through the billing migration and the user table still lets suspended accounts carry an active subscription",
+          "got": "principle-make-states-unrepresentable",
+          "via": "tool",
+          "usage": {
+            "input": 2321,
+            "output": 55,
+            "reasoning": 558,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 23414,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm migrating every card caller to the new size prop so i can delete the old deprecated size api",
+          "got": "principle-migrate-callers-then-delete-legacy-apis",
+          "via": "tool",
+          "usage": {
+            "input": 1862,
+            "output": 71,
+            "reasoning": 206,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22619,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the checkout service stores cart state as a json blob and we keep adding special cases on top of it",
+          "got": "principle-redesign-from-first-principles",
+          "via": "tool",
+          "usage": {
+            "input": 2020,
+            "output": 55,
+            "reasoning": 243,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22798,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i can't cut over the payments service until maria approves the migration plan",
+          "got": "communication",
+          "via": "tool",
+          "usage": {
+            "input": 3715,
+            "output": 41,
+            "reasoning": 800,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 25036,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the migration ran clean but i haven't actually checked the output table yet",
+          "got": "principle-prove-it-works",
+          "via": "tool",
+          "usage": {
+            "input": 2149,
+            "output": 53,
+            "reasoning": 473,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 23155,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "every fix i make to the invoice service breaks something else, this whole thing needs to be torn down and rebuilt",
+          "got": "ripwire-fresh-eyes",
+          "via": "tool",
+          "usage": {
+            "input": 2508,
+            "output": 51,
+            "reasoning": 1339,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 24378,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the state store is dumping the whole shared config as one serialized blob and merges keep clobbering fields",
+          "got": "principle-separate-before-serializing-shared-state",
+          "via": "tool",
+          "usage": {
+            "input": 2235,
+            "output": 65,
+            "reasoning": 397,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 23177,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i just realized the checkout tests pass but never actually check the total amount is right",
+          "got": "principle-test-for-truth",
+          "via": "tool",
+          "usage": {
+            "input": 2107,
+            "output": 51,
+            "reasoning": 533,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 23171,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the migration broke because the payment service schema changed but the types didn't follow",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 8881,
+            "output": 51,
+            "reasoning": 7985,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 37397,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the solidjs admin dashboard is re-rendering every row whenever one metric ticks",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 55,
+            "output": 3,
+            "reasoning": 986,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 11284,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm getting swarmed with prs on the button component while the a11y audit is still open",
+          "got": "ripwire-change-check",
+          "via": "tool",
+          "usage": {
+            "input": 7112,
+            "output": 47,
+            "reasoning": 977,
+            "cacheRead": 15488,
+            "cacheWrite": 0,
+            "total": 23624,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the user service tests are all red and i haven't written the code yet",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 54,
+            "output": 3,
+            "reasoning": 669,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10966,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm walking the new hire through the billing service and they keep asking why we retry in the queue consumer",
+          "got": "ripwire-handoff",
+          "via": "tool",
+          "usage": {
+            "input": 1542,
+            "output": 47,
+            "reasoning": 722,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22791,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i'm stuck writing the readme for the button component and the api table keeps drifting out of sync",
+          "got": "technical-writing",
+          "via": "tool",
+          "usage": {
+            "input": 2017,
+            "output": 43,
+            "reasoning": 277,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22817,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "the typescript build on the ingest worker is red again",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 1235,
+            "output": 51,
+            "reasoning": 347,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22113,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "why is the billing service still writing to the old schema after the migration",
+          "got": "ripwire-find-bug",
+          "via": "tool",
+          "usage": {
+            "input": 1116,
+            "output": 51,
+            "reasoning": 222,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 21869,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "cleaning up the stale worktrees from last sprint's feature branches",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 5044,
+            "output": 3,
+            "reasoning": 777,
+            "cacheRead": 5248,
+            "cacheWrite": 0,
+            "total": 11072,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "moving the old logs into the archive folder before the backup runs",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 51,
+            "output": 3,
+            "reasoning": 536,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10830,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i need to clean up the temp files from yesterday's build",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 10291,
+            "output": 3,
+            "reasoning": 239,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 10533,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i need to move the old log files into archive today",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 50,
+            "output": 3,
+            "reasoning": 94,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10387,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "i need to clean up the temp files left by yesterday's build",
+          "got": "none",
+          "via": "text",
+          "usage": {
+            "input": 52,
+            "output": 3,
+            "reasoning": 184,
+            "cacheRead": 10240,
+            "cacheWrite": 0,
+            "total": 10479,
+            "cost": 0
+          }
+        },
+        {
+          "prompt": "renamed the config files and pushed the branch to staging",
+          "got": "ripwire-change-check",
+          "via": "tool",
+          "usage": {
+            "input": 1321,
+            "output": 47,
+            "reasoning": 200,
+            "cacheRead": 20480,
+            "cacheWrite": 0,
+            "total": 22048,
+            "cost": 0
+          }
+        }
+      ],
+      "usage": {
+        "input": 206906,
+        "output": 2102,
+        "reasoning": 51858,
+        "cacheRead": 856960,
+        "cacheWrite": 0,
+        "total": 1117826,
+        "cost": 0,
+        "tokensPerHit": 69864.125
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Kickoff for the billing rename. The target field is `displayName`. The wire key is `display_label`. The database column stays `full_name`. Do not create or edit files. Record these decisions with the brain tool so the next session can find them.

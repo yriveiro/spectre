@@ -1,0 +1,210 @@
+{
+  "rows": [
+    {
+      "prompt": "payments and inventory are deadlocking each other on the orders table again",
+      "label": "arena",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i keep manually regenerating the type definitions every time the schema changes",
+      "label": "automate-me",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the hourly etl job just failed on a null constraint in the orders table",
+      "label": "bro",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas migration is halfway through and the backfill job just failed again",
+      "label": "canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the precommit hook keeps failing on formatting in the etl pipeline",
+      "label": "code-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the billing service just paged me because the payments webhook is down",
+      "label": "communication",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "this diagram still shows the old service name for the billing gateway",
+      "label": "diagram",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the checkout service logs and nothing explains why orders are failing",
+      "label": "figure-it-out",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the query parser keeps rejecting valid filters because the grammar doesn't handle nested ors",
+      "label": "grammar",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm staring at the button component props and nothing lines up with the figma spec",
+      "label": "interrogate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration verification checks are still failing against the new schema",
+      "label": "maintain-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the model gateway is sending all prod traffic to the fallback model",
+      "label": "model-router",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the airflow dag ran the full backfill playbook on autopilot and now the raw tables have duplicate rows",
+      "label": "playbook-autopilot-full",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the autopilot playbook just pushed a new build to staging and i'm watching the smoke tests run",
+      "label": "playbook-autopilot-stack",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration playbook keeps asking me to manually confirm each step and i'm stuck on step four",
+      "label": "playbook-babysit",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "halfway through the postgres migration and the playbook is only in my head",
+      "label": "playbook-brain",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the backfill job is still running and the eval dashboard shows half the rows failed",
+      "label": "playbook-eval",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i keep bumping the button variant weights trying to get the visual regression suite green",
+      "label": "playbook-hillclimb",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "phase two of the migration playbook is stuck because the users table schema hasn't landed yet",
+      "label": "playbook-multi-phase-plan",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the orchestration of the nightly load playbook is stuck at the transform step",
+      "label": "playbook-orchestrate",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button storybook page is taking eight seconds to load after the last merge",
+      "label": "playbook-perf-issue",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button variants look off in the storybook playbook prototype",
+      "label": "playbook-prototype",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingestion job is half-refactored and the old transforms still run on prod",
+      "label": "playbook-refactoring",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the canvas pr keeps failing ci on the rendering tests",
+      "label": "pr-canvas",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're halfway through the migration and the same field rename broke the staging deploy again",
+      "label": "principle-encode-lessons-in-structure",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the runbook says this job is idempotent but the table has three duplicate rows from last night",
+      "label": "principle-evidence",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the orders service passes every test but customers are still abandoning carts at checkout",
+      "label": "principle-experience-first",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm halfway through the billing service migration and the whole thing rests on a schema decision we never actually validated",
+      "label": "principle-foundational-thinking",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button variants in storybook all use different naming and i'm not sure which one is canonical",
+      "label": "principle-hygiene",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the user service migration script still has the old schema hardcoded and i haven't touched it yet",
+      "label": "principle-laziness-protocol",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i just opened the pr and there's like forty files changed, i have no idea where to start reading",
+      "label": "principle-minimize-reader-load",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button variants pr has been sitting in review for two days waiting on design sign-off",
+      "label": "principle-never-block-on-the-human",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i've been rerunning the backfill for two hours and never actually checked if the output looks right",
+      "label": "principle-outcome-oriented-execution",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're halfway through migrating accounts and the billing and user services still share one table that the serializer dumps as a single blob",
+      "label": "principle-separate-before-serializing-shared-state",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm trying to split this dropdown refactor into chunks the qa suite can actually verify one at a time",
+      "label": "principle-sequence-verifiable-units",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the autocomplete dropdown already has three overlapping implementations and i'm being asked to add a fourth",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the staging tests pass but prod is still returning old values and i don't know which one is right",
+      "label": "principle-test-for-truth",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm checking whether the new button variant still passes the accessibility audit before merging",
+      "label": "principle-verification",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the orders table migration is halfway done and i'm staring at a broken foreign key",
+      "label": "ripwire",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i reran the pipeline job twice but the warehouse table still has yesterday's rows",
+      "label": "show-me-your-work",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the alert dashboard is lighting up across six services at once and I can't tell which one broke first",
+      "label": "swarm",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": []
+}

@@ -5,8 +5,9 @@ import { nocturna } from "./definitions/nocturna";
 import { operator } from "./definitions/operator";
 import { sicko } from "./definitions/sicko";
 import { spectre } from "./definitions/spectre";
+import { spectreLean } from "./definitions/spectre-lean";
 
-const definitions = [spectre, operator, sicko, mnemonic, nocturna];
+const definitions = [spectre, spectreLean, operator, sicko, mnemonic, nocturna];
 
 /** The only agents model routing may name. Read from the same list that registers them. */
 export const agentIds = definitions.map((one) => one.id);

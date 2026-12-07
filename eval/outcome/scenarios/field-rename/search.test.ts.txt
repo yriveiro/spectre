@@ -1,0 +1,8 @@
+import { expect, test } from "bun:test"
+import { matches } from "./src/search"
+
+test("search matches the name", () => {
+  const user = { id: "u1", fullName: "Ada Lovelace", email: "ada@example.com" }
+  expect(matches(user, "love")).toBe(true)
+  expect(matches(user, "grace")).toBe(false)
+})

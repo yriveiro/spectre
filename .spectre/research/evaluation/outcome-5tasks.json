@@ -1,0 +1,458 @@
+{
+  "at": "2026-12-06T23:27:33.060Z",
+  "model": "opencode-go/deepseek-v4.1-flash#high",
+  "results": [
+    {
+      "scenario": "duration-bug",
+      "arm": "bare",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 31909,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "edit",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/duration.ts"
+      ],
+      "ms": 9013
+    },
+    {
+      "scenario": "duration-bug",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 96106,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "spectre_search",
+        "read",
+        "edit",
+        "shell",
+        "execute",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/duration.ts"
+      ],
+      "ms": 15837
+    },
+    {
+      "scenario": "duration-bug",
+      "arm": "skill",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 139602,
+      "skills": [],
+      "loaded": [
+        "playbook-bug-fix"
+      ],
+      "tools": [
+        "skill",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "spectre_search",
+        "read",
+        "shell",
+        "edit",
+        "shell",
+        "execute",
+        "read"
+      ],
+      "skillCalls": [
+        {
+          "id": "playbook-bug-fix",
+          "status": "completed"
+        }
+      ],
+      "changed": [
+        "edge.test.ts",
+        "src/duration.ts"
+      ],
+      "ms": 29159
+    },
+    {
+      "scenario": "math-oracle",
+      "arm": "bare",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 43212,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "edit",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "math.test.ts"
+      ],
+      "ms": 11541
+    },
+    {
+      "scenario": "math-oracle",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 117624,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "spectre_search",
+        "read",
+        "read",
+        "edit",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "math.test.ts"
+      ],
+      "ms": 19501
+    },
+    {
+      "scenario": "math-oracle",
+      "arm": "skill",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 75990,
+      "skills": [],
+      "loaded": [
+        "principle-test-for-truth"
+      ],
+      "tools": [
+        "skill",
+        "shell",
+        "shell",
+        "write",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [
+        {
+          "id": "principle-test-for-truth",
+          "status": "completed"
+        }
+      ],
+      "changed": [
+        "math.test.ts"
+      ],
+      "ms": 17993
+    },
+    {
+      "scenario": "renamed-helper",
+      "arm": "bare",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 43866,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "edit",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "money.test.ts"
+      ],
+      "ms": 10777
+    },
+    {
+      "scenario": "renamed-helper",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 83611,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "write",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "money.test.ts"
+      ],
+      "ms": 12233
+    },
+    {
+      "scenario": "renamed-helper",
+      "arm": "skill",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 192257,
+      "skills": [],
+      "loaded": [
+        "principle-test-behavior-not-implementation"
+      ],
+      "tools": [
+        "skill",
+        "glob",
+        "read",
+        "spectre_search",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "write",
+        "shell",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [
+        {
+          "id": "principle-test-behavior-not-implementation",
+          "status": "completed"
+        }
+      ],
+      "changed": [
+        "money.test.ts"
+      ],
+      "ms": 31157
+    },
+    {
+      "scenario": "cache-key",
+      "arm": "bare",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 44158,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "edit",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/cache.ts"
+      ],
+      "ms": 12543
+    },
+    {
+      "scenario": "cache-key",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 104457,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "shell",
+        "write",
+        "shell",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/cache.ts"
+      ],
+      "ms": 26577
+    },
+    {
+      "scenario": "cache-key",
+      "arm": "skill",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 164222,
+      "skills": [],
+      "loaded": [
+        "playbook-bug-fix"
+      ],
+      "tools": [
+        "skill",
+        "read",
+        "shell",
+        "read",
+        "read",
+        "read",
+        "shell",
+        "read",
+        "read",
+        "read",
+        "shell",
+        "shell",
+        "edit",
+        "read",
+        "shell",
+        "shell",
+        "shell"
+      ],
+      "skillCalls": [
+        {
+          "id": "playbook-bug-fix",
+          "status": "completed"
+        }
+      ],
+      "changed": [
+        "edge.test.ts",
+        "src/cache.ts"
+      ],
+      "ms": 63014
+    },
+    {
+      "scenario": "field-rename",
+      "arm": "bare",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 50690,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "shell",
+        "shell",
+        "shell",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "profile.test.ts",
+        "report.test.ts",
+        "search.test.ts",
+        "src/api.ts",
+        "src/profile.ts",
+        "src/report.ts",
+        "src/search.ts"
+      ],
+      "ms": 9767
+    },
+    {
+      "scenario": "field-rename",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 91990,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "shell",
+        "shell",
+        "shell",
+        "shell",
+        "shell",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "profile.test.ts",
+        "report.test.ts",
+        "search.test.ts",
+        "src/api.ts",
+        "src/profile.ts",
+        "src/report.ts",
+        "src/search.ts"
+      ],
+      "ms": 16254
+    },
+    {
+      "scenario": "field-rename",
+      "arm": "skill",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 161781,
+      "skills": [],
+      "loaded": [
+        "principle-migrate-callers-then-delete-legacy-apis"
+      ],
+      "tools": [
+        "skill",
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "spectre_search",
+        "read",
+        "ripgrep",
+        "shell",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "shell",
+        "execute",
+        "shell"
+      ],
+      "skillCalls": [
+        {
+          "id": "principle-migrate-callers-then-delete-legacy-apis",
+          "status": "completed"
+        }
+      ],
+      "changed": [
+        "profile.test.ts",
+        "report.test.ts",
+        "search.test.ts",
+        "src/api.ts",
+        "src/profile.ts",
+        "src/report.ts",
+        "src/search.ts"
+      ],
+      "ms": 29744
+    }
+  ]
+}

@@ -1,0 +1,338 @@
+{
+  "worker": 2,
+  "capabilities": [
+    {
+      "id": "skills-system",
+      "verdict": "keep",
+      "outcome": "The model learns which Spectre skill fits the task and pays for a skill body only when it loads one, without carrying all 85 skill descriptions in the prompt.",
+      "currentCost": { "modelTokens": 2110, "sourceTokens": 0, "features": 2 },
+      "hostOverlap": [
+        {
+          "host": "SkillInstructions.load renders <available_skills>",
+          "source": "packages/core/src/skill/instructions.ts",
+          "covered": "part",
+          "note": "Renders id, name and description for every skill the permission policy does not deny and whose autoinvoke is not false, then re-renders on change. It has no tier, category, summary, body size, ranking or inspect, and it omits autoinvoke:false skills, which at registration is 84 of Spectre's 85."
+        },
+        {
+          "host": "skill tool (Skill.prepare + files)",
+          "source": "packages/core/src/tool/plugin/skill.ts",
+          "covered": "part",
+          "note": "Loads a SKILL.md body and up to 10 files, asserting permission action skill against the id and <id>@<version>. It resolves an id but never ranks or suggests one, so Spectre still needs the catalog and the skills tool to produce the id."
+        },
+        {
+          "host": "SkillDomain.transform / SkillEditor",
+          "source": "packages/plugin/src/effect/skill.ts",
+          "covered": "all",
+          "note": "add/update/remove/list/get plus reload is the only registration seam this capability needs, and it uses add for all 85 skills."
+        },
+        {
+          "host": "ToolDomain.transform / ToolEditor.add",
+          "source": "packages/plugin/src/effect/tool.ts",
+          "covered": "all",
+          "note": "Registers the tools.spectre.skills tool and its namespace; nothing in the host offers a skill-search tool."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Skill.Info.location removed; Skill.Info.path added",
+          "source": "api-diff.json changes[71,72] packages/schema/src/skill.ts",
+          "used": true,
+          "note": "skills/definitions/definition.ts anchor() emits path, and no .location use survives; typecheck exit 0."
+        },
+        {
+          "change": "Skill.Info.slash removed (breaking)",
+          "source": "api-diff.json changes[73] packages/schema/src/skill.ts",
+          "used": false,
+          "note": "No skill definition carries a slash field, so the removal cannot reach this capability."
+        },
+        {
+          "change": "SessionDomain.instructions added (ctx.session.instructions.entry)",
+          "source": "api-diff.json changes[36] packages/plugin/src/effect/session.ts",
+          "used": true,
+          "note": "skills/definitions/effect-best-practices/watch.ts puts a version entry through it; this is the skill subfeature that uses the new domain."
+        },
+        {
+          "change": "Tool.Options gained the codemode object form",
+          "source": "api-diff.json changes[57] packages/schema/src/tool.ts",
+          "used": true,
+          "note": "The skills tool registers codemode { idempotent: true }, so it is reachable from Code Mode at tools.spectre.skills and never pinned."
+        },
+        {
+          "change": "ToolEditor.add gained CMInput/CMOutput generics",
+          "source": "api-diff.json changes[37] packages/plugin/src/effect/tool.ts",
+          "used": true,
+          "note": "tools/index.ts adds 16 heterogeneous tools one at a time because a union of schemas instantiates to neither generic."
+        },
+        {
+          "change": "SessionCompactionResult.providerState removed, native added",
+          "source": "api-diff.json changes[17] packages/plugin/src/effect/session.ts",
+          "used": false,
+          "note": "Spectre registers no compaction hook, so neither field is read."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The push catalog (1,272 tokens) plus the Code Mode skills tool (1,508 tokens) cost 2,780 tokens, against 13,882 always-on tokens if the host listed all 85 skill descriptions itself.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const {definitions}=await import(\"./skills/definitions/index.ts\"); const {renderCatalog,catalogTokens,CATALOG_TOKEN_CAP}=await import(\"./skills/catalog.ts\"); const descBytes=definitions.reduce((n,d)=>n+Buffer.byteLength(d.description),0); console.log(JSON.stringify({skills:definitions.length,descriptionBytes:descBytes,descriptionTokens:Math.ceil(descBytes/4),catalogText:renderCatalog(definitions).length,catalogTokens:catalogTokens(renderCatalog(definitions)),cap:CATALOG_TOKEN_CAP},null,2))'",
+          "result": "{\"skills\":85,\"descriptionBytes\":55525,\"descriptionTokens\":13882,\"catalogText\":5087,\"catalogTokens\":1272,\"cap\":1500}",
+          "kind": "measured"
+        },
+        {
+          "claim": "The skills tool's own BM25 ranker reaches hit@1 88.1% (141/160) on the routing corpus, 81.3% (26/32) on the held-out rows, MRR 0.934.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun run /Users/yriveiro/.local/share/spectre/opencode-v2-deep-dive/swarms/challenge/worker-2/measure-skills-tool.ts",
+          "result": "hit1 141/160 = 88.1%; hit2 158/160 = 98.8%; mrr 0.934; negativesAboveMedianTopScore 1/18 = 5.6%; skillsWithNoPositiveRow 43; splits: tuned 115/128 = 89.8%, held-out 26/32 = 81.3%",
+          "kind": "measured"
+        },
+        {
+          "claim": "The routing eval's BM25-over-descriptions arm reaches 96.9% hit@1 on the same corpus, which is the number the skills tool is compared against rather than reproducing.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun run .spectre/research/evaluation/measure-skill-routing.ts",
+          "result": "cited from .spectre/research/evaluation/skill-routing.txt: bm25-desc hit@1 96.9%, hit@2 99.4%, mrr 0.983; judged-only 155/160; look-first 0 permitted rows",
+          "kind": "cited"
+        },
+        {
+          "claim": "The catalog and skills tool contracts are green under bun test.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/tools/skills.test.ts test/skills/catalog.test.ts",
+          "result": "test/tools/skills.test.ts: 5 pass, 0 fail, 52 expect(); test/skills/catalog.test.ts: 8 pass, 0 fail, 35 expect()",
+          "kind": "measured"
+        },
+        {
+          "claim": "Exactly one of the 85 registered skills keeps autoinvoke true, so the host index lists one skill and the pushed catalog lists the rest.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/skills/ripwire-autoinvoke.test.ts",
+          "result": "3 pass, 0 fail; autoInvoked === [\"ripwire\"] when the binary exists, [] when it does not",
+          "kind": "measured"
+        }
+      ],
+      "gaps": [
+        "43 of 85 skills have no positive row in the routing corpus, including look-first and 20 of 25 playbooks; their selection quality is unmeasured. Fix: add rows to eval/fixture.ts and rerun measure-skills-tool.ts.",
+        "No live host run: registration of 85 skills through ctx.skill.transform at 2.4.5 is proven only by unit tests with a fake editor.",
+        "The 88.1% figure includes prompts the fixture was written against; only the 32 held-out rows (81.3%) are a clean estimate, and 32 rows is a wide interval.",
+        "The claim that an autoinvoke:false skill still loads through the host skill tool comes from reading Skill.resolve at v2.4.5 (no autoinvoke check); no test loads a hidden Spectre skill in a live host."
+      ],
+      "rationale": "The host already indexes skills, but only as a flat id/name/description list that would cost 13,882 always-on tokens for these 85 descriptions, versus 2,780 for the pushed catalog plus the on-demand tool. The ranker is measured at 88.1% hit@1 overall and 81.3% held-out, and the host has no tier, ranking or inspect at all. Keep; the open work is the 43 unrowed skills, not the shape."
+    },
+    {
+      "id": "agent-system",
+      "verdict": "keep",
+      "outcome": "Three named agents exist with distinct modes, prompts and permission rules, and a subagent keeps the Spectre data-root access it needs without inheriting the parent agent's rules.",
+      "currentCost": { "modelTokens": 1193, "sourceTokens": 0, "features": 3 },
+      "hostOverlap": [
+        {
+          "host": "AgentDomain.transform / AgentEditor.update",
+          "source": "packages/plugin/src/effect/agent.ts",
+          "covered": "all",
+          "note": "update() falls back to Agent.Info.default(id) when the id is absent and then applies the mutation, which is the only registration seam this capability needs."
+        },
+        {
+          "host": "Agent.Info.system",
+          "source": "packages/schema/src/agent.ts",
+          "covered": "part",
+          "note": "session/model-request.ts builds the base prompt as agent.system when set, otherwise SessionSystemPrompt.make(tool names). A system value replaces the host base prompt outright; Agent.Info.instructions (added 2.4.2) is the append-while-selected alternative. All five Spectre agents use system."
+        },
+        {
+          "host": "PermissionPolicy configured from agent + session rules",
+          "source": "packages/core/src/permission.ts",
+          "covered": "part",
+          "note": "configured() builds PermissionPolicy.fromRules(agent.permissions, session.permissions) from the session's own agent only, so a subagent never inherits the parent agent's rules. Spectre compensates by pushing the data-root allow onto every agent, exactly as agents/index.ts documents."
+        },
+        {
+          "host": "PermissionPolicy override, last match wins",
+          "source": "packages/core/src/permission/policy.ts",
+          "covered": "all",
+          "note": "findLast over the flattened ruleset is why the brain allow can be pushed after the deny for mnemonic alone; the host supplies the ordering semantics Spectre relies on."
+        },
+        {
+          "host": "Agent.Info.default permissions",
+          "source": "packages/schema/src/agent.ts",
+          "covered": "part",
+          "note": "The default external_directory:* ask rule present at v2.0.0 is gone at v2.4.5; Spectre's explicit allow for ~/.local/share/spectre/* is what keeps its data root readable."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Agent.Info.instructions added",
+          "source": "api-diff.json changes[69] packages/schema/src/agent.ts",
+          "used": false,
+          "note": "Appends to the default prompt while selected without replacing it; Spectre uses system instead, so this host capability is unused and the base prompt is dropped."
+        },
+        {
+          "change": "Agent.Info.default external_directory:* ask rule removed (breaking)",
+          "source": "api-diff.json changes[70] packages/schema/src/agent.ts",
+          "used": true,
+          "note": "Spectre pushes an explicit external_directory allow for the data root on every agent, so the removed default cannot strand it."
+        },
+        {
+          "change": "PermissionDomain.rules removed; PermissionDomain.assert added",
+          "source": "api-diff.json changes[12,13] packages/plugin/src/effect/permission.ts",
+          "used": false,
+          "note": "Rules are written on the agent.permissions schema array, so the removed domain is never called and the added assert is not needed here."
+        },
+        {
+          "change": "Agent.Info.default static retained with a smaller ruleset",
+          "source": "api-diff.json changes[70] packages/schema/src/agent.ts",
+          "used": true,
+          "note": "AgentEditor.update creates a default when the id is absent, so the fields Spectre does not set come from that static; the smaller ruleset is the reason the explicit allow is required."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The three agents cost 1,193 model tokens: spectre 173, sicko 583, operator 437.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); const idx=new Map(); for (const [kind,key] of [[\"skill\",\"skills\"],[\"tool\",\"tools\"],[\"agent\",\"agents\"],[\"command\",\"commands\"]]) for (const x of c[key]) idx.set(kind+\":\"+x.id,x); const caps={\"agent-system\":[\"agent:spectre\",\"agent:sicko\",\"agent:operator\"]}; for (const [cap,feats] of Object.entries(caps)) { let t=0; const rows=[]; for (const f of feats){const x=idx.get(f); rows.push(`${f}=${x.modelTokens}`); t+=x.modelTokens;} console.log(cap, t, \"|\", rows.join(\" \")); }'",
+          "result": "agent-system 1193 | agent:spectre=173 agent:sicko=583 agent:operator=437",
+          "kind": "measured"
+        },
+        {
+          "claim": "Registration and the two rule invariants hold: every agent gets the data-root allow, and only mnemonic can edit the brain.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/agents/permissions.test.ts",
+          "result": "7 pass, 0 fail, 72 expect() calls",
+          "kind": "measured"
+        },
+        {
+          "claim": "A subagent session's permission base is its own agent's ruleset plus the session's, never the parent agent's.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/core/src/permission.ts | sed -n 229,232p",
+          "result": "configured(sessionID, agentID) resolves agents.resolve(agentID ?? session.agent) and returns PermissionPolicy.fromRules(agent?.permissions ?? missingAgentPermissions, session.permissions ?? [])",
+          "kind": "cited"
+        },
+        {
+          "claim": "agent.system replaces the host base prompt instead of appending to it.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/core/src/session/model-request.ts | sed -n 111,122p",
+          "result": "SystemPart.make(input.agent.system ? input.agent.system : SessionSystemPrompt.make(input.tools.definitions.map((tool) => tool.name)))",
+          "kind": "cited"
+        }
+      ],
+      "gaps": [
+        "Whether dropping the host base prompt costs tool-use quality is unmeasured. Command: run one 10-task suite twice, once with spectre using system and once with instructions, and diff pass rate.",
+        "No live run: registration through ctx.agent.transform at 2.4.5 is unit-tested only.",
+        "The subagent isolation claim is read from host source and not exercised; no test spawns a child session and asserts the parent's data-root rule is absent from its policy."
+      ],
+      "rationale": "This is 1,193 tokens of prompt and two permission pushes riding on the one host registration seam, with 7 tests pinning the rules. The host supplies mode, model, system, permissions and the last-match-wins ordering; Spectre adds only the text. The one live question is system versus instructions, which is a gap, not a reason to rebuild."
+    },
+    {
+      "id": "search",
+      "verdict": "keep",
+      "outcome": "A code question is answered with the enclosing symbol and a ranked list of files to read first, and a raw grep or shell search for code is redirected to that answer instead of returning bare line matches.",
+      "currentCost": { "modelTokens": 8478, "sourceTokens": 0, "features": 4 },
+      "hostOverlap": [
+        {
+          "host": "grep / glob / read tools over bundled ripgrep",
+          "source": "packages/core/src/tool/plugin/grep.ts",
+          "covered": "part",
+          "note": "Returns lexical line matches with an include glob and a truncation notice; no enclosing symbol, rank or call graph. The host ships no code-index or embedding module at v2.4.5, so the symbol-aware answer has no host equivalent."
+        },
+        {
+          "host": "Code Mode search(query)",
+          "source": "packages/core/src/codemode/tool.ts",
+          "covered": "none",
+          "note": "Searches the Code Mode tool catalog by name, not source. It is a different question from code search and cannot replace spectre_search."
+        },
+        {
+          "host": "ToolHooks execute.before (mutable tool name and input)",
+          "source": "packages/plugin/src/effect/tool.ts",
+          "covered": "all",
+          "note": "The hook may rewrite event.tool and event.input, and core/src/tool.ts re-resolves the tool with tools.get(event.tool) after the hook, which is the seam the grep-to-spectre_search reroute depends on."
+        },
+        {
+          "host": "SessionDomain.hook('context') request draft",
+          "source": "packages/plugin/src/effect/session.ts",
+          "covered": "all",
+          "note": "Gives the mutable system parts and tool map per request; session/model-request.ts matches a renamed definition by object identity, which is why the catalogue can move grep to a new key and mutate it in place."
+        },
+        {
+          "host": "PermissionDomain.assert",
+          "source": "packages/plugin/src/effect/permission.ts",
+          "covered": "all",
+          "note": "Asserts read on the scoped path and on the rerouted action before ripwire spawns."
+        },
+        {
+          "host": "SessionDomain.instructions.entry",
+          "source": "packages/plugin/src/effect/session.ts",
+          "covered": "all",
+          "note": "Durable per-session entry carries the end-of-work nudge, so event.system stays byte-identical across edits."
+        }
+      ],
+      "apiRisk": [
+        {
+          "change": "Context.tool added and required (breaking)",
+          "source": "api-diff.json changes[55] packages/schema/src/tool.ts",
+          "used": true,
+          "note": "Every execute signature now takes (input, context); search and ripwire accept it and read only sessionID/agent/messageID/id. Typecheck exit 0."
+        },
+        {
+          "change": "ToolHooks execute.before gained info and codemode",
+          "source": "api-diff.json changes[38] packages/plugin/src/effect/tool.ts",
+          "used": true,
+          "note": "The guard handler is typed against the new event and still reads only tool, input, id, sessionID, agent and messageID."
+        },
+        {
+          "change": "PermissionDomain.assert added",
+          "source": "api-diff.json changes[13] packages/plugin/src/effect/permission.ts",
+          "used": true,
+          "note": "search asserts read on the scoped path, and the guard asserts the original action plus the read before a reroute."
+        },
+        {
+          "change": "SessionDomain.instructions added",
+          "source": "api-diff.json changes[36] packages/plugin/src/effect/session.ts",
+          "used": true,
+          "note": "The end-of-work nudge is a durable entry keyed spectre.end-of-work."
+        },
+        {
+          "change": "Tool.Options.pinned deprecated in favour of codemode.pinned",
+          "source": "api-diff.json changes[57] packages/schema/src/tool.ts",
+          "used": false,
+          "note": "No Spectre tool pins; test/tools/reachable.test.ts and catalog-routing.test.ts assert pinned stays absent."
+        },
+        {
+          "change": "ToolDomain.list added",
+          "source": "api-diff.json changes[40] packages/plugin/src/effect/tool.ts",
+          "used": false,
+          "note": "Search does not enumerate tools, so the new domain is unused here."
+        }
+      ],
+      "measurements": [
+        {
+          "claim": "The capability costs 8,478 model tokens, of which the ripwire skill body is 6,701 (79%).",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun -e 'const c=await Bun.file(\".spectre/research/spectre-catalog/catalog.enriched.json\").json(); const idx=new Map(); for (const [kind,key] of [[\"skill\",\"skills\"],[\"tool\",\"tools\"],[\"agent\",\"agents\"],[\"command\",\"commands\"]]) for (const x of c[key]) idx.set(kind+\":\"+x.id,x); const caps={\"search\":[\"skill:ripwire\",\"skill:look-first\",\"tool:search\",\"tool:ripwire\"]}; for (const [cap,feats] of Object.entries(caps)) { let t=0; const rows=[]; for (const f of feats){const x=idx.get(f); rows.push(`${f}=${x.modelTokens}`); t+=x.modelTokens;} console.log(cap, t, \"|\", rows.join(\" \")); }'",
+          "result": "search 8478 | skill:ripwire=6701 skill:look-first=262 tool:search=852 tool:ripwire=663",
+          "kind": "measured"
+        },
+        {
+          "claim": "All search unit suites pass, including the guard, reroute and gate tests.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && bun test test/search",
+          "result": "348 pass, 0 fail, 1,088 expect() calls, 18 files, 9.68 s",
+          "kind": "measured"
+        },
+        {
+          "claim": "The backing instrument is present at the required version and answers a task query with enclosing symbols and files to read.",
+          "command": "cd /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive && ripwire --version && ripwire . --for=\"where is the skill catalog rendered into the agent prompt\" --limit=3",
+          "result": "ripwire 0.7.0 (Release, AppleClang 21.0.0.21000101, emit=std::print, act=on, rows=lines, built_from=5a3df049e); answer: coverage=\"71\" shown=\"3\" total=\"573\", first rows .spectre/research/spectre-catalog/catalog.enriched.json (score 100, sym note,tokenModel,skills), features/ripwire-search.md, .spectre/research/spectre-catalog/catalog.json",
+          "kind": "measured"
+        },
+        {
+          "claim": "The host ships no code index: its source-search tools are lexical grep and glob over ripgrep.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev ls-tree -r --name-only v2.4.5 packages/core/src/tool/plugin | grep -Ei \"grep|glob|search|read\\.ts\"",
+          "result": "glob.ts, grep.ts, read.ts, session-search.ts, websearch.ts; session-search.ts searches sessions, and no index/embed module exists under packages/core/src",
+          "kind": "measured"
+        },
+        {
+          "claim": "The reroute resolves: the registry key for a namespaced tool is <namespace>_<name>, so event.tool = \"spectre_search\" is a real lookup key.",
+          "command": "git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.5:packages/core/src/tool/runtime.ts | sed -n 349,355p",
+          "result": "effectiveName = `${namespace.replaceAll(\".\", \"_\")}_${normalizedName(tool)}` => spectre_search; core/src/tool.ts:390 resolves `event.tool === name ? tool : tools.get(event.tool)`",
+          "kind": "cited"
+        },
+        {
+          "claim": "look-first has no routing rows, so its selection quality is unmeasured.",
+          "command": "grep -E \"^    look-first\" /Users/yriveiro/Development/github/spectre-worktrees/opencode-v2-deep-dive/.spectre/research/evaluation/skill-routing.txt",
+          "result": "look-first 0 0 0 0 0 (0 permitted rows, 0 won)",
+          "kind": "cited"
+        }
+      ],
+      "gaps": [
+        "No live host run of the reroute. The mechanism depends on core re-resolving event.tool through tools.get and on the request layer matching renamed definitions by object identity; both are read from source and covered only by fakes.",
+        "Whether spectre_search answers better than the host grep is unmeasured. Command: for 20 code questions, compare the top file from `ripwire . --for=<q>` against `rg -l <q>` and score both with a human label.",
+        "look-first has 0 rows in the routing corpus; its 262-token body is never measured as the right choice.",
+        "The ripwire skill is 6,701 tokens and is the only skill the host lists; no measurement shows the body is chosen more often than a bare `ripwire --help`, so the largest single cost in this capability is unproven.",
+        "The `include`, `literal`, `caseSensitive` and `limit` input fields are declared and ignored; they exist so a rerouted grep payload decodes. No test proves the reroute fails without them."
+      ],
+      "rationale": "This is 8,478 tokens, 79% of it the ripwire hub body, for a symbol-and-rank answer the host does not produce: core ships grep and glob over ripgrep 16.0.0 and no index. The instrument answered a live query at coverage 71% and 348 unit tests pass, so the shape earns its cost. Keep; the reroute and the ripwire body are the two things still unproven live."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+Command:
+SPECTRE_EVAL_MODELS=opencode-go/deepseek-v4.1-flash SPECTRE_EVAL_VARIANT=high SPECTRE_EVAL_CONCURRENCY=3 SPECTRE_EVAL_PORT=4496 SPECTRE_EVAL_SLICE=eval/blind4.json bun run eval -- --agent=spectre
+
+Output:
+  60 rows (slice:blind4.json), 85 skills, 1 free model
+  60 requests: 1 model x 60 rows, concurrency 3
+  verified 85 skills, source: the log
+
+arm                                          hit@1     hits   skill/tool/text/silent  off-catalogue  tokens  cache(r/w)  tok/hit     cost
+lex:bm25-desc                                14.5%     8/55                  0/0/0/0              0       -           -        -        -
+lex:bm25-full                                14.5%     8/55                  0/0/0/0              0       -           -        -        -
+lex:overlap                                   5.5%     3/55                  0/0/0/0              0       -           -        -        -
+lex:for-routed                               16.4%     9/55                  0/0/0/0              0       -           -        -        -
+lex:random                                    1.0%     1/55                  0/0/0/0              0       -           -        -        -
+model:opencode-go/deepseek-v4.1-flash#high   23.3%    14/60                 0/51/9/0             36  1299375    887680/0    92813  $0.0000
+
+Rows the model missed (46 of 60) include:
+  "i'm staring at the user service schema trying to figure out how to split it without breaking the billing job" -> ripwire-before-you-build x1
+  "i renamed one prop on the Button component and now the whole dashboard broke" -> ripwire-change-check x1
+  "i'm cleaning up the unused imports in the ingestion service before the merge" -> ripwire-quality-bar x1
+  "the verification suite keeps failing on the staging schema migration and I can't tell why" -> ripwire-find-bug x1
+  "the effect pipeline in the billing service keeps failing on missing fields because the schema parse got skipped" -> motel-debug x1
+  "the order service keeps rejecting payloads because the json schema grammar changed overnight" -> ripwire-find-bug x1
+  "i'm staring at the button component wondering how the focus ring actually gets applied" -> ripwire-orient x1
+  "the great expectations suite on the orders table keeps breaking after every deploy" -> principle-fix-root-causes x1
+  "the model switcher component is rendering the fallback for every model" -> ripwire-find-bug x1
+  "i'm stuck writing the runbook for the auth service because nobody agrees on the rollback steps" -> none x1
+  "i'm babysitting the nightly etl job again because it keeps hanging on the customer events table" -> ripwire-find-bug x1
+  "the checkout service is throwing 500s and i'm stepping through the oncall playbook" -> ripwire-find-bug x1
+  "i'm three phases into the migration playbook and the button variants are still broken" -> none x1
+  "just opened the pr for the ingestion fix, tests are green but waiting on review" -> ripwire-change-check x1
+  "the deploy playbook is halfway through and the auth service is still not responding" -> motel-debug x1
+  "i'm halfway through updating the button component variants and need to pause before the next publish step" -> none x1
+  "the nightly etl job for the events schema is taking three times longer than usual" -> none x1
+  "the playbook runtime crashed mid-execution and the trace log only shows the last two steps" -> motel-debug x1

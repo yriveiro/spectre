@@ -13,7 +13,7 @@ temperature reading.
 
 ## Start
 
-Open a `todolist` with one entry per phase before reading source.
+Open a `todowrite` with one entry per phase before reading source.
 
 1. Baseline
 2. Hypothesis
@@ -102,7 +102,7 @@ because it is now in the file and the next person has to reason about it.
 ## Phase E: Ship
 
 Cite the measurement in the pull request: baseline, post-fix, delta, and where
-the artifacts are. Open it with `gh pr create`. A perf change without the number
+the artifacts are. Open it with `tools.spectre.pr`. A perf change without the number
 in the description is a perf change nobody can check.
 
 Sustained improvement against a metric is not this playbook. Write the loop yourself, or route the whole campaign
