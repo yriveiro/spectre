@@ -43,7 +43,7 @@ This directory persists the evidence behind the harness review. A later run shou
 
 - v2.0.0 is the V2 baseline. v2.0.16 and v2.1.1 have no catalogued items · v2.0.18 had no in-scope items. Each is recorded in `catalog.json.gaps`.
 - v2.0.0–v2.0.25 are reconstructed from git commits, not reviewed release notes. They are less precise than v2.0.26+.
-- All 85 skills have a row. 43 of them are tuned only, not blind. The frozen blind skill slice is 22.2% hit@1. The fresh 55-row batch moved from 10.9% to 16.4% after the rewrite, but that batch is now tuned.
+- All 85 skills have a row. Blind coverage is partial: blind6 has 43 fair rows, and a 60-row batch moved about 5 points between runs. The tuned corpus is not a blind number.
 - Live registration is measured at 2.4.5. No live execution of each tool.
 - The blind profile eval has a live model arm at 95.2%. The skill eval has live arms: 71.9% on the tuned frozen slice, and 53.5% acceptable on 43 fresh blind6 rows. A 60-row batch moved about 5 points between runs, so single runs are noisy.
 
