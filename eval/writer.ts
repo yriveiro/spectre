@@ -221,7 +221,9 @@ try {
     const known = new Set(definitions.map((one) => one.id as string));
     const unknown = REQUESTED.filter((id) => !known.has(id));
     if (unknown.length > 0)
-      throw new Error(`SPECTRE_WRITER_IDS names ids this plugin does not register: ${unknown.join(", ")}`);
+      throw new Error(
+        `SPECTRE_WRITER_IDS names ids this plugin does not register: ${unknown.join(", ")}`,
+      );
   }
 
   const targets = (
@@ -238,11 +240,11 @@ try {
   );
 
   const model = select(await client.models(), {
-  variant: VARIANT,
-  ...(Bun.env.SPECTRE_WRITER_MODELS === undefined
-    ? {}
-    : { models: Bun.env.SPECTRE_WRITER_MODELS }),
-}).models[0]!;
+    variant: VARIANT,
+    ...(Bun.env.SPECTRE_WRITER_MODELS === undefined
+      ? {}
+      : { models: Bun.env.SPECTRE_WRITER_MODELS }),
+  }).models[0]!;
   say(`writer: ${ref(model)} (plugin absent, so the descriptions are not in its context)`);
 
   const avoid = Bun.env.SPECTRE_WRITER_AVOID;

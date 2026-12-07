@@ -674,12 +674,14 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "we're about to add a second caller to this module and i don't want to lock in the wrong shape",
+    prompt:
+      "we're about to add a second caller to this module and i don't want to lock in the wrong shape",
     label: "architect",
     provenance: "judged",
   },
   {
-    prompt: "i want three different models to answer this design question and pick the strongest answer",
+    prompt:
+      "i want three different models to answer this design question and pick the strongest answer",
     label: "arena",
     provenance: "judged",
   },
@@ -699,12 +701,14 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "i'm wiring up a verification step for the button component suite before merging the pr",
+    prompt:
+      "i'm wiring up a verification step for the button component suite before merging the pr",
     label: "create-verification-skill",
     provenance: "judged",
   },
   {
-    prompt: "the effect pipeline refactor is still failing typecheck and i can't figure out the layer composition",
+    prompt:
+      "the effect pipeline refactor is still failing typecheck and i can't figure out the layer composition",
     label: "effect-best-practices",
     provenance: "judged",
   },
@@ -744,7 +748,8 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "i'm trying to write the onboarding playbook for the new component library but keep getting stuck on the first step",
+    prompt:
+      "i'm trying to write the onboarding playbook for the new component library but keep getting stuck on the first step",
     label: "playbook-authoring-a-skill",
     provenance: "judged",
   },
@@ -764,12 +769,14 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "i'm babysitting the component library release playbook while ci keeps hanging on visual tests",
+    prompt:
+      "i'm babysitting the component library release playbook while ci keeps hanging on visual tests",
     label: "playbook-babysit",
     provenance: "judged",
   },
   {
-    prompt: "the billing service is throwing 500s again and the runbook steps don't match what's actually broken",
+    prompt:
+      "the billing service is throwing 500s again and the runbook steps don't match what's actually broken",
     label: "playbook-bug-fix",
     provenance: "judged",
   },
@@ -784,12 +791,14 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "we're halfway through the backfill plan and the silver layer schema migration is blocked on the dedupe job",
+    prompt:
+      "we're halfway through the backfill plan and the silver layer schema migration is blocked on the dedupe job",
     label: "playbook-multi-phase-plan",
     provenance: "judged",
   },
   {
-    prompt: "i just opened the pr for the billing-service retry logic and the ci checks are still running",
+    prompt:
+      "i just opened the pr for the billing-service retry logic and the ci checks are still running",
     label: "playbook-opening-a-pr",
     provenance: "judged",
   },
@@ -804,12 +813,14 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "the nightly ingestion playbook is timing out on the staging cluster and i'm not sure why",
+    prompt:
+      "the nightly ingestion playbook is timing out on the staging cluster and i'm not sure why",
     label: "playbook-perf-issue",
     provenance: "judged",
   },
   {
-    prompt: "i'm mocking up the button component states in storybook before wiring them to the design tokens",
+    prompt:
+      "i'm mocking up the button component states in storybook before wiring them to the design tokens",
     label: "playbook-prototype",
     provenance: "judged",
   },
@@ -819,7 +830,8 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "i just reopened the billing reconciliation runbook and half the commands are out of date",
+    prompt:
+      "i just reopened the billing reconciliation runbook and half the commands are out of date",
     label: "playbook-session-pickup",
     provenance: "judged",
   },
@@ -834,12 +846,14 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "the new dashboard doesn't match the playbook screenshots and i can't tell which one is right",
+    prompt:
+      "the new dashboard doesn't match the playbook screenshots and i can't tell which one is right",
     label: "playbook-visual-parity",
     provenance: "judged",
   },
   {
-    prompt: "just initialized the migration worktree and the db schema diff is already showing conflicts",
+    prompt:
+      "just initialized the migration worktree and the db schema diff is already showing conflicts",
     label: "playbook-worktree-init",
     provenance: "judged",
   },
@@ -884,7 +898,8 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "i'm cleaning up stale worktrees from the etl repo and there's still unmerged changes in one",
+    prompt:
+      "i'm cleaning up stale worktrees from the etl repo and there's still unmerged changes in one",
     label: "worktree-cleanup",
     provenance: "judged",
   },

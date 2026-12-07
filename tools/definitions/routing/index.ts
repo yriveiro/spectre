@@ -723,7 +723,11 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
         ),
         ...(found.tables.priority === undefined
           ? {}
-          : { priority: found.tables.priority.filter((alias) => validAliases.has(alias)) }),
+          : {
+              priority: found.tables.priority.filter(
+                (alias) => validAliases.has(alias) || !Object.hasOwn(found.tables.models, alias),
+              ),
+            }),
         ...(found.tables.crosscheck === undefined
           ? {}
           : { crosscheck: found.tables.crosscheck.filter((alias) => validAliases.has(alias)) }),
@@ -762,7 +766,8 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
       lines.push(...crosscheckOrder.problems, ...checked.problems);
       if (allowed.length === 0) lines.push(`${FILE_NAME}: models is empty, so no model routes`);
       if (kept.kept.length === 0) lines.push(...missingLines);
-      if (lines.length > 0) return failedWithOrder(lines);
+      const deduped = [...new Set(lines)];
+      if (deduped.length > 0) return failedWithOrder(deduped);
 
       const shown: Array<typeof Profile.Type> = [];
       const profileProblems: Array<string> = [];

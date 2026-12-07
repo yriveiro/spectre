@@ -255,6 +255,32 @@ describe("tools.spectre.routing", () => {
     ]);
   });
 
+  test("a priority entry that names no model is a problem", async () => {
+    await scratch.writeProject(
+      JSON.stringify({
+        ...allow({ light: "acme/falcon-mini" }),
+        priority: ["light", "ghost"],
+        profiles: { work: { effort: "high", match: "w" } },
+      }),
+    );
+    const out = at(await call(scratch.projectDir(), {}, listOf(FAMILIES)), "problems");
+    expect(out.problems).toContain('priority: "ghost" is not a model in models');
+  });
+
+  test("a repeated crosscheck alias is reported once", async () => {
+    await scratch.writeProject(
+      JSON.stringify({
+        ...allow({ light: "acme/falcon-mini", other: "acme/falcon-max" }),
+        crosscheck: ["light", "light"],
+        profiles: { work: { effort: "high", match: "w" } },
+      }),
+    );
+    const out = at(await call(scratch.projectDir(), {}, listOf(FAMILIES)), "problems");
+    expect(
+      out.problems.split("\n").filter((line) => line === 'crosscheck: "light" is listed twice.'),
+    ).toHaveLength(1);
+  });
+
   test("a config with no priority order is a problem", async () => {
     await scratch.writeProject(
       JSON.stringify({

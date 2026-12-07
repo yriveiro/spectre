@@ -493,7 +493,6 @@ const radioSpan = (fg: RGBA, bold: boolean, text: string): JSX.Element =>
 
 const selectionSpans = (input: {
   readonly colors: Palette;
-  readonly judgeKind: "jev" | undefined;
   readonly sessionModel: string | undefined;
   readonly jevModel: string;
   readonly enabled: boolean;
@@ -522,7 +521,6 @@ const selectionSpans = (input: {
 
 const selectionBar = (input: {
   readonly colors: Palette;
-  readonly judgeKind: "jev" | undefined;
   readonly sessionModel: string | undefined;
   readonly jevModel: string;
   readonly enabled: boolean;
@@ -1737,7 +1735,6 @@ export const page = (input: PageInput): JSX.Element => {
       }),
       selectionBar({
         colors,
-        judgeKind: input.draft.judge?.kind,
         sessionModel: input.sessionModel,
         jevModel,
         enabled: jevEnabled,

@@ -102,6 +102,12 @@ describe("renderCatalog", () => {
     expect(spectreLean.system).not.toContain("Spectre skill catalog");
     expect(spectreLean.system).toContain("tools.spectre.skills");
   });
+
+  test("a catalog with no playbooks has no empty exact-id clause", () => {
+    const rendered = renderCatalog([]);
+    expect(rendered).not.toContain("or one by exact id");
+    expect(rendered).toContain("- `playbook` (0):");
+  });
 });
 
 describe("registered catalog invariants", () => {

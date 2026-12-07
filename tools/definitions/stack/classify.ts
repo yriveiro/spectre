@@ -52,8 +52,7 @@ const conflict = (row: Snapshot): boolean =>
 const unknownMerge = (row: Snapshot): boolean => open(row) && row.mergeable === "UNKNOWN";
 
 /** A row the stack cannot judge yet: CI still running, or GitHub still computing. */
-const waits = (row: Snapshot): boolean =>
-  unknownMerge(row) || (open(row) && row.ci === "pending");
+const waits = (row: Snapshot): boolean => unknownMerge(row) || (open(row) && row.ci === "pending");
 
 const threads = (row: Snapshot): boolean => open(row) && row.threads !== 0;
 

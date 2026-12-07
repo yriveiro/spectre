@@ -5,12 +5,12 @@ import { blind, heldOut, type Row, rows } from "./fixture";
 import { complete, head, systemic } from "./guard";
 import { ref, select } from "./models";
 import { observe } from "./observe";
-import { readSlice } from "./slice";
 import type { Opencode } from "./opencode";
 import { plan } from "./progress";
 import { deltas, deltaTable, flips, type Run, snapshot } from "./record";
 import { reporter } from "./reporter";
 import { hitRateOf, NONE, type Prediction, type Report, score, table } from "./score";
+import { readSlice } from "./slice";
 
 // One level up from this file, which lives in `eval/`. When the harness lived in
 // `test/skills/eval/` this needed three, and leaving it at three pointed the
@@ -32,7 +32,9 @@ const ABORT_AFTER = Number(Bun.env.SPECTRE_EVAL_ABORT_AFTER ?? 3);
 const BASELINE = Bun.env.SPECTRE_EVAL_BASELINE;
 const HELD_OUT = Bun.argv.includes("--held-out");
 const BLIND = Bun.argv.includes("--blind");
-const SLICE = Bun.env.SPECTRE_EVAL_SLICE ?? Bun.argv.find((a) => a.startsWith("--slice="))?.slice("--slice=".length);
+const SLICE =
+  Bun.env.SPECTRE_EVAL_SLICE ??
+  Bun.argv.find((a) => a.startsWith("--slice="))?.slice("--slice=".length);
 const ONLY = Bun.argv.find((a) => a.startsWith("--model="))?.slice("--model=".length);
 const AGENT = Bun.argv.find((a) => a.startsWith("--agent="))?.slice("--agent=".length);
 const SKIP_LEXICAL = Bun.argv.includes("--no-ripwire");
@@ -121,13 +123,8 @@ const sliceName: Run["slice"] =
         ? "held-out"
         : "all"
     : `slice:${SLICE.split(/[\\/]/).pop()}`;
-const corpus: ReadonlyArray<Row> = slice ?? (BLIND
-  ? blind
-  : HELD_OUT
-    ? heldOut
-    : ROWS === 0
-      ? rows
-      : head(rows, ROWS));
+const corpus: ReadonlyArray<Row> =
+  slice ?? (BLIND ? blind : HELD_OUT ? heldOut : ROWS === 0 ? rows : head(rows, ROWS));
 
 // ripwire scores its hit rate over the judged rows, the ones that name a leaf.
 // A negative row asks whether a matcher stays quiet, and a lexical matcher
