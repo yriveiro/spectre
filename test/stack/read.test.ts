@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { listingOf } from "../../tools/definitions/stack/read";
+import { listingOf, mergeability } from "../../tools/definitions/stack/read";
 
 /**
  * A `gh pr list` that fails and a `gh pr list` that returns nothing are two
@@ -9,8 +9,19 @@ import { listingOf } from "../../tools/definitions/stack/read";
  * of what its own description promises.
  */
 
-describe("a listing that failed is not an empty listing", () => {
-  test("a non-zero exit is a problem, carrying gh's own first line", () => {
+describe("mergeability is a closed set", () => {
+  test("keeps the two answers the type allows", () => {
+    expect(mergeability("MERGEABLE")).toBe("MERGEABLE");
+    expect(mergeability("CONFLICTING")).toBe("CONFLICTING");
+  });
+
+  test("everything else is UNKNOWN, never a guess", () => {
+    expect(mergeability("BEHIND")).toBe("UNKNOWN");
+    expect(mergeability("")).toBe("UNKNOWN");
+  });
+});
+
+describe("a listing that failed is not an empty listing", () => {  test("a non-zero exit is a problem, carrying gh's own first line", () => {
     expect(listingOf({ out: "", err: "gh: could not authenticate\nstack trace", code: 1 })).toEqual(
       {
         problem: "gh: could not authenticate",
