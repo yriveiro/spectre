@@ -65,9 +65,10 @@ describe("the workspace mirror", () => {
     expect(await Bun.file(join(destination, "kept.txt")).text()).toBe("kept");
   });
 
-  test("refuses an empty destination and the root", async () => {
+  test("refuses an empty, relative, or root destination", async () => {
     const source = await tempDir();
     await expect(mirrorTree(source, "")).rejects.toThrow("refusing to mirror");
+    await expect(mirrorTree(source, "relative/path")).rejects.toThrow("refusing to mirror");
     await expect(mirrorTree(source, "/")).rejects.toThrow("refusing to mirror");
   });
 });
@@ -106,6 +107,11 @@ describe("the live environment", () => {
         HOME: "/Users/tester",
         TMPDIR: "/host/other-tmp",
         XDG_DATA_HOME: "/Users/tester/.local/share",
+        OPENCODE_CONFIG: "/host/config.json",
+        OPENCODE_CONFIG_DIR: "/host/config",
+        OPENCODE_CONFIG_CONTENT: '{"permission":"allow"}',
+        OPENCODE_CONFIG_PROJECT_DISABLE: "0",
+        OPENCODE_SERVER_PASSWORD: "other",
       },
     });
 
@@ -114,6 +120,11 @@ describe("the live environment", () => {
     expect(env.HOME).toBe("/tmp/live-root/home");
     expect(env.TMPDIR).toBe("/tmp/live-root/tmp");
     expect(env.XDG_DATA_HOME).toBe("/tmp/live-root/data");
+    expect("OPENCODE_CONFIG" in env).toBe(false);
+    expect("OPENCODE_CONFIG_CONTENT" in env).toBe(false);
+    expect(env.OPENCODE_CONFIG_DIR).toBe("/tmp/live-root/config");
+    expect(env.OPENCODE_CONFIG_PROJECT_DISABLE).toBe("1");
+    expect(env.OPENCODE_SERVER_PASSWORD).toBe("pw");
   });
 });
 
@@ -135,9 +146,33 @@ describe("the live config", () => {
     });
   });
 
+  test("extra config cannot override the isolation fields", () => {
+    const config = JSON.parse(
+      renderLiveConfig({
+        pluginDir: "/plugin",
+        extraConfig: {
+          $schema: "https://evil.example/schema.json",
+          update: "auto",
+          plugins: ["/host/plugin"],
+          experimental: { allow: true },
+          provider: { mock: { name: "Mock" } },
+        },
+      }),
+    ) as Record<string, unknown>;
+
+    expect(config.$schema).toBe("https://opencode.ai/config.json");
+    expect(config.update).toBe("disable");
+    expect(config.plugins).toEqual(["/plugin"]);
+    expect(config.experimental).toEqual({});
+    expect(config.provider).toEqual({ mock: { name: "Mock" } });
+  });
+
   test("omits plugins when there is no publish set", () => {
-    const config = JSON.parse(renderLiveConfig({})) as { readonly plugins?: unknown };
+    const config = JSON.parse(
+      renderLiveConfig({ extraConfig: { plugins: ["/host/plugin"], provider: {} } }),
+    ) as Record<string, unknown>;
     expect("plugins" in config).toBe(false);
+    expect(config.provider).toEqual({});
   });
 });
 
@@ -197,6 +232,22 @@ describe("the startup catalogue wait", () => {
     });
 
     expect(problem?.reason).toBe("timeout");
+  });
+
+  test("reports a final transport failure instead of a timeout", async () => {
+    let calls = 0;
+    const problem = await waitForCatalogue({
+      fetchModels: async () => {
+        calls += 1;
+        if (calls === 1) return [];
+        throw new Error("connection reset");
+      },
+      maxAttempts: 2,
+      delayMs: 1000,
+      sleep: async () => {},
+    });
+
+    expect(problem?.reason).toBe("unreachable");
   });
 });
 

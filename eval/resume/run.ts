@@ -76,8 +76,6 @@ const runOne = async (scenario: Scenario, mode: Mode): Promise<Result> => {
       location: { directory: client.directory },
     });
     for (const turn of scenario.turns) {
-      // The fixture names the container's mount. A live run stands on the host,
-      // so the same prompt has to name the live workspace.
       const prompt = live ? turn.prompt.replaceAll("/workspace", activeWorkspace) : turn.prompt;
       await client.session.prompt({ sessionID: session.id, text: prompt });
       await client.experimental.session.wait({ sessionID: session.id });

@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { parseRegistered, REGISTERED } from "../catalogue";
 import { connect, type Opencode } from "../opencode";
 
@@ -95,22 +95,25 @@ export const checkOpencodeVersion = async (
 export const renderLiveConfig = (input: {
   readonly pluginDir?: string;
   readonly extraConfig?: Readonly<Record<string, unknown>>;
-}): string =>
-  `${JSON.stringify(
+}): string => {
+  const extra = { ...(input.extraConfig ?? {}) };
+  delete extra.plugins;
+  return `${JSON.stringify(
     {
+      ...extra,
       $schema: "https://opencode.ai/config.json",
       update: "disable",
-      ...(input.pluginDir === undefined ? {} : { plugins: [input.pluginDir] }),
       experimental: {},
-      ...(input.extraConfig ?? {}),
+      ...(input.pluginDir === undefined ? {} : { plugins: [input.pluginDir] }),
     },
     null,
     2,
   )}\n`;
+};
 
 const HOST_KEYS = ["PATH", "SHELL", "TERM", "LANG", "LC_ALL"] as const;
 
-/** An explicit env cannot move the server's home, temp, or data back onto the host. */
+/** An explicit env cannot move the server's home, temp, data, or config back onto the host. */
 const ROOT_KEYS = new Set([
   "HOME",
   "TMPDIR",
@@ -118,6 +121,11 @@ const ROOT_KEYS = new Set([
   "XDG_DATA_HOME",
   "XDG_STATE_HOME",
   "XDG_CACHE_HOME",
+  "OPENCODE_CONFIG",
+  "OPENCODE_CONFIG_DIR",
+  "OPENCODE_CONFIG_CONTENT",
+  "OPENCODE_CONFIG_PROJECT_DISABLE",
+  "OPENCODE_SERVER_PASSWORD",
 ]);
 
 export const buildLiveEnv = (input: {
@@ -178,6 +186,7 @@ const copyTree = async (from: string, to: string): Promise<void> => {
  */
 export const mirrorTree = async (from: string, to: string): Promise<void> => {
   if (to === "") throw new Error("refusing to mirror into an empty path");
+  if (!isAbsolute(to)) throw new Error(`refusing to mirror into a relative path: ${to}`);
   const target = resolve(to);
   if (target === "/") throw new Error('refusing to mirror into "/"');
 
@@ -289,6 +298,7 @@ export const waitForCatalogue = async <T>(input: {
       answered = true;
       if (models.length > 0) return undefined;
     } catch (cause) {
+      answered = false;
       failure = cause;
     }
     if (attempt + 1 >= maxAttempts || Date.now() >= deadline) break;
@@ -449,6 +459,32 @@ const launch = async (input: {
   };
 };
 
+const stopLive = async (input: {
+  readonly launched: Launched | undefined;
+  readonly root: string;
+  readonly workspace: string;
+  readonly target: string;
+  readonly keep: boolean;
+}): Promise<void> => {
+  if (input.launched !== undefined) await stopSpawned(input.launched.proc, input.launched.pumps);
+
+  await removeAuth(input.root);
+  if (input.keep) {
+    console.log(`  kept   the live root ${input.root}`);
+    return;
+  }
+
+  try {
+    await mirrorTree(input.workspace, input.target);
+  } catch (cause) {
+    const why = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(
+      `mirroring ${input.workspace} back to ${input.target} failed; the live root ${input.root} is kept for recovery: ${why}`,
+    );
+  }
+  await Bun.$`rm -rf ${input.root}`.nothrow().quiet();
+};
+
 export type StartLiveInput = {
   readonly workspace: string;
   readonly pluginDir?: string;
@@ -468,28 +504,32 @@ export const startLive = async (input: StartLiveInput): Promise<Live> => {
   const workspace = join(root, "project");
   const password = crypto.randomUUID();
   let launched: Launched | undefined;
-  let stopped = false;
+  let stopping: Promise<void> | undefined;
+  let finished = false;
 
-  const stop = async (): Promise<void> => {
-    if (stopped) return;
-    stopped = true;
-    if (launched !== undefined) await stopSpawned(launched.proc, launched.pumps);
+  const stop = (): Promise<void> => {
+    if (finished) return Promise.resolve();
+    if (stopping !== undefined) return stopping;
 
-    await removeAuth(root);
-    if (input.keep === true) {
-      console.log(`  kept   the live root ${root}`);
-      return;
-    }
+    const attempt = stopLive({
+      launched,
+      root,
+      workspace,
+      target: input.workspace,
+      keep: input.keep === true,
+    }).then(
+      () => {
+        finished = true;
+        if (stopping === attempt) stopping = undefined;
+      },
+      (cause) => {
+        if (stopping === attempt) stopping = undefined;
+        throw cause;
+      },
+    );
 
-    try {
-      await mirrorTree(workspace, input.workspace);
-    } catch (cause) {
-      const why = cause instanceof Error ? cause.message : String(cause);
-      throw new Error(
-        `mirroring ${workspace} back to ${input.workspace} failed; the live root ${root} is kept for recovery: ${why}`,
-      );
-    }
-    await Bun.$`rm -rf ${root}`.nothrow().quiet();
+    stopping = attempt;
+    return attempt;
   };
 
   try {

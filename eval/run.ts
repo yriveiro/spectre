@@ -13,11 +13,6 @@ import { hitRateOf, NONE, type Prediction, type Report, score, table } from "./s
 import { readSlice } from "./slice";
 import { startHost } from "./subject";
 
-// One level up from this file, which lives in `eval/`. When the harness lived in
-// `test/skills/eval/` this needed three, and leaving it at three pointed the
-// plugin at the directory above the repository, so it failed to load and the
-// verification correctly refused. `preparePlugin` reads package.json from that
-// path, so a wrong root fails instead of loading nothing.
 const rawPlugin = Bun.env.SPECTRE_EVAL_PLUGIN ?? new URL("../", import.meta.url).pathname;
 const PLUGIN = rawPlugin.endsWith("/") ? rawPlugin : `${rawPlugin}/`;
 const FAST = Bun.argv.includes("--fast");

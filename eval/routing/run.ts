@@ -32,9 +32,6 @@ import { blind, tuned } from "./fixture";
 import { prices } from "./prices";
 import { blendedRate, type Report, score } from "./score";
 
-// The root sits two levels up from here, one more than `eval/run.ts` reports
-// for its own home. `PROJECT` joins `spectre.json` onto it by concatenation, so
-// the string has to end with a separator.
 const PLUGIN = new URL("../../", import.meta.url).pathname;
 // The project the config is read from. The checkout's own file is the default,
 // and the override points a run at a scratch directory, which is how the
@@ -125,7 +122,7 @@ const found = await Effect.runPromise(load(PROJECT));
 if (found.problems.length > 0) refuse(found.problems.join("\n            "));
 if (found.sources.length === 0)
   refuse(
-    `no routing config anywhere the tool reads, so there is nothing to price. Write ${PROJECT}spectre.json.`,
+    `no routing config anywhere the tool reads, so there is nothing to price. Write ${join(PROJECT, "spectre.json")}.`,
   );
 const tables = found.tables;
 
@@ -134,7 +131,8 @@ const allowed = Object.entries(tables.models).map(([alias, ref]) => ({
   ref,
   pinned: undefined,
 }));
-if (allowed.length === 0) refuse(`${PROJECT}spectre.json: models is empty, so no model routes`);
+if (allowed.length === 0)
+  refuse(`${join(PROJECT, "spectre.json")}: models is empty, so no model routes`);
 
 // The judge's settings, from the same config the tool reads.
 const judgeSettings = tables.judge;

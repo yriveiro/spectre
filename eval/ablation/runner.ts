@@ -412,6 +412,29 @@ const driveActorTurns = async (input: {
   return { status: "completed", parent, children };
 };
 
+const stopServer = async (input: {
+  readonly server: Live;
+  readonly activeServers: Set<Live>;
+  readonly status: TrialCompletionStatus;
+  readonly reason: string | undefined;
+}): Promise<{
+  readonly status: TrialCompletionStatus;
+  readonly reason: string | undefined;
+}> => {
+  try {
+    await input.server.stop();
+    return { status: input.status, reason: input.reason };
+  } catch (cause) {
+    const why = `the server did not stop cleanly: ${cause instanceof Error ? cause.message : String(cause)}`;
+    return {
+      status: input.status === "completed" ? "host_error" : input.status,
+      reason: input.reason === undefined ? why : `${input.reason}; ${why}`,
+    };
+  } finally {
+    input.activeServers.delete(input.server);
+  }
+};
+
 const executeSingleTrial = async (input: {
   readonly scheduled: ScheduledTrial;
   readonly stage: StagedPluginArm;
@@ -458,6 +481,8 @@ const executeSingleTrial = async (input: {
       env: trialServerEnv(trialRoot),
     });
     input.activeServers.add(server);
+    input.forbiddenLeakTokens.add(server.root);
+    input.forbiddenLeakTokens.add(server.workspace);
     input.onCatalogue(await server.client.models());
 
     const session = await withTimeout(
@@ -503,8 +528,14 @@ const executeSingleTrial = async (input: {
     completionReason = cause instanceof Error ? cause.message : String(cause);
   } finally {
     if (server !== undefined) {
-      await server.stop().catch(() => {});
-      input.activeServers.delete(server);
+      const stopped = await stopServer({
+        server,
+        activeServers: input.activeServers,
+        status: completionStatus,
+        reason: completionReason,
+      });
+      completionStatus = stopped.status;
+      completionReason = stopped.reason;
     }
   }
 
@@ -599,6 +630,11 @@ const runJudgeComparisonPhase = async (input: {
       env: trialServerEnv(judgeRoot),
     });
     input.activeServers.add(judgeServer);
+    const forbiddenTokens = [
+      ...input.forbiddenTokens,
+      judgeServer.root,
+      judgeServer.workspace,
+    ];
 
     const judgeProof = await verifyPluginlessJudgeServer({
       client: judgeServer.client,
@@ -633,7 +669,7 @@ const runJudgeComparisonPhase = async (input: {
             left: artifactFromVerification(presentTrial.workspace),
             right: artifactFromVerification(strippedTrial.workspace),
             transport,
-            forbiddenTokens: input.forbiddenTokens,
+            forbiddenTokens,
           }),
         );
       }
@@ -644,7 +680,7 @@ const runJudgeComparisonPhase = async (input: {
             left: artifactFromVerification(presentTrial.workspace),
             right: artifactFromVerification(replicateTrial.workspace),
             transport,
-            forbiddenTokens: input.forbiddenTokens,
+            forbiddenTokens,
           }),
         );
       }
@@ -653,8 +689,15 @@ const runJudgeComparisonPhase = async (input: {
     return { resolvedJudge, judgeAB, judgeAA };
   } finally {
     if (judgeServer !== undefined) {
-      await judgeServer.stop().catch(() => {});
-      input.activeServers.delete(judgeServer);
+      try {
+        await judgeServer.stop();
+      } catch (cause) {
+        throw new Error(
+          `the judge server did not stop cleanly: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      } finally {
+        input.activeServers.delete(judgeServer);
+      }
     }
   }
 };

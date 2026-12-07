@@ -49,20 +49,34 @@ const waitForRegistered = async (
   return undefined;
 };
 
-const main = async (): Promise<number> => {
-  await ensureImage(BUILD);
-  const runDir = (
-    await Bun.$`mktemp -d ${join(Bun.env.TMPDIR ?? "/tmp", "spectre-contract.XXXXXX")}`.quiet()
-  ).stdout
-    .toString()
-    .trim();
-  const workspace = join(runDir, "workspace");
-  const configDir = join(runDir, "config");
-  await Bun.$`mkdir -p ${workspace} ${configDir}`.quiet();
+const setup = async (): Promise<string | undefined> => {
+  try {
+    await ensureImage(BUILD);
+    const dir = (
+      await Bun.$`mktemp -d ${join(Bun.env.TMPDIR ?? "/tmp", "spectre-contract.XXXXXX")}`.quiet()
+    ).stdout
+      .toString()
+      .trim();
+    await Bun.$`mkdir -p ${join(dir, "workspace")} ${join(dir, "config")}`.quiet();
+    return dir;
+  } catch (cause) {
+    console.log(
+      `    - the contract setup failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+    return undefined;
+  }
+};
 
+const main = async (): Promise<number> => {
   console.log(`  worktree ${WORKTREE}`);
   console.log(`  HEAD     ${await head()}`);
   console.log(`  status   ${await statusHash()}`);
+
+  const runDir = await setup();
+  if (runDir === undefined) return 1;
+
+  const workspace = join(runDir, "workspace");
+  const configDir = join(runDir, "config");
 
   let server: Running | undefined;
   let mock: Mock | undefined;
