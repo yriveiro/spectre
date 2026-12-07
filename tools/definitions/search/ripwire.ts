@@ -165,19 +165,103 @@ const parseDelta = (xml: string, code: number) => {
   const stale = Number(attr("stale") ?? "0");
   const kindsSkipped = attr("kinds_skipped");
   const kindsNext = attr("kinds_next");
-  return { sha, gating, regressions, newSymbols, newSymbolRows, baseline, stale, kindsSkipped, kindsNext };
+  const alsoSkipped = attr("also_skipped");
+  const ingestScope = attr("ingest_scope");
+  const memoryNeed = attr("memory_need");
+  const churn = attr("churn");
+  return {
+    sha,
+    gating,
+    regressions,
+    newSymbols,
+    newSymbolRows,
+    baseline,
+    stale,
+    kindsSkipped,
+    kindsNext,
+    alsoSkipped,
+    ingestScope,
+    memoryNeed,
+    churn,
+  };
 };
+
+// ripwire 0.7.1 folds a run of paths with equal attributes into one <g pf=> row.
+// PRE{A,B}SUF expands to PREASUF,PREBSUF, and braces nest.
+const matchingBrace = (pattern: string, open: number): number => {
+  let depth = 0;
+  for (let index = open; index < pattern.length; index += 1) {
+    if (pattern[index] === "{") depth += 1;
+    else if (pattern[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  return -1;
+};
+
+const topLevelParts = (body: string): Array<string> => {
+  const parts: Array<string> = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index <= body.length; index += 1) {
+    const char = body[index];
+    if (char === "{") depth += 1;
+    else if (char === "}") depth -= 1;
+    if ((char === "," || index === body.length) && depth === 0) {
+      parts.push(body.slice(start, index));
+      start = index + 1;
+    }
+  }
+  return parts;
+};
+
+const expandFoldedPaths = (pattern: string): Array<string> => {
+  const open = pattern.indexOf("{");
+  if (open === -1) return [pattern];
+  const close = matchingBrace(pattern, open);
+  if (close === -1) return [pattern];
+  const head = pattern.slice(0, open);
+  const body = pattern.slice(open + 1, close);
+  const tail = pattern.slice(close + 1);
+  return topLevelParts(body).flatMap((part) => expandFoldedPaths(`${head}${part}${tail}`));
+};
+
+const attrIn = (tag: string, name: string): string | undefined =>
+  new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  "&amp;": "&",
+  "&quot;": '"',
+  "&apos;": "'",
+  "&lt;": "<",
+  "&gt;": ">",
+};
+
+const decodeXml = (value: string): string =>
+  value.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (entity, decimal, hex, name) => {
+    if (decimal !== undefined) return String.fromCodePoint(Number(decimal));
+    if (hex !== undefined) return String.fromCodePoint(Number.parseInt(hex, 16));
+    return XML_ENTITIES[`&${name};`] ?? entity;
+  });
 
 const parseAffected = (xml: string): Array<string> => {
   const found = new Set<string>();
-  for (const match of xml.matchAll(/<(?:test|t)\b[^>]*\bp="([^"]+)"/g)) {
-    const path = match[1]?.replaceAll("&#44;", ",").trim();
-    if (path !== undefined && path !== "") found.add(path);
-  }
-  for (const match of xml.matchAll(/<g\b[^>]*\bp="([^"]+)"/g)) {
-    const raw = match[1] ?? "";
-    for (const part of raw.split(",")) {
-      const path = part.replaceAll("&#44;", ",").trim();
+  const content = xml.replace(/<!--[\s\S]*?-->/g, "");
+  for (const match of content.matchAll(/<(test|t|g)(?=\s|>)[^>]*>/g)) {
+    const kind = match[1];
+    const tag = match[0];
+    const folded = attrIn(tag, "pf");
+    const raw = folded ?? attrIn(tag, "p");
+    if (raw === undefined || raw === "") continue;
+    const paths =
+      folded !== undefined
+        ? topLevelParts(raw).flatMap(expandFoldedPaths)
+        : kind === "g"
+          ? raw.split(",")
+          : [raw];
+    for (const part of paths) {
+      const path = decodeXml(part).trim();
       if (path !== "") found.add(path);
     }
   }
@@ -293,6 +377,10 @@ const formatCheckExtras = (parsed: ReturnType<typeof parseDelta>): string => {
   if (parsed.baseline) parts.push(`baseline=${parsed.baseline}`);
   if (parsed.stale > 0) parts.push(`stale-acks=${parsed.stale}`);
   if (parsed.kindsSkipped) parts.push(`kinds_skipped=${parsed.kindsSkipped}`);
+  if (parsed.alsoSkipped) parts.push(`also_skipped=${parsed.alsoSkipped}`);
+  if (parsed.ingestScope) parts.push(`ingest_scope=${parsed.ingestScope}`);
+  if (parsed.memoryNeed) parts.push(`memory_need=${parsed.memoryNeed}`);
+  if (parsed.churn) parts.push(`churn=${parsed.churn}`);
   if (parsed.kindsNext) parts.push(`next=${parsed.kindsNext}`);
   return parts.length === 0 ? "" : ` (${parts.join(", ")})`;
 };
@@ -365,6 +453,17 @@ const executeCheckSpawns = async (
     spawnRipwire(deltaArgs, root),
     affectedArgs === undefined ? Promise.resolve(undefined) : spawnRipwire(affectedArgs, root),
   ]);
+  if (delta.ok && delta.code === 5) {
+    return {
+      ok: false,
+      output: emptyCheck(
+        "partial",
+        `${failureMessage("ripwire --quality-delta", delta)} The changed files did not fit the memory limit or could not stand in for the trees, so no kind was measured.`,
+        targetPaths,
+        commands,
+      ),
+    };
+  }
   if (!delta.ok || ![0, 2, 6].includes(delta.code)) {
     return {
       ok: false,
@@ -423,7 +522,7 @@ const recordCompletedCheck = (
 
 const absentSummary = (health: Exclude<Health, { readonly kind: "ready" }>): string =>
   health.kind === "stale"
-    ? `${health.binary} is version ${health.version}, older than 0.7.0. Run ripwire --doctor.`
+    ? `${health.binary} is version ${health.version}, older than 0.7.1. Run ripwire --doctor.`
     : `${health.why}. Install it:\n${INSTALL}`;
 
 const runCheck = (ctx: Plugin.Context, input: typeof RipwireInput.Type, context: Tool.Context) =>

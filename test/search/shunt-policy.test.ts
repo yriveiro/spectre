@@ -19,7 +19,7 @@ import {
 import { memories, memoryOf } from "../../tools/definitions/search/state";
 
 const ROOT = "/project";
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.0" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
 const absent: Health = { kind: "absent", why: "no binary" };
 
 const held = (overrides?: Partial<Memory>): Memory => ({

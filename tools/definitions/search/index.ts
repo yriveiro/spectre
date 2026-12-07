@@ -20,7 +20,8 @@ export const SearchInput = Schema.Struct({
     description: "A symbol, literal, or regex already in hand. `ripgrep`'s own field name, kept so a rerouted call decodes.",
   }),
   expand: Schema.optional(Schema.String).annotate({
-    description: "Symbol selector (such as path:name or path::scope::name) to fetch its full body via ripwire --expand.",
+    description:
+      "Symbol selector (such as path:name or path::scope::name) to fetch a symbol body via ripwire --expand. A long body comes as its first window; the answer's `next=` serves the rest and `full_next=` the whole body.",
   }),
   kind: Schema.optional(Schema.Literals(["task", "literal", "regex"])).annotate({
     description: "How to read `pattern`. `query` is always a task. Omit for a literal.",
@@ -30,7 +31,7 @@ export const SearchInput = Schema.Struct({
   }),
   budget: Schema.optional(Schema.Number).annotate({
     description:
-      "Optional token budget for a task answer. Omit for ripwire's 12KB answer-first page with inline key bodies and <act read=.../>.",
+      "Optional token budget for a task answer. Omit for ripwire's answer-first page 1, capped at 7,000 B for a lookup or 10,000 B for an exploratory question, with inline key bodies and <act read=.../>.",
   }),
   page: Schema.optional(Schema.Number).annotate({
     description:
@@ -56,7 +57,8 @@ export const SearchInput = Schema.Struct({
 export const SearchOutput = Schema.Struct({
   tool: Schema.Literals(["spectre_search"]),
   verb: Schema.Literals(["for", "grep", "regex", "expand"]).annotate({
-    description: "Which ripwire verb answered: `for` a task, `grep` a literal, `regex` a pattern, `expand` a symbol body.",
+    description:
+      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body.",
   }),
   status: Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
   command: Schema.String.annotate({
@@ -142,7 +144,7 @@ const refusedOutput = (reason: string, note: string) => {
 const absentOutput = (health: Exclude<Health, { readonly kind: "ready" }>) => {
   const note =
     health.kind === "stale"
-      ? `${health.binary} is version ${health.version}, older than 0.7.0. Run ripwire --doctor.`
+      ? `${health.binary} is version ${health.version}, older than 0.7.1. Run ripwire --doctor.`
       : `${health.why}. Install it:\n${INSTALL}`;
   const output = {
     tool: "spectre_search" as const,
@@ -156,8 +158,18 @@ const absentOutput = (health: Exclude<Health, { readonly kind: "ready" }>) => {
   return { output, content: contentOf(output) };
 };
 
+// ripwire's --limit page is file-grain. Widening a routed, tiny or stop= answer
+// would replace the callers/defs answer with a file list, so only a ranked page
+// is a widening candidate.
+const settledAnswer = (result: RunResult): boolean => {
+  const head = result.answer.slice(0, HEADER_AT);
+  const root = /<(?:ctx|for)\b[^>]*>/.exec(head)?.[0] ?? "";
+  return /\b(?:shape|stop|class|answer)="/.test(root) || /<route\b/.test(head);
+};
+
 const thinCoverage = (result: RunResult): number | undefined => {
   if (result.status !== "answered" && result.status !== "partial") return undefined;
+  if (settledAnswer(result)) return undefined;
   const match = /<(?:ctx|for)\b[^>]*\bcoverage="(\d+)"/.exec(result.answer.slice(0, HEADER_AT));
   if (match?.[1] === undefined) return undefined;
   const coverage = Number(match[1]);
@@ -247,11 +259,12 @@ const formatSearchResult = (
 };
 
 /**
- * The direct code-search tool. `expand` fetches a symbol's full body; `query`
- * runs as a task and widens thin `<50%` coverage answers automatically; `pattern`
- * with `kind: "regex"` runs as a regex; anything else runs as a literal. `scope`
- * refuses a path outside the root before the spawn, and a non-ready probe is
- * `absent` without spawning.
+ * The direct code-search tool. `expand` fetches a symbol body; `query` runs as
+ * a task and widens a thin `<50%` coverage answer automatically only when
+ * ripwire answered with a ranked page. A routed, tiny or `stop=` answer is
+ * already settled and is not widened. `pattern` with `kind: "regex"` runs as a
+ * regex; anything else runs as a literal. `scope` refuses a path outside the
+ * root before the spawn, and a non-ready probe is `absent` without spawning.
  */
 export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({
   name: "search",

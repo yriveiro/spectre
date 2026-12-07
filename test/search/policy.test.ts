@@ -11,7 +11,7 @@ import {
   shellParse,
 } from "../../tools/definitions/search/policy";
 
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.0" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
 const absent: Health = { kind: "absent", why: "no binary" };
 const stale: Health = { kind: "stale", binary: "/bin/ripwire", version: "0.5.0" };
 const empty = new Set<string>();

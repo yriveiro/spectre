@@ -24,18 +24,20 @@ Three parts of the design follow from that shape:
 - **The search surface moves the call and widens thin task reads.** The plugin
   renames a code-shaped `grep` or a bare shell `rg` to `spectre_search` and
   rewrites its input, so the model gets the answer in the same turn.
-  `spectre_search` uses ripwire 0.7.0's 12 KB answer-first `--for` default
-  (inline key bodies, `<act read="path:l-e,..."/>`, `rows=lines`, and
-  backticked symbol routing), continues pages with `page`, serves symbol bodies
-  via `expand` (`--expand=`), widens `<50%` `coverage` answers with file-grain
-  `--limit=40` (no `--token-budget`), and deduplicates repeated legends per
-  session via `--legend-seen`.
+  `spectre_search` uses ripwire 0.7.1's answer-first `--for` default
+  (a page 1 capped at 7,000 B for a lookup and 10,000 B for an exploratory
+  question, inline key bodies, `<act read="path:l-e,..."/>`, `rows=lines`, and
+  `--qsubject` routing), continues pages with `page`, serves symbol bodies via
+  `expand` (`--expand=`, windowed with `next=` and `full_next=`), widens
+  `<50%` `coverage` answers with file-grain `--limit=40` only when the answer is
+  a ranked page (never a routed, tiny or `stop=` answer), and deduplicates
+  repeated legends per session via `--legend-seen`.
 - **The end of work carries two measurements.** The landing gate refuses the
-  first commit, push or PR of a session that holds an unmeasured code edit. It
-  accepts `tools.spectre.ripwire({ action: "check" })` (with optional `range`
-  for `--quality-delta=<range>` and `status: "partial"` on exit 6) or shell
-  calls to `ripwire . --quality-delta` and `ripwire . --affected=`, both after
-  the last code edit, and then it steps aside.
+  first commit, push or PR of a session that holds an unmeasured code edit. A
+  completed `tools.spectre.ripwire({ action: "check" })` clears it, while an
+  exit 5 or 6 answer returns `status: "partial"` and records no measurement. The
+  gate also accepts shell calls to `ripwire . --quality-delta` and
+  `ripwire . --affected=`, both after the last code edit.
 
 Two candidates lost. Prompt attachment of a `ripwire-first` skill paid ~856
 persisted tokens on every primary and child session, including native machines
@@ -209,13 +211,13 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 
 | Verb | Enforced or taught | Entry point |
 | ---- | ------------------ | ----------- |
-| `--for` | enforced, on the search surface | `spectre_search({ query, page?, budget? })`, 12 KB answer-first default with file-grain `--limit=40` widening under `50` `coverage` |
+| `--for` | enforced, on the search surface | `spectre_search({ query, page?, budget? })`, class-capped answer-first page 1 with file-grain `--limit=40` widening under `50` `coverage` on a ranked page only |
 | `--expand` | tool arm, on the search surface | `spectre_search({ expand })` |
 | `--grep` | enforced, on the search surface | `spectre_search({ pattern })`, and the literal reroute |
 | `--regex` | enforced, on the search surface | `spectre_search({ pattern, kind: "regex" })` |
 | `--legend-seen` | enforced, on search and check | `legend.ts` tracks 16-hex hashes via `--legend-dict=seen` from `spectre_search`, `tools.spectre.ripwire`, and shell `ripwire` calls |
-| `--quality-delta` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check", range? })` (13 kinds, exit 6 `partial`), or the shell flag after the last code edit |
-| `--affected` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check" })`, or the shell flag after the last code edit |
+| `--quality-delta` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check", range? })` (14 kinds, exit 5 and 6 `partial`), or the shell flag after the last code edit |
+| `--affected` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check" })`, or the shell flag after the last code edit; `<g pf=>` folds are brace-expanded |
 | `--impact` | taught | the `contextRule(ready)` contract-edit cue; no hook can name the symbol a change touches |
 | `--uses` | taught | the `contextRule(ready)` contract-edit cue |
 | `--edit-check` | taught | the `contextRule(ready)` contract-edit cue, because the hook cannot name the symbol |
@@ -253,7 +255,7 @@ usage report surface those details explicitly.
 | E3 | pure readers for context, text, shell, read, mutate, subagent, completion | `signals.ts`, `test/search/signals.test.ts` |
 | E4 | one applier per verdict; `context.ts`, `guard.ts`, and `attachDiscovery` gone | `apply.ts`, `catalogue.ts`, `test/search/apply.test.ts` |
 | E5 | moment cues in `contextRule(ready)` only; native sessions carry zero CLI flags | `policy.ts`, `agents.ts`, `test/search/policy.test.ts` |
-| E6 | `spectre_search({ expand })` and `<50` `coverage` auto-widening | `index.ts`, `policy.ts`, `test/search/tool.test.ts` |
+| E6 | `spectre_search({ expand })` and `<50` `coverage` auto-widening on a ranked page | `index.ts`, `policy.ts`, `test/search/tool.test.ts` |
 | E7 | the full `ripwire` skill visible in every request | `skills/definitions/ripwire/index.ts`, `test/skills/ripwire-map.test.ts` |
 | E8 | both text ids reroute, a bare shell search reroutes, the rest passes | `apply.ts`, `policy.ts`, `signals.ts`, `test/search/guard.test.ts`, `test/search/shell.test.ts` |
 | E9 | the first code read without a lookup refuses once | `apply.ts`, `policy.ts`, `test/search/read-gate.test.ts` |

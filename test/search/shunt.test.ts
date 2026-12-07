@@ -11,7 +11,7 @@ import {
   utf8Bytes,
 } from "../../tools/definitions/search/shunt";
 
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.0" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
 const absent: Health = { kind: "absent", why: "missing" };
 
 describe("readShuntConfig", () => {

@@ -33,7 +33,7 @@ import {
  * mutation. A doc-only tree, a spent gate and a fully measured tree pass.
  */
 
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.0" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
 const absent: Health = { kind: "absent", why: "ripwire is not on PATH" };
 
 const held = (overrides?: Partial<Memory>): Memory => ({
@@ -416,7 +416,7 @@ describe("the landing gate on the host", () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in

@@ -123,6 +123,29 @@ describe("every flag the map names is a flag ripwire has", () => {
   });
 });
 
+describe("the map names the minimum ripwire version", () => {
+  const PROBE = "tools/definitions/search/probe.ts";
+  const RIPWIRE = Bun.which("ripwire");
+
+  test("the map and the probe gate name the same version", async () => {
+    const claim = (await body()).match(/checked against ripwire (\d+\.\d+\.\d+)/);
+    expect(claim).not.toBeNull();
+
+    const probe = await Bun.file(PROBE).text();
+    const gate = /const MIN_VERSION = "(\d+\.\d+\.\d+)"/.exec(probe)?.[1];
+    expect(gate).toBe(claim![1]);
+  });
+
+  test.skipIf(!RIPWIRE)("the installed ripwire is not older than the map", async () => {
+    const claim = (await body()).match(/checked against ripwire (\d+\.\d+\.\d+)/);
+    const output = Bun.spawnSync([RIPWIRE!, "--version"]).stdout.toString();
+    const installed = /ripwire\s+(\d+\.\d+\.\d+)/.exec(output)?.[1];
+
+    expect(installed).toBeDefined();
+    expect(Bun.semver.order(installed!, claim![1]!)).toBeGreaterThanOrEqual(0);
+  });
+});
+
 describe("the closing sentence counts the table", () => {
   test("rows, none and verb rows agree with the rows the file holds", async () => {
     const all = await rows();

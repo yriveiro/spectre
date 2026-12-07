@@ -516,7 +516,7 @@ describe("shunt hook integration", () => {
     const dir = tempDir();
     const slowBin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, built_from=test)"
+  echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
 sleep 0.06
