@@ -243,8 +243,7 @@ const runArmTrial = async (input: {
   readonly keep?: boolean;
 }): Promise<TrialObservation> => {
   const workspace = `${input.runDir}/workspace`;
-  const configDir = `${input.runDir}/config`;
-  await Bun.$`mkdir -p ${workspace} ${configDir}`.quiet();
+  await Bun.$`mkdir -p ${workspace}`.quiet();
 
   for (const [path, content] of Object.entries(input.scenario.setup)) {
     await Bun.write(resolveIn(workspace, path as WorkspacePath), content);
@@ -256,21 +255,21 @@ const runArmTrial = async (input: {
   let server: Live | undefined;
   try {
     server = await startLive({
-      directory: workspace,
-      configDir,
+      workspace,
       pluginDir: input.pluginDir,
       model: input.model,
+      keep: input.keep,
     });
     const client = server.client;
     const session = await client.session.create({
       title: `${input.scenario.id}-${input.arm}-${input.trial}`,
       agent: "spectre",
       model: parseModelRef(input.model),
-      location: { directory: workspace },
+      location: { directory: server.workspace },
     });
 
     for (const turn of input.scenario.turns) {
-      const prompt = turn.prompt.replaceAll("/workspace", workspace);
+      const prompt = turn.prompt.replaceAll("/workspace", server.workspace);
       await client.session.prompt({ sessionID: session.id, text: prompt });
       await waitUntilSettled(client, session.id);
     }
@@ -284,11 +283,11 @@ const runArmTrial = async (input: {
     const verifyExitCode =
       input.scenario.verifyCommand === undefined
         ? undefined
-        : await runCommand(workspace, input.scenario.verifyCommand);
+        : await runCommand(server.workspace, input.scenario.verifyCommand);
 
     const observed = await observeRun({
       scenario: input.scenario,
-      workspace,
+      workspace: server.workspace,
       parent,
       children,
     });
@@ -309,11 +308,7 @@ const runArmTrial = async (input: {
     await Bun.write(`${input.runDir}/server.log`, await server.logs());
     return scored;
   } finally {
-    if (input.keep && server !== undefined) {
-      console.log(`  kept ${input.arm} server; artifacts ${input.runDir}`);
-    } else if (server !== undefined) {
-      await server.stop();
-    }
+    if (server !== undefined) await server.stop();
   }
 };
 

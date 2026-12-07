@@ -430,7 +430,6 @@ const executeSingleTrial = async (input: {
   const startedAt = performance.now();
   const trialRoot = join(input.scratchRoot, `run-${crypto.randomUUID().slice(0, 8)}`);
   const workspaceDir = join(trialRoot, "app");
-  const configDir = join(trialRoot, "cfg");
   const artifactDir = join(
     input.runsDir,
     "trials",
@@ -441,7 +440,6 @@ const executeSingleTrial = async (input: {
   input.forbiddenLeakTokens.add(workspaceDir);
 
   await mkdir(workspaceDir, { recursive: true });
-  await mkdir(configDir, { recursive: true });
   await mkdir(artifactDir, { recursive: true });
   await writeWorkspaceFiles(workspaceDir, input.scenario.setup);
 
@@ -454,8 +452,7 @@ const executeSingleTrial = async (input: {
 
   try {
     server = await startLive({
-      directory: workspaceDir,
-      configDir,
+      workspace: workspaceDir,
       pluginDir: input.stage.pluginDir,
       model: input.actorModel,
       env: trialServerEnv(trialRoot),
@@ -468,7 +465,7 @@ const executeSingleTrial = async (input: {
         title: input.scenario.sessionTitle,
         agent: "spectre",
         model: parseModelRefString(input.actorModel),
-        location: { directory: workspaceDir },
+        location: { directory: server.workspace },
       }),
       30_000,
       "actor session.create",
@@ -478,7 +475,7 @@ const executeSingleTrial = async (input: {
       server,
       expectedIds: input.stage.expectedIds,
       strippedIds: input.stage.strippedIds,
-      directory: workspaceDir,
+      directory: server.workspace,
     });
     registrationOk = regProof.ok;
     await Bun.write(join(artifactDir, "registration.json"), `${JSON.stringify(regProof, null, 2)}\n`);
@@ -491,7 +488,7 @@ const executeSingleTrial = async (input: {
         client: server.client,
         sessionID: session.id,
         scenario: input.scenario,
-        workspaceDir,
+        workspaceDir: server.workspace,
         actorTimeoutMs: input.actorTimeoutMs,
         childTimeoutMs: input.childTimeoutMs,
       });
@@ -591,15 +588,12 @@ const runJudgeComparisonPhase = async (input: {
 
   const judgeRoot = join(input.scratchRoot, `review-${crypto.randomUUID().slice(0, 8)}`);
   const judgeDir = join(judgeRoot, "app");
-  const judgeCfg = join(judgeRoot, "cfg");
   await mkdir(judgeDir, { recursive: true });
-  await mkdir(judgeCfg, { recursive: true });
 
   let judgeServer: Live | undefined;
   try {
     judgeServer = await startLive({
-      directory: judgeDir,
-      configDir: judgeCfg,
+      workspace: judgeDir,
       pluginDir: undefined,
       model: resolvedJudge.judgeRef,
       env: trialServerEnv(judgeRoot),
@@ -608,7 +602,7 @@ const runJudgeComparisonPhase = async (input: {
 
     const judgeProof = await verifyPluginlessJudgeServer({
       client: judgeServer.client,
-      directory: judgeDir,
+      directory: judgeServer.workspace,
     });
     if (!judgeProof.ok) {
       throw new Error(`judge server isolation failed: ${judgeProof.findings.join("; ")}`);

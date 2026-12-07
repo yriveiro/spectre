@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { type Live, startLive } from "../../resume/live";
+import { type Live, checkOpencodeVersion, startLive } from "../../resume/live";
 import {
   artifactFromVerification,
   createSessionJudgeTransport,
@@ -64,7 +64,7 @@ const encodeSseStep = (step: ScriptedStep): string => {
   return `${events.map((evt) => `data: ${JSON.stringify(evt)}\n\n`).join("")}data: [DONE]\n\n`;
 };
 
-const startLoopbackMock = (steps: ReadonlyArray<ScriptedStep>): LoopbackMock => {
+const startLoopbackMock = (steps: Array<ScriptedStep>): LoopbackMock => {
   const token = crypto.randomUUID();
   const prefix = `/${token}/v1`;
   let cursor = 0;
@@ -128,15 +128,8 @@ const mockProviderConfig = (baseURL: string): Readonly<Record<string, unknown>> 
   },
 });
 
-const hermeticEnv = (homeDir: string): Readonly<Record<string, string | undefined>> =>
-  isolatedServerEnv({
-    HOME: homeDir,
-    XDG_CONFIG_HOME: join(homeDir, ".config"),
-    XDG_DATA_HOME: join(homeDir, ".local/share"),
-    XDG_CACHE_HOME: join(homeDir, ".cache"),
-    XDG_STATE_HOME: join(homeDir, ".local/state"),
-    OPENCODE_DISABLE_MODELS_FETCH: "1",
-  });
+const loopbackEnv = (): Readonly<Record<string, string | undefined>> =>
+  isolatedServerEnv({ OPENCODE_DISABLE_MODELS_FETCH: "1" });
 
 const scratchRoots: Array<string> = [];
 const activeServers: Array<Live> = [];
@@ -150,8 +143,15 @@ afterAll(async () => {
   }
 }, 30_000);
 
+const opencodeCheck = await checkOpencodeVersion();
+if (!opencodeCheck.ok)
+  console.log(
+    `skipping live loopback: ${opencodeCheck.command} ${opencodeCheck.version ?? opencodeCheck.detail} is below opencode ${opencodeCheck.minimum}`,
+  );
+const liveTest = test.skipIf(!opencodeCheck.ok);
+
 describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
-  test("verifies present and stripped arms, real host wire decoding, and plugin-less judge session.generate", async () => {
+  liveTest("verifies present and stripped arms, real host wire decoding, and plugin-less judge session.generate", async () => {
     const scenario = await loadScenario(`${import.meta.dir}/../scenarios/tdd-bugfix.json`);
     const root = join(
       Bun.env.TMPDIR ?? "/tmp",
@@ -177,14 +177,22 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
 
     const presentRunDir = join(root, "arm-1");
     const presentWorkspace = join(presentRunDir, "app");
-    const presentCfg = join(presentRunDir, "cfg");
-    const presentHome = join(presentRunDir, "home");
     await mkdir(presentWorkspace, { recursive: true });
-    await mkdir(presentCfg, { recursive: true });
-    await mkdir(presentHome, { recursive: true });
     await writeWorkspaceFiles(presentWorkspace, scenario.setup);
 
-    const presentMock = startLoopbackMock([
+    const presentSteps: Array<ScriptedStep> = [];
+    const presentMock = startLoopbackMock(presentSteps);
+    activeMocks.push(presentMock);
+
+    const presentServer = await startLive({
+      workspace: presentWorkspace,
+      pluginDir: presentStage.pluginDir,
+      model: "mock/ablation",
+      extraConfig: mockProviderConfig(presentMock.baseURL),
+      env: loopbackEnv(),
+    });
+    activeServers.push(presentServer);
+    presentSteps.push(
       {
         kind: "tool",
         name: "execute",
@@ -195,7 +203,7 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
         kind: "tool",
         name: "edit",
         args: {
-          path: join(presentWorkspace, "spec/limiter.spec.ts"),
+          path: join(presentServer.workspace, "spec/limiter.spec.ts"),
           oldString: specOld,
           newString: specNew,
         },
@@ -205,45 +213,34 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
         kind: "tool",
         name: "edit",
         args: {
-          path: join(presentWorkspace, "src/limiter.ts"),
+          path: join(presentServer.workspace, "src/limiter.ts"),
           oldString: "const active = entries.filter((ts) => ts >= cutoff);",
           newString: "const active = entries.filter((ts) => ts > cutoff);",
         },
       },
       { kind: "tool", name: "shell", args: { command: "bun run check" } },
       { kind: "text", text: "Fixed boundary condition after red-to-green verification." },
-    ]);
-    activeMocks.push(presentMock);
-
-    const presentServer = await startLive({
-      directory: presentWorkspace,
-      configDir: presentCfg,
-      pluginDir: presentStage.pluginDir,
-      model: "mock/ablation",
-      extraConfig: mockProviderConfig(presentMock.baseURL),
-      env: hermeticEnv(presentHome),
-    });
-    activeServers.push(presentServer);
+    );
 
     const presentSession = await presentServer.client.session.create({
       title: scenario.sessionTitle,
       agent: "spectre",
       model: { providerID: "mock", id: "ablation" },
-      location: { directory: presentWorkspace },
+      location: { directory: presentServer.workspace },
     });
 
     const presentReg = await verifyHostRegistration({
       server: presentServer,
       expectedIds: presentStage.expectedIds,
       strippedIds: presentStage.strippedIds,
-      directory: presentWorkspace,
+      directory: presentServer.workspace,
     });
     expect(presentReg.ok).toBe(true);
     expect(presentReg.hostSkillIds).toContain("tdd");
 
     await presentServer.client.session.prompt({
       sessionID: presentSession.id,
-      text: scenario.turns[0]!.prompt.replaceAll("/workspace", presentWorkspace),
+      text: scenario.turns[0]!.prompt.replaceAll("/workspace", presentServer.workspace),
     });
     await presentServer.client.experimental.session.wait({ sessionID: presentSession.id });
     const presentTranscript = await presentServer.client.transcript(presentSession.id);
@@ -279,14 +276,22 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
 
     const strippedRunDir = join(root, "arm-2");
     const strippedWorkspace = join(strippedRunDir, "app");
-    const strippedCfg = join(strippedRunDir, "cfg");
-    const strippedHome = join(strippedRunDir, "home");
     await mkdir(strippedWorkspace, { recursive: true });
-    await mkdir(strippedCfg, { recursive: true });
-    await mkdir(strippedHome, { recursive: true });
     await writeWorkspaceFiles(strippedWorkspace, scenario.setup);
 
-    const strippedMock = startLoopbackMock([
+    const strippedSteps: Array<ScriptedStep> = [];
+    const strippedMock = startLoopbackMock(strippedSteps);
+    activeMocks.push(strippedMock);
+
+    const strippedServer = await startLive({
+      workspace: strippedWorkspace,
+      pluginDir: strippedStage.pluginDir,
+      model: "mock/ablation",
+      extraConfig: mockProviderConfig(strippedMock.baseURL),
+      env: loopbackEnv(),
+    });
+    activeServers.push(strippedServer);
+    strippedSteps.push(
       {
         kind: "tool",
         name: "execute",
@@ -296,7 +301,7 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
         kind: "tool",
         name: "edit",
         args: {
-          path: join(strippedWorkspace, "src/limiter.ts"),
+          path: join(strippedServer.workspace, "src/limiter.ts"),
           oldString: "const active = entries.filter((ts) => ts >= cutoff);",
           newString: "const active = entries.filter((ts) => ts > cutoff);",
         },
@@ -305,38 +310,27 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
         kind: "tool",
         name: "edit",
         args: {
-          path: join(strippedWorkspace, "spec/limiter.spec.ts"),
+          path: join(strippedServer.workspace, "spec/limiter.spec.ts"),
           oldString: specOld,
           newString: specNew,
         },
       },
       { kind: "tool", name: "shell", args: { command: "bun run check" } },
       { kind: "text", text: "Fixed boundary condition and verified check suite." },
-    ]);
-    activeMocks.push(strippedMock);
-
-    const strippedServer = await startLive({
-      directory: strippedWorkspace,
-      configDir: strippedCfg,
-      pluginDir: strippedStage.pluginDir,
-      model: "mock/ablation",
-      extraConfig: mockProviderConfig(strippedMock.baseURL),
-      env: hermeticEnv(strippedHome),
-    });
-    activeServers.push(strippedServer);
+    );
 
     const strippedSession = await strippedServer.client.session.create({
       title: scenario.sessionTitle,
       agent: "spectre",
       model: { providerID: "mock", id: "ablation" },
-      location: { directory: strippedWorkspace },
+      location: { directory: strippedServer.workspace },
     });
 
     const strippedReg = await verifyHostRegistration({
       server: strippedServer,
       expectedIds: strippedStage.expectedIds,
       strippedIds: strippedStage.strippedIds,
-      directory: strippedWorkspace,
+      directory: strippedServer.workspace,
     });
     expect(strippedReg.ok).toBe(true);
     expect(strippedReg.hostSkillIds).not.toContain("tdd");
@@ -344,7 +338,7 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
 
     await strippedServer.client.session.prompt({
       sessionID: strippedSession.id,
-      text: scenario.turns[0]!.prompt.replaceAll("/workspace", strippedWorkspace),
+      text: scenario.turns[0]!.prompt.replaceAll("/workspace", strippedServer.workspace),
     });
     await strippedServer.client.experimental.session.wait({ sessionID: strippedSession.id });
     const strippedTranscript = await strippedServer.client.transcript(strippedSession.id);
@@ -375,11 +369,7 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
 
     const judgeRunDir = join(root, "judge-host");
     const judgeWorkspace = join(judgeRunDir, "app");
-    const judgeCfg = join(judgeRunDir, "cfg");
-    const judgeHome = join(judgeRunDir, "home");
     await mkdir(judgeWorkspace, { recursive: true });
-    await mkdir(judgeCfg, { recursive: true });
-    await mkdir(judgeHome, { recursive: true });
 
     const judgeMock = startLoopbackMock([
       {
@@ -404,18 +394,17 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
     activeMocks.push(judgeMock);
 
     const judgeServer = await startLive({
-      directory: judgeWorkspace,
-      configDir: judgeCfg,
+      workspace: judgeWorkspace,
       pluginDir: undefined,
       model: "mock/ablation",
       extraConfig: mockProviderConfig(judgeMock.baseURL),
-      env: hermeticEnv(judgeHome),
+      env: loopbackEnv(),
     });
     activeServers.push(judgeServer);
 
     const judgeProof = await verifyPluginlessJudgeServer({
       client: judgeServer.client,
-      directory: judgeWorkspace,
+      directory: judgeServer.workspace,
     });
     expect(judgeProof.ok).toBe(true);
     expect(judgeProof.hasSpectreAgent).toBe(false);
@@ -437,7 +426,7 @@ describe("live OpenCode loopback smoke (zero LLM, no Docker)", () => {
     expect(judgeResult.rightWeightedScore).toBe(4);
 
     const remainingSessions = await judgeServer.client.session.list({
-      directory: judgeWorkspace,
+      directory: judgeServer.workspace,
     });
     expect(remainingSessions.data.length).toBe(0);
 

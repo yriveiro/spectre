@@ -88,21 +88,75 @@ that a real model follows the skill. That is a live run's question.
 ## A live run
 
 The container cannot use the Console-managed providers. A live run starts a host
-server instead, with `OPENCODE_CONFIG_DIR` pointing at a temporary config that
-names the plugin's publish set. The auth stays in the host's data directory,
-which is what makes `opencode-go` reachable. The prompts are the same fixtures,
-with the container's `/workspace` replaced by the host workspace.
+server instead, but not in the caller's workspace and not in the host's data
+directory. `startLive` makes a temporary root with `mktemp -d` under `$TMPDIR`,
+chmods it `0700`, and keeps every path the server writes inside it:
+
+| Path | Env | Why |
+| ---- | --- | --- |
+| `root/project` | server `cwd` | a `cp -a` copy of the caller workspace; `/workspace` in a prompt is replaced with it |
+| `root/config` | `OPENCODE_CONFIG_DIR` | the run's `opencode.json` |
+| `root/data` | `XDG_DATA_HOME` | the copied host auth at `data/opencode/auth.json` |
+| `root/state` | `XDG_STATE_HOME` | the server's state |
+| `root/cache` | `XDG_CACHE_HOME` | the server's cache |
+| `root/home` | `HOME` | the server's home |
+| `root/tmp` | `TMPDIR` | the server's temporary files |
+
+The config names the checkout's publish set and nothing else:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "update": "disable",
+  "plugins": ["<run>/plugin"],
+  "experimental": {}
+}
+```
+
+The child env is an allowlist. It carries `PATH`, `SHELL`, `TERM`, `LANG` and
+`LC_ALL` from the host, plus the root-scoped `HOME`, `TMPDIR` and `XDG_*` paths
+in the table, `OPENCODE_CONFIG_PROJECT_DISABLE=1`, and a per-run
+`OPENCODE_SERVER_PASSWORD`. It never spreads `Bun.env`, so a host
+`OPENCODE_CONFIG_CONTENT`, provider key, or `OPENCODE_DB` does not leak in, and
+the host `TMPDIR` does not become the server's. An explicit `env` input can add
+any other setting; it wins except for `HOME`, `TMPDIR` and `XDG_*`, which stay
+under the root.
+
+The host login is the only host data the server reads. `auth.json` and, when
+present, `account.json` are copied from `~/.local/share/opencode` into
+`root/data/opencode` at mode `0600`. The data directory is not copied: its
+`opencode.db` is GBs. A host with no `auth.json` raises a named error that says
+to run `opencode auth login` on the host.
+
+`startLive` also preflights the CLI against the repo's `engines.opencode`
+(`>=2.4.5`). An older `opencode` raises a named error that names the pinned
+version and says to install it or use the container, so a live run cannot
+silently test the wrong server.
 
 ```sh
 bun run eval:resume -- --live --scenario=correction --record
 bun run eval:resume -- --live --scenario=correction
 ```
 
-The server's working directory is the run directory, not the workspace. The
-fixture writes into `workspace/`, a child, and project config discovery is off,
-so a fixture-supplied `opencode.json` or `.opencode/` is data the model may read.
-The server binds an ephemeral port and prints the port it chose. The harness
-generates the password per run.
+The prompts are the same fixtures, with the container's `/workspace` replaced
+by `server.workspace`. The server binds an ephemeral port and prints the port it
+chose. Project config discovery is off, so a fixture-supplied `opencode.json` or
+`.opencode/` is data the model may read.
+
+`stop()` kills the server, removes the two auth files, then mirrors
+`root/project` back to the caller workspace: it copies to a staging sibling and
+swaps that in, so the caller tree is replaced and a deletion in the temp project
+lands too. Only a successful mirror removes the root; a failed one leaves the
+root in place and rethrows, so the copy is recoverable. `--keep` skips the
+mirror, prints the root, and leaves it for inspection; the server database and
+the workspace copy remain, so delete the root when they may hold a secret.
+
+`OPENCODE_CONFIG_DIR` alone does not unseat a cached install: the first plugin in
+boot order wins on a duplicate id (`VERSIONING.md:74`). The isolation here is
+what makes the local config authoritative — the empty `XDG_CACHE_HOME` has no
+cached `github:` install, and the local config names only this checkout's
+publish set. If you point `XDG_CACHE_HOME` back at the host, remove the published
+plugin from the global config first.
 
 The live golden lives in `golden/live/`, so a model run never overwrites the
 deterministic baseline. A live run is an evaluation, not a gate: it costs model
@@ -125,6 +179,6 @@ code, and keep network egress closed in CI. The fixture can also script tool
 calls, so the container can run commands by design.
 
 Live mode runs the real model on the host, with the host's auth. It is not a
-sandbox. Run `--live` only on fixtures from a commit you trust. The harness keeps
-fixture files out of the project config the server loads, but the model still
-has the host tools and the host environment.
+sandbox. The temporary root isolates the config, data, state, cache, and
+workspace copy, but the model still has the host tools and the host environment.
+Run `--live` only on fixtures from a commit you trust.

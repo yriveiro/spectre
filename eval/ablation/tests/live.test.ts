@@ -1,60 +1,56 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { buildLiveEnv, hasModel, waitForLiveModel } from "../../resume/live";
-import { isolatedServerEnv, trialServerEnv } from "../runner";
+import { trialServerEnv } from "../runner";
 
-describe("live ablation database isolation (OPENCODE_DB)", () => {
-  test("isolatedServerEnv strips inherited OPENCODE_DB while preserving host auth vars", () => {
-    const baseEnv: Record<string, string | undefined> = {
-      HOME: "/Users/tester",
-      XDG_DATA_HOME: "/Users/tester/.local/share",
-      ANTHROPIC_API_KEY: "secret-key",
-      OPENCODE_DB: "/Users/tester/.local/share/opencode/opencode.db",
-      OPENCODE_CONFIG: "/Users/tester/custom.json",
-    };
+describe("live ablation environment isolation", () => {
+  test("the allowlist drops a host OPENCODE_CONFIG and keeps explicit env", () => {
+    const before = Bun.env.OPENCODE_CONFIG;
+    Bun.env.OPENCODE_CONFIG = "/Users/tester/custom.json";
+    try {
+      const root = "/tmp/live-root";
+      const trial = "/tmp/ablation/run-a";
+      const env = buildLiveEnv({
+        root,
+        password: "pw",
+        env: {
+          OPENCODE_DB: join(trial, "opencode.db"),
+          ANTHROPIC_API_KEY: "secret-key",
+        },
+      });
 
-    const env = buildLiveEnv({
-      configDir: "/tmp/cfg",
-      password: "pw",
-      env: isolatedServerEnv(),
-      baseEnv,
-    });
-
-    expect("OPENCODE_DB" in env).toBe(false);
-    expect("OPENCODE_CONFIG" in env).toBe(false);
-    expect(env.HOME).toBe("/Users/tester");
-    expect(env.XDG_DATA_HOME).toBe("/Users/tester/.local/share");
-    expect(env.ANTHROPIC_API_KEY).toBe("secret-key");
+      expect("OPENCODE_CONFIG" in env).toBe(false);
+      expect(env.OPENCODE_DB).toBe(join(trial, "opencode.db"));
+      expect(env.ANTHROPIC_API_KEY).toBe("secret-key");
+      expect(env.HOME).toBe(join(root, "home"));
+      expect(env.XDG_DATA_HOME).toBe(join(root, "data"));
+    } finally {
+      if (before === undefined) delete Bun.env.OPENCODE_CONFIG;
+      else Bun.env.OPENCODE_CONFIG = before;
+    }
   });
 
   test("each live trial env receives a distinct trial-scoped OPENCODE_DB path", () => {
-    const baseEnv: Record<string, string | undefined> = {
-      HOME: "/Users/tester",
-      XDG_DATA_HOME: "/Users/tester/.local/share",
-      OPENCODE_DB: "/Users/tester/.local/share/opencode/opencode.db",
-    };
-
     const trialA = "/tmp/ablation/run-a";
     const trialB = "/tmp/ablation/run-b";
     const envA = buildLiveEnv({
-      configDir: join(trialA, "cfg"),
+      root: join(trialA, "live"),
       password: "pw-a",
       env: trialServerEnv(trialA),
-      baseEnv,
     });
     const envB = buildLiveEnv({
-      configDir: join(trialB, "cfg"),
+      root: join(trialB, "live"),
       password: "pw-b",
       env: trialServerEnv(trialB),
-      baseEnv,
     });
 
     expect(envA.OPENCODE_DB).toBe(join(trialA, "opencode.db"));
     expect(envB.OPENCODE_DB).toBe(join(trialB, "opencode.db"));
     expect(envA.OPENCODE_DB).not.toBe(envB.OPENCODE_DB);
-    expect(envA.OPENCODE_DB).not.toBe(baseEnv.OPENCODE_DB);
-    expect(envA.XDG_DATA_HOME).toBe("/Users/tester/.local/share");
-    expect(envB.XDG_DATA_HOME).toBe("/Users/tester/.local/share");
+    expect(envA.HOME).toBe(join(trialA, "live", "home"));
+    expect(envB.HOME).toBe(join(trialB, "live", "home"));
+    expect(envA.XDG_DATA_HOME).toBe(join(trialA, "live", "data"));
+    expect(envB.XDG_DATA_HOME).toBe(join(trialB, "live", "data"));
   });
 });
 

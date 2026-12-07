@@ -1,61 +1,244 @@
+import { join, resolve } from "node:path";
 import { connect, type Opencode } from "../opencode";
 
 export type Live = {
   readonly client: Opencode;
   readonly model: string;
+  readonly root: string;
+  readonly workspace: string;
   readonly logs: () => Promise<string>;
   readonly stop: () => Promise<void>;
 };
 
 const LISTENING = /server listening on http:\/\/127\.0\.0\.1:(\d+)/;
 
+const VERSION = /(\d+)\.(\d+)\.(\d+)/;
+
+const parsed = (raw: string): readonly [number, number, number] | undefined => {
+  const match = VERSION.exec(raw);
+  if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) return undefined;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+};
+
+const atLeast = (
+  [major, minor, patch]: readonly [number, number, number],
+  [wantedMajor, wantedMinor, wantedPatch]: readonly [number, number, number],
+): boolean =>
+  major !== wantedMajor
+    ? major > wantedMajor
+    : minor !== wantedMinor
+      ? minor > wantedMinor
+      : patch >= wantedPatch;
+
+const pinnedVersion = async (): Promise<string> => {
+  const manifest = (await Bun.file(new URL("../../package.json", import.meta.url)).json()) as {
+    readonly engines?: { readonly opencode?: unknown };
+  };
+  const range = manifest.engines?.opencode;
+  if (typeof range !== "string" || parsed(range) === undefined)
+    throw new Error("package.json: engines.opencode must name a minimum version");
+  const [major, minor, patch] = parsed(range) as readonly [number, number, number];
+  return `${major}.${minor}.${patch}`;
+};
+
+export type OpencodeCheck = {
+  readonly command: string;
+  readonly version?: string;
+  readonly minimum: string;
+  readonly ok: boolean;
+  readonly detail: string;
+};
+
+export class LiveVersionError extends Error {
+  constructor(check: OpencodeCheck) {
+    super(
+      `${check.command} reports ${check.version ?? check.detail}, below the pinned opencode ${check.minimum}. Install the pinned CLI or use the container.`,
+    );
+    this.name = "LiveVersionError";
+  }
+}
+
+export const checkOpencodeVersion = async (
+  opencode = "opencode",
+): Promise<OpencodeCheck> => {
+  const minimum = await pinnedVersion();
+  let detail = "";
+  let exitCode = 1;
+  try {
+    const run = await Bun.$`${opencode} --version`.nothrow().quiet();
+    detail = `${run.stdout.toString()}${run.stderr.toString()}`.trim();
+    exitCode = run.exitCode;
+  } catch (cause) {
+    detail = cause instanceof Error ? cause.message : String(cause);
+  }
+  const version = parsed(detail);
+  const wanted = parsed(minimum);
+  if (exitCode !== 0 || version === undefined || wanted === undefined)
+    return { command: opencode, minimum, ok: false, detail: detail || `exit ${exitCode}` };
+  return {
+    command: opencode,
+    version: version.join("."),
+    minimum,
+    ok: atLeast(version, wanted),
+    detail,
+  };
+};
+
 /**
  * The Console-managed providers do not cross into the Docker container, but they
- * work in a host server. This mode starts that server with a temporary config
- * directory that names the plugin's publish set and nothing else, so the global
- * config's published plugin cannot win the id. The auth and the data directory
- * stay the host's, which is what makes the model reachable.
- *
- * Project config discovery is off. A fixture writes into `workspace/`, and the
- * server's working directory is the run directory; even a config there is data
- * the model may read, not project config the server loads. A run directory is
- * created fresh under `.runs/`, so no ancestor carries fixture files.
- *
- * The port is ephemeral unless `SPECTRE_EVAL_LIVE_PORT` names one, and the
- * password is generated per run.
+ * work in a host server. This mode starts that server on a copy of the caller's
+ * workspace inside a temporary root, with every path the server writes under
+ * that root. The host login is the only host data it reads.
  */
-const buildLiveConfig = (input: {
+export const renderLiveConfig = (input: {
   readonly pluginDir?: string;
   readonly extraConfig?: Readonly<Record<string, unknown>>;
 }): string =>
   `${JSON.stringify(
     {
-      ...(input.extraConfig ?? {}),
+      $schema: "https://opencode.ai/config.json",
       update: "disable",
       ...(input.pluginDir === undefined ? {} : { plugins: [input.pluginDir] }),
       experimental: {},
+      ...(input.extraConfig ?? {}),
     },
     null,
     2,
   )}\n`;
 
+const HOST_KEYS = ["PATH", "SHELL", "TERM", "LANG", "LC_ALL"] as const;
+
+/** An explicit env cannot move the server's home, temp, or data back onto the host. */
+const ROOT_KEYS = new Set([
+  "HOME",
+  "TMPDIR",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+  "XDG_CACHE_HOME",
+]);
+
 export const buildLiveEnv = (input: {
-  readonly configDir: string;
+  readonly root: string;
   readonly password: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly baseEnv?: Readonly<Record<string, string | undefined>>;
-}): Record<string, string | undefined> => {
-  const childEnv: Record<string, string | undefined> = {
-    ...(input.baseEnv ?? Bun.env),
-    ...(input.env ?? {}),
-    OPENCODE_CONFIG_DIR: input.configDir,
-    OPENCODE_CONFIG_PROJECT_DISABLE: "1",
-    OPENCODE_SERVER_PASSWORD: input.password,
-  };
-  for (const [key, value] of Object.entries(childEnv)) {
-    if (value === undefined) delete childEnv[key];
+}): Record<string, string> => {
+  const child: Record<string, string> = {};
+  for (const key of HOST_KEYS) {
+    const value = Bun.env[key];
+    if (value !== undefined) child[key] = value;
   }
-  return childEnv;
+  child.HOME = join(input.root, "home");
+  child.TMPDIR = join(input.root, "tmp");
+  child.XDG_DATA_HOME = join(input.root, "data");
+  child.XDG_STATE_HOME = join(input.root, "state");
+  child.XDG_CACHE_HOME = join(input.root, "cache");
+  child.OPENCODE_CONFIG_DIR = join(input.root, "config");
+  child.OPENCODE_CONFIG_PROJECT_DISABLE = "1";
+  child.OPENCODE_SERVER_PASSWORD = input.password;
+  for (const [key, value] of Object.entries(input.env ?? {})) {
+    if (ROOT_KEYS.has(key)) continue;
+    if (value === undefined) delete child[key];
+    else child[key] = value;
+  }
+  return child;
+};
+
+export class LiveAuthMissingError extends Error {
+  constructor() {
+    super(
+      "the host has no opencode auth. Run `opencode auth login` on the host, then retry the live eval.",
+    );
+    this.name = "LiveAuthMissingError";
+  }
+}
+
+const mkdirp = async (path: string): Promise<void> => {
+  const run = await Bun.$`mkdir -p ${path}`.nothrow().quiet();
+  if (run.exitCode !== 0) throw new Error(`mkdir -p ${path} failed: ${run.stderr.toString()}`);
+};
+
+const chmod = async (path: string, mode: string): Promise<void> => {
+  const run = await Bun.$`chmod ${mode} ${path}`.nothrow().quiet();
+  if (run.exitCode !== 0) throw new Error(`chmod ${mode} ${path} failed: ${run.stderr.toString()}`);
+};
+
+const copyTree = async (from: string, to: string): Promise<void> => {
+  await mkdirp(to);
+  const run = await Bun.$`cp -a ${`${from}/.`} ${to}`.nothrow().quiet();
+  if (run.exitCode !== 0) throw new Error(`cp -a ${from} ${to} failed: ${run.stderr.toString()}`);
+};
+
+/**
+ * Replace the destination with the source, so a deletion in the temp project
+ * lands too. The copy lands in a staging sibling first, so a failed copy leaves
+ * the destination intact.
+ */
+export const mirrorTree = async (from: string, to: string): Promise<void> => {
+  if (to === "") throw new Error("refusing to mirror into an empty path");
+  const target = resolve(to);
+  if (target === "/") throw new Error('refusing to mirror into "/"');
+
+  const staging = `${target}.staging-${crypto.randomUUID().slice(0, 8)}`;
+  try {
+    await copyTree(from, staging);
+  } catch (cause) {
+    await Bun.$`rm -rf ${staging}`.nothrow().quiet();
+    throw cause;
+  }
+
+  await Bun.$`rm -rf ${target}`.nothrow().quiet();
+  const moved = await Bun.$`mv ${staging} ${target}`.nothrow().quiet();
+  if (moved.exitCode !== 0)
+    throw new Error(`mv ${staging} ${target} failed: ${moved.stderr.toString()}`);
+};
+
+const copyPrivate = async (from: string, to: string): Promise<void> => {
+  await Bun.write(to, Bun.file(from));
+  await chmod(to, "600");
+};
+
+export const createLiveRoot = async (): Promise<string> => {
+  const template = join(Bun.env.TMPDIR ?? "/tmp", "spectre-eval-live.XXXXXX");
+  const made = await Bun.$`mktemp -d ${template}`.nothrow().quiet();
+  if (made.exitCode !== 0)
+    throw new Error(`mktemp -d ${template} failed: ${made.stderr.toString()}`);
+  const root = made.stdout.toString().trim();
+  for (const name of ["project", "config", "data", "state", "cache", "home", "tmp"])
+    await mkdirp(join(root, name));
+  await chmod(root, "700");
+  return root;
+};
+
+/**
+ * Only the two credential files, not the data directory: the host DB is GBs.
+ * The server reads them from `$XDG_DATA_HOME/opencode`, so they land there.
+ */
+export const copyHostAuth = async (input: {
+  readonly root: string;
+  readonly hostDir?: string;
+}): Promise<void> => {
+  const home = Bun.env.HOME;
+  const hostDir =
+    input.hostDir ??
+    (home === undefined || home === "" ? undefined : join(home, ".local/share/opencode"));
+  const auth = hostDir === undefined ? undefined : join(hostDir, "auth.json");
+  if (auth === undefined || !(await Bun.file(auth).exists())) throw new LiveAuthMissingError();
+
+  const target = join(input.root, "data", "opencode");
+  await mkdirp(target);
+  await copyPrivate(auth, join(target, "auth.json"));
+
+  const account = hostDir === undefined ? undefined : join(hostDir, "account.json");
+  if (account !== undefined && (await Bun.file(account).exists()))
+    await copyPrivate(account, join(target, "account.json"));
+};
+
+const removeAuth = async (root: string): Promise<void> => {
+  const target = join(root, "data", "opencode");
+  await Bun.$`rm -f ${join(target, "auth.json")} ${join(target, "account.json")}`
+    .nothrow()
+    .quiet();
 };
 
 type LiveModelEntry = {
@@ -119,7 +302,7 @@ export const waitForLiveModel = async <T extends LiveModelEntry>(input: {
 };
 
 const stopSpawned = async (
-  proc: ReturnType<typeof Bun.spawn>,
+  proc: Bun.ReadableSubprocess,
   pumps: Promise<unknown>,
 ): Promise<void> => {
   proc.kill();
@@ -134,24 +317,35 @@ const stopSpawned = async (
   await Promise.race([pumps, Bun.sleep(500)]);
 };
 
-export const startLive = async (input: {
-  readonly directory: string;
-  readonly configDir: string;
-  readonly pluginDir?: string;
-  readonly model: string;
-  readonly extraConfig?: Readonly<Record<string, unknown>>;
-  readonly env?: Readonly<Record<string, string | undefined>>;
-}): Promise<Live> => {
-  await Bun.write(`${input.configDir}/opencode.json`, buildLiveConfig(input));
+type Launched = {
+  readonly proc: Bun.ReadableSubprocess;
+  readonly pumps: Promise<unknown>;
+  readonly client: Opencode;
+  readonly logs: () => string;
+};
 
-  const password = crypto.randomUUID();
+const launch = async (input: {
+  readonly command: string;
+  readonly workspace: string;
+  readonly root: string;
+  readonly password: string;
+  readonly model: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}): Promise<Launched> => {
   const port = Bun.env.SPECTRE_EVAL_LIVE_PORT ?? "0";
-  const proc = Bun.spawn(["opencode", "serve", "--port", port, "--log-level", "info", "--print-logs"], {
-    cwd: input.directory,
-    env: buildLiveEnv({ configDir: input.configDir, password, env: input.env }),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const proc = Bun.spawn(
+    [input.command, "serve", "--port", port, "--log-level", "info", "--print-logs"],
+    {
+      cwd: input.workspace,
+      env: buildLiveEnv({
+        root: input.root,
+        password: input.password,
+        ...(input.env === undefined ? {} : { env: input.env }),
+      }),
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
 
   let seen = "";
   const decoder = new TextDecoder();
@@ -165,16 +359,9 @@ export const startLive = async (input: {
   };
   const pumps = Promise.all([pump(proc.stdout), pump(proc.stderr)]);
 
-  let stopped = false;
-  const stop = async () => {
-    if (stopped) return;
-    stopped = true;
+  const fail = async (why: string): Promise<never> => {
     await stopSpawned(proc, pumps);
-  };
-
-  const abort = async (why: string): Promise<never> => {
-    await stop();
-    throw new Error(`${why}\n${seen}`);
+    throw new Error(why);
   };
 
   let assigned: number | undefined;
@@ -186,28 +373,93 @@ export const startLive = async (input: {
     }
     await Bun.sleep(100);
   }
-  if (assigned === undefined) return abort("the live server did not start");
+  if (assigned === undefined) return fail(`the live server did not start\n${seen}`);
 
-  const client = connect(input.directory, `http://127.0.0.1:${assigned}`, password);
+  const client = connect(input.workspace, `http://127.0.0.1:${assigned}`, input.password);
   const ready = await waitForLiveModel({
     fetchModels: () => client.models(),
     model: input.model,
   });
   if (!ready.ok) {
     if (ready.reason === "unreachable") {
-      return abort(
-        `the live server did not answer: ${ready.failure instanceof Error ? ready.failure.message : String(ready.failure)}`,
+      return fail(
+        `the live server did not answer: ${ready.failure instanceof Error ? ready.failure.message : String(ready.failure)}\n${seen}`,
       );
     }
-    return abort(
-      `the live model "${input.model}" is not in the catalogue. Providers: ${[...new Set(ready.models.map((model) => model.providerID))].join(", ")}`,
+    return fail(
+      `the live model "${input.model}" is not in the catalogue. Providers: ${[...new Set(ready.models.map((model) => model.providerID))].join(", ")}\n${seen}`,
     );
   }
 
-  return {
-    client,
-    model: input.model,
-    logs: async () => seen,
-    stop,
+  return { proc, pumps, client, logs: () => seen };
+};
+
+export type StartLiveInput = {
+  readonly workspace: string;
+  readonly pluginDir?: string;
+  readonly model: string;
+  readonly keep?: boolean;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly extraConfig?: Readonly<Record<string, unknown>>;
+  readonly opencode?: string;
+};
+
+export const startLive = async (input: StartLiveInput): Promise<Live> => {
+  const command = input.opencode ?? "opencode";
+  const check = await checkOpencodeVersion(command);
+  if (!check.ok) throw new LiveVersionError(check);
+
+  const root = await createLiveRoot();
+  const workspace = join(root, "project");
+  const password = crypto.randomUUID();
+  let launched: Launched | undefined;
+  let stopped = false;
+
+  const stop = async (): Promise<void> => {
+    if (stopped) return;
+    stopped = true;
+    if (launched !== undefined) await stopSpawned(launched.proc, launched.pumps);
+
+    await removeAuth(root);
+    if (input.keep === true) {
+      console.log(`  kept   the live root ${root}`);
+      return;
+    }
+
+    try {
+      await mirrorTree(workspace, input.workspace);
+    } catch (cause) {
+      const why = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(
+        `mirroring ${workspace} back to ${input.workspace} failed; the live root ${root} is kept for recovery: ${why}`,
+      );
+    }
+    await Bun.$`rm -rf ${root}`.nothrow().quiet();
   };
+
+  try {
+    await copyTree(input.workspace, workspace);
+    await Bun.write(join(root, "config", "opencode.json"), renderLiveConfig(input));
+    await copyHostAuth({ root });
+    const running = await launch({
+      command,
+      workspace,
+      root,
+      password,
+      model: input.model,
+      ...(input.env === undefined ? {} : { env: input.env }),
+    });
+    launched = running;
+    return {
+      client: running.client,
+      model: input.model,
+      root,
+      workspace,
+      logs: async () => running.logs(),
+      stop,
+    };
+  } catch (cause) {
+    await Bun.$`rm -rf ${root}`.nothrow().quiet();
+    throw cause;
+  }
 };

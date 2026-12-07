@@ -53,9 +53,17 @@ const runOne = async (scenario: Scenario, mode: Mode): Promise<Result> => {
 
   let mock: Mock | undefined;
   let server: Running | Live | undefined;
+  let activeWorkspace = workspace;
   try {
     if (live) {
-      server = await startLive({ directory, configDir, pluginDir, model: LIVE_MODEL });
+      const started = await startLive({
+        workspace,
+        pluginDir,
+        model: LIVE_MODEL,
+        keep: KEEP,
+      });
+      server = started;
+      activeWorkspace = started.workspace;
     } else {
       mock = startMock(scenario);
       server = await start({ workspace, configDir, pluginDir, mockBaseURL: mock.baseURL });
@@ -70,15 +78,15 @@ const runOne = async (scenario: Scenario, mode: Mode): Promise<Result> => {
     });
     for (const turn of scenario.turns) {
       // The fixture names the container's mount. A live run stands on the host,
-      // so the same prompt has to name the host's directory.
-      const prompt = live ? turn.prompt.replaceAll("/workspace", workspace) : turn.prompt;
+      // so the same prompt has to name the live workspace.
+      const prompt = live ? turn.prompt.replaceAll("/workspace", activeWorkspace) : turn.prompt;
       await client.session.prompt({ sessionID: session.id, text: prompt });
       await client.experimental.session.wait({ sessionID: session.id });
     }
 
     const parent = await client.transcript(session.id);
     const calls = subagentCalls(parent.messages);
-    const files = await readFiles(workspace, scenario.expect.files);
+    const files = await readFiles(activeWorkspace, scenario.expect.files);
     const run = observed({
       scenario,
       mode,
@@ -114,11 +122,11 @@ const runOne = async (scenario: Scenario, mode: Mode): Promise<Result> => {
 
     return { scenario, run, findings, directory };
   } finally {
-    if (KEEP && server !== undefined) {
-      if ("name" in server) console.log(`  kept   ${server.name} on 127.0.0.1:${server.hostPort}; artifacts ${directory}`);
-      else console.log(`  kept   the live server; artifacts ${directory}`);
-    } else {
-      if (server !== undefined) await server.stop();
+    if (server !== undefined) {
+      if ("root" in server) await server.stop();
+      else if (KEEP)
+        console.log(`  kept   ${server.name} on 127.0.0.1:${server.hostPort}; artifacts ${directory}`);
+      else await server.stop();
     }
     mock?.stop();
   }
