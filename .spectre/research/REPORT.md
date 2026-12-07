@@ -22,7 +22,7 @@
 
 1. The redesign list is exhausted for now. Three are implemented, three reclassified after live measurement, two are measure-first, one is neutral, and one is partial. The remaining live misses are 12 rival picks and 4 `none`, not category text, so another content rewrite has no evidence behind it.
 2. Keep the full agent as the default. Lean selection is 18.6% acceptable on blind6 against 53.5%. Lean is opt-in for skill-free single-session tasks only.
-3. The writer produces 49% to 60% fair rows. Add the fit gate to generation so a batch yields more usable rows. Every new batch needs the blind review before scoring.
+3. The writer produces 49% to 60% fair rows. A model fit gate was measured (recall 0.86, precision 0.67) and loses 6 valid rows, so it is not integrated. Re-ask the dropped ids instead, with the blind review as the filter.
 
 ## Method
 
