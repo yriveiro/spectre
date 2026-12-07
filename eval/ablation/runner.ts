@@ -112,6 +112,32 @@ export const trialServerEnv = (
     ...(extra ?? {}),
   });
 
+const databasePath = (dir: string): string => join(dir, "opencode.db");
+
+const removeDatabase = async (dir: string): Promise<void> => {
+  const db = databasePath(dir);
+  for (const suffix of ["", "-shm", "-wal"]) {
+    try {
+      await rm(`${db}${suffix}`, { force: true });
+    } catch (cause) {
+      console.log(
+        `  warning the ${db}${suffix} was not removed: ${cause instanceof Error ? cause.message : String(cause)}`,
+      );
+    }
+  }
+};
+
+const noteKeptDatabase = (label: string, dir: string): void => {
+  console.log(
+    `  kept   the ${label} DB ${databasePath(dir)}; it holds credentials imported from the host`,
+  );
+};
+
+const settleDatabase = async (label: string, dir: string, keep: boolean): Promise<void> => {
+  if (keep) noteKeptDatabase(label, dir);
+  else await removeDatabase(dir);
+};
+
 const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -580,6 +606,7 @@ const executeSingleTrial = async (input: {
   };
 
   await Bun.write(join(artifactDir, "trial.json"), `${JSON.stringify(record, null, 2)}\n`);
+  await settleDatabase("trial", trialRoot, input.keep);
   if (!input.keep) {
     await rm(trialRoot, { recursive: true, force: true }).catch(() => {});
   }
@@ -600,6 +627,7 @@ const runJudgeComparisonPhase = async (input: {
   readonly judgeTimeoutMs: number;
   readonly forbiddenTokens: ReadonlyArray<string>;
   readonly activeServers: Set<Live>;
+  readonly keep: boolean;
 }): Promise<{
   readonly resolvedJudge: ResolvedJudgeModel;
   readonly judgeAB: ReadonlyArray<JudgePairResult>;
@@ -699,6 +727,7 @@ const runJudgeComparisonPhase = async (input: {
         input.activeServers.delete(judgeServer);
       }
     }
+    await settleDatabase("judge", judgeRoot, input.keep);
   }
 };
 
@@ -825,6 +854,7 @@ export const runLiveAblation = async (
         judgeTimeoutMs,
         forbiddenTokens: [...forbiddenLeakTokens],
         activeServers,
+        keep: options.keep === true,
       });
       resolvedJudge = judged.resolvedJudge;
       judgeAB = judged.judgeAB;

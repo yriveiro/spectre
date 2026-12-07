@@ -6,6 +6,7 @@ import {
   checkOpencodeVersion,
   copyHostAuth,
   createLiveRoot,
+  LiveAuthDatabaseError,
   LiveAuthMissingError,
   LiveVersionError,
   mirrorTree,
@@ -34,6 +35,21 @@ const fakeOpencode = async (version: string): Promise<string> => {
   const dir = await tempDir();
   const path = join(dir, "opencode");
   await Bun.write(path, `#!/bin/sh\necho ${version}\n`);
+  await Bun.$`chmod 755 ${path}`.quiet();
+  return path;
+};
+
+const fakeOpencodeOutput = async (stdout: string, stderr = ""): Promise<string> => {
+  const dir = await tempDir();
+  const path = join(dir, "opencode");
+  const script = [
+    "#!/bin/sh",
+    "cat <<'OUT'",
+    stdout,
+    "OUT",
+    ...(stderr === "" ? [] : ["cat <<'ERR' >&2", stderr, "ERR"]),
+  ].join("\n");
+  await Bun.write(path, `${script}\n`);
   await Bun.$`chmod 755 ${path}`.quiet();
   return path;
 };
@@ -77,8 +93,12 @@ describe("the live environment", () => {
   test("is an allowlist: a host OPENCODE_CONFIG_CONTENT and TMPDIR do not leak", async () => {
     const beforeConfig = Bun.env.OPENCODE_CONFIG_CONTENT;
     const beforeTmp = Bun.env.TMPDIR;
+    const beforeProxy = Bun.env.HTTP_PROXY;
+    const beforeCa = Bun.env.SSL_CERT_FILE;
     Bun.env.OPENCODE_CONFIG_CONTENT = '{"permission":"allow"}';
     Bun.env.TMPDIR = "/host/tmp";
+    Bun.env.HTTP_PROXY = "http://proxy.test:8080";
+    Bun.env.SSL_CERT_FILE = "/host/ca.pem";
     try {
       const env = buildLiveEnv({ root: "/tmp/live-root", password: "pw" });
       expect("OPENCODE_CONFIG_CONTENT" in env).toBe(false);
@@ -90,10 +110,14 @@ describe("the live environment", () => {
       expect(env.OPENCODE_CONFIG_DIR).toBe("/tmp/live-root/config");
       expect(env.OPENCODE_CONFIG_PROJECT_DISABLE).toBe("1");
       expect(env.OPENCODE_SERVER_PASSWORD).toBe("pw");
+      expect(env.HTTP_PROXY).toBe("http://proxy.test:8080");
+      expect(env.SSL_CERT_FILE).toBe("/host/ca.pem");
       if (Bun.env.PATH !== undefined) expect(env.PATH).toBe(Bun.env.PATH);
     } finally {
       restoreEnv("OPENCODE_CONFIG_CONTENT", beforeConfig);
       restoreEnv("TMPDIR", beforeTmp);
+      restoreEnv("HTTP_PROXY", beforeProxy);
+      restoreEnv("SSL_CERT_FILE", beforeCa);
     }
   });
 
@@ -194,6 +218,38 @@ describe("the host auth copy", () => {
     expect((await account.stat()).mode & 0o777).toBe(0o600);
   });
 
+  test("reads the host data dir from XDG_DATA_HOME", async () => {
+    const home = await tempDir();
+    const data = await tempDir();
+    const root = await tempDir();
+    await Bun.write(join(data, "opencode", "auth.json"), '{"token":"xdg"}');
+    const beforeXdg = Bun.env.XDG_DATA_HOME;
+    const beforeHome = Bun.env.HOME;
+    Bun.env.XDG_DATA_HOME = data;
+    Bun.env.HOME = home;
+    try {
+      await copyHostAuth({ root });
+    } finally {
+      restoreEnv("XDG_DATA_HOME", beforeXdg);
+      restoreEnv("HOME", beforeHome);
+    }
+
+    expect(await Bun.file(join(root, "data", "opencode", "auth.json")).text()).toBe(
+      '{"token":"xdg"}',
+    );
+  });
+
+  test("a database-backed host login names the database problem", async () => {
+    const host = await tempDir();
+    const root = await tempDir();
+    await Bun.write(join(host, "opencode.db"), "");
+
+    const error = await copyHostAuth({ root, hostDir: host }).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(LiveAuthDatabaseError);
+    expect((error as Error).message).toContain("database-backed");
+    expect((error as Error).message).not.toContain("opencode auth login");
+  });
+
   test("a host without auth names the command that fixes it", async () => {
     const host = await tempDir();
     const root = await tempDir();
@@ -258,6 +314,18 @@ describe("the opencode version preflight", () => {
     expect(old.ok).toBe(false);
     expect(old.version).toBe("2.0.18");
     expect(old.minimum).toBe("2.4.5");
+  });
+
+  test("parses only a version line from stdout, not stderr", async () => {
+    const noisy = await checkOpencodeVersion(
+      await fakeOpencodeOutput("notice: update available\nopencode v2.4.5"),
+    );
+    expect(noisy.version).toBe("2.4.5");
+    expect(noisy.ok).toBe(true);
+
+    const stderrOnly = await checkOpencodeVersion(await fakeOpencodeOutput("", "2.4.5"));
+    expect(stderrOnly.version).toBeUndefined();
+    expect(stderrOnly.ok).toBe(false);
   });
 
   test("startLive fails loudly below the pinned version", async () => {

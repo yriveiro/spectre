@@ -119,8 +119,9 @@ in the table, `OPENCODE_CONFIG_PROJECT_DISABLE=1`, and a per-run
 `OPENCODE_SERVER_PASSWORD`. It never spreads `Bun.env`, so a host
 `OPENCODE_CONFIG_CONTENT`, provider key, or `OPENCODE_DB` does not leak in, and
 the host `TMPDIR` does not become the server's. An explicit `env` input can add
-any other setting. It wins except for `HOME`, `TMPDIR` and `XDG_*`, which stay
-under the root.
+any other setting. It wins except for `HOME`, `TMPDIR` and `XDG_*` (kept under
+the root) and `OPENCODE_CONFIG*` and `OPENCODE_SERVER_PASSWORD` (kept as the
+harness set them).
 
 The host login is the only host data the server reads. `startLive` copies
 `auth.json` and, when present, `account.json` from `~/.local/share/opencode` into

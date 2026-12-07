@@ -15,6 +15,7 @@ export type Live = {
 const LISTENING = /server listening on http:\/\/127\.0\.0\.1:(\d+)/;
 
 const VERSION = /(\d+)\.(\d+)\.(\d+)/;
+const VERSION_LINE = /\bv?(\d+)\.(\d+)\.(\d+)\s*$/;
 
 const parsed = (raw: string): readonly [number, number, number] | undefined => {
   const match = VERSION.exec(raw);
@@ -31,6 +32,17 @@ const atLeast = (
     : minor !== wantedMinor
       ? minor > wantedMinor
       : patch >= wantedPatch;
+
+const outputVersion = (
+  raw: string,
+): readonly [number, number, number] | undefined => {
+  for (const line of raw.split(/\r?\n/)) {
+    const match = VERSION_LINE.exec(line);
+    if (match?.[1] !== undefined && match[2] !== undefined && match[3] !== undefined)
+      return [Number(match[1]), Number(match[2]), Number(match[3])];
+  }
+  return undefined;
+};
 
 const pinnedVersion = async (): Promise<string> => {
   const manifest = (await Bun.file(new URL("../../package.json", import.meta.url)).json()) as {
@@ -64,16 +76,18 @@ export const checkOpencodeVersion = async (
   opencode = "opencode",
 ): Promise<OpencodeCheck> => {
   const minimum = await pinnedVersion();
+  let stdout = "";
   let detail = "";
   let exitCode = 1;
   try {
     const run = await Bun.$`${opencode} --version`.nothrow().quiet();
-    detail = `${run.stdout.toString()}${run.stderr.toString()}`.trim();
+    stdout = run.stdout.toString();
+    detail = stdout.trim() || run.stderr.toString().trim();
     exitCode = run.exitCode;
   } catch (cause) {
     detail = cause instanceof Error ? cause.message : String(cause);
   }
-  const version = parsed(detail);
+  const version = outputVersion(stdout);
   const wanted = parsed(minimum);
   if (exitCode !== 0 || version === undefined || wanted === undefined)
     return { command: opencode, minimum, ok: false, detail: detail || `exit ${exitCode}` };
@@ -111,7 +125,20 @@ export const renderLiveConfig = (input: {
   )}\n`;
 };
 
-const HOST_KEYS = ["PATH", "SHELL", "TERM", "LANG", "LC_ALL"] as const;
+const HOST_KEYS = [
+  "PATH",
+  "SHELL",
+  "TERM",
+  "LANG",
+  "LC_ALL",
+  "HTTPS_PROXY",
+  "HTTP_PROXY",
+  "NO_PROXY",
+  "ALL_PROXY",
+  "NODE_EXTRA_CA_CERTS",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+] as const;
 
 /** An explicit env cannot move the server's home, temp, data, or config back onto the host. */
 const ROOT_KEYS = new Set([
@@ -163,6 +190,15 @@ export class LiveAuthMissingError extends Error {
   }
 }
 
+export class LiveAuthDatabaseError extends Error {
+  constructor() {
+    super(
+      "the host login is database-backed (opencode.db), not auth.json. The live eval needs a legacy auth.json or a direct provider key.",
+    );
+    this.name = "LiveAuthDatabaseError";
+  }
+}
+
 const mkdirp = async (path: string): Promise<void> => {
   const run = await Bun.$`mkdir -p ${path}`.nothrow().quiet();
   if (run.exitCode !== 0) throw new Error(`mkdir -p ${path} failed: ${run.stderr.toString()}`);
@@ -190,7 +226,8 @@ export const mirrorTree = async (from: string, to: string): Promise<void> => {
   const target = resolve(to);
   if (target === "/") throw new Error('refusing to mirror into "/"');
 
-  const staging = `${target}.staging-${crypto.randomUUID().slice(0, 8)}`;
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const staging = `${target}.staging-${suffix}`;
   try {
     await copyTree(from, staging);
   } catch (cause) {
@@ -198,10 +235,23 @@ export const mirrorTree = async (from: string, to: string): Promise<void> => {
     throw cause;
   }
 
-  await Bun.$`rm -rf ${target}`.nothrow().quiet();
+  const backup = `${target}.backup-${suffix}`;
+  const existing = (await Bun.$`test -e ${target}`.nothrow().quiet()).exitCode === 0;
+  if (existing) {
+    const parked = await Bun.$`mv ${target} ${backup}`.nothrow().quiet();
+    if (parked.exitCode !== 0) {
+      await Bun.$`rm -rf ${staging}`.nothrow().quiet();
+      throw new Error(`mv ${target} ${backup} failed: ${parked.stderr.toString()}`);
+    }
+  }
+
   const moved = await Bun.$`mv ${staging} ${target}`.nothrow().quiet();
-  if (moved.exitCode !== 0)
+  if (moved.exitCode !== 0) {
+    if (existing) await Bun.$`mv ${backup} ${target}`.nothrow().quiet();
+    await Bun.$`rm -rf ${staging}`.nothrow().quiet();
     throw new Error(`mv ${staging} ${target} failed: ${moved.stderr.toString()}`);
+  }
+  if (existing) await Bun.$`rm -rf ${backup}`.nothrow().quiet();
 };
 
 const copyPrivate = async (from: string, to: string): Promise<void> => {
@@ -230,11 +280,17 @@ export const copyHostAuth = async (input: {
   readonly hostDir?: string;
 }): Promise<void> => {
   const home = Bun.env.HOME;
+  const dataHome =
+    Bun.env.XDG_DATA_HOME ??
+    (home === undefined || home === "" ? undefined : join(home, ".local/share"));
   const hostDir =
-    input.hostDir ??
-    (home === undefined || home === "" ? undefined : join(home, ".local/share/opencode"));
+    input.hostDir ?? (dataHome === undefined ? undefined : join(dataHome, "opencode"));
   const auth = hostDir === undefined ? undefined : join(hostDir, "auth.json");
-  if (auth === undefined || !(await Bun.file(auth).exists())) throw new LiveAuthMissingError();
+  if (auth === undefined || !(await Bun.file(auth).exists())) {
+    const database =
+      hostDir !== undefined && (await Bun.file(join(hostDir, "opencode.db")).exists());
+    throw database ? new LiveAuthDatabaseError() : new LiveAuthMissingError();
+  }
 
   const target = join(input.root, "data", "opencode");
   await mkdirp(target);
