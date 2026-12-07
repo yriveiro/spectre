@@ -11,6 +11,7 @@ const enriched = await json(".spectre/research/spectre-catalog/catalog.enriched.
 const api = await json(".spectre/research/opencode-changelog/api-diff.json")
 const toolCost = await json(".spectre/research/spectre-catalog/tool-cost.json")
 const usage = await json(".spectre/research/evaluation/usage-7d.json")
+const usage30 = await json(".spectre/research/evaluation/usage-30d.json")
 const profileEval = await json(".spectre/research/evaluation/routing-eval/routing-eval.json")
 const skillModel = await json(".spectre/research/evaluation/skill-model-blind.json")
 const spectreArm = skillModel.arms["spectre-agent"]
@@ -236,6 +237,7 @@ const kpis = [
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
   ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
+  ["Writer re-ask", "10/41", "63.1% fair batch"],
   ["Profile routing", "95.2%", "live model, 40/42"],
   ["Live host 2.4.5", "85 skills", "6 agents · 16 tools · 7 commands"],
   ["Skills used (7d)", "10/85", "75 not seen"],
@@ -299,12 +301,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   </section>
 
   <section>
-    <h2>Actual usage, last 7 days</h2>
+    <h2>Actual usage, 30 days</h2>
     <div class="cards" style="margin-bottom:.9rem">
-      <div class="card"><span>Sessions</span><b>${usage.scannedInWindow}</b><small>in the rolling window</small></div>
-      <div class="card"><span>Tool calls</span><b>${num(usage.totals.toolCalls)}</b><small>${usage.totals.toolErrors} errors</small></div>
-      <div class="card"><span>Skills loaded</span><b>${usage.distinctSkillsUsed}/${usage.registeredSkills}</b><small>${usage.unusedSkills} not seen</small></div>
-      <div class="card"><span>Telemetry</span><b>${usage.telemetryCoverage.live}</b><small>live, ${usage.telemetryCoverage.partial} partial, ${usage.telemetryCoverage.none} none</small></div>
+      <div class="card"><span>Sessions</span><b>${usage30.scannedInWindow}</b><small>30d · ${usage30.analyzed} analyzed</small></div>
+      <div class="card"><span>Tool calls</span><b>${num(usage30.totals.toolCalls)}</b><small>${usage30.totals.toolErrors} errors</small></div>
+      <div class="card"><span>Skills loaded (7d)</span><b>${usage.distinctSkillsUsed}/${usage.registeredSkills}</b><small>${usage.unusedSkills} not seen</small></div>
+      <div class="card"><span>Telemetry (7d)</span><b>${usage.telemetryCoverage.live}</b><small>live, ${usage.telemetryCoverage.partial} partial, ${usage.telemetryCoverage.none} none</small></div>
     </div>
     <div class="two">
       <div>
@@ -317,7 +319,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
         <p class="note">${usage.limit}</p>
       </div>
     </div>
-    <p class="note">Source: <code>tools.spectre.nocturna({ action: "collect", days: 7, limit: 25 })</code>, persisted in <code>usage-7d.json</code>. The window is dominated by this review's own sessions and subagents.</p>
+    <p class="note">Source: <code>tools.spectre.nocturna({ action: "collect", days: 30, limit: 250 })</code> in <code>usage-30d.json</code>. The 30-day window holds 225 sessions; the digest analyzes 100 and leaves 125 beyond its per-collect cap. The 7-day cards come from <code>usage-7d.json</code>, the digest that carries per-skill names.</p>
   </section>
 
   <section>

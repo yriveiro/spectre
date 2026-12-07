@@ -1,0 +1,318 @@
+{
+  "rubric": "scope covers the main ask; adjacent-only rejected; rivals allowed",
+  "rows": [
+    {
+      "n": 1,
+      "ask": "two services deadlock over one orders table again",
+      "acceptable": [
+        "principle-separate-before-serializing-shared-state",
+        "playbook-bug-fix",
+        "principle-attack-the-premise"
+      ],
+      "why": "Two writers forced to share one target is exactly the separate-before-serializing trigger; the repeat also invites a premise check, and the deadlock is still an unexplained defect."
+    },
+    {
+      "n": 2,
+      "ask": "stop hand-regenerating type definitions on every schema change",
+      "acceptable": ["principle-build-the-lever"],
+      "why": "A pass run by hand every time the schema moves is the build-the-rerunnable-thing case, not a one-off edit."
+    },
+    {
+      "n": 3,
+      "ask": "hourly ETL job failed on a null constraint",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-fix-root-causes",
+        "ripwire-find-bug"
+      ],
+      "why": "Unexplained defect: hunt it to a mechanism, fix at the cause rather than the crash site, and rank the code by the symptom."
+    },
+    {
+      "n": 4,
+      "ask": "backfill failed again mid-migration",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-make-operations-idempotent",
+        "playbook-session-pickup"
+      ],
+      "why": "The failing job needs a diagnosis; a re-entered backfill needs a convergence question; half-done migration work needs its resume point named."
+    },
+    {
+      "n": 5,
+      "ask": "precommit hook keeps failing on formatting",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-encode-lessons-in-structure"
+      ],
+      "why": "A red gate to explain, plus a repetition that wants a rule a tool enforces instead of another manual fix."
+    },
+    {
+      "n": 6,
+      "ask": "prod payments webhook is down and paging",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics"],
+      "why": "An unexplained production defect; the evidence has to come from the live system rather than from reading source."
+    },
+    {
+      "n": 7,
+      "ask": "diagram shows the old service name",
+      "acceptable": ["diagram", "canvas"],
+      "why": "The deliverable is a figure: redraw it from the current truth and republish the artifact in place."
+    },
+    {
+      "n": 8,
+      "ask": "checkout logs do not explain failing orders",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix"],
+      "why": "A live process misbehaving after reading failed is the instrument-the-running-process case; the fix follows the diagnosis."
+    },
+    {
+      "n": 9,
+      "ask": "query parser rejects nested ORs",
+      "acceptable": ["tdd", "playbook-bug-fix"],
+      "why": "The cause is already named, so make the input a failing test and fix it; the broader defect hunt also covers it."
+    },
+    {
+      "n": 10,
+      "ask": "component props do not match the Figma spec",
+      "acceptable": ["playbook-visual-parity"],
+      "why": "Pixels are the contract here: capture a baseline and diff against it rather than eyeballing the props."
+    },
+    {
+      "n": 11,
+      "ask": "migration verification checks still fail on the new schema",
+      "acceptable": ["playbook-bug-fix", "maintain-verification-skill"],
+      "why": "A red gate to explain; if the checks are a drifted verification harness, they are re-settled by a live drive."
+    },
+    {
+      "n": 12,
+      "ask": "prod traffic pinned to the fallback model",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics"],
+      "why": "Wrong behaviour with no stated cause. model-router is for choosing subagent models, not for gateway routing, so it is a name trap."
+    },
+    {
+      "n": 13,
+      "ask": "rerun backfill left duplicate rows",
+      "acceptable": [
+        "principle-make-operations-idempotent",
+        "playbook-bug-fix"
+      ],
+      "why": "Re-execution not converging is the idempotency question verbatim; the duplicates are the defect that follows."
+    },
+    {
+      "n": 14,
+      "ask": "watch a staging build's smoke tests",
+      "acceptable": ["playbook-babysit", "playbook-autonomous-run"],
+      "why": "Supervise a run to green and report a red; one checkable exit condition. The autopilot word points at a PR-queue skill, not this."
+    },
+    {
+      "n": 15,
+      "ask": "playbook blocks on manual confirmations, stuck at step four",
+      "acceptable": [
+        "principle-never-block-on-the-human",
+        "playbook-session-pickup"
+      ],
+      "why": "Reversible steps should proceed without a human gate, and a half-run procedure wants its resume point named."
+    },
+    {
+      "n": 16,
+      "ask": "migration procedure lives only in my head",
+      "acceptable": ["figure-it-out", "playbook-multi-phase-plan"],
+      "why": "Write the missing procedure down and run it; a multi-PR migration also needs the written plan it lacks."
+    },
+    {
+      "n": 17,
+      "ask": "backfill running, half the rows failed",
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics"],
+      "why": "Half-failed output is a defect to explain, and the job is live right now. The dashboard being called eval does not make playbook-eval fit."
+    },
+    {
+      "n": 18,
+      "ask": "bumping variant weights to get visual regression green",
+      "acceptable": [
+        "principle-attack-the-premise",
+        "playbook-visual-parity"
+      ],
+      "why": "Repeated parameter nudges against one gate is the premise-attack shape; a nonzero visual diff is for investigating, not threshold tuning."
+    },
+    {
+      "n": 19,
+      "ask": "phase two blocked on an unlanded schema",
+      "acceptable": [
+        "playbook-orchestrate",
+        "playbook-autopilot-stack",
+        "playbook-multi-phase-plan"
+      ],
+      "why": "Phase ordering that outlives one sitting is the programme; coupled landings belong to the stacked autopilot; the plan states the landing order."
+    },
+    {
+      "n": 20,
+      "ask": "nightly load stuck at the transform step",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix"],
+      "why": "A job hanging now is watched and instrumented, then the mechanism is fixed. The word orchestration does not make playbook-orchestrate the ask."
+    },
+    {
+      "n": 21,
+      "ask": "storybook page takes 8s after a merge",
+      "acceptable": ["playbook-perf-issue", "playbook-hillclimb"],
+      "why": "A number and a regression is exactly the measured-slowdown trigger; hillclimb applies if it becomes a target to drive."
+    },
+    {
+      "n": 22,
+      "ask": "button variants look off in the prototype",
+      "acceptable": ["playbook-visual-parity", "playbook-prototype"],
+      "why": "A look that is off is settled against a captured reference; if the look is still being chosen, a throwaway prototype decides it."
+    },
+    {
+      "n": 23,
+      "ask": "half-refactored ingestion, old transforms live",
+      "acceptable": [
+        "principle-migrate-callers-then-delete-legacy-apis",
+        "principle-outcome-oriented-execution",
+        "playbook-refactoring"
+      ],
+      "why": "Two live paths nobody can disambiguate is the migrate-then-delete trigger, and the partial state needs its named end state."
+    },
+    {
+      "n": 24,
+      "ask": "canvas PR red on rendering tests",
+      "acceptable": ["playbook-babysit", "playbook-bug-fix"],
+      "why": "A PR that has to go green is babysit; the red check still needs a cause. pr-canvas is for reviewing a PR visually, not for a red run."
+    },
+    {
+      "n": 25,
+      "ask": "same field rename broke staging again",
+      "acceptable": [
+        "principle-migrate-callers-then-delete-legacy-apis",
+        "principle-attack-the-premise",
+        "blast-radius"
+      ],
+      "why": "The rename's unlisted callers are the commit plan; the repeat invites a premise check; blast-radius finds the untouched site before landing."
+    },
+    {
+      "n": 26,
+      "ask": "runbook claims idempotent but duplicates exist",
+      "acceptable": [
+        "principle-make-operations-idempotent",
+        "playbook-bug-fix"
+      ],
+      "why": "The claim fails on the second run, which is the idempotency question; the duplicate rows are the defect."
+    },
+    {
+      "n": 27,
+      "ask": "tests green, customers still abandon checkout",
+      "acceptable": [
+        "principle-prove-it-works",
+        "create-verification-skill",
+        "principle-test-for-truth"
+      ],
+      "why": "A green suite against a broken real surface: drive the artifact, build the live proof the repo lacks, and ask what the suite actually catches."
+    },
+    {
+      "n": 28,
+      "ask": "migration rests on a schema decision never validated",
+      "acceptable": ["playbook-prototype", "architect", "interrogate"],
+      "why": "One load-bearing decision to settle empirically; settle the shape on paper, or put the plan in front of reviewers to break."
+    },
+    {
+      "n": 29,
+      "ask": "variant naming has no canonical form",
+      "acceptable": ["playbook-investigation", "principle-model-the-domain"],
+      "why": "Which one is canonical is a read-only question with a recommendation, and the variant name is the domain word the code lacks."
+    },
+    {
+      "n": 30,
+      "ask": "user-service migration script still hardcodes the old schema",
+      "acceptable": ["blast-radius", "principle-hygiene"],
+      "why": "A data-shape change reaches this untouched caller, which is the blast-radius question; the stale script is the hygiene in front of you."
+    },
+    {
+      "n": 31,
+      "ask": "40-file PR, no idea where to start reading",
+      "acceptable": ["pr-canvas", "look-first", "playbook-investigation"],
+      "why": "A reviewer-facing walkthrough of the diff; churn ranking names the first file; the read-only engagement frames the review."
+    },
+    {
+      "n": 32,
+      "ask": "PR waiting two days on design sign-off",
+      "acceptable": ["playbook-babysit", "communication"],
+      "why": "Get the PR merge-ready and name the next action; nothing here is a code defect or a new capability."
+    },
+    {
+      "n": 33,
+      "ask": "reran backfill two hours, never checked the output",
+      "acceptable": [
+        "principle-prove-it-works",
+        "principle-verification",
+        "principle-evidence"
+      ],
+      "why": "Check the artifact itself rather than the run, claim only what was run, and sample the population not the specimen."
+    },
+    {
+      "n": 34,
+      "ask": "two services share one table serialized as a blob",
+      "acceptable": [
+        "principle-separate-before-serializing-shared-state",
+        "principle-model-the-domain"
+      ],
+      "why": "One shared serialized blob is the separate-before-serializing trigger; the blob also has no domain shape to model."
+    },
+    {
+      "n": 35,
+      "ask": "split the dropdown refactor into QA-verifiable chunks",
+      "acceptable": [
+        "principle-sequence-verifiable-units",
+        "playbook-refactoring"
+      ],
+      "why": "Units that each end in a check, with the behaviour held whole across the refactor."
+    },
+    {
+      "n": 36,
+      "ask": "asked to add a fourth overlapping dropdown",
+      "acceptable": [
+        "principle-subtract-before-you-add",
+        "ripwire-reuse-first",
+        "principle-laziness-protocol"
+      ],
+      "why": "Remove the overlapping ones before the fourth lands; reuse-first finds what already exists; laziness refuses the addition."
+    },
+    {
+      "n": 37,
+      "ask": "staging green, prod returns old values",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-evidence",
+        "principle-prove-it-works"
+      ],
+      "why": "Unexplained prod divergence: find the oracle for which one is right, and check the surface users actually hit."
+    },
+    {
+      "n": 38,
+      "ask": "check the a11y audit passes before merging",
+      "acceptable": ["principle-verification", "principle-prove-it-works"],
+      "why": "Run the check before saying safe to merge, and read the audit result rather than the tool that produced it."
+    },
+    {
+      "n": 39,
+      "ask": "migration half done, broken foreign key",
+      "acceptable": [
+        "playbook-bug-fix",
+        "principle-outcome-oriented-execution"
+      ],
+      "why": "The FK break is an unexplained defect, and the partial state needs the end state it is measured against."
+    },
+    {
+      "n": 40,
+      "ask": "reran the pipeline twice, warehouse table still stale",
+      "acceptable": [
+        "principle-make-operations-idempotent",
+        "playbook-bug-fix"
+      ],
+      "why": "Re-execution does not converge, which is the idempotency question; the stale output is the defect."
+    },
+    {
+      "n": 41,
+      "ask": "six services alerting, cannot tell what broke first",
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix"],
+      "why": "A live cascade wants runtime evidence and a cited first cause before anyone fixes a symptom."
+    }
+  ]
+}

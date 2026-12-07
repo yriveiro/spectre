@@ -105,6 +105,7 @@ Live model arm on the frozen blind slice:
 - The lean agent keeps the tools and the brain and drops the catalog. A paired run on the five single-session tasks: agent 510,043 and lean 389,310, both 5/5. Lean costs 24% less. It was cheaper on 3 of 5 tasks and more expensive on 2, so the saving is aggregate, not universal. On the three-session chain it passes at 314,243 tokens, 12.3× less than bare and 30% less than the full agent.
 - Lean selection is not the default. On blind6 it scores 5/48 = 10.4% exact and 8/43 = 18.6% acceptable, against 20/48 and 23/43 for the full agent. It declines 12 rows. The catalog is the routing surface, so lean fits skill-free single-session work only.
 - A model fit gate was measured as a writer pre-filter. On blind6 it keeps 55 of 84 rows with recall 0.86 and precision 0.67. It loses 6 of 43 valid rows while rejecting 23 of 41 invalid ones. The blind review rejects more invalid rows and loses none, so the gate is not integrated.
+- One re-ask round on the 41 blind6 drops recovers 10 rows after the blind review: 24.4% of the drops. The batch moves from 43/84 = 51.2% fair to 53/84 = 63.1%. The residual 31 are opaque ids such as `diagram`, `playbook-prototype`, and `principle-verification`. A second round is diminishing.
 - The trigger rewrite did not generalize from the frozen slice to blind4. The 71.9% is not a blind number.
 - Under the default agent, the same model hit 5/32 = 15.6% with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so this is the control, not the harness result.
 - A one-line preference rule did not move the result. It asked the model to load the Spectre skill instead of a similarly named external one. The score stayed 16/32, with 11 off-catalogue after. Reverted.
@@ -151,6 +152,18 @@ Command: `tools.spectre.nocturna({ action: "collect", days: 7, limit: 25 })`.
 The window is dominated by this review's own sessions and subagents. It is evidence of what the harness did in one week, not a population estimate. A zero is "not seen", not "unused by everyone".
 
 Source: `usage-7d.json`.
+
+## Actual usage, 30 days
+
+Command: `tools.spectre.nocturna({ action: "collect", days: 30, limit: 250 })`.
+
+- 225 sessions in the window, 100 analyzed, 125 beyond the per-collect cap.
+- 13,774 tool calls, 159 errors, 8 retries, 4 compactions. 50.85M input, 3.28M output, 5.66M reasoning, 2.31B cache read.
+- Top tools: `shell` 7,311, `edit` 2,278, `read` 1,630, `execute` 557, `write` 460, `skill` 204, `subagent` 157.
+- Skill coverage on the analyzed set: 57 transcript, 42 none, 4 partial, 1 live.
+- The 30-day window is not dominated by this review. The cap means the totals cover 100 sessions, not all 225.
+
+Source: `usage-30d.json`.
 
 ## Live registration at 2.4.5
 

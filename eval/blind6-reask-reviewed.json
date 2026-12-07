@@ -1,0 +1,55 @@
+{
+  "rows": [
+    {
+      "prompt": "this diagram still shows the old service name for the billing gateway",
+      "label": "diagram",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the migration verification checks are still failing against the new schema",
+      "label": "maintain-verification-skill",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "phase two of the migration playbook is stuck because the users table schema hasn't landed yet",
+      "label": "playbook-multi-phase-plan",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button storybook page is taking eight seconds to load after the last merge",
+      "label": "playbook-perf-issue",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the button variants look off in the storybook playbook prototype",
+      "label": "playbook-prototype",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the ingestion job is half-refactored and the old transforms still run on prod",
+      "label": "playbook-refactoring",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "we're halfway through migrating accounts and the billing and user services still share one table that the serializer dumps as a single blob",
+      "label": "principle-separate-before-serializing-shared-state",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm trying to split this dropdown refactor into chunks the qa suite can actually verify one at a time",
+      "label": "principle-sequence-verifiable-units",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "the autocomplete dropdown already has three overlapping implementations and i'm being asked to add a fourth",
+      "label": "principle-subtract-before-you-add",
+      "provenance": "judged"
+    },
+    {
+      "prompt": "i'm checking whether the new button variant still passes the accessibility audit before merging",
+      "label": "principle-verification",
+      "provenance": "judged"
+    }
+  ],
+  "negatives": []
+}

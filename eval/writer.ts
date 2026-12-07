@@ -245,7 +245,14 @@ try {
 }).models[0]!;
   say(`writer: ${ref(model)} (plugin absent, so the descriptions are not in its context)`);
 
-  const taken = new Set([...tuned, ...heldOut, ...blind].map((row) => row.prompt.toLowerCase()));
+  const avoid = Bun.env.SPECTRE_WRITER_AVOID;
+  const avoided =
+    avoid === undefined
+      ? []
+      : ((await Bun.file(avoid).json()) as { rows: Array<{ prompt: string }> }).rows;
+  const taken = new Set(
+    [...tuned, ...heldOut, ...blind, ...avoided].map((row) => row.prompt.toLowerCase()),
+  );
 
   const rows: Record<string, string> = {};
   const failures: Array<{ id: string; why: string }> = [];

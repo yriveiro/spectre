@@ -1,0 +1,38 @@
+{
+  "source": "tools.spectre.nocturna({ action: \"collect\", days: 30, limit: 250 })",
+  "collectedAt": "2026-12-07",
+  "project": "b801096af2e139104e97753e5576a86bce7eafec",
+  "windowDays": 30,
+  "scannedInWindow": 225,
+  "analyzed": 100,
+  "remainingUnanalyzed": 125,
+  "truncated": false,
+  "totals": {
+    "cost": 0,
+    "tokens": {
+      "input": 50854757,
+      "output": 3278594,
+      "reasoning": 5663427,
+      "cacheRead": 2312500144,
+      "cacheWrite": 630823
+    },
+    "toolCalls": 13774,
+    "toolErrors": 159,
+    "retries": 8,
+    "compactions": 4
+  },
+  "topTools": [
+    { "name": "shell", "calls": 7311, "errors": 9 },
+    { "name": "edit", "calls": 2278, "errors": 78 },
+    { "name": "read", "calls": 1630, "errors": 24 },
+    { "name": "execute", "calls": 557, "errors": 12 },
+    { "name": "write", "calls": 460, "errors": 8 },
+    { "name": "skill", "calls": 204, "errors": 2 },
+    { "name": "todowrite", "calls": 162, "errors": 1 },
+    { "name": "subagent", "calls": 157, "errors": 4 },
+    { "name": "spectre.worktrees", "calls": 111, "errors": 1 },
+    { "name": "webfetch", "calls": 75, "errors": 4 }
+  ],
+  "skillCoverage": { "live": 1, "transcript": 57, "hybrid": 0, "none": 42, "partial": 4 },
+  "reading": "The 30-day window holds 225 sessions. The digest covers 100 and leaves 125 beyond its per-collect cap, so the totals read as 100 analyzed sessions, not the full window. The 7-day snapshot read 13 sessions and was dominated by this review; this window is not."
+}

@@ -33,7 +33,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
 </header>
 <main>
   <section class="cards">
-    <div class="card"><span>Versions</span><b>55</b><small>v2.0.0 → v2.4.5</small></div><div class="card"><span>Changes catalogued</span><b>967</b><small>27 gaps named</small></div><div class="card"><span>API changes</span><b>100</b><small>15 breaking</small></div><div class="card"><span>Features</span><b>118</b><small>24 capabilities</small></div><div class="card"><span>Feature sketches</span><b>118/118</b><small>one per feature</small></div><div class="card"><span>Loaded tokens</span><b>178,643</b><small>if every feature loads</small></div><div class="card"><span>Always-on skill catalog</span><b>1,447</b><small>cap 1,500 · +138 playbooks</small></div><div class="card"><span>Skill routing blind</span><b>22.2%</b><small>32 rows, AUC 0.704</small></div><div class="card"><span>Fresh blind6</span><b>53.5%</b><small>23/43 acceptable</small></div><div class="card"><span>Task outcomes</span><b>21/21</b><small>8.5× cheaper at three sessions</small></div><div class="card"><span>Lean mode</span><b>24% cheaper</b><small>18.6% selection</small></div><div class="card"><span>Reviewed blind4</span><b>51.4%</b><small>18/35 acceptable</small></div><div class="card"><span>Playbook index A/B</span><b>23 vs 22</b><small>blind6 acceptable picks</small></div><div class="card"><span>Skill routing tuned</span><b>85.7%</b><small>221 rows, 85 skills</small></div><div class="card"><span>Profile routing</span><b>95.2%</b><small>live model, 40/42</small></div><div class="card"><span>Live host 2.4.5</span><b>85 skills</b><small>6 agents · 16 tools · 7 commands</small></div><div class="card"><span>Skills used (7d)</span><b>10/85</b><small>75 not seen</small></div><div class="card"><span>Tests</span><b>1,962</b><small>0 fail</small></div>
+    <div class="card"><span>Versions</span><b>55</b><small>v2.0.0 → v2.4.5</small></div><div class="card"><span>Changes catalogued</span><b>967</b><small>27 gaps named</small></div><div class="card"><span>API changes</span><b>100</b><small>15 breaking</small></div><div class="card"><span>Features</span><b>118</b><small>24 capabilities</small></div><div class="card"><span>Feature sketches</span><b>118/118</b><small>one per feature</small></div><div class="card"><span>Loaded tokens</span><b>178,643</b><small>if every feature loads</small></div><div class="card"><span>Always-on skill catalog</span><b>1,447</b><small>cap 1,500 · +138 playbooks</small></div><div class="card"><span>Skill routing blind</span><b>22.2%</b><small>32 rows, AUC 0.704</small></div><div class="card"><span>Fresh blind6</span><b>53.5%</b><small>23/43 acceptable</small></div><div class="card"><span>Task outcomes</span><b>21/21</b><small>8.5× cheaper at three sessions</small></div><div class="card"><span>Lean mode</span><b>24% cheaper</b><small>18.6% selection</small></div><div class="card"><span>Reviewed blind4</span><b>51.4%</b><small>18/35 acceptable</small></div><div class="card"><span>Playbook index A/B</span><b>23 vs 22</b><small>blind6 acceptable picks</small></div><div class="card"><span>Skill routing tuned</span><b>85.7%</b><small>221 rows, 85 skills</small></div><div class="card"><span>Writer re-ask</span><b>10/41</b><small>63.1% fair batch</small></div><div class="card"><span>Profile routing</span><b>95.2%</b><small>live model, 40/42</small></div><div class="card"><span>Live host 2.4.5</span><b>85 skills</b><small>6 agents · 16 tools · 7 commands</small></div><div class="card"><span>Skills used (7d)</span><b>10/85</b><small>75 not seen</small></div><div class="card"><span>Tests</span><b>1,962</b><small>0 fail</small></div>
   </section>
 
   <section>
@@ -55,12 +55,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   </section>
 
   <section>
-    <h2>Actual usage, last 7 days</h2>
+    <h2>Actual usage, 30 days</h2>
     <div class="cards" style="margin-bottom:.9rem">
-      <div class="card"><span>Sessions</span><b>13</b><small>in the rolling window</small></div>
-      <div class="card"><span>Tool calls</span><b>644</b><small>2 errors</small></div>
-      <div class="card"><span>Skills loaded</span><b>10/85</b><small>75 not seen</small></div>
-      <div class="card"><span>Telemetry</span><b>2</b><small>live, 1 partial, 11 none</small></div>
+      <div class="card"><span>Sessions</span><b>225</b><small>30d · 100 analyzed</small></div>
+      <div class="card"><span>Tool calls</span><b>13,774</b><small>159 errors</small></div>
+      <div class="card"><span>Skills loaded (7d)</span><b>10/85</b><small>75 not seen</small></div>
+      <div class="card"><span>Telemetry (7d)</span><b>2</b><small>live, 1 partial, 11 none</small></div>
     </div>
     <div class="two">
       <div>
@@ -73,7 +73,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
         <p class="note">The window is dominated by this review's own sessions and subagents. It shows what the harness did in one week, not a population of users. Treat the zero rows as 'not seen', not 'unused by everyone'.</p>
       </div>
     </div>
-    <p class="note">Source: <code>tools.spectre.nocturna({ action: "collect", days: 7, limit: 25 })</code>, persisted in <code>usage-7d.json</code>. The window is dominated by this review's own sessions and subagents.</p>
+    <p class="note">Source: <code>tools.spectre.nocturna({ action: "collect", days: 30, limit: 250 })</code> in <code>usage-30d.json</code>. The 30-day window holds 225 sessions; the digest analyzes 100 and leaves 125 beyond its per-collect cap. The 7-day cards come from <code>usage-7d.json</code>, the digest that carries per-skill names.</p>
   </section>
 
   <section>
@@ -143,7 +143,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   </section>
 </main>
 <footer>
-  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-07T07:14:57.739Z.
+  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-07T07:36:36.706Z.
 </footer>
 </body>
 </html>

@@ -24,6 +24,8 @@ This directory persists the evidence behind the harness review. A later run shou
 | `evaluation/outcome-lean-single.json` | A second lean-only sample of the same five tasks: 5/5, 339,007 tokens. | `SPECTRE_OUTCOME_ARMS=lean bun run eval/outcome.ts <ids>` |
 | `evaluation/outcome-lean-chain.json` | The lean agent, three-session chain: pass, 314,243 tokens, 12.3× less than bare. | `SPECTRE_OUTCOME_ARMS=lean bun run eval/outcome.ts brain-chain` |
 | `evaluation/gate-blind6.json` | Model fit gate on blind6. v1 precision 0.74 / recall 0.47. v2 precision 0.67 / recall 0.86. Not integrated: the blind review loses no valid rows. | `SPECTRE_GATE_BATCH=eval/blind6.json SPECTRE_GATE_REVIEW=eval/blind6.review.json bun eval/gate.ts` |
+| `evaluation/reask-blind6.json` | One re-ask round: 10 of 41 drops recovered. The batch moves from 43/84 to 53/84 fair. | `SPECTRE_WRITER_ONLY=<ids> SPECTRE_WRITER_AVOID=eval/blind6-avoid.json bun eval/writer.ts` |
+| `evaluation/usage-30d.json` | 30-day usage: 225 sessions in the window, 100 analyzed, 13,774 tool calls. | `tools.spectre.nocturna({ action: "collect", days: 30, limit: 250 })` |
 | `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents at the capture, 85 skills, 16 tools, 7 commands, model replied `ok`. `spectre-lean` is the sixth and ran in the outcome eval. | rerun the command in the file |
 | `features/` | One architecture sketch per feature, merged from five workers. | `bun run features/merge.ts` |
 | `challenge/implemented.json` | Status of every redesign verdict: the commit and evidence for the implemented ones, and why the others stopped or stay open. | update when a redesign lands |
