@@ -73,8 +73,8 @@ function allow(models: Record<string, string>) {
 }
 
 /**
- * Two profiles one word apart, and the judge the config asks for. The lexical
- * arm needs no settings, so it is the arm a test can exercise without a network.
+ * Two profiles one word apart, and the judge the config asks for. The System
+ * One arm answers from the host's decision call, which a test injects.
  */
 const withJudge = (judge: Record<string, string>): string =>
   JSON.stringify({
@@ -86,7 +86,23 @@ const withJudge = (judge: Record<string, string>): string =>
     judge,
   });
 
-const judged = withJudge({ kind: "lexical" });
+const judged = withJudge({ kind: "jev" });
+
+/** A decision answer that names `explorer`, with its runner-up. */
+const answers = () =>
+  Effect.succeed({
+    answers: [
+      {
+        name: "profile",
+        type: "choice",
+        choice: "explorer",
+        probabilities: [
+          { value: "explorer", probability: 0.82 },
+          { value: "designer", probability: 0.11 },
+        ],
+      },
+    ],
+  });
 
 /** The task that names the words of the first profile and none of the second. */
 const EXPLORE = "read one named file and say what it holds";
@@ -585,20 +601,25 @@ describe("tools.spectre.routing", () => {
 
   test("a judge that answers names the profile, and the row still carries the resolved model", async () => {
     await scratch.writeProject(judged);
-    const out = at(await call(scratch.projectDir(), { task: EXPLORE }), "resolved");
+    const out = at(
+      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, answers),
+      "resolved",
+    );
 
     expect(out.judge).toMatchObject({ status: "used", profile: "explorer" });
     // The judge names no model, so the ref is the one a call with no judge
     // returns.
     expect(out.profiles[0]?.model.ref).toBe("acme/falcon-mini#high");
     expect(out.profiles.map((one) => one.name)).toEqual(["explorer", "designer"]);
-    // A lexical score is not a probability, so the field is absent, not zero.
-    if (out.judge.status === "used") expect(out.judge.confidence).toBeUndefined();
+    if (out.judge.status === "used") expect(out.judge.confidence).toBe(0.82);
   });
 
   test("the judge's answer carries no model", async () => {
     await scratch.writeProject(judged);
-    const out = at(await call(scratch.projectDir(), { task: EXPLORE }), "resolved");
+    const out = at(
+      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, answers),
+      "resolved",
+    );
 
     // The design rule: the judge picks a profile and the resolver picks the
     // model. A later arm cannot add a model here without this test failing.
@@ -608,6 +629,13 @@ describe("tools.spectre.routing", () => {
       "profile",
       "status",
     ]);
+  });
+
+  test("a config naming the removed lexical arm is a problem, not a silent fallback", async () => {
+    await scratch.writeProject(withJudge({ kind: "lexical" }));
+    const out = at(await call(scratch.projectDir(), { task: EXPLORE }), "problems");
+
+    expect(out.problems).toContain("judge.kind");
   });
 
   test("a jev answer carries its runner-ups beside the profile it named", async () => {

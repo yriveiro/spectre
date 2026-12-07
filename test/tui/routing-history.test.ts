@@ -1,13 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { JsonValue, SessionMessageInfo, ToolContent } from "@opencode/client";
 import type { Profile } from "../../tui/routing/data.ts";
-import {
-  type JudgeView,
-  judgeView,
-  ROUTING_TOOL,
-  routingCalls,
-  routingTotals,
-} from "../../tui/routing/history.ts";
+import { judgeView, ROUTING_TOOL, routingCalls, routingTotals } from "../../tui/routing/history.ts";
 
 /**
  * The direct routing call shape: a completed `spectre_routing` part whose
@@ -354,16 +348,6 @@ describe("judge view reconstruction", () => {
   test("a named judge model keeps its provider prefix", () => {
     const view = judgeView(profiles(["explorer"]), { kind: "jev", model: "acme/judge-1" });
     expect(view.model).toBe("acme/judge-1");
-  });
-
-  test("a lexical config has no instructions and no way out", () => {
-    const view = judgeView(profiles(["explorer"]), { kind: "lexical" });
-    expect(view).toEqual({
-      kind: "lexical",
-      model: "Lexical (BM25)",
-      instructions: undefined,
-      choices: [{ profile: "explorer", description: "one named file" }],
-    } satisfies JudgeView);
   });
 
   test("no judge config says the session chooses, and a blank surface asks nothing", () => {

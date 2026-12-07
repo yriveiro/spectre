@@ -493,19 +493,18 @@ const radioSpan = (fg: RGBA, bold: boolean, text: string): JSX.Element =>
 
 const selectionSpans = (input: {
   readonly colors: Palette;
-  readonly judgeKind: "lexical" | "jev" | undefined;
+  readonly judgeKind: "jev" | undefined;
   readonly sessionModel: string | undefined;
   readonly jevModel: string;
   readonly enabled: boolean;
   readonly available: boolean;
 }): ReadonlyArray<JSX.Element | string> => {
-  const { colors, available, enabled, judgeKind } = input;
+  const { colors, available, enabled } = input;
   const shortSession = shortModelId(input.sessionModel);
   const sessionLabel = shortSession ? `Session LLM (${shortSession})` : "Session LLM";
   const shortJev = trimPrefix(input.jevModel, "opencode/");
-  const isLexical = judgeKind === "lexical";
-  const sessionActive = !isLexical && (!available || !enabled);
-  const jevActive = !isLexical && available && enabled;
+  const sessionActive = !available || !enabled;
+  const jevActive = available && enabled;
   const sessionSpan = radioSpan(
     sessionActive ? colors.cyan : colors.muted,
     sessionActive,
@@ -518,13 +517,12 @@ const selectionSpans = (input: {
       ? `(○) JEV unavailable (${shortJev})`
       : `${jevActive ? "(●)" : "( )"} JEV (${shortJev})`,
   );
-  if (!isLexical) return [sessionSpan, "   ", jevSpan];
-  return [sessionSpan, "   ", radioSpan(colors.green, true, "(●) Lexical (BM25)"), "   ", jevSpan];
+  return [sessionSpan, "   ", jevSpan];
 };
 
 const selectionBar = (input: {
   readonly colors: Palette;
-  readonly judgeKind: "lexical" | "jev" | undefined;
+  readonly judgeKind: "jev" | undefined;
   readonly sessionModel: string | undefined;
   readonly jevModel: string;
   readonly enabled: boolean;
@@ -1388,8 +1386,7 @@ export const page = (input: PageInput): JSX.Element => {
   const [selectedEntryRow, setSelectedEntryRow] = createSignal(0);
   const [selectedCrosscheckRow, setSelectedCrosscheckRow] = createSignal(0);
   const jevAvailable = input.jevAvailable;
-  const jevEnabled =
-    jevAvailable && input.draft.judge !== undefined && input.draft.judge.kind !== "lexical";
+  const jevEnabled = jevAvailable && input.draft.judge !== undefined;
   const jevModel = input.draft.judge?.model ?? JEV_MODEL;
   const providerAvailable = isProviderAvailable(input.draft.provider, input.catalogue);
   const usableModels = usableEntryRows(input.models, input.draft.provider);

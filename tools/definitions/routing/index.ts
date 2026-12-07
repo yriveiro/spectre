@@ -6,7 +6,7 @@ import { check } from "./check";
 import { clampEffort, effortOf } from "./effort";
 import { hostCatalogue, sessionState } from "./host";
 import { jevJudge } from "./jev";
-import { type Judge, lexicalJudge, surface, type Verdict } from "./judge";
+import { type Judge, surface, type Verdict } from "./judge";
 import { decode, load } from "./load";
 import { FILE_NAME, inheritedConfigPath, writePath } from "./locate";
 import { crosscheckOf, priorityOf } from "./order";
@@ -271,7 +271,6 @@ const criteria = (profiles: Tables["profiles"]): Record<string, string> =>
 const judgeFor = (ctx: Plugin.Context, tables: Tables): Judge | undefined => {
   const settings = tables.judge;
   if (settings === undefined) return undefined;
-  if (settings.kind === "lexical") return lexicalJudge(tables.profiles);
   return jevJudge(
     { model: settings.model, timeout: settings.timeout },
     criteria(tables.profiles),
@@ -838,7 +837,7 @@ export {
   QUESTION_INSTRUCTIONS,
 } from "./jev";
 export type { Description, Judge, Verdict } from "./judge";
-export { lexicalJudge, rank, surface } from "./judge";
+export { surface } from "./judge";
 export { load, loadProject } from "./load";
 export { FILE_NAME, inheritedConfigPath, LEGACY_NAME, writePath } from "./locate";
 export type { CrosscheckOrder, Ordered, Ranked } from "./order";

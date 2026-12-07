@@ -81,28 +81,4 @@ describe("selectionMethodOf reports the active profile selection method", () => 
       model: "acme/jev-custom",
     });
   });
-
-  test("returns Lexical when judge kind is lexical regardless of JEV availability", () => {
-    expect(
-      selectionMethodOf({
-        draft: draft({ kind: "lexical" }),
-        jevAvailable: false,
-        sessionModel: "github-copilot/gemini-4-carbon",
-      }),
-    ).toEqual({
-      kind: "lexical",
-      badge: "Lexical",
-    });
-
-    expect(
-      selectionMethodOf({
-        draft: draft({ kind: "lexical" }),
-        jevAvailable: true,
-        sessionModel: "github-copilot/gemini-4-carbon",
-      }),
-    ).toEqual({
-      kind: "lexical",
-      badge: "Lexical",
-    });
-  });
 });
