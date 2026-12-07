@@ -11,8 +11,8 @@ The shared Docker runner for the evals that boot OpenCode in a container.
 
 The publish set is the `files` list from `package.json` plus `package.json` and
 `node_modules`, read from `root`. It excludes `.git`, `.env`, `eval/` and every
-file outside that set. Mock mode hardlinks it for the read-only `/plugin` mount;
-live mode copies it because the host server writes there.
+file outside that set. Mock mode hardlinks it for the read-only `/plugin` mount.
+Live mode copies it because the host server writes there.
 
 `start` mounts three things into the image: the publish set at `/plugin`, the
 run's workspace at `/workspace`, and a generated config at
@@ -36,5 +36,5 @@ Go-quoted list, and compares it with the folders under
 
 `--worktree` defaults to this repository. `--build` rebuilds the image first.
 `--keep` leaves the container and run directory in place for inspection and
-stops the host mock; without it the container and mock are stopped and the run
-directory is removed.
+stops the host mock. Without `--keep`, the tool stops the container and mock and
+removes the run directory.

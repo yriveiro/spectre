@@ -10,6 +10,7 @@ import {
   LiveVersionError,
   mirrorTree,
   startLive,
+  waitForCatalogue,
 } from "../live";
 
 const temporary: Array<string> = [];
@@ -165,6 +166,37 @@ describe("the host auth copy", () => {
     const copy = copyHostAuth({ root, hostDir: host });
     await expect(copy).rejects.toBeInstanceOf(LiveAuthMissingError);
     await expect(copyHostAuth({ root, hostDir: host })).rejects.toThrow("opencode auth login");
+  });
+});
+
+describe("the startup catalogue wait", () => {
+  test("accepts the first non-empty catalogue", async () => {
+    let calls = 0;
+    const sleeps: Array<number> = [];
+    const problem = await waitForCatalogue({
+      fetchModels: async () =>
+        ++calls < 3 ? [] : [{ providerID: "opencode", id: "one", variants: [] }],
+      maxAttempts: 5,
+      delayMs: 1000,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+    });
+
+    expect(problem).toBeUndefined();
+    expect(calls).toBe(3);
+    expect(sleeps).toEqual([1000, 1000]);
+  });
+
+  test("names a timeout when the catalogue stays empty", async () => {
+    const problem = await waitForCatalogue({
+      fetchModels: async () => [],
+      maxAttempts: 3,
+      delayMs: 1000,
+      sleep: async () => {},
+    });
+
+    expect(problem?.reason).toBe("timeout");
   });
 });
 

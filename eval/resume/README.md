@@ -94,7 +94,7 @@ chmods it `0700`, and keeps every path the server writes inside it:
 
 | Path | Env | Why |
 | ---- | --- | --- |
-| `root/project` | server `cwd` | a `cp -a` copy of the caller workspace; `/workspace` in a prompt is replaced with it |
+| `root/project` | server `cwd` | a `cp -a` copy of the caller workspace. A prompt's `/workspace` names this path |
 | `root/config` | `OPENCODE_CONFIG_DIR` | the run's `opencode.json` |
 | `root/data` | `XDG_DATA_HOME` | the copied host auth at `data/opencode/auth.json` |
 | `root/state` | `XDG_STATE_HOME` | the server's state |
@@ -119,11 +119,11 @@ in the table, `OPENCODE_CONFIG_PROJECT_DISABLE=1`, and a per-run
 `OPENCODE_SERVER_PASSWORD`. It never spreads `Bun.env`, so a host
 `OPENCODE_CONFIG_CONTENT`, provider key, or `OPENCODE_DB` does not leak in, and
 the host `TMPDIR` does not become the server's. An explicit `env` input can add
-any other setting; it wins except for `HOME`, `TMPDIR` and `XDG_*`, which stay
+any other setting. It wins except for `HOME`, `TMPDIR` and `XDG_*`, which stay
 under the root.
 
-The host login is the only host data the server reads. `auth.json` and, when
-present, `account.json` are copied from `~/.local/share/opencode` into
+The host login is the only host data the server reads. `startLive` copies
+`auth.json` and, when present, `account.json` from `~/.local/share/opencode` into
 `root/data/opencode` at mode `0600`. The data directory is not copied: its
 `opencode.db` is GBs. A host with no `auth.json` raises a named error that says
 to run `opencode auth login` on the host.
@@ -144,11 +144,11 @@ chose. Project config discovery is off, so a fixture-supplied `opencode.json` or
 `.opencode/` is data the model may read.
 
 `stop()` kills the server, removes the two auth files, then mirrors
-`root/project` back to the caller workspace: it copies to a staging sibling and
-swaps that in, so the caller tree is replaced and a deletion in the temp project
-lands too. Only a successful mirror removes the root; a failed one leaves the
-root in place and rethrows, so the copy is recoverable. `--keep` skips the
-mirror, prints the root, and leaves it for inspection; the server database and
+`root/project` back to the caller workspace. It copies to a staging sibling and
+swaps that in, so the mirror replaces the caller tree and a deletion in the temp
+project lands too. Only a successful mirror removes the root. A failed mirror
+leaves it in place and rethrows, so the copy is recoverable. `--keep` skips the
+mirror, prints the root, and leaves it for inspection. The server database and
 the workspace copy remain, so delete the root when they may hold a secret.
 
 `OPENCODE_CONFIG_DIR` alone does not unseat a cached install: the first plugin in

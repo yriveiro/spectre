@@ -17,6 +17,10 @@ const portOf = async (name: string): Promise<number | undefined> => {
   return port === undefined || Number.isNaN(port) ? undefined : port;
 };
 
+const hasMock = (
+  models: ReadonlyArray<{ readonly providerID: string; readonly id: string }>,
+): boolean => models.some((model) => model.providerID === "mock" && model.id === "resume");
+
 const config = (baseURL: string): string =>
   `${JSON.stringify(
     {
@@ -92,17 +96,22 @@ export const start = async (input: {
   const client = connect("/workspace", `http://127.0.0.1:${hostPort}`, password);
 
   // The port is published before the server binds, and the first request can be
-  // reset by the proxy. Retry the whole read, not only the empty answer.
+  // reset by the proxy. The catalogue is also non-empty before the mounted
+  // provider registers, so retry until the mock itself appears.
   let models: Awaited<ReturnType<Opencode["models"]>> | undefined;
+  let found = false;
   let failure: unknown;
   for (let attempt = 0; attempt < 40; attempt++) {
     try {
       models = await client.models();
-      break;
+      if (hasMock(models)) {
+        found = true;
+        break;
+      }
     } catch (cause) {
       failure = cause;
-      await Bun.sleep(300);
     }
+    await Bun.sleep(300);
   }
   if (models === undefined) {
     const logs = await Bun.$`docker logs ${name}`.nothrow().quiet();
@@ -111,7 +120,7 @@ export const start = async (input: {
       `${name}: the server did not answer: ${failure instanceof Error ? failure.message : String(failure)}\n${logs.stdout.toString()}${logs.stderr.toString()}`,
     );
   }
-  if (!models.some((model) => model.providerID === "mock" && model.id === "resume")) {
+  if (!found) {
     await Bun.$`docker rm -f ${name}`.nothrow().quiet();
     throw new Error(
       `${name}: the mock model is not in the catalogue. Providers: ${[...new Set(models.map((model) => model.providerID))].join(", ")}`,

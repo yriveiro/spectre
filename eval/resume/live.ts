@@ -1,12 +1,14 @@
 import { join, resolve } from "node:path";
+import { parseRegistered, REGISTERED } from "../catalogue";
 import { connect, type Opencode } from "../opencode";
 
 export type Live = {
   readonly client: Opencode;
-  readonly model: string;
+  readonly model?: string;
   readonly root: string;
   readonly workspace: string;
   readonly logs: () => Promise<string>;
+  readonly registered: () => ReadonlyArray<string> | undefined;
   readonly stop: () => Promise<void>;
 };
 
@@ -264,6 +266,38 @@ export const hasModel = (
   );
 };
 
+export type CatalogueWait =
+  | { readonly reason: "timeout" }
+  | { readonly reason: "unreachable"; readonly failure: unknown };
+
+export const waitForCatalogue = async <T>(input: {
+  readonly fetchModels: () => Promise<ReadonlyArray<T>>;
+  readonly maxAttempts?: number;
+  readonly delayMs?: number;
+  readonly sleep?: (ms: number) => Promise<unknown>;
+}): Promise<CatalogueWait | undefined> => {
+  const maxAttempts = input.maxAttempts ?? 60;
+  const delayMs = input.delayMs ?? 300;
+  const sleep = input.sleep ?? Bun.sleep;
+  const deadline = Date.now() + maxAttempts * delayMs;
+  let answered = false;
+  let failure: unknown;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const models = await input.fetchModels();
+      answered = true;
+      if (models.length > 0) return undefined;
+    } catch (cause) {
+      failure = cause;
+    }
+    if (attempt + 1 >= maxAttempts || Date.now() >= deadline) break;
+    await sleep(delayMs);
+  }
+
+  return answered ? { reason: "timeout" } : { reason: "unreachable", failure };
+};
+
 export const waitForLiveModel = async <T extends LiveModelEntry>(input: {
   readonly fetchModels: () => Promise<ReadonlyArray<T>>;
   readonly model: string;
@@ -322,6 +356,33 @@ type Launched = {
   readonly pumps: Promise<unknown>;
   readonly client: Opencode;
   readonly logs: () => string;
+  readonly registered: () => ReadonlyArray<string> | undefined;
+};
+
+const modelProblem = async (
+  client: Opencode,
+  model: string,
+): Promise<string | undefined> => {
+  const ready = await waitForLiveModel({ fetchModels: () => client.models(), model });
+  if (ready.ok) return undefined;
+  if (ready.reason === "unreachable")
+    return `the live server did not answer: ${ready.failure instanceof Error ? ready.failure.message : String(ready.failure)}`;
+  return `the live model "${model}" is not in the catalogue. Providers: ${[...new Set(ready.models.map((one) => one.providerID))].join(", ")}`;
+};
+
+const catalogueProblem = async (client: Opencode): Promise<string | undefined> => {
+  const problem = await waitForCatalogue({ fetchModels: () => client.models() });
+  if (problem === undefined) return undefined;
+  if (problem.reason === "timeout") return "the live catalogue stayed empty";
+  return `the live server did not answer: ${problem.failure instanceof Error ? problem.failure.message : String(problem.failure)}`;
+};
+
+const startupProblem = async (
+  client: Opencode,
+  model: string | undefined,
+): Promise<string | undefined> => {
+  if (model === undefined) return catalogueProblem(client);
+  return modelProblem(client, model);
 };
 
 const launch = async (input: {
@@ -329,7 +390,7 @@ const launch = async (input: {
   readonly workspace: string;
   readonly root: string;
   readonly password: string;
-  readonly model: string;
+  readonly model?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
 }): Promise<Launched> => {
   const port = Bun.env.SPECTRE_EVAL_LIVE_PORT ?? "0";
@@ -376,28 +437,22 @@ const launch = async (input: {
   if (assigned === undefined) return fail(`the live server did not start\n${seen}`);
 
   const client = connect(input.workspace, `http://127.0.0.1:${assigned}`, input.password);
-  const ready = await waitForLiveModel({
-    fetchModels: () => client.models(),
-    model: input.model,
-  });
-  if (!ready.ok) {
-    if (ready.reason === "unreachable") {
-      return fail(
-        `the live server did not answer: ${ready.failure instanceof Error ? ready.failure.message : String(ready.failure)}\n${seen}`,
-      );
-    }
-    return fail(
-      `the live model "${input.model}" is not in the catalogue. Providers: ${[...new Set(ready.models.map((model) => model.providerID))].join(", ")}\n${seen}`,
-    );
-  }
+  const problem = await startupProblem(client, input.model);
+  if (problem !== undefined) return fail(`${problem}\n${seen}`);
 
-  return { proc, pumps, client, logs: () => seen };
+  return {
+    proc,
+    pumps,
+    client,
+    logs: () => seen,
+    registered: () => (REGISTERED.test(seen) ? parseRegistered(seen) : undefined),
+  };
 };
 
 export type StartLiveInput = {
   readonly workspace: string;
   readonly pluginDir?: string;
-  readonly model: string;
+  readonly model?: string;
   readonly keep?: boolean;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly extraConfig?: Readonly<Record<string, unknown>>;
@@ -456,6 +511,7 @@ export const startLive = async (input: StartLiveInput): Promise<Live> => {
       root,
       workspace,
       logs: async () => running.logs(),
+      registered: running.registered,
       stop,
     };
   } catch (cause) {
