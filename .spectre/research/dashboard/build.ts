@@ -19,7 +19,7 @@ const blind4Arm = skillModel.arms["spectre-agent-blind4"]
 const review = skillModel.review
 const blind6Index = skillModel.arms["spectre-agent-blind6-index"]
 const blind6No = skillModel.arms["spectre-agent-blind6-noindex"]
-const outcome = await json(".spectre/research/evaluation/outcome-6tasks.json")
+const outcome = await json(".spectre/research/evaluation/outcome-7tasks.json")
 const boundaryRepeat = await json(".spectre/research/evaluation/outcome-boundary-repeat.json")
 const outcomeArms = ["bare", "agent", "skill"] as const
 const defaultArm = skillModel.arms["default-agent"]
@@ -70,7 +70,7 @@ const singleTotals = Object.fromEntries(
   outcomeArms.map((arm) => [
     arm,
     outcome.results
-      .filter((row: any) => row.arm === arm && row.scenario !== "brain-handoff")
+      .filter((row: any) => row.arm === arm && !row.scenario.startsWith("brain-"))
       .reduce((sum: number, row: any) => sum + row.tokens, 0),
   ]),
 ) as Record<(typeof outcomeArms)[number], number>
@@ -89,6 +89,14 @@ const boundaryTotals = Object.fromEntries(
     ]
   }),
 ) as Record<(typeof outcomeArms)[number], { tokens: number; min: number; max: number }>
+const chainTotals = Object.fromEntries(
+  outcomeArms.map((arm) => {
+    const tokens = outcome.results
+      .filter((row: any) => row.arm === arm && row.scenario === "brain-chain")
+      .reduce((sum: number, row: any) => sum + row.tokens, 0)
+    return [arm, tokens]
+  }),
+) as Record<(typeof outcomeArms)[number], number>
 
 const skillIds = new Set(enriched.skills.map((skill: any) => skill.id))
 const perSkill = routingText
@@ -205,7 +213,7 @@ const kpis = [
   ["Always-on skill catalog", num(1447), "cap 1,500 · +138 playbooks"],
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
   ["Fresh blind6", "53.5%", "23/43 acceptable"],
-  ["Task outcomes", "18/18", "3.6× cheaper at a boundary"],
+  ["Task outcomes", "21/21", "8.5× cheaper at three sessions"],
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
   ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
@@ -295,9 +303,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
 
   <section>
     <h2>Task outcomes</h2>
-    <p>Six deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; four tasks carry a hidden check, and the last spans two sessions.</p>
+    <p>Seven deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; four tasks carry a hidden check, and the last two span two and three sessions.</p>
     <table><thead><tr><th>Task</th><th>Arm</th><th>Result</th><th>Tokens</th><th>Loaded</th></tr></thead><tbody>${outcomeTable}</tbody></table>
-    <p class="note">All six tasks pass in every arm. On the five single-session tasks the harness costs more: bare ${num(singleTotals.bare)}, agent ${num(singleTotals.agent)} (${(singleTotals.agent / singleTotals.bare).toFixed(1)}×), skill ${num(singleTotals.skill)} (${(singleTotals.skill / singleTotals.bare).toFixed(1)}×). On the session-boundary task it costs less over two runs: bare ${num(boundaryTotals.bare.min)}–${num(boundaryTotals.bare.max)}, agent ${num(boundaryTotals.agent.min)}–${num(boundaryTotals.agent.max)}, skill ${num(boundaryTotals.skill.min)}–${num(boundaryTotals.skill.max)}. Pooled, the harness is ${(boundaryTotals.bare.tokens / boundaryTotals.agent.tokens).toFixed(1)}× and ${(boundaryTotals.bare.tokens / boundaryTotals.skill.tokens).toFixed(1)}× cheaper. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
+    <p class="note">All seven tasks pass in every arm. On the five single-session tasks the harness costs more: bare ${num(singleTotals.bare)}, agent ${num(singleTotals.agent)} (${(singleTotals.agent / singleTotals.bare).toFixed(1)}×), skill ${num(singleTotals.skill)} (${(singleTotals.skill / singleTotals.bare).toFixed(1)}×). On the two-session handoff it costs less over two runs: bare ${num(boundaryTotals.bare.min)}–${num(boundaryTotals.bare.max)}, agent ${num(boundaryTotals.agent.min)}–${num(boundaryTotals.agent.max)}, skill ${num(boundaryTotals.skill.min)}–${num(boundaryTotals.skill.max)}. Pooled, the harness is ${(boundaryTotals.bare.tokens / boundaryTotals.agent.tokens).toFixed(1)}× and ${(boundaryTotals.bare.tokens / boundaryTotals.skill.tokens).toFixed(1)}× cheaper. On the three-session chain it is ${(chainTotals.bare / chainTotals.agent).toFixed(1)}× and ${(chainTotals.bare / chainTotals.skill).toFixed(1)}× cheaper: bare ${num(chainTotals.bare)}, agent ${num(chainTotals.agent)}, skill ${num(chainTotals.skill)}. The advantage grows with each boundary. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
   </section>
 
   <div class="two">

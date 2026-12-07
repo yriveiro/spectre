@@ -19,7 +19,7 @@ This directory persists the evidence behind the harness review. A later run shou
 | `evaluation/skill-routing-blind2.txt` | Fresh 55-row batch after the rewrite: 16.4% hit@1, AUC 0.873. The batch is now tuned. | `bun run evaluation/measure-skill-blind2.ts` |
 | `evaluation/routing-eval/` | Blind profile eval: 50 rows, lexical 42.9%, JEV 92.9%, live model 95.2%, plus the scratch config. | `bun run eval:routing -- --blind` |
 | `evaluation/skill-model-blind.json` | Live skill arms: 71.9% on the tuned frozen slice, 53.5% acceptable on 43 fresh blind6 rows, tier splits, variance, and the review. | `bun run eval -- --agent=spectre` |
-| `evaluation/outcome-6tasks.json` | Six task outcomes under bare, Spectre, and skill arms. All pass. Single-session tasks cost 2.3-3.4× more; the session boundary costs 4.7-5.4× less. | `bun run eval/outcome.ts` |
+| `evaluation/outcome-7tasks.json` | Seven task outcomes under bare, Spectre, and skill arms. All pass. Single-session tasks cost 2.3-3.4× more; a two-session handoff costs 3.6-3.7× less; a three-session chain costs 7.9-8.5× less. | `bun run eval/outcome.ts` |
 | `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents, 85 skills, 16 tools, 7 commands, model replied `ok`. | rerun the command in the file |
 | `features/` | One architecture sketch per feature, merged from five workers. | `bun run features/merge.ts` |
 | `dashboard/index.html` | Self-contained evidence dashboard. Open it in a browser · no build step, no CDN. | `bun run dashboard/build.ts` |
