@@ -83,6 +83,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
     <p class="note">All seven tasks pass in every arm. On the five single-session tasks the harness costs more: bare 213,835, agent 493,788 (2.3×), skill 733,852 (3.4×). On the two-session handoff it costs less over two runs: bare 723,045–1,623,723, agent 303,345–327,129, skill 312,505–345,756. Pooled, the harness is 3.7× and 3.6× cheaper. On the three-session chain it is 8.5× and 7.9× cheaper: bare 3,856,772, agent 451,224, skill 490,079. The advantage grows with each boundary. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
   </section>
 
+  <section>
+    <h2>Implemented redesigns</h2>
+    <p>Five capabilities carried a redesign verdict. Each row names the commit and the evidence, or why the change stopped.</p>
+    <table><thead><tr><th>Capability</th><th>Status</th><th>Commit</th><th>Change</th><th>Evidence</th></tr></thead><tbody><tr><td>pr-stack</td><td>implemented</td><td><code>a6001b2</code></td><td>Type mergeability as MERGEABLE, CONFLICTING, or UNKNOWN. A row with UNKNOWN mergeability waits instead of reporting ready. A known blocker still outranks the wait.</td><td>3 new classify tests and 2 mergeability tests. 36 stack tests pass. Full suite 1,974 at the commit.</td></tr><tr><td>routing</td><td>implemented</td><td><code>44c2936</code></td><td>Delete the shipped lexical judge. JEV is the only judge, and Session remains the fallback. A config naming kind: lexical fails decode through the problems path. The TUI drops the Lexical radio, badge, and history branch.</td><td>Lexical measured 42.9% and fired on 7 of 8 negatives. 378 targeted tests pass. 315 lines deleted. The eval keeps its own BM25 control.</td></tr><tr><td>goal-autonomy</td><td>implemented</td><td><code>342a334</code></td><td>Move 30 schedule references in 8 playbooks and 2 commands to tools.automation.create/list/pause/delete.</td><td>0 stale schedule references, 33 automation references, 41 playbook and command tests pass.</td></tr><tr><td>principles</td><td>measured-neutral</td><td><code>9e7fd54</code></td><td>Rewrite the weakest triggers and test old against new on the same fresh rows.</td><td>Both arms score 12/49 exact and 19/49 acceptable on blind5. Trigger text is not the bottleneck, so no further trigger rewrite is justified.</td></tr><tr><td>evals</td><td>partial</td><td>-</td><td>The suite is green. The instructed ctx read-set change is not implemented.</td><td>Full suite 1,962 pass, 0 fail after the routing deletion.</td></tr></tbody></table>
+  </section>
+
   <div class="two">
     <section>
       <h2>Skill routing</h2>
@@ -112,7 +118,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   <section>
     <h2>Profile routing, blind slice</h2>
     <table><thead><tr><th>Arm</th><th>Hit</th><th>Rate</th><th>Regret</th><th>Abstain</th><th>Negative fires</th></tr></thead><tbody><tr><td><code>lex:match</code></td><td>18/42</td><td>42.9%</td><td>4.282</td><td>0</td><td>7</td></tr><tr><td><code>jev</code></td><td>39/42</td><td>92.9%</td><td>0.000</td><td>1</td><td>0</td></tr><tr><td><code>model:opencode-go/deepseek-v4.1-flash#high</code></td><td>40/42</td><td>95.2%</td><td>0.000</td><td>0</td><td>0</td></tr></tbody></table>
-    <p class="note">50 blind rows, 42 scored, 8 negative, 7 profiles, 3 allowed models. The live model arm is <code>opencode-go/deepseek-v4.1-flash#high</code>. The JEV judge is <code>opencode/jev-1.13-free</code>. Both model arms miss the same two <code>worker → refactor</code> rows. The lexical arm is not a fallback worth keeping as a routing judge.</p>
+    <p class="note">50 blind rows, 42 scored, 8 negative, 7 profiles, 3 allowed models. The live model arm is <code>opencode-go/deepseek-v4.1-flash#high</code>. The JEV judge is <code>opencode/jev-1.13-free</code>. Both model arms miss the same two <code>worker → refactor</code> rows. The lexical arm is deleted; JEV is the only judge and Session is the fallback.</p>
   </section>
 
   <section>
@@ -136,7 +142,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   </section>
 </main>
 <footer>
-  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-07T00:20:10.120Z.
+  Sources: <code>.spectre/research/opencode-changelog/catalog.json</code>, <code>.spectre/research/opencode-changelog/api-diff.json</code>, <code>.spectre/research/spectre-catalog/catalog.enriched.json</code>, <code>tool-cost.json</code>, <code>.spectre/research/evaluation/skill-routing.txt</code>, <code>evidence.md</code>. Generated 2026-12-07T00:42:16.668Z.
 </footer>
 </body>
 </html>

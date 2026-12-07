@@ -22,6 +22,7 @@ This directory persists the evidence behind the harness review. A later run shou
 | `evaluation/outcome-7tasks.json` | Seven task outcomes under bare, Spectre, and skill arms. All pass. Single-session tasks cost 2.3-3.4× more; a two-session handoff costs 3.6-3.7× less; a three-session chain costs 7.9-8.5× less. | `bun run eval/outcome.ts` |
 | `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents, 85 skills, 16 tools, 7 commands, model replied `ok`. | rerun the command in the file |
 | `features/` | One architecture sketch per feature, merged from five workers. | `bun run features/merge.ts` |
+| `challenge/implemented.json` | Status of every redesign verdict: the commit and evidence for the implemented ones, and why the others stopped or stay open. | update when a redesign lands |
 | `dashboard/index.html` | Self-contained evidence dashboard. Open it in a browser · no build step, no CDN. | `bun run dashboard/build.ts` |
 | `dashboard/screenshot.png` | Full-page render captured with Playwright. | Playwright against a local static server |
 

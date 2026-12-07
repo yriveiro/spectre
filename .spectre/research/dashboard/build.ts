@@ -21,6 +21,7 @@ const blind6Index = skillModel.arms["spectre-agent-blind6-index"]
 const blind6No = skillModel.arms["spectre-agent-blind6-noindex"]
 const outcome = await json(".spectre/research/evaluation/outcome-7tasks.json")
 const boundaryRepeat = await json(".spectre/research/evaluation/outcome-boundary-repeat.json")
+const implemented = await json(".spectre/research/challenge/implemented.json")
 const outcomeArms = ["bare", "agent", "skill"] as const
 const defaultArm = skillModel.arms["default-agent"]
 const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
@@ -97,6 +98,12 @@ const chainTotals = Object.fromEntries(
     return [arm, tokens]
   }),
 ) as Record<(typeof outcomeArms)[number], number>
+const implementedTable = implemented.items
+  .map(
+    (row: any) =>
+      `<tr><td>${row.capability}</td><td>${row.status}</td><td>${row.commit === undefined ? "-" : `<code>${row.commit}</code>`}</td><td>${esc(row.change)}</td><td>${esc(row.evidence)}</td></tr>`,
+  )
+  .join("")
 
 const skillIds = new Set(enriched.skills.map((skill: any) => skill.id))
 const perSkill = routingText
@@ -308,6 +315,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
     <p class="note">All seven tasks pass in every arm. On the five single-session tasks the harness costs more: bare ${num(singleTotals.bare)}, agent ${num(singleTotals.agent)} (${(singleTotals.agent / singleTotals.bare).toFixed(1)}×), skill ${num(singleTotals.skill)} (${(singleTotals.skill / singleTotals.bare).toFixed(1)}×). On the two-session handoff it costs less over two runs: bare ${num(boundaryTotals.bare.min)}–${num(boundaryTotals.bare.max)}, agent ${num(boundaryTotals.agent.min)}–${num(boundaryTotals.agent.max)}, skill ${num(boundaryTotals.skill.min)}–${num(boundaryTotals.skill.max)}. Pooled, the harness is ${(boundaryTotals.bare.tokens / boundaryTotals.agent.tokens).toFixed(1)}× and ${(boundaryTotals.bare.tokens / boundaryTotals.skill.tokens).toFixed(1)}× cheaper. On the three-session chain it is ${(chainTotals.bare / chainTotals.agent).toFixed(1)}× and ${(chainTotals.bare / chainTotals.skill).toFixed(1)}× cheaper: bare ${num(chainTotals.bare)}, agent ${num(chainTotals.agent)}, skill ${num(chainTotals.skill)}. The advantage grows with each boundary. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
   </section>
 
+  <section>
+    <h2>Implemented redesigns</h2>
+    <p>Five capabilities carried a redesign verdict. Each row names the commit and the evidence, or why the change stopped.</p>
+    <table><thead><tr><th>Capability</th><th>Status</th><th>Commit</th><th>Change</th><th>Evidence</th></tr></thead><tbody>${implementedTable}</tbody></table>
+  </section>
+
   <div class="two">
     <section>
       <h2>Skill routing</h2>
@@ -337,7 +350,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
   <section>
     <h2>Profile routing, blind slice</h2>
     <table><thead><tr><th>Arm</th><th>Hit</th><th>Rate</th><th>Regret</th><th>Abstain</th><th>Negative fires</th></tr></thead><tbody>${profileArms}</tbody></table>
-    <p class="note">50 blind rows, 42 scored, 8 negative, 7 profiles, 3 allowed models. The live model arm is <code>${esc(profileEval.modelArm)}</code>. The JEV judge is <code>${esc(profileEval.jevModel)}</code>. Both model arms miss the same two <code>worker → refactor</code> rows. The lexical arm is not a fallback worth keeping as a routing judge.</p>
+    <p class="note">50 blind rows, 42 scored, 8 negative, 7 profiles, 3 allowed models. The live model arm is <code>${esc(profileEval.modelArm)}</code>. The JEV judge is <code>${esc(profileEval.jevModel)}</code>. Both model arms miss the same two <code>worker → refactor</code> rows. The lexical arm is deleted; JEV is the only judge and Session is the fallback.</p>
   </section>
 
   <section>

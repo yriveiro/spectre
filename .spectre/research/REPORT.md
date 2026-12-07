@@ -15,11 +15,12 @@
 11. One architecture sketch per feature: 118 of 118, no gaps. 60 keep, 51 redesign, 7 measure-first.
 12. The 30 stale schedule references are migrated to `tools.automation.*`. 0 remain. 41 playbook and command tests pass.
 13. Task outcomes: seven tasks under three arms, 21/21 pass. On five single-session tasks the harness costs 2.3× and 3.4× more. A two-session handoff costs 3.6× and 3.7× less. A three-session chain costs 7.9× and 8.5× less. The advantage grows with each session boundary.
+14. Three redesigns are implemented. `UNKNOWN` mergeability waits (`a6001b2`). The lexical judge is deleted (`44c2936`). The 30 schedule references moved to `tools.automation.*` (`342a334`). Principles was measured neutral.
 
 ## Do this next
 
-1. The harness is overhead on single-session work and a large saving across session boundaries. Measure a lean mode: drop the catalog and the playbook list when the task needs one session, and keep the brain for continuations.
-2. Skill selection is 53.5% acceptable on fresh rows. The remaining levers are a first-class skill search tool and the rival picks. More trigger wording measured neutral.
+1. Continue the open redesigns: skills-system (22.2% blind hit@1), playbooks (15/33), verification (1/4), domain-stack (3/5), writing (3/6), and the partial evals change. Each needs a before and after measurement.
+2. The harness is overhead on single-session work and a large saving across session boundaries. Measure a lean mode: drop the catalog and the playbook list when the task needs one session, and keep the brain for continuations.
 3. The writer produces 49% to 60% fair rows. Add the fit gate to generation so a batch yields more usable rows. Every new batch needs the blind review before scoring.
 
 ## Method
@@ -160,29 +161,31 @@ The challenge fleet finished with six workers. The table below is the merged ver
 | Capability | Verdict | Why | Evidence | Source |
 | --- | --- | --- | --- | --- |
 | mode | keep | 4,543 loaded · 23 always-on · communication won 6/6 · no host equivalent | `worker-1/decisions.json` | worker 1 |
-| routing | keep | live model 40/42 (95.2%) · JEV 39/42 (92.9%) · lexical 18/42 (42.9%) · delete the lexical arm | `routing-eval/routing-eval.json` | measured |
+| routing | keep · lexical deleted | live model 40/42 (95.2%) · JEV 39/42 (92.9%) · lexical 18/42 (42.9%) · lexical arm deleted in `44c2936` | `routing-eval/routing-eval.json` | measured |
 | skills-system | redesign | blind skill routing 22.2% hit@1 · tuned ranker 88.1% · 2,780 tokens pushed+tool | blind eval | measured |
 | agent-system | keep | 1,193 tokens · registration and permission rules pinned by 7 tests · host supplies the seam | `worker-2/decisions.json` | worker 2 |
 | tool-system | keep | 30,756 loaded, 200 always-on · 39 no-pin/reachability tests · host owns registration and catalog | `worker-1/decisions.json` | worker 1 |
 | search | keep | 8,478 loaded · 6,701 of it the ripwire body · 348 tests · host has grep/glob but no index | `worker-2/decisions.json` | worker 2 |
 | worktrees | keep | 3,790 loaded · 93 tests · host covers create/remove, not state classification or session move · trunk bug | `worker-3/decisions.json` | worker 3 |
-| goal-autonomy | redesign | 10,042 loaded · 33 tests · host `/goal` owns the loop · four playbooks name a removed schedule surface | `worker-3/decisions.json` | worker 3 |
+| goal-autonomy | redesign · done | 10,042 loaded · 33 tests · 30 schedule references moved to `tools.automation.*` in `342a334` · host `/goal` owns the loop | `worker-3/decisions.json` | worker 3 |
 | brain-memory | keep | 4,308 loaded · 96 tests · 593 root / 246 worker injected tokens on a 56-claim brain | `worker-4/decisions.json` | worker 4 |
 | nocturna-audit | keep | 5,115 loaded · 27 tests · host `Session.Info` covers totals, not per-message tally | `worker-4/decisions.json` | worker 4 |
 | papercuts-friction | keep | 2,384 loaded · 18 tests · `ctx.storage` spans projects, host has no dedup/grouping | `worker-4/decisions.json` | worker 4 |
 | history | keep | 2,440 loaded · 26 tests · real file: 9 commits, 8 bodies, blame, 0 problems | `worker-4/decisions.json` | worker 4 |
 | canvas-artifacts | keep | 12,616 loaded · 198 tests · host artifacts store and serve, but do not compose layouts or a terminal gallery | `worker-5/decisions.json` | worker 5 |
-| pr-stack | redesign | 7,683 loaded · 76 tests · composer sound · stack treats UNKNOWN mergeability as ready | `worker-3/decisions.json` | worker 3 |
+| pr-stack | redesign · done | 7,683 loaded · 76 tests · composer sound · `UNKNOWN` mergeability now waits, typed in `a6001b2` | `worker-3/decisions.json` | worker 3 |
 | prose-comments | keep | 8,829 loaded · comments 12 calls, prose 4 in 7 days · grammar 5/5 rows · no host prose lint | `usage-7d.json`, `prose-comments-architecture.md` | main |
 | dashboard | keep | TUI panels cost 0 model tokens and 15,696 source · host stats lacks session scope and per-tool tokens · RPC has no renderer | `worker-5/decisions.json` | worker 5 |
-| principles | redesign | trigger block routes 25.0% hit@1 on 178 rows vs 96.9% descriptions · 22 of 32 leaves never win | `worker-6/decisions.json` | worker 6 |
+| principles | redesign · measured neutral | trigger rewrite old vs new: both 12/49 exact and 19/49 acceptable on blind5 · trigger text is not the bottleneck | `worker-6/decisions.json` | worker 6 |
 | playbooks | redesign | 36,308 loaded · 15/33 on expanded rows · 18 leaves never win · no host selector | expanded eval | measured |
 | design | keep | 7,734 loaded · 5/6 on expanded rows · arena loses | expanded eval | measured |
 | verification | redesign | 5,427 loaded · 1/4 on expanded rows · blast-radius, create-verification, tdd lose | expanded eval | measured |
 | domain-stack | redesign | 21,375 loaded · 3/5 on expanded rows · solidjs and typescript lose | expanded eval | measured |
 | writing | redesign | 6,928 loaded · 3/6 on expanded rows · automate-me, teach, technical-writing lose | expanded eval | measured |
 | visual | merge | 4,700 bodies are the skill half of canvas-artifacts; a separate capability double-counts them | `worker-5/decisions.json` | worker 5 |
-| evals | redesign | 1,203 tokens · playbook says no transcript store, host has `session.context` · typed Choice/Score questions fit the judge · harness green on rerun | `worker-4/decisions.json` | worker 4 |
+| evals | redesign · partial | 1,203 tokens · playbook says no transcript store, host has `session.context` · typed Choice/Score questions fit the judge · suite green, read-set change open | `worker-4/decisions.json` | worker 4 |
+
+Three redesigns are implemented and measured: routing, goal-autonomy, and pr-stack. Principles was measured neutral. Evals is partial. The rest stay open.
 
 Capabilities overlap where one feature serves two jobs. The unique total is 178,643 tokens. The three workflow capabilities share `playbook-autopilot-stack` (1,671), so their union is 19,844, not 21,515. The capability map now records `sharedFeatures` for every row.
 
