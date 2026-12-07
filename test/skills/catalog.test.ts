@@ -3,6 +3,7 @@ import { Skill } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { spectre } from "../../agents/definitions/spectre";
+import { spectreLean } from "../../agents/definitions/spectre-lean";
 import { offences } from "../../eval/bar";
 import { blind } from "../../eval/fixture";
 import {
@@ -95,6 +96,11 @@ describe("renderCatalog", () => {
 
   test("embeds the rendered catalog directly in the spectre agent system prompt", () => {
     expect(spectre.system).toContain(renderCatalog(definitions));
+  });
+
+  test("the lean agent prompt carries no catalog", () => {
+    expect(spectreLean.system).not.toContain("Spectre skill catalog");
+    expect(spectreLean.system).toContain("tools.spectre.skills");
   });
 });
 

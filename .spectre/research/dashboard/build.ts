@@ -22,6 +22,9 @@ const blind6No = skillModel.arms["spectre-agent-blind6-noindex"]
 const outcome = await json(".spectre/research/evaluation/outcome-7tasks.json")
 const boundaryRepeat = await json(".spectre/research/evaluation/outcome-boundary-repeat.json")
 const implemented = await json(".spectre/research/challenge/implemented.json")
+const leanSingle = await json(".spectre/research/evaluation/outcome-lean-single.json")
+const leanChain = await json(".spectre/research/evaluation/outcome-lean-chain.json")
+const leanAb = await json(".spectre/research/evaluation/outcome-lean-ab.json")
 const outcomeArms = ["bare", "agent", "skill"] as const
 const defaultArm = skillModel.arms["default-agent"]
 const sketches = (await Bun.file(".spectre/research/features/feature-sketches.json").exists())
@@ -104,6 +107,14 @@ const implementedTable = implemented.items
       `<tr><td>${row.capability}</td><td>${row.status}</td><td>${row.commit === undefined ? "-" : `<code>${row.commit}</code>`}</td><td>${esc(row.change)}</td><td>${esc(row.evidence)}</td></tr>`,
   )
   .join("")
+const leanSingleTokens = leanSingle.results.reduce((sum: number, row: any) => sum + row.tokens, 0)
+const leanChainTokens = leanChain.results.reduce((sum: number, row: any) => sum + row.tokens, 0)
+const leanAbAgent = leanAb.results
+  .filter((row: any) => row.arm === "agent")
+  .reduce((sum: number, row: any) => sum + row.tokens, 0)
+const leanAbLean = leanAb.results
+  .filter((row: any) => row.arm === "lean")
+  .reduce((sum: number, row: any) => sum + row.tokens, 0)
 
 const skillIds = new Set(enriched.skills.map((skill: any) => skill.id))
 const perSkill = routingText
@@ -221,13 +232,14 @@ const kpis = [
   ["Skill routing blind", "22.2%", "32 rows, AUC 0.704"],
   ["Fresh blind6", "53.5%", "23/43 acceptable"],
   ["Task outcomes", "21/21", "8.5× cheaper at three sessions"],
+  ["Lean mode", "24% cheaper", "paired single-session tokens"],
   ["Reviewed blind4", "51.4%", "18/35 acceptable"],
   ["Playbook index A/B", "23 vs 22", "blind6 acceptable picks"],
   ["Skill routing tuned", "85.7%", "221 rows, 85 skills"],
   ["Profile routing", "95.2%", "live model, 40/42"],
-  ["Live host 2.4.5", "85 skills", "5 agents · 16 tools · 7 commands"],
+  ["Live host 2.4.5", "85 skills", "6 agents · 16 tools · 7 commands"],
   ["Skills used (7d)", "10/85", "75 not seen"],
-  ["Tests", "1,955", "0 fail"],
+  ["Tests", "1,962", "0 fail"],
 ]
 
 const html = `<!doctype html>
@@ -313,6 +325,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
     <p>Seven deterministic tasks, three arms. <strong>bare</strong>: default agent, no plugin. <strong>agent</strong>: Spectre catalog, no skill loaded. <strong>skill</strong>: Spectre with the named skill loaded. The check script is the judge; four tasks carry a hidden check, and the last two span two and three sessions.</p>
     <table><thead><tr><th>Task</th><th>Arm</th><th>Result</th><th>Tokens</th><th>Loaded</th></tr></thead><tbody>${outcomeTable}</tbody></table>
     <p class="note">All seven tasks pass in every arm. On the five single-session tasks the harness costs more: bare ${num(singleTotals.bare)}, agent ${num(singleTotals.agent)} (${(singleTotals.agent / singleTotals.bare).toFixed(1)}×), skill ${num(singleTotals.skill)} (${(singleTotals.skill / singleTotals.bare).toFixed(1)}×). On the two-session handoff it costs less over two runs: bare ${num(boundaryTotals.bare.min)}–${num(boundaryTotals.bare.max)}, agent ${num(boundaryTotals.agent.min)}–${num(boundaryTotals.agent.max)}, skill ${num(boundaryTotals.skill.min)}–${num(boundaryTotals.skill.max)}. Pooled, the harness is ${(boundaryTotals.bare.tokens / boundaryTotals.agent.tokens).toFixed(1)}× and ${(boundaryTotals.bare.tokens / boundaryTotals.skill.tokens).toFixed(1)}× cheaper. On the three-session chain it is ${(chainTotals.bare / chainTotals.agent).toFixed(1)}× and ${(chainTotals.bare / chainTotals.skill).toFixed(1)}× cheaper: bare ${num(chainTotals.bare)}, agent ${num(chainTotals.agent)}, skill ${num(chainTotals.skill)}. The advantage grows with each boundary. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand.</p>
+    <p class="note"><strong>Lean agent:</strong> it drops the catalog and keeps the tools and the brain. A paired run of the five single-session tasks passes 5/5 at ${num(leanAbLean)} tokens against ${num(leanAbAgent)} for the full agent, ${(100 * (1 - leanAbLean / leanAbAgent)).toFixed(0)}% less. Lean wins 3 of 5 tasks, so the saving is aggregate. The three-session chain passes at ${num(leanChainTokens)} tokens, ${(chainTotals.bare / leanChainTokens).toFixed(1)}× less than bare and ${(100 * (1 - leanChainTokens / chainTotals.agent)).toFixed(0)}% less than the full agent.</p>
   </section>
 
   <section>
@@ -343,7 +356,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 1.4rem 3rem;color:var(--muted);f
 
   <section>
     <h2>Live registration, OpenCode 2.4.5</h2>
-    <p>The local worktree plugin loaded at 2.4.5. It registered <strong>5 agents</strong>, <strong>85 skills</strong>, <strong>16 tools</strong>, and <strong>7 commands</strong>. The hooks for session return, brain injection, search context, search guard, search measurement, and Nocturna telemetry all registered. The model replied <code>ok</code>.</p>
+    <p>The local worktree plugin loaded at 2.4.5. The capture registered <strong>5 agents</strong>, <strong>85 skills</strong>, <strong>16 tools</strong>, and <strong>7 commands</strong>. <strong>spectre-lean</strong> is the sixth agent and ran in the outcome eval. The hooks for session return, brain injection, search context, search guard, search measurement, and Nocturna telemetry all registered. The model replied <code>ok</code>.</p>
     <p class="note">Source: <code>live-registration.txt</code>. The host also listed the cached GitHub plugin with the same ID. The local source was first, and the watcher events name the local worktree. The duplicate is a test-config issue, not a registration failure.</p>
   </section>
 

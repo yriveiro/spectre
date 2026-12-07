@@ -102,6 +102,7 @@ Live model arm on the frozen blind slice:
 - A task-outcome eval runs five deterministic tasks on three arms. `bare` is the default agent with no plugin. `agent` is Spectre with no skill loaded. `skill` is Spectre with the named skill loaded. All 15 runs pass. Tokens: bare 213,835. Agent 493,788 (2.3×). Skill 733,852 (3.4×). The named skill loaded on every skill run. The fifth task renames a field across four modules and one consumer has no visible test. Every arm found it. The single-session tasks sit at ceiling for this model, so this measures overhead on easy work.
 - The sixth task crosses a session boundary. Turn 1 records the wire key `display_label` in the brain and forbids file edits. Turn 2 runs in a new session and must implement the rename. All three arms pass twice. Bare 1,623,723 and 723,045 tokens (337s and 389s). Agent 303,345 and 327,129 (41s and 49s). Skill 345,756 and 312,505 (50s and 65s). Pooled over two runs the harness is 3.6-3.7× cheaper: bare 2,346,768, agent 630,474, skill 658,261. It is also far more stable: the bare spread is 2.2×, the agent spread 1.08×. The bare arm reconstructed the brain format from the installed package and wrote the neurons by hand, so the harness wins on cost, not capability.
 - The seventh task chains three sessions. Two kickoffs record two independent decisions, then a third session implements both. All three arms pass. Bare 3,856,772 tokens and 7 minutes. Agent 451,224 and 57s. Skill 490,079 and 55s. The harness is 8.5× and 7.9× cheaper, up from 3.6-3.7× at two sessions. The advantage grows with each boundary.
+- The lean agent keeps the tools and the brain and drops the catalog. A paired run on the five single-session tasks: agent 510,043 and lean 389,310, both 5/5. Lean costs 24% less. It was cheaper on 3 of 5 tasks and more expensive on 2, so the saving is aggregate, not universal. On the three-session chain it passes at 314,243 tokens, 12.3× less than bare and 30% less than the full agent.
 - The trigger rewrite did not generalize from the frozen slice to blind4. The 71.9% is not a blind number.
 - Under the default agent, the same model hit 5/32 = 15.6% with 25 of 26 skill tool calls off-catalogue. The default agent sees no push catalog, so this is the control, not the harness result.
 - A one-line preference rule did not move the result. It asked the model to load the Spectre skill instead of a similarly named external one. The score stayed 16/32, with 11 off-catalogue after. Reverted.
@@ -160,7 +161,7 @@ opencode run --standalone --log-level info --print-logs --auto \
 ```
 
 - The local worktree plugin loaded at OpenCode 2.4.5.
-- Registered 5 agents: spectre, operator, sicko, mnemonic, nocturna.
+- Registered 5 agents at the capture: spectre, operator, sicko, mnemonic, nocturna. `spectre-lean` is the sixth definition and ran in the outcome eval.
 - Registered 85 skills.
 - Registered 16 tools: comments, prose, routing, worktrees, stack, pr, history, canvas, brain, goal, solidjs, search, ripwire, skills, nocturna, papercuts.
 - Registered 7 commands: `/pr`, `/effect-align`, `/wt`, `/drive`, `/babysit`, `/brain`, `/session-dag`.

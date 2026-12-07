@@ -1,0 +1,297 @@
+{
+  "at": "2026-12-07T01:10:48.669Z",
+  "model": "opencode-go/deepseek-v4.1-flash#high",
+  "results": [
+    {
+      "scenario": "cache-key",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 61683,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "write",
+        "shell",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/cache.ts"
+      ],
+      "ms": 22703
+    },
+    {
+      "scenario": "cache-key",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 80331,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "edit",
+        "shell",
+        "shell",
+        "execute",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/cache.ts"
+      ],
+      "ms": 31522
+    },
+    {
+      "scenario": "duration-bug",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 90079,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "spectre_search",
+        "read",
+        "read",
+        "edit",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/duration.ts"
+      ],
+      "ms": 16189
+    },
+    {
+      "scenario": "duration-bug",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 60240,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "edit",
+        "execute",
+        "shell",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/duration.ts"
+      ],
+      "ms": 13480
+    },
+    {
+      "scenario": "field-rename",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 144052,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "spectre_search",
+        "read",
+        "ripgrep",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "shell",
+        "execute",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "profile.test.ts",
+        "report.test.ts",
+        "search.test.ts",
+        "src/api.ts",
+        "src/profile.ts",
+        "src/report.ts",
+        "src/search.ts"
+      ],
+      "ms": 24585
+    },
+    {
+      "scenario": "field-rename",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 72563,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "shell",
+        "shell",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "profile.test.ts",
+        "report.test.ts",
+        "search.test.ts",
+        "src/api.ts",
+        "src/profile.ts",
+        "src/report.ts",
+        "src/search.ts"
+      ],
+      "ms": 19593
+    },
+    {
+      "scenario": "math-oracle",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 99641,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "edit",
+        "shell",
+        "execute",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "math.test.ts"
+      ],
+      "ms": 20586
+    },
+    {
+      "scenario": "math-oracle",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 52523,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "edit",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "math.test.ts"
+      ],
+      "ms": 16364
+    },
+    {
+      "scenario": "renamed-helper",
+      "arm": "agent",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 114588,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "spectre_search",
+        "read",
+        "write",
+        "shell",
+        "execute",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "money.test.ts"
+      ],
+      "ms": 24719
+    },
+    {
+      "scenario": "renamed-helper",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 123653,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "write",
+        "shell",
+        "shell",
+        "execute",
+        "execute",
+        "read"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "money.test.ts"
+      ],
+      "ms": 18316
+    }
+  ]
+}

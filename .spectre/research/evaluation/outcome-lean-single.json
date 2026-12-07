@@ -1,0 +1,147 @@
+{
+  "at": "2026-12-07T01:05:30.599Z",
+  "model": "opencode-go/deepseek-v4.1-flash#high",
+  "results": [
+    {
+      "scenario": "cache-key",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 76529,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "shell",
+        "write",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/cache.ts"
+      ],
+      "ms": 20734
+    },
+    {
+      "scenario": "duration-bug",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 38397,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "edit",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "edge.test.ts",
+        "src/duration.ts"
+      ],
+      "ms": 8500
+    },
+    {
+      "scenario": "field-rename",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 86152,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "ripgrep",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "edit",
+        "shell",
+        "execute",
+        "read"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "profile.test.ts",
+        "report.test.ts",
+        "search.test.ts",
+        "src/api.ts",
+        "src/profile.ts",
+        "src/report.ts",
+        "src/search.ts"
+      ],
+      "ms": 25031
+    },
+    {
+      "scenario": "math-oracle",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 86027,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "shell",
+        "read",
+        "read",
+        "edit",
+        "shell",
+        "execute",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "math.test.ts"
+      ],
+      "ms": 25134
+    },
+    {
+      "scenario": "renamed-helper",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 51902,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "shell",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "write",
+        "shell",
+        "execute"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "money.test.ts"
+      ],
+      "ms": 15604
+    }
+  ]
+}

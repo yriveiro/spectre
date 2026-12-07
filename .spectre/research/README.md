@@ -9,7 +9,7 @@ This directory persists the evidence behind the harness review. A later run shou
 | `opencode-changelog/` | Every release from v2.0.0 to v2.4.5, split into one file per version, plus the merged catalog. | `bun run opencode-changelog/extract.ts && bun run opencode-changelog/merge.ts` |
 | `opencode-changelog/catalog.json` | 967 changes: new, updated, API, removed, breaking, upgrade. Each has version, date, area, PRs, Spectre impact, and a one-line reason. | `merge.ts` |
 | `opencode-changelog/api-diff.json` | 100 plugin/SDK API changes between v2.0.0 and v2.4.5, read with `git show` at both tags. 15 are breaking. | copied from the API-diff worker · re-run the commands in `opencode-changelog/api-diff.md` |
-| `spectre-catalog/catalog.json` | 118 Spectre features: 85 skills, 16 tools, 7 commands, 5 agents, 5 TUI features. Each has files, description, token cost, imports, and `ctx` domains. | `bun run spectre-catalog/build.ts` |
+| `spectre-catalog/catalog.json` | 118 Spectre features: 85 skills, 16 tools, 7 commands, 5 agents, 5 TUI features. `spectre-lean` is a sixth agent, added after the audit. Each feature has files, description, token cost, imports, and `ctx` domains. | `bun run spectre-catalog/build.ts` |
 | `spectre-catalog/catalog.enriched.json` | The same catalog with model-facing tokens separated from source size. A TUI feature costs 0 model tokens · its source size is not a prompt cost. | `bun run evaluation/enrich.ts` |
 | `spectre-catalog/tool-cost.json` | Exact description + JSON Schema token estimate for all 16 tools, produced by importing the live definitions and `Schema.toJsonSchemaDocument`. | `bun run spectre-catalog/measure-tools.ts` |
 | `evaluation/capabilities.json` | The 24 capabilities that group the 118 features, with model tokens, source tokens, `ctx` domains, and feature lists. | `bun run evaluation/capabilities.ts` |
@@ -20,7 +20,10 @@ This directory persists the evidence behind the harness review. A later run shou
 | `evaluation/routing-eval/` | Blind profile eval: 50 rows, lexical 42.9%, JEV 92.9%, live model 95.2%, plus the scratch config. | `bun run eval:routing -- --blind` |
 | `evaluation/skill-model-blind.json` | Live skill arms: 71.9% on the tuned frozen slice, 53.5% acceptable on 43 fresh blind6 rows, tier splits, variance, and the review. | `bun run eval -- --agent=spectre` |
 | `evaluation/outcome-7tasks.json` | Seven task outcomes under bare, Spectre, and skill arms. All pass. Single-session tasks cost 2.3-3.4× more; a two-session handoff costs 3.6-3.7× less; a three-session chain costs 7.9-8.5× less. | `bun run eval/outcome.ts` |
-| `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents, 85 skills, 16 tools, 7 commands, model replied `ok`. | rerun the command in the file |
+| `evaluation/outcome-lean-ab.json` | Paired five single-session tasks, agent against lean: both 5/5. Agent 510,043, lean 389,310 (24% less). Lean wins 3 of 5. | `SPECTRE_OUTCOME_ARMS=agent,lean bun run eval/outcome.ts <ids>` |
+| `evaluation/outcome-lean-single.json` | A second lean-only sample of the same five tasks: 5/5, 339,007 tokens. | `SPECTRE_OUTCOME_ARMS=lean bun run eval/outcome.ts <ids>` |
+| `evaluation/outcome-lean-chain.json` | The lean agent, three-session chain: pass, 314,243 tokens, 12.3× less than bare. | `SPECTRE_OUTCOME_ARMS=lean bun run eval/outcome.ts brain-chain` |
+| `evaluation/live-registration.txt` | Live OpenCode 2.4.5 registration: 5 agents at the capture, 85 skills, 16 tools, 7 commands, model replied `ok`. `spectre-lean` is the sixth and ran in the outcome eval. | rerun the command in the file |
 | `features/` | One architecture sketch per feature, merged from five workers. | `bun run features/merge.ts` |
 | `challenge/implemented.json` | Status of every redesign verdict: the commit and evidence for the implemented ones, and why the others stopped or stay open. | update when a redesign lands |
 | `dashboard/index.html` | Self-contained evidence dashboard. Open it in a browser · no build step, no CDN. | `bun run dashboard/build.ts` |

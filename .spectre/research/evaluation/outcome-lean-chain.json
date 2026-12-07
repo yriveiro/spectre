@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-07T01:03:41.823Z",
+  "model": "opencode-go/deepseek-v4.1-flash#high",
+  "results": [
+    {
+      "scenario": "brain-chain",
+      "arm": "lean",
+      "pass": true,
+      "reason": "ok",
+      "tokens": 314243,
+      "skills": [],
+      "loaded": [],
+      "tools": [
+        "execute",
+        "read",
+        "read",
+        "read",
+        "execute",
+        "execute",
+        "execute",
+        "execute",
+        "glob",
+        "read",
+        "read",
+        "read",
+        "execute",
+        "execute",
+        "shell",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "read",
+        "write",
+        "write",
+        "write",
+        "shell"
+      ],
+      "skillCalls": [],
+      "changed": [
+        "src/api.ts",
+        "src/db.ts",
+        "src/wire.ts",
+        "wire.test.ts"
+      ],
+      "ms": 56530
+    }
+  ]
+}

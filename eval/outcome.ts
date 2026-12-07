@@ -28,7 +28,7 @@ const VARIANT = Bun.env.SPECTRE_OUTCOME_VARIANT ?? "high"
 const PORT = Number(Bun.env.SPECTRE_OUTCOME_PORT ?? 4510)
 const ONLY = Bun.argv.slice(2)
 
-type Arm = "bare" | "agent" | "skill"
+type Arm = "bare" | "agent" | "lean" | "skill"
 type SkillCall = { id: string; status: string; error?: string }
 type Rule = { path: string; text: string }
 type Spec = {
@@ -79,6 +79,9 @@ const materialize = async (directory: string): Promise<void> => {
     await Bun.$`mv ${directory}/${file} ${directory}/${file.replace(/\.txt$/, "")}`.quiet()
 }
 
+const agentOf = (arm: Arm): string | undefined =>
+  arm === "bare" ? undefined : arm === "lean" ? "spectre-lean" : "spectre";
+
 const instruction = (arm: Arm, skill: string): string =>
   arm === "skill"
     ? `Before you start, call the skill tool with id \`${skill}\` and follow its instructions. This step is required.`
@@ -95,7 +98,10 @@ const runTurn = async (
 ): Promise<{ tokens: number; skills: string[]; tools: string[]; skillCalls: SkillCall[] }> => {
   const session = await client.session.create({
     title: `outcome-${arm}-${index + 1}`,
-    ...(arm === "bare" ? {} : { agent: "spectre" }),
+    ...(() => {
+      const agent = agentOf(arm)
+      return agent === undefined ? {} : { agent }
+    })(),
     model,
     location: { directory },
   })
@@ -280,18 +286,18 @@ if (list.length === 0) throw new Error("no scenarios selected")
 const scratch = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-outcome-${process.pid}`
 
 for (const [index, scenario] of list.entries()) {
-  for (const arm of (Bun.env.SPECTRE_OUTCOME_ARMS ?? "bare,agent,skill").split(",") as Arm[]) {
+  for (const arm of (Bun.env.SPECTRE_OUTCOME_ARMS ?? "bare,agent,lean,skill").split(",") as Arm[]) {
     const directory = `${scratch}/${scenario.id}-${arm}`
     await copy(`${SCENARIOS}${scenario.id}`, directory)
     await materialize(directory)
     const before = await tree(directory)
     let server: Booted | undefined
     const started = Date.now()
-    const offset = arm === "bare" ? 0 : arm === "agent" ? 1 : 2
+    const offset = arm === "bare" ? 0 : arm === "agent" ? 1 : arm === "lean" ? 2 : 3
     try {
       server = await boot({
         directory,
-        port: PORT + index * 3 + offset,
+        port: PORT + index * 4 + offset,
         ...(arm === "bare" ? {} : { plugin: PLUGIN }),
       })
       const picked = select(await server.client.models(), { models: MODEL, variant: VARIANT })
