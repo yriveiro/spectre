@@ -67,7 +67,7 @@ opinions on this design, pick one"). Keep it in the design vocabulary for that.
    at v2.4.6). A candidate that itself spawns (`paper` running `verifier`) will
    hit that wall. So either we raise the depth, or the verifier runs inside the
    same agent instead of as a subagent. Note the key moved: it is
-   `experimental.subagent_depth` at 2.4.5, not top-level `subagent_depth`, and
+   `experimental.subagent_depth` at 2.4.6, not top-level `subagent_depth`, and
    `config/normalize.ts:45` treats the top-level spelling as unsupported.
    **This is the sharpest knot between the arena and the paper profile, and it is
    not solved yet.**

@@ -81,6 +81,7 @@
     }
   },
   "imports": {
+    "#scripts/host-version": "./scripts/host-version.ts",
     "#tools/durable": "./tools/durable.ts",
     "#tools/guard": "./tools/guard.ts",
     "#tools/scoped": "./tools/scoped.ts",

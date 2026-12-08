@@ -1,4 +1,4 @@
-import { HOST_VERSION } from "../../scripts/host-version";
+import { HOST_VERSION } from "#scripts/host-version";
 
 /** The repo root, from `eval/container/`. */
 export const REPO = Bun.fileURLToPath(new URL("../../", import.meta.url));

@@ -43,7 +43,7 @@ const dataPermissions = ["external_directory", "read", "edit"].map((action) => (
  * the mechanism is order, not a separate field. The deny is pushed onto every
  * agent and the allow is pushed after it for `mnemonic` alone, because the
  * matcher is `findLast` over the flattened ruleset (`packages/core/src/
- * permission/policy.ts:100`, `evaluate` at `:124`, at `v2.4.6`): the last
+ * permission/policy.ts:111`, `evaluate` at `:133`, at `v2.4.6`): the last
  * matching rule wins, so a deny written after the allow would silence the one
  * writer the brain has.
  *

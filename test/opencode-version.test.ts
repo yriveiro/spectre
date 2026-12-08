@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { HOST_VERSION } from "../scripts/host-version";
+import { HOST_VERSION } from "#scripts/host-version";
 
 const PIN = "package.json";
 
@@ -14,9 +14,6 @@ const pinned = async (): Promise<string> => {
 };
 
 const read = async (path: string) => Bun.file(path).text();
-
-const rejectStale = (text: string, version: string) =>
-  text.includes(`OPENCODE_VERSION ?= ${version}`);
 
 describe("opencode version is in sync across the repo", () => {
   test("the version module reads the manifest pin", async () => {
@@ -53,10 +50,5 @@ describe("opencode version is in sync across the repo", () => {
   test(".github/workflows/check.yml clones the pinned branch", async () => {
     const version = await pinned();
     expect((await read(".github/workflows/check.yml")).includes(`--branch v${version}`)).toBe(true);
-  });
-
-  test("a stale value is rejected", async () => {
-    const version = await pinned();
-    expect(rejectStale("OPENCODE_VERSION ?= 0.0.0", version)).toBe(false);
   });
 });
