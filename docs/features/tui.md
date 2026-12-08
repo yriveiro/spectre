@@ -173,7 +173,7 @@ type BladeSpec<Row, Picked> = {
 | `rowKey` | `(row: Row) => string` | no | row position | keys the fold set, so a reorder keeps a row open |
 | `detail` | `Detail<Row, Picked>` | no | unset | `table`, `bands`, `cap`, `labelColumn`, `indent` |
 
-- **Returns / effects:** a full-panel element. It binds `escape` to `panel.close()`, `up` and `down` to the clamped selection, and `enter` to the fold when `expand` is set (`tui/blade.tsx:279-301`). When the spec declares a detail table, `left` and `right` move the nested selection, clamped to its first and last row (`tui/blade.tsx:199-231`). It creates its own keymap layer, so the keys vanish when the host unmounts the panel. Column widths, the section fold, and the band cap come from `tui/blade-layout.ts`, which holds no Solid code and is tested as pure data.
+- **Returns / effects:** a full-panel element. It binds `escape` to `panel.close()`, `up` and `down` to the clamped selection, and `enter` to the fold when `expand` is set (`tui/blade.tsx:279-297`). When the spec declares a detail table, `left` and `right` move the nested selection, clamped to its first and last row (`tui/blade.tsx:197-225`). It creates its own keymap layer, so the keys vanish when the host unmounts the panel. Column widths, the section fold, and the band cap come from `tui/blade-layout.ts`, which holds no Solid code and is tested as pure data.
 - **Errors:** `resolveColumns` throws `a blade declares exactly one flexible column, got ${flexible.length}` when a spec declares zero or two (`tui/blade-layout.ts:84`).
 
 ### `registerSidebarPanel` and `registerTranscriptSidebarPanel`
@@ -366,9 +366,9 @@ grep -rn "const VIEW" tui/
 # tui/routing/controller.tsx:50:const VIEW = "view";
 
 grep -n "setPickedAt" tui/blade.tsx
-# 264:  const [pickedAtRaw, setPickedAt] = createSignal(0);
-# 418:                          setPickedAt(0);
-# 551:                                onMouseUp: () => setPickedAt(position),
+# 262:  const [pickedAtRaw, setPickedAt] = createSignal(0);
+# 416:                          setPickedAt(0);
+# 549:                                onMouseUp: () => setPickedAt(position),
 ```
 
 Test names behind the claims: `test/tui/page.test.ts:1592` boots the entrypoint through the host's runtime plugin loader and asserts the nine slot targets at `:1748`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:120` asserts the full skeleton frame, and `test/tui/blade.test.ts:180` asserts the nested arrows move and clamp. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
@@ -382,7 +382,7 @@ Test names behind the claims: `test/tui/page.test.ts:1592` boots the entrypoint 
 ## 10. References
 
 - **Entry points:** `tui/index.tsx:39`, `tui/index.tsx:19`, `tui/artifacts/index.ts:206`
-- **Internals:** `tui/blade.tsx:240`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:743`
+- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:743`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
 - **Upstream:** `@opencode/plugin` v2.4.5 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2114`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)

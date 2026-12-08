@@ -180,8 +180,6 @@ function selectRow<Row>(
   );
 }
 
-/** The commands a blade registers. `nested` is present only when the spec
- * declares a nested table, so the nested arrows exist only with one. */
 type BladeCommands = {
   readonly id: string;
   readonly title: string;
