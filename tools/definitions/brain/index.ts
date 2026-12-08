@@ -1,6 +1,7 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
+import { assertPermission } from "#tools/guard";
 import { evidence } from "./evidence";
 import { type Edge, ledger, live } from "./ledger";
 import type { Claim } from "./neuron";
@@ -429,9 +430,16 @@ export const brain = (ctx: Plugin.Context): Tool.Info<typeof Action, typeof Answ
   description: DESCRIPTION,
   input: Action,
   output: Answered,
-  options: { namespace: "spectre", codemode: true, permission: "brain" },
-  execute: (input) =>
+  options: { namespace: "spectre", codemode: true, permission: "read" },
+  execute: (input, context) =>
     Effect.gen(function* () {
+      const write =
+        input.action === "assert" ||
+        input.action === "relate" ||
+        input.action === "supersede" ||
+        input.action === "demote";
+      if (write)
+        yield* assertPermission(ctx, context, "brain", [".spectre/brain/synapses.ndjson"]);
       const output = yield* dispatch(ctx, input);
       return { output };
     }).pipe(

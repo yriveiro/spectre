@@ -1,5 +1,6 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Cause, Effect, Schema } from "effect";
+import { assertPermission } from "#tools/guard";
 import {
   compareGroupOrder,
   type FoldedGroup,
@@ -1111,5 +1112,10 @@ export const papercuts = (
   },
   input: PapercutsInput,
   output: PapercutsOutput,
-  execute: (input, context) => dispatchAction(ctx, input, context, clock, options),
+  execute: (input, context) =>
+    Effect.gen(function* () {
+      if (input.action !== "query")
+        yield* assertPermission(ctx, context, "papercuts", [ctx.location.project.directory]);
+      return yield* dispatchAction(ctx, input, context, clock, options);
+    }),
 });

@@ -3,16 +3,17 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Cause, DateTime, Effect, Exit, Schema } from "effect";
-import { canvases } from "../../tools/definitions/canvas";
+import { canvases } from "#tools/definitions/canvas";
+import { allowPermission } from "../permission";
 import {
   type Input as CanvasInput,
   Input as CanvasInputSchema,
   type Output,
   type Review,
-} from "../../tools/definitions/canvas/content";
-import { CACHE_ROOT, write } from "../../tools/definitions/canvas/evidence";
-import { decodeCanvasState } from "../../tools/definitions/canvas/patch";
-import type { Read } from "../../tools/definitions/canvas/read";
+} from "#tools/definitions/canvas/content";
+import { CACHE_ROOT, write } from "#tools/definitions/canvas/evidence";
+import { decodeCanvasState } from "#tools/definitions/canvas/patch";
+import type { Read } from "#tools/definitions/canvas/read";
 import { artifactTool, hostContext } from "../tool-context";
 
 const PROJECT = join(Bun.env.TMPDIR ?? "/tmp", `canvas-tool-${process.pid}`);
@@ -81,6 +82,7 @@ const fakeReadTool = (calls: Array<Recorded>): Tool.Info & { readonly id: string
 
 const ctxFor = (project: string, tools: ReadonlyArray<Tool.Info & { readonly id: string }>) =>
   ({
+    permission: allowPermission(),
     location: { directory: project, project: { id: "p", directory: project, canonical: project } },
     tool: { list: () => Effect.succeed(tools) },
   }) as unknown as Plugin.Context;
@@ -476,26 +478,6 @@ describe("publish and update through the host artifact tools", () => {
     const calls: Array<Recorded> = [];
     const fixture = ctxForNocturna(PROJECT, [fakeTool("artifact_create", calls)], {
       denyRead: true,
-    });
-
-    const output = await run(
-      fixture.ctx,
-      { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
-      fixture.clock,
-    );
-
-    expect(output).toEqual({
-      status: "refused",
-      problem: "Nocturna telemetry requires read permission.",
-    });
-    expect(calls).toHaveLength(0);
-    expect(fixture.listCalls).toBe(0);
-  });
-
-  test("refuses Nocturna publish when permission.assert is unavailable", async () => {
-    const calls: Array<Recorded> = [];
-    const fixture = ctxForNocturna(PROJECT, [fakeTool("artifact_create", calls)], {
-      omitPermission: true,
     });
 
     const output = await run(

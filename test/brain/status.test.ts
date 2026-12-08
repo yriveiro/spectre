@@ -2,7 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
-import { brain } from "../../tools/definitions/brain";
+import { brain } from "#tools/definitions/brain";
+import { allowPermission } from "../permission";
 
 const TMP = Bun.env.TMPDIR ?? "/tmp";
 const roots: Array<string> = [];
@@ -39,6 +40,7 @@ const setupProject = async (): Promise<string> => {
 
 const makeContext = (directory: string): Plugin.Context =>
   ({
+    permission: allowPermission(),
     location: {
       directory,
       project: { id: "proj_test", directory, canonical: directory },

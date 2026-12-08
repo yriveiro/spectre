@@ -1,5 +1,6 @@
-import type { Plugin } from "@opencode/plugin/effect";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
+import { assertPermission } from "#tools/guard";
 import type { Fields, Finding, Info, Output } from "./fields";
 import { DESCRIPTION, Input as InputSchema, Output as OutputSchema } from "./fields";
 import { lint } from "./lint";
@@ -90,6 +91,8 @@ export const pr = (ctx: Plugin.Context): Info => ({
   options: { namespace: "spectre", codemode: true, permission: "pr" },
   execute: (input, context) =>
     Effect.gen(function* () {
+      if (input.action !== "compose")
+        yield* assertPermission(ctx, context, "pr", [input.cwd ?? ctx.location.directory]);
       let cwd: string = ctx.location.directory;
       const explicit = input.cwd?.trim();
       if (explicit !== undefined && explicit !== "") {

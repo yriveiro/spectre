@@ -1,5 +1,6 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Cause, Effect, Option } from "effect";
+import { assertPermission } from "#tools/guard";
 import { snapshot as snapshotBrain } from "../brain";
 import { collectNocturna } from "../nocturna";
 import { board } from "./board";
@@ -339,6 +340,8 @@ const executeCanvas = (ctx: Plugin.Context, clock: () => number) =>
       const ready = yield* prepareTarget(ctx, context, input);
       if (!ready.ok) return { output: refused(ready.problem) };
     }
+
+    yield* assertPermission(ctx, context, "canvas", [ctx.location.project.directory]);
 
     const now = clock();
     const resolved = yield* resolveTargetContent(ctx, context, input, now);

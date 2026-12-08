@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { pr } from "../../tools/definitions/pr";
+import { pr } from "#tools/definitions/pr";
+import { allowPermission } from "../permission";
 import {
   branchOk,
   commitChanges,
@@ -11,7 +12,7 @@ import {
   type Spawn,
   sshRemoteHost,
   write,
-} from "../../tools/definitions/pr/read";
+} from "#tools/definitions/pr/read";
 
 const facts = (over: Partial<Extract<Facts, { readonly ok: true }>> = {}) => ({
   ok: true as const,
@@ -226,6 +227,7 @@ describe("convergent commit staging and session directory resolution", () => {
     await Bun.write(`${moved}/not-a-git-repo.txt`, "hello\n");
 
     const tool = pr({
+      permission: allowPermission(),
       location: { directory: "/boot-directory-should-not-be-used" },
       session: {
         get: () => Effect.succeed({ location: { directory: moved } }),

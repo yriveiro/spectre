@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
-import { worktrees } from "../../tools/definitions/worktrees";
+import { worktrees } from "#tools/definitions/worktrees";
+import { allowPermission } from "../permission";
 
 const TMP = Bun.env.TMPDIR ?? "/tmp";
 const roots: Array<string> = [];
@@ -155,6 +156,7 @@ const host = (
     moved,
     context: (sessionDirectory: string) =>
       ({
+        permission: allowPermission(),
         location: {
           project: {
             id: "test",
