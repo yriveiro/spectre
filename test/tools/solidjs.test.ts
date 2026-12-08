@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
-import { audit } from "../../tools/definitions/solidjs/audit";
+import { AUDIT_RULES, audit } from "../../tools/definitions/solidjs/audit";
 import { detect } from "../../tools/definitions/solidjs/detect";
 import { solidjs, Input, Output } from "../../tools/definitions/solidjs";
 import { toolContext } from "../tool-context";
@@ -95,6 +98,21 @@ describe("the solidjs tool is the agent surface", () => {
     expect(result.report.mode).toBe("solid-1");
   });
 
+  test("the report directory is relative to the caller, not the server cwd", async () => {
+    const away = await mkdtemp(join(tmpdir(), "spectre-solidjs-cwd-"));
+    const before = process.cwd();
+    try {
+      process.chdir(away);
+      const result = await call({ target: fixture("v1") });
+      if (result.status !== "ok" || result.action !== "detect") throw new Error("wrong outcome");
+      expect(result.report.directory).toBe(fixture("v1"));
+      expect(result.report.directory.startsWith("..")).toBe(false);
+    } finally {
+      process.chdir(before);
+      await rm(away, { recursive: true, force: true });
+    }
+  });
+
   test("detect names the framework and the incompatible pairing", async () => {
     const result = await call({ action: "detect", target: fixture("start-v2-on-solid-2") });
     if (result.status !== "ok" || result.action !== "detect") throw new Error("wrong outcome");
@@ -105,6 +123,7 @@ describe("the solidjs tool is the agent surface", () => {
   test("audit returns rule, severity, and fix", async () => {
     const result = await call({ action: "audit", target: fixture("v2-wrong") });
     if (result.status !== "ok" || result.action !== "audit") throw new Error("wrong outcome");
+    expect(result.report.directory).toBe(fixture("v2-wrong"));
     const finding = result.findings.find((one) => one.rule === "v2-effect-arity");
     expect(finding?.severity).toBe("error");
     expect(finding?.fix).toContain("createEffect");
@@ -124,11 +143,46 @@ describe("the solidjs tool is the agent surface", () => {
     expect(result.truncated).toBe(true);
   });
 
+  test("both actions refuse a tree past the shared read bound and name the cap", async () => {
+    const tree = await mkdtemp(join(tmpdir(), "spectre-solidjs-large-"));
+    try {
+      await Bun.write(
+        join(tree, "package.json"),
+        JSON.stringify({ dependencies: { "solid-js": "^1.9.0" } }),
+      );
+      for (let index = 0; index < 201; index += 1) {
+        await Bun.write(join(tree, `S${index}.tsx`), "export const Thing = () => <div />;\n");
+      }
+      const detected = await call({ target: tree });
+      expect(detected.status).toBe("refused");
+      if (detected.status !== "refused") throw new Error("wrong outcome");
+      expect(detected.action).toBe("detect");
+      expect(detected.problems).toContain("Source files exceed preload bound (200)");
+
+      const audited = await call({ action: "audit", target: tree });
+      expect(audited.status).toBe("refused");
+      if (audited.status !== "refused") throw new Error("wrong outcome");
+      expect(audited.action).toBe("audit");
+      expect(audited.problems).toContain("Source files exceed preload bound (200)");
+    } finally {
+      await rm(tree, { recursive: true, force: true });
+    }
+  });
+
   test("a target that is not a directory is refused, not reported clean", async () => {
     const result = await call({ action: "audit", target: "package.json" });
     expect(result.status).toBe("refused");
     if (result.status !== "refused") throw new Error("wrong outcome");
     expect(result.problems).toContain("Not a directory");
+  });
+
+  test("an unknown rule fails the input schema instead of reporting a clean audit", () => {
+    expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule: "v1-api-in-v3" })._tag).toBe("None");
+    expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule: "not-a-rule" })._tag).toBe("None");
+    for (const rule of AUDIT_RULES) {
+      expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule })._tag).toBe("Some");
+    }
+    expect(Schema.decodeUnknownOption(Input)({ action: "audit" })._tag).toBe("Some");
   });
 
   test("the declared schemas carry a real call and refuse an unknown action", async () => {

@@ -9,12 +9,35 @@
  */
 
 import { join, relative } from "node:path";
-import { detect, type Report } from "./detect";
+import { detect, type DetectOptions, type Report } from "./detect";
 
 export type Severity = "error" | "warn";
 
+export const AUDIT_RULES = [
+  "react-import",
+  "react-hook",
+  "react-prop",
+  "react-key",
+  "props-destructured",
+  "effect-async",
+  "a11y-img-alt",
+  "xss-inner-html",
+  "type-any",
+  "ssr-browser-global",
+  "ssr-nondeterministic",
+  "v2-api-in-v1",
+  "v1-api-in-v2",
+  "v2-store-path-setter",
+  "v2-draft-return",
+  "react-map",
+  "v2-effect-arity",
+  "version-mixing",
+] as const;
+
+export type AuditRule = (typeof AUDIT_RULES)[number];
+
 export interface Finding {
-  readonly rule: string;
+  readonly rule: AuditRule;
   readonly severity: Severity;
   readonly file: string;
   readonly line?: number;
@@ -437,9 +460,9 @@ const startRules = (report: Report, add: (finding: Finding) => void): void => {
   }
 };
 
-export const audit = async (directory: string): Promise<Audit> => {
+export const audit = async (directory: string, options?: DetectOptions): Promise<Audit> => {
   const root = directory === "" ? "." : directory;
-  const report = await detect(root);
+  const report = await detect(root, options);
   const findings: Array<Finding> = [];
   const add = (finding: Finding): void => {
     findings.push(finding);

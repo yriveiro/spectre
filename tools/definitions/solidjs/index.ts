@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import type { Tool } from "@opencode/plugin/effect";
 import type { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
-import { audit } from "./audit";
+import { AUDIT_RULES, audit } from "./audit";
 import {
   DetectAbortedError,
   DetectBoundedError,
@@ -13,10 +13,18 @@ import {
 
 export { DetectAbortedError, DetectBoundedError, detect, type DetectOptions, type SolidDetectReport };
 
+export const SOLIDJS_DETECT_BOUNDS = {
+  maxSourceFiles: 200,
+  maxFileBytes: 256 * 1024,
+  maxTotalBytes: 2 * 1024 * 1024,
+  maxLockBytes: 8 * 1024 * 1024,
+} as const;
+
 const Mode = Schema.Literals(["solid-1", "solid-2", "mixed", "unknown"]);
 const Line = Schema.Literals(["1", "2", "unknown"]);
 const MetaLine = Schema.Literals(["0", "1", "2", "unknown"]);
 const Framework = Schema.Literals(["solidstart-1", "solidstart-2", "none"]);
+const Rule = Schema.Literals(AUDIT_RULES);
 
 const Evidence = Schema.Struct({
   file: Schema.String,
@@ -63,7 +71,7 @@ const ReportSchema = Schema.Struct({
 });
 
 const Finding = Schema.Struct({
-  rule: Schema.String,
+  rule: Rule,
   severity: Schema.Literals(["error", "warn"]),
   file: Schema.String,
   line: Schema.optional(Schema.Number),
@@ -89,7 +97,7 @@ const Audit = Schema.Struct({
     description:
       "Project directory to read, relative to the current project or absolute. Defaults to the project root.",
   }),
-  rule: Schema.optional(Schema.String).annotate({
+  rule: Schema.optional(Rule).annotate({
     description:
       "Return only findings with this rule id. The ids are the `Audit rule` lines in `references/anti-patterns.md`.",
   }),
@@ -140,6 +148,19 @@ export const Output = Schema.Union([DetectResult, AuditResult, Refused]);
 const DESCRIPTION = `Detect whether a project runs Solid 1 or Solid 2 and SolidStart, and audit JSX reactivity and API anti-patterns.
 Use action "detect" to inspect package manifests, lockfiles, Vite plugins, and JSX config for version compatibility, or action "audit" to scan SolidJS source files for version-mixing bugs, broken reactivity, and rule-specific fixes.`;
 
+const refuse = (action: "detect" | "audit", problems: string) => ({
+  output: { status: "refused" as const, action, problems },
+});
+
+const bounded = async <T>(run: () => Promise<T>): Promise<T | DetectBoundedError> => {
+  try {
+    return await run();
+  } catch (cause) {
+    if (cause instanceof DetectBoundedError) return cause;
+    throw cause;
+  }
+};
+
 export const solidjs = (directory: AbsolutePath): Tool.Info<typeof Input, typeof Output> => ({
   name: "solidjs",
   description: DESCRIPTION,
@@ -155,27 +176,18 @@ export const solidjs = (directory: AbsolutePath): Tool.Info<typeof Input, typeof
         .catch((cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))));
 
       if (stat instanceof Error) {
-        return {
-          output: {
-            status: "refused" as const,
-            action: input.action ?? "detect",
-            problems: `Cannot read ${asked}: ${stat.message}`,
-          },
-        };
+        return refuse(input.action ?? "detect", `Cannot read ${asked}: ${stat.message}`);
       }
 
       if (!stat.isDirectory()) {
-        return {
-          output: {
-            status: "refused" as const,
-            action: input.action ?? "detect",
-            problems: `Not a directory: ${asked}`,
-          },
-        };
+        return refuse(input.action ?? "detect", `Not a directory: ${asked}`);
       }
 
       if (input.action !== "audit") {
-        const report = await detect(target);
+        const report = await bounded(() =>
+          detect(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
+        );
+        if (report instanceof DetectBoundedError) return refuse("detect", report.message);
         return {
           output: {
             status: "ok" as const,
@@ -185,7 +197,10 @@ export const solidjs = (directory: AbsolutePath): Tool.Info<typeof Input, typeof
         };
       }
 
-      const result = await audit(target);
+      const result = await bounded(() =>
+        audit(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
+      );
+      if (result instanceof DetectBoundedError) return refuse("audit", result.message);
       const filtered =
         input.rule === undefined
           ? result.findings
