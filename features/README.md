@@ -4,6 +4,9 @@ Notes for things we design now and build later. Each file is a requirements
 document: what the feature must do, the platform facts it relies on with a source
 for each, and what is still open. It is not a log of how we reached the design.
 
+The reference documentation for shipped features lives in
+[docs/features](../docs/features/). The files here record decisions and open work.
+
 | File | Status | In one line |
 | ---- | ------ | ----------- |
 | [model-routing.md](./model-routing.md) | built | A `spectre.json` file (`spectre.jsonc` still reads). It whitelists models and states the effort each profile needs. The resolver turns that effort into a model string for a `subagent` call, not an agent body. |
