@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Plugin, Tool } from "@opencode/plugin/effect";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { worktrees } from "#tools/definitions/worktrees";
@@ -224,6 +224,20 @@ const start = async (
   );
   return result.output as Outcome;
 };
+
+const phases = (fake: ReturnType<typeof host>, sessionDirectory: string) => {
+  const found = Tool.durablePhases(worktrees(fake.context(sessionDirectory)).execute);
+  if (found === undefined) throw new Error("expected durable phases");
+  return found as unknown as {
+    start: (
+      input: { action: "start"; name: string },
+      context: Tool.Context,
+    ) => Effect.Effect<never, Tool.Error>;
+    wait: (data: never, context: Tool.Context) => Effect.Effect<{ output: Outcome }, Tool.Error>;
+  };
+};
+
+const durableContext = { ...context, sessionID: "test" as never } as Tool.Context;
 
 afterAll(async () => {
   for (const one of roots) await Bun.$`rm -rf ${one}`.quiet();
@@ -533,5 +547,51 @@ describe("start in detached mode", () => {
     ]);
     expect(branchesAfter.out).toBe(branchesBefore.out);
     expect(branchesAfter.out.split("\n")).toEqual(["main"]);
+  });
+});
+
+describe("start through the durable start and wait phases", () => {
+  test("start creates and wait finishes it, then moves the session", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const fake = host(bare, resolved);
+    const found = phases(fake, main);
+
+    const data = await Effect.runPromise(
+      found.start({ action: "start", name: "fix-login" }, durableContext),
+    );
+    const done = await Effect.runPromise(found.wait(data, durableContext));
+
+    expect(done.output.status).toBe("opened");
+    if (done.output.status !== "opened")
+      throw new Error(`expected opened, got ${done.output.status}`);
+    expect(fake.asked).toHaveLength(1);
+    expect(fake.moved).toEqual([done.output.directory]);
+    const on = await git(done.output.directory, ["rev-parse", "--abbrev-ref", "HEAD"]);
+    expect(on.out).toBe("fix-login");
+  });
+
+  test("a second start after a suspend during start resumes its own worktree", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const fake = host(bare, resolved);
+    const found = phases(fake, main);
+
+    const first = (await Effect.runPromise(
+      found.start({ action: "start", name: "fix-login" }, durableContext),
+    )) as unknown as { directory: string };
+    const second = await Effect.runPromise(
+      found.start({ action: "start", name: "fix-login" }, durableContext),
+    );
+    const done = await Effect.runPromise(found.wait(second, durableContext));
+
+    expect(done.output.status).toBe("opened");
+    if (done.output.status !== "opened")
+      throw new Error(`expected opened, got ${done.output.status}`);
+    expect(done.output.directory).toBe(first.directory);
+    expect(fake.asked).toHaveLength(1);
+    const listing = await git(bare, ["worktree", "list", "--porcelain"]);
+    const rows = listing.out.split("\n").filter((line) => line === `worktree ${first.directory}`);
+    expect(rows).toHaveLength(1);
+    const on = await git(done.output.directory, ["rev-parse", "--abbrev-ref", "HEAD"]);
+    expect(on.out).toBe("fix-login");
   });
 });

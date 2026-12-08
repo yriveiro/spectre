@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import type { Plugin, Tool } from "@opencode/plugin/effect";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { worktrees } from "#tools/definitions/worktrees";
@@ -167,6 +167,18 @@ const remove = async (fake: ReturnType<typeof host>, directory: string) => {
   return result.output as Outcome;
 };
 
+const phases = (fake: ReturnType<typeof host>) => {
+  const found = Tool.durablePhases(worktrees(fake.context()).execute);
+  if (found === undefined) throw new Error("expected durable phases");
+  return found as unknown as {
+    start: (
+      input: { action: "remove"; directory: string },
+      context: Tool.Context,
+    ) => Effect.Effect<never, Tool.Error>;
+    wait: (data: never, context: Tool.Context) => Effect.Effect<{ output: Outcome }, Tool.Error>;
+  };
+};
+
 afterAll(async () => {
   for (const one of roots) await Bun.$`rm -rf ${one}`.quiet();
 });
@@ -305,5 +317,29 @@ describe("removing the worktree the session is standing in", () => {
     if (outcome.status === "removed") expect(outcome.branch).toBeUndefined();
     expect(fake.session.where).toBe(main);
     expect(await isDirectory(detachedTop)).toBe(false);
+  });
+});
+
+describe("remove through the durable start and wait phases", () => {
+  test("wait returns the removal start made, and a second remove is already-gone", async () => {
+    const { bare, other } = await layout();
+    const fake = host(bare, other);
+    const found = phases(fake);
+    const durable = { ...context, sessionID: "test" as never } as Tool.Context;
+
+    const data = await Effect.runPromise(
+      found.start({ action: "remove", directory: other }, durable),
+    );
+    const done = await Effect.runPromise(found.wait(data, durable));
+
+    expect(done.output.status).toBe("removed");
+    expect(await isDirectory(other)).toBe(false);
+
+    const again = await Effect.runPromise(
+      found.start({ action: "remove", directory: other }, durable),
+    );
+    const second = await Effect.runPromise(found.wait(again, durable));
+
+    expect(second.output.status).toBe("already-gone");
   });
 });

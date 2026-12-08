@@ -1,5 +1,6 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
+import { cancelJob, startJob, waitJob } from "#tools/durable";
 import { assertPermission } from "#tools/guard";
 import type { Fields, Finding, Info, Output } from "./fields";
 import { DESCRIPTION, Input as InputSchema, Output as OutputSchema } from "./fields";
@@ -89,22 +90,32 @@ export const pr = (ctx: Plugin.Context): Info => ({
   input: InputSchema,
   output: OutputSchema,
   options: { namespace: "spectre", codemode: true, permission: "pr" },
-  execute: (input, context) =>
-    Effect.gen(function* () {
-      if (input.action !== "compose")
-        yield* assertPermission(ctx, context, "pr", [input.cwd ?? ctx.location.directory]);
-      let cwd: string = ctx.location.directory;
-      const explicit = input.cwd?.trim();
-      if (explicit !== undefined && explicit !== "") {
-        cwd = explicit;
-      } else if (context?.sessionID !== undefined && typeof ctx.session?.get === "function") {
-        const info = yield* Effect.result(ctx.session.get({ sessionID: context.sessionID }));
-        if (info._tag === "Success" && info.success.location.directory !== "") {
-          cwd = info.success.location.directory;
+  execute: Tool.durable({
+    start: (input, context) =>
+      Effect.gen(function* () {
+        if (input.action !== "compose")
+          yield* assertPermission(ctx, context, "pr", [input.cwd ?? ctx.location.directory]);
+        let cwd: string = ctx.location.directory;
+        const explicit = input.cwd?.trim();
+        if (explicit !== undefined && explicit !== "") {
+          cwd = explicit;
+        } else if (context?.sessionID !== undefined && typeof ctx.session?.get === "function") {
+          const info = yield* Effect.result(ctx.session.get({ sessionID: context.sessionID }));
+          if (info._tag === "Success" && info.success.location.directory !== "") {
+            cwd = info.success.location.directory;
+          }
         }
-      }
-      return { output: yield* Effect.promise(() => run(cwd, input)) };
-    }),
+        return startJob({ cwd, input }, ({ cwd, input }) => run(cwd, input));
+      }),
+    wait: (data) =>
+      Effect.gen(function* () {
+        const output = yield* Effect.promise(() =>
+          waitJob(data, (payload: { cwd: string; input: Fields }) => run(payload.cwd, payload.input)),
+        );
+        return { output };
+      }),
+    cancel: (data) => Effect.sync(() => cancelJob(data)),
+  }),
 });
 
 export type { Fields, Finding, Output };

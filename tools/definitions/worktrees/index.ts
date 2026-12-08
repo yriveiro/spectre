@@ -1,4 +1,5 @@
-import type { Plugin, Tool } from "@opencode/plugin/effect";
+import { join } from "node:path";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Goal } from "@opencode/schema/goal";
 import { AbsolutePath } from "@opencode/schema/schema";
 import type { Session } from "@opencode/schema/session";
@@ -166,6 +167,28 @@ export const AlreadyGone = Schema.Struct({
 
 const rejected = (problems: string) => ({ status: "rejected" as const, problems });
 
+type StartData = {
+  readonly kind: "start";
+  readonly input: Schema.Json;
+  readonly sessionID: string | null;
+  readonly directory: string;
+  readonly branch: string;
+  readonly cut: string;
+  readonly detached: boolean;
+  readonly expected: string;
+};
+
+type Data =
+  | StartData
+  | { readonly kind: "answer"; readonly output: Schema.Json }
+  | { readonly kind: "remove"; readonly result: Schema.Json }
+  | { readonly kind: "list"; readonly repo: string };
+
+const answer = (output: object) => ({
+  kind: "answer" as const,
+  output: output as unknown as Schema.Json,
+});
+
 /**
  * The calling session's worktree top level, resolved by git rather than compared as a
  * string: the session's spelling and git's differ and mean one directory.
@@ -239,7 +262,22 @@ const clearLedgerScratch = async (directory: string): Promise<Uint8Array | undef
   return saved;
 };
 
-const runStart = (ctx: Plugin.Context) =>
+const resumeCut = async (
+  projectDirectory: string,
+  directory: string,
+  requested: string | undefined,
+) => {
+  if (requested !== undefined) return requested;
+  const at = await head(directory);
+  if (at.kind !== "read") return "HEAD";
+  for (const candidate of BASES) {
+    const resolved = await commitOf(projectDirectory, candidate);
+    if (resolved.kind === "read" && resolved.value === at.value) return candidate;
+  }
+  return at.value;
+};
+
+const beginStart = (ctx: Plugin.Context) =>
   Effect.fn("spectre.worktrees.start")(function* (
     input: typeof Start.Type,
     sessionID: Session.ID | undefined,
@@ -249,10 +287,35 @@ const runStart = (ctx: Plugin.Context) =>
     const branch = input.branch ?? input.name;
 
     const listing = yield* Effect.promise(() => listed(projectDirectory));
-    if (listing.kind === "no-repository") return rejected(listing.why);
+    if (listing.kind === "no-repository") return answer(rejected(listing.why));
     const rows = listing.rows;
     const bare = bareOf(rows);
     const root = rootFor(bare ?? projectDirectory);
+
+    const mine = rows.find((one) => one.directory === join(root, input.name));
+    if (mine !== undefined) {
+      const on = yield* Effect.promise(() => currentBranch(mine.directory));
+      const where = on.kind === "read" ? on.value : undefined;
+      if (where === "HEAD" || where === branch) {
+        const cut =
+          where === branch
+            ? branch
+            : yield* Effect.promise(() =>
+                resumeCut(projectDirectory, mine.directory, input.base),
+              );
+        const expected = yield* Effect.promise(() => commitOf(projectDirectory, cut));
+        return {
+          kind: "start" as const,
+          input: input as unknown as Schema.Json,
+          sessionID: sessionID ?? null,
+          directory: mine.directory,
+          branch,
+          cut,
+          detached,
+          expected: expected.kind === "read" ? expected.value : "",
+        };
+      }
+    }
 
     const [branchTaken, base, sessionDirectory] = yield* Effect.promise(async () => {
       const [exists, resolved, where] = await Promise.all([
@@ -277,7 +340,7 @@ const runStart = (ctx: Plugin.Context) =>
       requestedBase: input.base,
       sessionDirectory,
     });
-    if (blocked !== undefined) return rejected(blocked.why);
+    if (blocked !== undefined) return answer(rejected(blocked.why));
 
     // A worktree is cut from the ref it is going to sit on, and that ref is the branch
     // when the branch is already there. Cutting a migration from `base` and switching to
@@ -291,7 +354,7 @@ const runStart = (ctx: Plugin.Context) =>
     // `unverified` with the worktree perfectly correct.
     const gotExpected = yield* Effect.promise(() => commitOf(projectDirectory, cut));
     if (gotExpected.kind !== "read")
-      return rejected(`${cut} does not resolve to a commit in ${projectDirectory}`);
+      return answer(rejected(`${cut} does not resolve to a commit in ${projectDirectory}`));
 
     const made = yield* Effect.result(
       ctx.worktree.create({
@@ -319,26 +382,50 @@ const runStart = (ctx: Plugin.Context) =>
         after.kind === "listed"
           ? after.rows.find((one) => one.directory.endsWith(`/${input.name}`))
           : undefined;
-      return {
+      return answer({
         status: "failed" as const,
         ...(landed === undefined ? {} : { directory: landed.directory }),
         problems: `the host failed to create the worktree: ${hostRefusal(made.failure).message}`,
-      };
+      });
     }
 
-    const directory = made.success.directory;
-    const prepError = yield* Effect.promise(() =>
-      prepareWorktree(directory, cut, branch, state.kind === "existing", detached),
-    );
-    if (prepError !== undefined)
-      return {
-        status: "unverified" as const,
-        directory,
-        problems: prepError,
-      };
+    return {
+      kind: "start" as const,
+      input: input as unknown as Schema.Json,
+      sessionID: sessionID ?? null,
+      directory: made.success.directory,
+      branch,
+      cut,
+      detached,
+      expected: gotExpected.value,
+    };
+  });
+
+const finishStart = (ctx: Plugin.Context) =>
+  Effect.fn("spectre.worktrees.start.finish")(function* (data: StartData) {
+    const projectDirectory = ctx.location.project.directory;
+    const { directory, cut, branch, detached, expected } = data;
+
+    const on = yield* Effect.promise(() => currentBranch(directory));
+    const already = on.kind === "read" && (detached ? on.value === "HEAD" : on.value === branch);
+
+    if (!already) {
+      const existing = detached
+        ? false
+        : yield* Effect.promise(() => branchExists(projectDirectory, branch));
+      const prepError = yield* Effect.promise(() =>
+        prepareWorktree(directory, cut, branch, existing, detached),
+      );
+      if (prepError !== undefined)
+        return {
+          status: "unverified" as const,
+          directory,
+          problems: prepError,
+        };
+    }
 
     const verified = yield* Effect.promise(() =>
-      verifyWorktree(projectDirectory, directory, gotExpected.value, branch, detached),
+      verifyWorktree(projectDirectory, directory, expected, branch, detached),
     );
     if (verified.wrong !== undefined)
       return {
@@ -347,8 +434,13 @@ const runStart = (ctx: Plugin.Context) =>
         problems: `${verified.wrong}. Left intact, and this session has not moved.`,
       };
 
-    if (sessionID !== undefined) {
-      const moved = yield* Effect.result(ctx.session.move({ sessionID, directory }));
+    if (data.sessionID !== null) {
+      const moved = yield* Effect.result(
+        ctx.session.move({
+          sessionID: data.sessionID as Session.ID,
+          directory: AbsolutePath.make(directory),
+        }),
+      );
       if (moved._tag === "Failure")
         return {
           status: "unverified" as const,
@@ -554,24 +646,37 @@ export const worktrees = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof O
   input: Input,
   output: Output,
   options: { namespace: "spectre", codemode: true, permission: "worktree" },
-  execute: (input, context) =>
-    Effect.gen(function* () {
-      if (input.action === "start") {
-        yield* assertPermission(ctx, context, "worktree", [input.name]);
-        return { output: yield* runStart(ctx)(input, context?.sessionID) };
-      }
-      if (input.action === "remove") {
-        yield* assertPermission(ctx, context, "worktree", [input.directory]);
-        return { output: yield* runRemove(ctx)(input, context?.sessionID) };
-      }
-
-      const report = yield* Effect.promise(() => audit(input.repo ?? ctx.location.directory));
-      return {
-        output: {
-          worktrees: report.worktrees,
-          counts: count(report.worktrees),
-          ...(report.problems.length > 0 ? { problems: report.problems.join("\n") } : {}),
-        },
-      };
-    }),
+  execute: Tool.durable<typeof Input.Type, typeof Output, Data>({
+    start: (input, context) =>
+      Effect.gen(function* () {
+        if (input.action === "start") {
+          yield* assertPermission(ctx, context, "worktree", [input.name]);
+          return yield* beginStart(ctx)(input, context?.sessionID);
+        }
+        if (input.action === "remove") {
+          yield* assertPermission(ctx, context, "worktree", [input.directory]);
+          const result = yield* runRemove(ctx)(input, context?.sessionID);
+          return { kind: "remove" as const, result: result as unknown as Schema.Json };
+        }
+        return { kind: "list" as const, repo: input.repo ?? ctx.location.directory };
+      }),
+    wait: (data) =>
+      Effect.gen(function* () {
+        if (data.kind === "answer") return { output: data.output as unknown as typeof Output.Type };
+        if (data.kind === "remove")
+          return { output: data.result as unknown as typeof Output.Type };
+        if (data.kind === "list") {
+          const report = yield* Effect.promise(() => audit(data.repo));
+          return {
+            output: {
+              worktrees: report.worktrees,
+              counts: count(report.worktrees),
+              ...(report.problems.length > 0 ? { problems: report.problems.join("\n") } : {}),
+            },
+          };
+        }
+        return { output: yield* finishStart(ctx)(data) };
+      }),
+    cancel: () => Effect.void,
+  }),
 });
