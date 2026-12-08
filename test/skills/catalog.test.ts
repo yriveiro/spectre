@@ -111,7 +111,7 @@ describe("renderCatalog", () => {
 });
 
 describe("registered catalog invariants", () => {
-  test("partitions all 85 skills into 33 push (32 leaf + 1 communication), 3 hub, and 49 pull (25 playbook + 24 domain)", async () => {
+  test("partitions all 86 skills into 33 push (32 leaf + 1 communication), 3 hub, and 50 pull (26 playbook + 24 domain)", async () => {
     const skills = await Effect.runPromise(load());
     const leaves = skills.filter(
       (s) => s.catalog.tier === "push" && s.catalog.group === "leaf",
@@ -136,13 +136,13 @@ describe("registered catalog invariants", () => {
       domainPull,
       notALeaf: notALeaf.size,
     }).toEqual({
-      total: 85,
+      total: 86,
       leaves: 32,
       comm: 1,
       hubs: 3,
-      playbooks: 25,
+      playbooks: 26,
       domainPull: 24,
-      notALeaf: 53,
+      notALeaf: 54,
     });
   });
 

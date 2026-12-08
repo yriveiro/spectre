@@ -169,7 +169,7 @@ Spectre declares agents in TypeScript.
 ## Tools
 
 A tool is a typed `Tool.Info` applied through `ctx.tool.transform`. Spectre ships
-sixteen. `spectre.comments` is one of them, and it exists to be called from
+seventeen. `spectre.comments` is one of them, and it exists to be called from
 inside a Code Mode script rather than as a direct tool call:
 
 ```ts title="tools/definitions/comments/index.ts"

@@ -5,6 +5,7 @@ import { canvases } from "./definitions/canvas";
 import { comments } from "./definitions/comments";
 import { goal } from "./definitions/goal";
 import { historyTool } from "./definitions/history";
+import { issues } from "./definitions/issues";
 import { attachSkillTelemetry, nocturnaTool } from "./definitions/nocturna";
 import { papercuts } from "./definitions/papercuts";
 import { pr } from "./definitions/pr";
@@ -17,18 +18,17 @@ import { stack } from "./definitions/stack";
 import { sessionReturn, worktrees } from "./definitions/worktrees";
 
 export const NAMESPACE_DESCRIPTION =
-  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and affected-test check, session usage audit), skills (skill catalog search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
+  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), issues (file deduplicated GitHub issues from audit findings), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and affected-test check, session usage audit), skills (skill catalog search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
 
-export const update = (ctx: Plugin.Context) =>
+const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
     const listed = comments(ctx.location.directory);
-    const said = prose(ctx.location.directory, () =>
-      dictionaryPath(ctx, ctx.location.directory),
-    );
+    const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
     const route = routing(ctx);
     const trees = worktrees(ctx);
     const prs = stack(ctx.location.directory);
     const opening = pr(ctx);
+    const filed = issues(ctx);
     const why = historyTool(ctx.location.directory);
     const pages = canvases(ctx);
     const memory = brain(ctx);
@@ -40,8 +40,6 @@ export const update = (ctx: Plugin.Context) =>
     const audits = nocturnaTool(ctx);
     const cuts = papercuts(ctx);
 
-    // Not looped: `add` is generic, so a union of the two schemas instantiates to
-    // neither and the call will not typecheck.
     yield* ctx.tool.transform((editor) => {
       editor.add(listed);
       editor.add(said);
@@ -49,6 +47,7 @@ export const update = (ctx: Plugin.Context) =>
       editor.add(trees);
       editor.add(prs);
       editor.add(opening);
+      editor.add(filed);
       editor.add(why);
       editor.add(pages);
       editor.add(memory);
@@ -67,7 +66,23 @@ export const update = (ctx: Plugin.Context) =>
 
     yield* Effect.logInfo("Registered tools", {
       tools: [
-        listed, said, route, trees, prs, opening, why, pages, memory, loop, solid, found, checked, catalog, audits, cuts,
+        listed,
+        said,
+        route,
+        trees,
+        prs,
+        opening,
+        filed,
+        why,
+        pages,
+        memory,
+        loop,
+        solid,
+        found,
+        checked,
+        catalog,
+        audits,
+        cuts,
       ].map((tool) => `${tool.options?.namespace}_${tool.name}`),
     });
 
@@ -77,3 +92,5 @@ export const update = (ctx: Plugin.Context) =>
     yield* attachRoutingGuard(ctx);
     yield* attachSkillTelemetry(ctx);
   });
+
+export const update = (ctx: Plugin.Context) => register(ctx);

@@ -79,8 +79,7 @@ describe("data root permissions", () => {
     for (const id of agentIds)
       expect(
         (agents.get(id)?.permissions ?? []).some(
-          (rule) =>
-            rule.action === "edit" && rule.resource === BRAIN && rule.effect === "allow",
+          (rule) => rule.action === "edit" && rule.resource === BRAIN && rule.effect === "allow",
         ),
       ).toBe(id === "mnemonic");
   });
@@ -120,9 +119,9 @@ describe("data root permissions", () => {
       { action: "read", resource: `${ROOT}/*`, effect: "allow" },
       { action: "edit", resource: `${ROOT}/*`, effect: "allow" },
     ]);
-    expect(operator?.permissions.filter((rule) => rule.action === "edit" && rule.resource === BRAIN)).toEqual([
-      { action: "edit", resource: BRAIN, effect: "deny" },
-    ]);
+    expect(
+      operator?.permissions.filter((rule) => rule.action === "edit" && rule.resource === BRAIN),
+    ).toEqual([{ action: "edit", resource: BRAIN, effect: "deny" }]);
     expect(
       operator?.permissions.some(
         (rule) => rule.action === "edit" && rule.resource === BRAIN && rule.effect === "allow",
@@ -134,6 +133,25 @@ describe("data root permissions", () => {
     expect(
       nocturna?.permissions.filter((rule) => rule.action === "edit" && rule.resource === BRAIN),
     ).toEqual([{ action: "edit", resource: BRAIN, effect: "deny" }]);
+  });
+
+  test("nocturna may file issues, and only the primary agents may start it unattended", async () => {
+    const agents = await register();
+    expect(agents.get("nocturna")?.permissions).toContainEqual({
+      action: "issues",
+      resource: "*",
+      effect: "allow",
+    });
+    for (const id of ["spectre", "spectre-lean"])
+      expect(agents.get(id)?.permissions).toContainEqual({
+        action: "subagent",
+        resource: "nocturna",
+        effect: "allow",
+      });
+    for (const id of agentIds.filter((one) => one !== "spectre" && one !== "spectre-lean"))
+      expect((agents.get(id)?.permissions ?? []).some((rule) => rule.action === "subagent")).toBe(
+        false,
+      );
   });
 
   test("no rule names a home-relative path, which the config loader expands and a plugin does not", async () => {

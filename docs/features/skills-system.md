@@ -1,7 +1,7 @@
 ---
 feature: skills-system
 title: Skill registration, tiers, and preload
-description: Register all 85 Spectre skills with OpenCode, push a bounded trigger catalog, and attach workspace preloads.
+description: Register all 86 Spectre skills with OpenCode, push a bounded trigger catalog, and attach workspace preloads.
 status: built
 owner: skills/index.ts, skills/catalog.ts, skills/preload.ts, skills/definitions/definition.ts, skills/definitions/index.ts, skills/definitions/spectre-mode/SKILL.md, agents/definitions/spectre.ts
 opencode: 2.4.6
@@ -11,19 +11,19 @@ issues: none
 
 # Skill registration, tiers, and preload
 
-> Spectre registers its 85 skills with the host, pushes 33 trigger lines into the `spectre` agent prompt, and runs a bounded workspace probe for the two stack skills that need one. This page is for the maintainer who adds a definition, or who debugs why a skill never reached the model.
+> Spectre registers its 86 skills with the host, pushes 33 trigger lines into the `spectre` agent prompt, and runs a bounded workspace probe for the two stack skills that need one. This page is for the maintainer who adds a definition, or who debugs why a skill never reached the model.
 
 **What you get**
 
 - Every Spectre skill resolves through `skill({ id })` under the id in its definition.
-- The `spectre` agent reads a 1,500-token catalog of 33 trigger lines instead of 85 descriptions.
+- The `spectre` agent reads a 1,500-token catalog of 33 trigger lines instead of 86 descriptions.
 - `effect-best-practices` and `solidjs-best-practices` arrive with a short, bounded summary of the workspace.
 
 ## At a glance
 
 | | |
 | --- | --- |
-| Status | built: 85 definitions registered, 33 pushed, 3 hubs, 49 pull, 2 with preload |
+| Status | built: 86 definitions registered, 33 pushed, 3 hubs, 50 pull, 2 with preload |
 | OpenCode surface | `ctx.skill.transform`, `ctx.agent.transform`, `ctx.session.hook("context")`, `ctx.session.hook("prompt")`, `ctx.session.hook("compaction")`, `ctx.tool.hook("execute.after")` |
 | Entry points | `skill({ id })`, `tools.spectre.skills` for discovery, the `spectre` agent prompt |
 | Configuration | `CATALOG_TOKEN_CAP = 1_500`, catalog lines at most 120 chars, preload bounds, `SPECTRE_SKILL_PRELOAD`, `SPECTRE_RIPWIRE` |
@@ -31,7 +31,7 @@ issues: none
 
 ## 1. Problem
 
-A session calls a skill only after it knows the id. OpenCode builds an `<available_skills>` guidance block from every registered skill, and it skips each one whose `autoinvoke` is `false`. Spectre declares 84 of its 85 skills that way, so the host guidance alone would hide almost the whole set. The model then faces a prompt with no map of the principles, playbooks, and stack guides that exist. A skill body also runs with no view of the workspace it landed in, so advice about a library version starts with a guess.
+A session calls a skill only after it knows the id. OpenCode builds an `<available_skills>` guidance block from every registered skill, and it skips each one whose `autoinvoke` is `false`. Spectre declares 85 of its 86 skills that way, so the host guidance alone would hide almost the whole set. The model then faces a prompt with no map of the principles, playbooks, and stack guides that exist. A skill body also runs with no view of the workspace it landed in, so advice about a library version starts with a guess.
 
 ## 2. Mental model
 
@@ -55,7 +55,7 @@ flowchart LR
     ST["skill tool"]
   end
   subgraph Spectre
-    DF["definitions (85)"]
+    DF["definitions (86)"]
     LD["load()"]
     TP["toSkillInfo()"]
     RC["renderCatalog()"]
@@ -75,13 +75,13 @@ flowchart LR
   SM -->|"body"| ST
 ```
 
-`definitions` is one array in `skills/definitions/index.ts`, and every entry carries a `catalog` union member. `load()` reads each `SKILL.md` body once and caches the result. `toSkillInfo` projects a definition to the host `Skill.Info` shape and drops `catalog` and `preload` on the way. `ctx.skill.transform` receives those 85 values, so the host registry owns the bodies. `renderCatalog` reads the same array and writes the trigger lines and group counts into the `spectre` system prompt. `attachSkillPreload` registers hooks only for definitions that declare a preload. The `spectre` prompt then tells the agent to read `spectre-mode` before work, and `skill({ id })` returns that body. The preload hooks sit apart from the catalog: they read the workspace and append a labelled block, and never change which skills exist.
+`definitions` is one array in `skills/definitions/index.ts`, and every entry carries a `catalog` union member. `load()` reads each `SKILL.md` body once and caches the result. `toSkillInfo` projects a definition to the host `Skill.Info` shape and drops `catalog` and `preload` on the way. `ctx.skill.transform` receives those 86 values, so the host registry owns the bodies. `renderCatalog` reads the same array and writes the trigger lines and group counts into the `spectre` system prompt. `attachSkillPreload` registers hooks only for definitions that declare a preload. The `spectre` prompt then tells the agent to read `spectre-mode` before work, and `skill({ id })` returns that body. The preload hooks sit apart from the catalog: they read the workspace and append a labelled block, and never change which skills exist.
 
 ## 3. How it integrates with OpenCode
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.skill.transform` | 85 `Skill.Info` values, one per definition | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/skill.ts:6-16` |
+| `ctx.skill.transform` | 86 `Skill.Info` values, one per definition | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/skill.ts:6-16` |
 | `ctx.agent.transform` | the `spectre` system prompt, with `renderCatalog(definitions)` inside it | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/agent.ts:6-16` |
 | `ctx.session.hook("context")` | rewrites `event.tools.skill.description` and its `id` description per agent | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/session.ts:41-44` |
 | `ctx.tool.hook("execute.after")` | appends the preload block to a completed `skill` call | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/tool.ts:36-55` |
@@ -106,7 +106,7 @@ The `spectre` agent reads its prompt and calls the native tool with the exact id
 skill({ id: "principle-verification" })
 ```
 
-The host returns a `<skill_content>` block for that id. The same call works for any of the 85 ids, including the 84 with `autoinvoke: false`.
+The host returns a `<skill_content>` block for that id. The same call works for any of the 86 ids, including the 85 with `autoinvoke: false`.
 
 ### Find a skill the catalog does not name
 
@@ -140,7 +140,7 @@ SPECTRE_SKILL_PRELOAD=0 opencode
 - **Kind:** plugin registration effect, called from `index.ts`
 - **Signature:** `export const update = (ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) =>`
 - **Parameters / properties:** `ctx`, the plugin context, of which `skill`, `session`, `tool`, and `permission` are read.
-- **Returns / effects:** adds 85 skills through `ctx.skill.transform`, attaches the tool contract, attaches the Effect version watch, attaches the preload hooks, and logs `Registered skills` with the id list (`skills/index.ts:12-31`).
+- **Returns / effects:** adds 86 skills through `ctx.skill.transform`, attaches the tool contract, attaches the Effect version watch, attaches the preload hooks, and logs `Registered skills` with the id list (`skills/index.ts:12-31`).
 - **Errors:** dies when a `SKILL.md` folder is missing from the definitions array, with `Add these to skills/definitions/index.ts: <folders>` (`skills/definitions/index.ts:226`). Dies when a registered body cannot be read, with `Cannot read the body of <id>` (`skills/definitions/index.ts:209-214`).
 
 ### `Definition` and `SkillCatalog`
@@ -273,7 +273,7 @@ sequenceDiagram
   H->>E: effect(ctx)
   E->>H: ctx.agent.transform(spectre system)
   E->>S: skills.update(ctx)
-  S->>S: load() reads 85 bodies
+  S->>S: load() reads 86 bodies
   S->>R: ctx.skill.transform(add x85)
   S->>H: session hooks (prompt, context, compaction)
   S->>H: tool hook (execute.after)
@@ -306,7 +306,7 @@ The Effect version watch is a separate registration inside `skills.update`. It s
 
 ```sh
 sed -n '96,182p' skills/definitions/index.ts | grep -c '^  [a-zA-Z]'
-# 85
+# 86
 ```
 
 ```sh
@@ -323,7 +323,7 @@ console.log("cap", CATALOG_TOKEN_CAP, "tokens", catalogTokens(r), "chars", r.len
 console.log("preload", definitions.filter((d) => d.preload !== undefined).map((d) => d.id).toSorted().join(" "));
 console.log("autoinvoke-false", definitions.filter((d) => d.autoinvoke === false).length);
 '
-# count 85
+# count 86
 # push 32 1 hub 3
 # pull 25 5 3 6 4 6
 # cap 1500 tokens 1447 chars 5785 longest 98
@@ -341,7 +341,7 @@ bun test test/skills/preload.test.ts
 # 21 pass, 0 fail, 165 expect() calls
 ```
 
-The tests assert the named claims. The partition is 85 into 32 / 1 / 3 / 25 / 24 (`test/skills/catalog.test.ts:114-147`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:149-164`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:181-206`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:238-280`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
+The tests assert the named claims. The partition is 86 into 32 / 1 / 3 / 26 / 24 (`test/skills/catalog.test.ts:114-147`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:149-164`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:181-206`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:238-280`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
