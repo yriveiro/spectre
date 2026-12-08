@@ -85,7 +85,7 @@ Dispatch reads `input.action` and falls through to `collect` when the field is a
 | `ctx.agent.get` | caller agent permission rules | `@opencode/plugin` `v2.4.5`, `packages/client/src/effect/api/api.ts` lines 91-96 |
 | `ctx.skill.list` | known skill IDs for failed-load canonicalization | `@opencode/plugin` `v2.4.5`, `packages/plugin/src/effect/skill.ts` lines 14-17 |
 
-Registration happens in `tools/index.ts`. The tool value is built at `tools/index.ts:43`, added through the transform at `tools/index.ts:63`, and the telemetry hooks attach last at `tools/index.ts:81`. Every hook returns a `Registration` scoped to the plugin instance, so teardown disposes the hooks (`packages/plugin/src/effect/registration.ts` lines 12-25). Spectre adds no second registry. `ctx.storage` is the host KV namespace `plugin:<hex plugin id>:` over the host sqlite store. The ledger and telemetry keys therefore never touch the filesystem (`packages/core/src/plugin/host.ts` lines 771-780). The tool declares `permission: "read"` (`tools/definitions/nocturna/index.ts:1020`), and the only writes it makes are audit bookkeeping in the plugin namespace. The papercuts gate reads the caller rule set locally before `ctx.permission.assert`, because assert prompts when approval is required. A deny or ask rule therefore returns `unavailable` without a prompt (`tools/definitions/nocturna/index.ts:330-338`).
+Registration happens in `tools/index.ts`. The tool value is built at `tools/index.ts:40`, added through the transform at `tools/index.ts:60`, and the telemetry hooks attach last at `tools/index.ts:78`. Every hook returns a `Registration` scoped to the plugin instance, so teardown disposes the hooks (`packages/plugin/src/effect/registration.ts` lines 12-25). Spectre adds no second registry. `ctx.storage` is the host KV namespace `plugin:<hex plugin id>:` over the host sqlite store. The ledger and telemetry keys therefore never touch the filesystem (`packages/core/src/plugin/host.ts` lines 771-780). The tool declares `permission: "read"` (`tools/definitions/nocturna/index.ts:1020`), and the only writes it makes are audit bookkeeping in the plugin namespace. The papercuts gate reads the caller rule set locally before `ctx.permission.assert`, because assert prompts when approval is required. A deny or ask rule therefore returns `unavailable` without a prompt (`tools/definitions/nocturna/index.ts:330-338`).
 
 ## 4. Using it
 
@@ -300,7 +300,7 @@ Checks 1, 2, 4, 6, and 7 return pass. Check 3 fails on the throttle row, and che
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/nocturna/index.ts:1011`, `agents/definitions/nocturna.ts:4`, `tools/index.ts:43`
+- **Entry points:** `tools/definitions/nocturna/index.ts:1011`, `agents/definitions/nocturna.ts:4`, `tools/index.ts:40`
 - **Internals:** `tools/definitions/nocturna/index.ts:838`, `tools/definitions/nocturna/digest.ts:537`, `tools/definitions/nocturna/ledger.ts:22`, `tools/definitions/nocturna/telemetry.ts:1352`, `tools/definitions/nocturna/telemetry-store.ts:4`
 - **Tests:** `test/tools/nocturna.test.ts:216`, `test/tools/nocturna-telemetry.test.ts:250`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts` lines 28-61, `packages/plugin/src/effect/storage.ts` lines 4-9, `packages/core/src/plugin/host.ts` lines 771-780, `packages/plugin/src/effect/permission.ts` lines 25-33

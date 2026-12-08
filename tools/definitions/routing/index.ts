@@ -339,11 +339,6 @@ const starter: Effect.Effect<Starter> = Effect.gen(function* () {
   return decode(path, yield* Effect.promise(() => file.text()));
 });
 
-/**
- * Write the answer to the setup question. A decode refusal is a problem line the
- * session can read, and a platform failure is a `Tool.Error`, so a refused write
- * fails the call instead of returning a page.
- */
 const written = (path: string, config: File): Effect.Effect<string | undefined, Tool.Error> =>
   Effect.gen(function* () {
     const refusal = yield* Effect.match(writeConfig(path, config), {

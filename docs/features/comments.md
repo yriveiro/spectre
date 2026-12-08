@@ -24,7 +24,7 @@ issues: 196
 | | |
 | --- | --- |
 | Status | built. Read-only, with no config, no cache, and no state |
-| OpenCode surface | `ctx.location.directory` supplies the project root, and `ctx.tool.transform` registers the tool (tools/index.ts:29, tools/index.ts:49) |
+| OpenCode surface | `ctx.location.directory` supplies the project root, and `ctx.tool.transform` registers the tool (tools/index.ts:24, tools/index.ts:46) |
 | Entry points | `tools.spectre.comments` inside Code Mode, and the `code-hygiene` skill and `playbook-refactoring` playbook that call it |
 | Configuration | none. The page size default is `DEFAULT_LIMIT = 400` (tools/definitions/comments/index.ts:14) |
 | Tests | test/comments/inventory.test.ts |
@@ -73,7 +73,7 @@ flowchart LR
   Output -->|"return"| Execute
 ```
 
-The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:49-68). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/index.ts:186). The `execute` edge carries the input object, and `inventory` resolves each target against the directory bound at registration (tools/definitions/comments/index.ts:144). A directory target crosses `walk` to `filesIn`, which globs a fixed extension list, drops the skip set, and sorts the result (tools/definitions/comments/index.ts:110-126). Each file crosses `read` and `scanFile`, where one regular expression tokenizes comments and string literals together (tools/definitions/comments/index.ts:54-58). `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/index.ts:60-65). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/index.ts:169). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
+The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:46-65). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/index.ts:186). The `execute` edge carries the input object, and `inventory` resolves each target against the directory bound at registration (tools/definitions/comments/index.ts:144). A directory target crosses `walk` to `filesIn`, which globs a fixed extension list, drops the skip set, and sorts the result (tools/definitions/comments/index.ts:110-126). Each file crosses `read` and `scanFile`, where one regular expression tokenizes comments and string literals together (tools/definitions/comments/index.ts:54-58). `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/index.ts:60-65). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/index.ts:169). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
 
 ## 3. How it integrates with OpenCode
 
@@ -87,7 +87,7 @@ The tool registers once and then waits. `ctx.tool.transform` receives the `comme
 | Code Mode tool path | `spectre.comments`, built from the namespace and the tool name | `@opencode/plugin` `v2.4.5`: `packages/core/src/codemode/tool.ts:1213` |
 | `Tool.Context` | the second `execute` argument, which this tool ignores | `@opencode/plugin` `v2.4.5`: `packages/schema/src/tool.ts:34` |
 
-The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (index.ts:34-37). Spectre constructs `comments` from the project directory before the transform runs (tools/index.ts:29). The transform returns a `Registration` bound to the plugin scope, so the tool lives and dies with the project instance (packages/plugin/src/effect/registration.ts:27).
+The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (index.ts:34-37). Spectre constructs `comments` from the project directory before the transform runs (tools/index.ts:24). The transform returns a `Registration` bound to the plugin scope, so the tool lives and dies with the project instance (packages/plugin/src/effect/registration.ts:27).
 
 At the pin, the plugin `Context` exposes no file-read or content-search domain (packages/plugin/src/effect/plugin.ts:28-70). The scanner therefore reads with `Bun.file`, and it adds a value to the host registry rather than replacing a built-in. Code Mode is the only surface. With Code Mode on, the host keeps out of the direct list every tool whose `codemode` is not `false` (packages/core/src/tool/runtime.ts:354, packages/core/src/tool.ts:670). The path inside the sandbox joins the namespace and the name with a dot (packages/core/src/codemode/tool.ts:1213). The sandbox treats a dot as a namespace separator (packages/codemode/src/codemode/tool-runtime.ts:123).
 
@@ -265,7 +265,7 @@ The seven gap-lens checks return pass for primitive, registration, scope, permis
 
 - **Entry points:** tools/definitions/comments/index.ts:190, tools/definitions/comments/index.ts:130
 - **Internals:** tools/definitions/comments/index.ts:70, tools/definitions/comments/index.ts:60, tools/definitions/comments/index.ts:110, tools/definitions/comments/index.ts:14, tools/definitions/comments/index.ts:16, tools/definitions/comments/index.ts:29
-- **Registration:** tools/index.ts:29, tools/index.ts:49, tools/index.ts:65
+- **Registration:** tools/index.ts:24, tools/index.ts:46, tools/index.ts:62
 - **Tests:** test/comments/inventory.test.ts
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:28`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27`, `packages/schema/src/tool.ts:69`, `packages/schema/src/tool.ts:75`, `packages/schema/src/tool.ts:142`, `packages/schema/src/location.ts:20`, `packages/core/src/tool.ts:670`, `packages/core/src/tool/runtime.ts:354`, `packages/core/src/codemode/tool.ts:1213`, `packages/codemode/src/codemode/tool-runtime.ts:123`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Tool registration and Code Mode](./tools-system.md), [Skills system](./skills-system.md), [Agents](./agent-registry.md)

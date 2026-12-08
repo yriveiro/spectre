@@ -98,7 +98,7 @@ Every OpenCode source below is at `v2.4.5`, the pin in `package.json`.
 | `ctx.location.directory` | the base a relative target resolves against | `packages/plugin/src/effect/plugin.ts:30` |
 | `Tool` re-export | the type the factory returns, imported from `@opencode/plugin/effect` | `packages/plugin/src/effect/index.ts:18` |
 
-OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` reads the config once, then builds the tool from the project directory and the configured dictionary path (`tools/index.ts:28-30`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:48-51`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:65-68`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
+OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:24-26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:45-47`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:62-65`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
 
 Spectre does not patch the registry after startup and registers no hook for this tool. No built-in tool at `v2.4.5` carries the name `prose`, so the registration shadows nothing. The tool holds no session state, and the only file it reads outside its targets is the dictionary the config names.
 
@@ -323,13 +323,13 @@ Two claims rest on a source line alone. The first is the position of tools in th
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The configured dictionary path is read at registration and held in a closure, so a change to `spectre.json` needs a restart. `docs/ARCHITECTURE.md:69` says config is read on the call that needs a value. | `tools/index.ts:28-30` reads the config and passes the path, `tools/definitions/prose/index.ts:269-272` takes it as a constructor argument, and `tools/definitions/prose/index.ts:246` reads only the per-call override or that frozen value. | #181 |
+None measured. Both gaps this page tracked are closed. The dictionary loads on the call, and the paging bounds refuse at decode.
 
 The other checks pass. The tool reaches the host only through `ctx.tool.transform`, and it declares no hook or subscription. The refusal is a typed `Tool.Error` from `execute`. The schemas hold no rejected constructor. The tool marks itself idempotent, which a read-only tool may do.
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/prose/index.ts:269`, `tools/index.ts:30`, `skills/definitions/grammar/index.ts:4`
+- **Entry points:** `tools/definitions/prose/index.ts:269`, `tools/index.ts:25`, `skills/definitions/grammar/index.ts:4`
 - **Rules:** `tools/definitions/prose/rules.ts:12`, `tools/definitions/prose/rules.ts:26`, `tools/definitions/prose/rules.ts:81`, `tools/definitions/prose/rules.ts:202`
 - **Dictionary:** `tools/definitions/prose/dictionary.ts:90`, `tools/definitions/prose/dictionary.ts:122`, `tools/definitions/prose/dictionary.ts:173`, `tools/definitions/prose/DICTIONARY.md:7`
 - **Config:** `tools/definitions/routing/load.ts:189`, `spectre.json:75`

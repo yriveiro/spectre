@@ -81,7 +81,7 @@ The store holds two record types and no group record. Each occurrence carries a 
 
 The host namespaces plugin storage by plugin id, not by project. It prefixes every key with `plugin:<hex id>:` (`packages/core/src/plugin/host.ts:771`). The key-value table itself is install-wide and global (`packages/core/src/kv.ts:104`), so every project reads one store. Every source citation above resolves at tag `v2.4.5` of the host repository.
 
-Spectre supplies the two prefixes, the fold, the group identity, the redaction, and the retention rule. It registers through `ctx.tool.transform` in `tools/index.ts:44` and adds the tool at `tools/index.ts:64`. The tool declares `codemode: true` and `permission: "papercuts"` (`tools/definitions/papercuts/index.ts:1105`). Nocturna reads the same store in process through `summarizeOpenPapercuts`, and gates that read with `ctx.permission.assert` on the same action (`tools/definitions/nocturna/index.ts:319`, `tools/definitions/nocturna/index.ts:343`). Nothing writes a file, opens a socket, or polls a session.
+Spectre supplies the two prefixes, the fold, the group identity, the redaction, and the retention rule. It registers through `ctx.tool.transform` in `tools/index.ts:41` and adds the tool at `tools/index.ts:61`. The tool declares `codemode: true` and `permission: "papercuts"` (`tools/definitions/papercuts/index.ts:1105`). Nocturna reads the same store in process through `summarizeOpenPapercuts`, and gates that read with `ctx.permission.assert` on the same action (`tools/definitions/nocturna/index.ts:319`, `tools/definitions/nocturna/index.ts:343`). Nothing writes a file, opens a socket, or polls a session.
 
 ## 4. Using it
 
@@ -304,7 +304,7 @@ The seven gap-lens checks, measured: primitive pass (`ctx.storage` and `Tool.Err
 ## 10. References
 
 - **Entry points:** `tools/definitions/papercuts/index.ts:1098`, `tools/definitions/papercuts/index.ts:468`, `tools/definitions/papercuts/index.ts:839`, `tools/definitions/papercuts/index.ts:1020`, `tools/definitions/papercuts/index.ts:1077`
-- **Registration:** `tools/index.ts:44`, `tools/index.ts:64`
+- **Registration:** `tools/index.ts:41`, `tools/index.ts:61`
 - **Internals:** `tools/definitions/papercuts/store.ts:15`, `tools/definitions/papercuts/store.ts:149`, `tools/definitions/papercuts/fold.ts:267`, `tools/definitions/papercuts/normalize.ts:130`, `tools/definitions/papercuts/redact.ts:93`
 - **Read path:** `tools/definitions/nocturna/index.ts:826`, `skills/definitions/spectre-mode/SKILL.md:96`
 - **Tests:** `test/tools/papercuts.test.ts`
