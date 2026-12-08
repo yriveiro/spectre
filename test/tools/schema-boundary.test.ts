@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import type { Schema } from "effect";
+import { Schema } from "effect";
 
 /**
  * The host advertises a tool's `input` as JSON Schema, then decodes the model's
  * JSON payload with Effect's decoder. A schema whose TypeScript type is a class
  * instance advertises a primitive and refuses every payload JSON can carry.
- * `tools/FOR_AGENTS.md` states the rule; this walks every registered tool so a
- * new schema cannot reintroduce it.
+ * `tools/FOR_AGENTS.md` states the rule. This walks the tool factories that
+ * `test/tools/reachable.test.ts` also enumerates, so a new tool joins both.
+ * A schema with a JSON-safe encoding, such as `Schema.URLFromString`, decodes
+ * from a plain string and passes.
  */
 const REFUSED = new Set([
   "effect/schema/URL",
@@ -15,9 +17,40 @@ const REFUSED = new Set([
   "effect/schema/Uint8Array",
   "effect/schema/URLSearchParams",
   "effect/schema/FormData",
+  "effect/schema/File",
+  "effect/schema/RegExp",
+]);
+
+const JSON_SAFE = new Set([
+  "String",
+  "Number",
+  "Boolean",
+  "Objects",
+  "Arrays",
+  "Literals",
+  "Null",
+  "Unknown",
 ]);
 
 const MARKER = "~effect/Schema";
+
+const encodedAsJson = (record: Record<string, unknown>): boolean => {
+  const encoding = record.encoding;
+  if (!Array.isArray(encoding)) return false;
+  return encoding.some((one) => {
+    const to = (one as { to?: { _tag?: unknown } } | undefined)?.to;
+    return typeof to?._tag === "string" && JSON_SAFE.has(to._tag);
+  });
+};
+
+const refusedNode = (record: Record<string, unknown>): string[] => {
+  if (record[MARKER] === undefined || encodedAsJson(record)) return [];
+  if (record._tag === "BigInt") return ["BigInt"];
+  if (record._tag !== "Declaration") return [];
+  const annotations = record.annotations as { representation?: { id?: string } } | undefined;
+  const id = annotations?.representation?.id;
+  return id !== undefined && REFUSED.has(id) ? [id] : [];
+};
 
 const refusedIn = (node: unknown, found: Set<string> = new Set()): string[] => {
   if (Array.isArray(node)) {
@@ -26,20 +59,22 @@ const refusedIn = (node: unknown, found: Set<string> = new Set()): string[] => {
   }
   if (typeof node !== "object" || node === null) return [...found];
   const record = node as Record<string, unknown>;
-  if (record[MARKER] !== undefined) {
-    if (record._tag === "BigInt") found.add("BigInt");
-    if (record._tag === "Declaration") {
-      const annotations = record.annotations as { representation?: { id?: string } } | undefined;
-      const id = annotations?.representation?.id;
-      if (id !== undefined && REFUSED.has(id)) found.add(id);
-    }
-  }
+  for (const id of refusedNode(record)) found.add(id);
   for (const value of Object.values(record)) refusedIn(value, found);
   return [...found];
 };
 
 describe("tool schemas survive the Code Mode JSON boundary", () => {
-  test("no registered input or output schema resolves to a class instance", async () => {
+  test("the guard refuses a class schema and accepts its string encoding", () => {
+    expect(refusedIn(Schema.File.ast)).toEqual(["effect/schema/File"]);
+    expect(refusedIn(Schema.RegExp.ast)).toEqual(["effect/schema/RegExp"]);
+    expect(refusedIn(Schema.URL.ast)).toEqual(["effect/schema/URL"]);
+    expect(refusedIn(Schema.URLFromString.ast)).toEqual([]);
+    expect(refusedIn(Schema.DateFromString.ast)).toEqual([]);
+    expect(refusedIn(Schema.BigIntFromString.ast)).toEqual([]);
+  });
+
+  test("no listed tool input or output schema resolves to a class instance", async () => {
     const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
     const registered = [
       (await import("../../tools/definitions/brain")).brain(ctx),

@@ -58,10 +58,11 @@ bun run check
 ```
 
 `bun run check` runs `typecheck`, `lint`, `format:check` (formatting, import
-order, and lint on changed code files), `docs.check`, `d3.check`, and
-`bun test`. `bun run format` writes formatting and safe fixes for the whole
-tree. `.github/workflows/check.yml` runs the same command on every push to
-`main` and every pull request.
+order, and lint on changed code files), `docs.check`, and `bun test`.
+`bun run format` writes formatting and safe fixes for the whole tree.
+`bun run d3.check` is a maintenance check against the npm registry, so it stays
+out of the required gate. `.github/workflows/check.yml` runs `bun run check` on
+every push to `main` and every pull request.
 
 `docs.check` validates `docs/features/*.md` against `docs/TEMPLATE.md`:
 frontmatter fields, heading order, Mermaid rendering through `pele`, local and

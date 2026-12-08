@@ -1,11 +1,16 @@
 const CODE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|json|jsonc|css|gql|graphql|html)$/;
 
 const git = (args: Array<string>): Array<string> => {
-  const proc = Bun.spawnSync(["git", ...args], { stdout: "pipe", stderr: "pipe" });
-  if (proc.exitCode !== 0) return [];
+  const proc = Bun.spawnSync(["git", "-c", "core.quotePath=false", ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (proc.exitCode !== 0) {
+    throw new Error(`check-changed: git ${args[0]} failed: ${proc.stderr.toString().trim()}`);
+  }
   return proc.stdout
     .toString()
-    .split("\n")
+    .split("\0")
     .filter((line) => line !== "");
 };
 
@@ -19,9 +24,9 @@ if (base === undefined) {
 }
 
 const changed = new Set([
-  ...git(["diff", "--name-only", "--diff-filter=ACMR", `${base}...HEAD`]),
-  ...git(["diff", "--name-only", "--diff-filter=ACMR", "HEAD"]),
-  ...git(["ls-files", "--others", "--exclude-standard"]),
+  ...git(["diff", "--name-only", "--diff-filter=ACMR", "-z", `${base}...HEAD`]),
+  ...git(["diff", "--name-only", "--diff-filter=ACMR", "-z", "HEAD"]),
+  ...git(["ls-files", "--others", "--exclude-standard", "-z"]),
 ]);
 
 const paths = [...changed].filter((path) => CODE.test(path) && Bun.file(path).size > 0);

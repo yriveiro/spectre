@@ -28,7 +28,7 @@
     "lint": "biome lint .",
     "format": "biome check --write .",
     "format:check": "bun run scripts/check-changed.ts",
-    "check": "bun run typecheck && bun run lint && bun run format:check && bun run docs.check && bun run d3.check && bun test",
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run docs.check && bun test",
     "eval": "bun run eval/run.ts",
     "eval:contract": "bun run eval/contract.ts",
     "eval:resume": "bun run eval/resume/run.ts",

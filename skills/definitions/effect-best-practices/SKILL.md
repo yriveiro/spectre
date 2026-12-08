@@ -142,7 +142,7 @@ class Users extends Context.Service<Users, {
 }>()("Users") {
   static readonly layer = Layer.effect(
     Users,
-    Effect.gen(function* () {
+    Effect.sync(() => {
       const findById = Effect.fn("Users.findById")(function* (uid: UserId) {
         return yield* lookup(uid)
       })
