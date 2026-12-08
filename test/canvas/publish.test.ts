@@ -43,6 +43,8 @@ const info = {
 const content = {
   info,
   files: { "index.html": "<h1>ok</h1>", ".spectre-canvas.json": "{}" },
+  omitted: {},
+  source: "live",
 };
 
 const files = { "index.html": "<h1>ok</h1>" };
@@ -161,7 +163,13 @@ describe("update", () => {
 
   test("a missing tool is unavailable and names the flag", async () => {
     const result = await Effect.runPromise(
-      update({ ctx: registryCtx([]), context: host([], () => info), id: "art_abc", title: "T", files }),
+      update({
+        ctx: registryCtx([]),
+        context: host([], () => info),
+        id: "art_abc",
+        title: "T",
+        files,
+      }),
     );
     expect(result.status).toBe("unavailable");
     if (result.status !== "unavailable") return;
@@ -187,6 +195,62 @@ describe("readArtifact", () => {
       provider: info.provider,
       files: content.files,
     });
+  });
+
+  test("an additive host field does not break the read", async () => {
+    const minimal = { info, files: { "index.html": "<h1>ok</h1>" } };
+    const result = await Effect.runPromise(
+      readArtifact({
+        ctx: registryCtx([artifactTool("artifact_read")]),
+        context: host([], () => minimal),
+        id: "art_abc",
+      }),
+    );
+    expect(result).toEqual({
+      status: "read",
+      id: info.id,
+      title: info.title,
+      provider: info.provider,
+      files: minimal.files,
+    });
+  });
+
+  test("a missing consumed field is failed", async () => {
+    const { title: _title, ...withoutTitle } = info;
+    const result = await Effect.runPromise(
+      readArtifact({
+        ctx: registryCtx([artifactTool("artifact_read")]),
+        context: host([], () => ({ info: withoutTitle, files: {} })),
+        id: "art_abc",
+      }),
+    );
+    expect(result.status).toBe("failed");
+  });
+
+  test("a renamed consumed field is failed", async () => {
+    const { provider: _provider, ...withoutProvider } = info;
+    const result = await Effect.runPromise(
+      readArtifact({
+        ctx: registryCtx([artifactTool("artifact_read")]),
+        context: host([], () => ({
+          info: { ...withoutProvider, providerID: info.provider },
+          files: {},
+        })),
+        id: "art_abc",
+      }),
+    );
+    expect(result.status).toBe("failed");
+  });
+
+  test("a missing file map is failed", async () => {
+    const result = await Effect.runPromise(
+      readArtifact({
+        ctx: registryCtx([artifactTool("artifact_read")]),
+        context: host([], () => ({ info })),
+        id: "art_abc",
+      }),
+    );
+    expect(result.status).toBe("failed");
   });
 
   test("an output that is not an Artifact.Content is failed", async () => {

@@ -4,7 +4,7 @@ title: Command registry and promptCommand
 description: Register seven prompt-backed slash commands that append typed text to a prompt body.
 status: built
 owner: commands/index.ts, commands/definition.ts, commands/definitions/*/index.ts, commands/definitions/*/prompt.md
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: none
 ---
@@ -81,7 +81,7 @@ flowchart LR
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.command.transform` | one editor callback that adds seven definitions | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/command.ts` line 24 |
+| `ctx.command.transform` | one editor callback that adds seven definitions | `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/command.ts` line 24 |
 | `CommandDefinition` | `name`, `description`, and an `execute` closure per command | `packages/plugin/src/effect/command.ts` line 14 |
 | `CommandInvocation` | read as `sessionID`, `prompt`, `delivery` and forwarded | `packages/plugin/src/effect/command.ts` line 8 |
 | `ctx.session.prompt` | the composed text, merged skills, and the host's delivery | `packages/client/src/effect/api/api.ts` line 213 |
@@ -276,15 +276,15 @@ bun -e 'import { render } from "pele"; const page = await Bun.file("docs/feature
 
 ```sh
 cd /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev
-git show v2.4.5:packages/plugin/src/effect/command.ts | sed -n '14,18p'
+git show v2.4.6:packages/plugin/src/effect/command.ts | sed -n '14,18p'
 # export interface CommandDefinition {
 #   readonly name: string
 #   readonly description?: string
 #   readonly execute: (input: CommandInvocation) => Effect.Effect<void, unknown>
 # }
-git show v2.4.5:packages/core/src/command.ts | sed -n '66p'
+git show v2.4.6:packages/core/src/command.ts | sed -n '66p'
 #         add: (definition) => editor.set(definition.name, definition),
-git show v2.4.5:packages/core/src/session/command.ts | sed -n '26,34p'
+git show v2.4.6:packages/core/src/session/command.ts | sed -n '26,34p'
 #       invocation: {
 #         sessionID: input.session.id,
 #         prompt: {
@@ -302,7 +302,7 @@ One claim is unprobed. The palette rendering of these seven entries depends on t
 
 ## 9. Gaps and friction
 
-None measured. The branch, base, status, worktree inventory, and both diffs come from `ctx.vcs` and `ctx.worktree` at the pin. The remote URL, `commit.gpgsign`, and the commit log stay on git. No host primitive carries them at `v2.4.5`: `packages/plugin/src/effect/vcs.ts:27-36` lists `info`, `base`, `branches`, `status` and `diff` only.
+None measured. The branch, base, status, worktree inventory, and both diffs come from `ctx.vcs` and `ctx.worktree` at the pin. The remote URL, `commit.gpgsign`, and the commit log stay on git. No host primitive carries them at `v2.4.6`: `packages/plugin/src/effect/vcs.ts:27-36` lists `info`, `base`, `branches`, `status` and `diff` only.
 
 Registration and permission pass. A command registers through the host transform, and it refuses nothing of its own, so the refusal lives in the tool each prompt names. The schema and suspend checks do not apply: a command decodes no input and runs no durable mutation.
 
@@ -311,5 +311,5 @@ Registration and permission pass. A command registers through the host transform
 - **Entry points:** `commands/index.ts:13`, `commands/definition.ts:21`
 - **Internals:** `commands/definition.ts:10`, `commands/definition.ts:35`, `commands/definitions/pr/preflight.ts:88`, `commands/definitions/brain/index.ts:6`
 - **Tests:** `test/commands/pr.test.ts`, `test/commands/wt.test.ts`, `test/commands/drive.test.ts`, `test/commands/brain.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/command.ts` line 8 and line 24, `packages/core/src/session/command.ts` line 11, `packages/core/src/command.ts` line 62, `packages/schema/src/prompt-input.ts` line 28, `packages/schema/src/session-inbox.ts` line 11
+- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/command.ts` line 8 and line 24, `packages/core/src/session/command.ts` line 11, `packages/core/src/command.ts` line 62, `packages/schema/src/prompt-input.ts` line 28, `packages/schema/src/session-inbox.ts` line 11
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [TEMPLATE.md](../TEMPLATE.md)

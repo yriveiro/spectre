@@ -24,7 +24,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - name: Fetch the pinned OpenCode source
-        run: git clone --depth 1 --branch v2.4.5 https://github.com/anomalyco/opencode.git "$RUNNER_TEMP/opencode"
+        run: git clone --depth 1 --branch v2.4.6 https://github.com/anomalyco/opencode.git "$RUNNER_TEMP/opencode"
       - run: bun install --frozen-lockfile
       - name: Check
         run: bun run check

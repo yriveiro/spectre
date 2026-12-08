@@ -10,7 +10,7 @@ export interface Draft {
  * The prose rule and the tool catalogue for one request.
  *
  * The catalogue replaces `grep` with `ripgrep` in place. The host resolves a
- * renamed tool by object identity (`v2.4.5:packages/core/src/session/model-request.ts:282-316`),
+ * renamed tool by object identity (`v2.4.6:packages/core/src/session/model-request.ts:455-494`),
  * so the existing entry moves and its description is mutated in place. A fresh
  * object would be dropped and the model would see neither tool.
  */

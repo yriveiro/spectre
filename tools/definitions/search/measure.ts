@@ -201,7 +201,7 @@ const advance = (
  * One lock per process, not one per plugin instance. Two sessions can finish a tool call at
  * once, and a read-modify-write on one key would drop one of them. `ctx.storage` is the host's
  * process-wide KV store and offers only get, set, remove, and scan
- * (`packages/plugin/src/effect/storage.ts` at v2.4.5), with no compare-and-set. The lifecycle
+ * (`packages/plugin/src/effect/storage.ts` at v2.4.6), with no compare-and-set. The lifecycle
  * tracker #226 allows this exception.
  */
 const writes = Semaphore.makeUnsafe(1);

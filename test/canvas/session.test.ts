@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { DateTime, Effect, Schema } from "effect";
 import { canvases } from "#tools/definitions/canvas";
-import { allowPermission } from "../permission";
 import { composeSession } from "#tools/definitions/canvas/session";
 import {
   buildSessionDag,
@@ -10,6 +9,7 @@ import {
   type SessionDagPayload,
   type SessionTree,
 } from "#tools/definitions/canvas/session-graph";
+import { allowPermission } from "../permission";
 import { hostContext } from "../tool-context";
 
 const rootId = "ses_root";
@@ -507,7 +507,12 @@ const artifactTool = <A, B>(
 const readTarget = (provider: string) =>
   artifactTool("read", ({ id }: { id: string }) =>
     Effect.succeed({
-      output: { info: artifactInfo(id, "Existing", provider), files: { "index.html": "Old" } },
+      output: {
+        info: artifactInfo(id, "Existing", provider),
+        files: { "index.html": "Old" },
+        omitted: {},
+        source: "live",
+      },
     }),
   );
 

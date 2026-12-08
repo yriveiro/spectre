@@ -4,7 +4,7 @@ title: Canvas artifacts
 description: Publish, update, and patch HTML pages, reports, diagrams, dashboards, brain graphs, and PR reviews as OpenCode artifacts
 status: built
 owner: tools/definitions/canvas/index.ts, tools/definitions/canvas/content.ts, tools/definitions/canvas/publish.ts, tools/definitions/canvas/patch.ts, tools/definitions/canvas/compose.ts, tools/definitions/canvas/markdown.ts, tools/definitions/canvas/evidence.ts, tools/definitions/canvas/board.ts, tools/definitions/canvas/pr.ts, tools/definitions/canvas/brain.ts, tools/definitions/canvas/session.ts, tools/definitions/canvas/nocturna.ts, tools/definitions/canvas/d3.ts, skills/definitions/canvas/, skills/definitions/diagram/, skills/definitions/pr-canvas/, commands/definitions/brain/, commands/definitions/session-dag/
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: 196
 ---
@@ -73,27 +73,27 @@ flowchart LR
   update -->|"Artifact.Info"| tool
 ```
 
-The left lane is the host registry, and the right lane is the one tool the model calls. A `diff` call writes a manifest and per-file JSON into a cache and returns a token (`tools/definitions/canvas/evidence.ts:102`). A `publish` or `update` call asks the registry for the matching host tool (`tools/definitions/canvas/publish.ts:43`). It then resolves the content kind into a file map. The call goes through `context.tool.call`, so the host applies the artifact tool's own input checks, `execute` hooks, and permission rules. The composed file map crosses the boundary on publish and update, and `Artifact.Info` crosses back with the id and URL the host assigned. A `patch` asks `artifact_read` for the stored map first. The state file travels inside that file map, so the host stores it and `patch` reads it later. A `brain` or `session` kind skips the state file, because the composer derives those again from the session tree and the brain snapshot. The diagram leaves out `ctx.permission.assert`, which runs only for a `nocturna` request and gates the telemetry read before any composer sees it.
+The left lane is the host registry, and the right lane is the one tool the model calls. A `diff` call writes a manifest and per-file JSON into a cache and returns a token (`tools/definitions/canvas/evidence.ts:102`). A `publish` or `update` call asks the registry for the matching host tool (`tools/definitions/canvas/publish.ts:43`). It then resolves the content kind into a file map. The call goes through `context.tool.call`, so the host applies the artifact tool's own input checks, `execute` hooks, and permission rules. The composed file map crosses the boundary on publish and update, and `Artifact.Info` crosses back with the id and URL the host assigned. A `patch` asks `artifact_read` for the stored map first. The read decodes a local shape, `{ info: { id, title, provider }, files }`, not the whole host `Artifact.Content` (`tools/definitions/canvas/publish.ts:150`). A host field the tool does not read therefore cannot break `patch`. A missing consumed field still reports `failed` (`tools/definitions/canvas/publish.ts:160`). The state file travels inside that file map, so the host stores it and `patch` reads it later. A `brain` or `session` kind skips the state file, because the composer derives those again from the session tree and the brain snapshot. The diagram leaves out `ctx.permission.assert`, which runs only for a `nocturna` request and gates the telemetry read before any composer sees it.
 
 ## 3. How it integrates with OpenCode
 
-OpenCode citations name a file and a line as `path#Lnn`, read with `git show v2.4.5:<path>` in the OpenCode checkout.
+OpenCode citations name a file and a line as `path#Lnn`, read with `git show v2.4.6:<path>` in the OpenCode checkout.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | one tool, `canvas`, in the `spectre` namespace, with `codemode: true` and `permission: "canvas"` | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts#L12` |
-| `ctx.tool.list` | resolves `artifact_create`, `artifact_update`, and `artifact_read` from the live registry on every call | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts#L67` |
-| `ctx.tool.call` | runs the named artifact tool with the host's input checks, `execute` hooks, and permission rules | `@opencode/plugin` `v2.4.5` `packages/schema/src/tool.ts#L61` |
-| `artifact_create` | publishes a new artifact from the composed file map | `@opencode/plugin` `v2.4.5` `packages/core/src/tool/plugin/artifact.ts#L70` |
-| `artifact_update` | replaces the file map at the same id and URL | `@opencode/plugin` `v2.4.5` `packages/core/src/tool/plugin/artifact.ts#L110` |
-| `artifact_read` | returns the stored files so `patch` can decode the canvas state | `@opencode/plugin` `v2.4.5` `packages/core/src/tool/plugin/artifact.ts#L95` |
-| `Artifact.Info` | the output the tool decodes before it reports an id and URL | `@opencode/plugin` `v2.4.5` `packages/schema/src/artifact.ts#L44` |
-| `Artifact.Content` | the read shape that carries the file map back | `@opencode/plugin` `v2.4.5` `packages/schema/src/artifact.ts#L55` |
-| `ctx.permission.assert` | asks for `read` on `*` before Nocturna telemetry collection | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/permission.ts#L32` |
-| `ctx.session.get` | finds the calling session's directory for the brain snapshot | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/session.ts#L230` |
-| `ctx.location` | the project directory for evidence and citations, the call directory for `git` | `@opencode/plugin` `v2.4.5` `packages/schema/src/location.ts#L19` |
+| `ctx.tool.transform` | one tool, `canvas`, in the `spectre` namespace, with `codemode: true` and `permission: "canvas"` | `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/tool.ts:12` |
+| `ctx.tool.list` | resolves `artifact_create`, `artifact_update`, and `artifact_read` from the live registry on every call | `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/tool.ts:67` |
+| `ctx.tool.call` | runs the named artifact tool with the host's input checks, `execute` hooks, and permission rules | `@opencode/plugin` `v2.4.6` `packages/schema/src/tool.ts:66` |
+| `artifact_create` | publishes a new artifact from the composed file map | `@opencode/plugin` `v2.4.6` `packages/core/src/tool/plugin/artifact.ts:205` |
+| `artifact_update` | replaces the file map at the same id and URL | `@opencode/plugin` `v2.4.6` `packages/core/src/tool/plugin/artifact.ts:259` |
+| `artifact_read` | returns the stored files so `patch` can decode the canvas state | `@opencode/plugin` `v2.4.6` `packages/core/src/tool/plugin/artifact.ts:238-239` |
+| `Artifact.Info` | the output the tool decodes before it reports an id and URL | `@opencode/plugin` `v2.4.6` `packages/schema/src/artifact.ts:89` |
+| `Artifact.Content` | the read shape that carries the file map back; `canvas` decodes only the consumed `info` fields and `files` | `@opencode/plugin` `v2.4.6` `packages/schema/src/artifact.ts:102` |
+| `ctx.permission.assert` | asks for `read` on `*` before Nocturna telemetry collection | `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/permission.ts:32` |
+| `ctx.session.get` | finds the calling session's directory for the brain snapshot | `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/session.ts:231` |
+| `ctx.location` | the project directory for evidence and citations, the call directory for `git` | `@opencode/plugin` `v2.4.6` `packages/schema/src/location.ts:19` |
 
-The tool registers through the same `ctx.tool.transform` call as every other Spectre tool (`tools/index.ts:33`). OpenCode owns its lifecycle, and the plugin scope disposes it. Spectre adds no artifact provider and no storage backend. The host artifact tools exist only while the `artifacts` flag is on (`packages/schema/src/config/flag.ts#L13`). Without them, `publish.ts` returns a named refusal rather than a crash. The tool calls the registry name through `context.tool.call`, so the artifact call passes the host's input checks, `execute` hooks, and permission rules. It adds no second registration, and the host sees one tool call inside the canvas call.
+The tool registers through the same `ctx.tool.transform` call as every other Spectre tool (`tools/index.ts:33`). OpenCode owns its lifecycle, and the plugin scope disposes it. Spectre adds no artifact provider and no storage backend. The host artifact tools exist only while the `artifacts` flag is on (`packages/schema/src/config/flag.ts:13`). Without them, `publish.ts` returns a named refusal rather than a crash. The tool calls the registry name through `context.tool.call`, so the artifact call passes the host's input checks, `execute` hooks, and permission rules. It adds no second registration, and the host sees one tool call inside the canvas call.
 
 ## 4. Using it
 
@@ -333,13 +333,13 @@ rg -n "spectre-canvas" tui/artifacts/server.ts
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.5:packages/plugin/src/effect/tool.ts | sed -n '67p'
+  show v2.4.6:packages/plugin/src/effect/tool.ts | sed -n '67p'
 #   readonly list: () => Effect.Effect<readonly (Tool.Info & { readonly id: string })[]>
 ```
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.5:packages/core/test/tool-registry.test.ts | sed -n '1265p'
+  show v2.4.6:packages/core/test/tool-registry.test.ts | sed -n '1265p'
 #   it.effect("lets a tool call another through context.tool.call, with that tool's checks and hooks", () =>
 ```
 
@@ -354,5 +354,5 @@ None measured.
 - **Entry points:** `tools/definitions/canvas/index.ts:386`, `tools/definitions/canvas/index.ts:161`, `tools/definitions/canvas/index.ts:263`, `tools/definitions/canvas/index.ts:331`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:14`, `commands/definitions/session-dag/index.ts:4`
 - **Internals:** `tools/definitions/canvas/content.ts:311`, `tools/definitions/canvas/publish.ts:43`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:121`, `tools/definitions/canvas/markdown.ts:88`, `tools/definitions/canvas/d3.ts:100`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:389`
 - **Tests:** `test/canvas/`
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts#L67`, `packages/plugin/src/effect/permission.ts#L32`, `packages/schema/src/artifact.ts#L44`, `packages/schema/src/config/flag.ts#L13`, `packages/core/src/tool/plugin/artifact.ts#L70`
+- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:13`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

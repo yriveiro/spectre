@@ -20,9 +20,9 @@ curl -s https://registry.npmjs.org/@opencode/cli | grep -o '"latest":"[^"]*"'
 
 ## Version pins in `package.json`
 
-- `engines.opencode` documents the minimum floor (`>=2.4.5`). Neither npm nor OpenCode enforces it. The plugin reads the value at load, compares `ctx.app.version` with it, and logs a named warning when the host is older. Registration continues, so an older host can fail later at an import the package needs.
+- `engines.opencode` documents the minimum floor (`>=2.4.6`). Neither npm nor OpenCode enforces it. The plugin reads the value at load, compares `ctx.app.version` with it, and logs a named warning when the host is older. Registration continues, so an older host can fail later at an import the package needs.
 - `@opencode/ai`, `@opencode/plugin`, and `@opencode/schema` are exact runtime pins. `@opencode/schema` matches `@opencode/plugin` so branded types such as `AbsolutePath` never split across two copies.
-- `@opencode/client`, `@opencode/codemode`, and `@opencode/theme` are exact dev pins. `@opencode/theme` is also an optional peer (`>=2.4.5`).
+- `@opencode/client`, `@opencode/codemode`, and `@opencode/theme` are exact dev pins. `@opencode/theme` is also an optional peer (`>=2.4.6`).
 - `effect` is a `^4.0.0` peer dependency plus an exact dev pin (`4.1.0`) matching OpenCode's catalog at the target tag. OpenCode redirects `effect` and `@opencode/plugin` to its own runtime and refuses a plugin-local copy (`packages/plugin/src/runtime.ts`, `ensurePluginRuntime`).
 - `d3` uses a `^7.9.2` caret because it is a bundled page asset rather than a host contract. Run `bun run d3.check` to check for updates.
 
@@ -40,6 +40,8 @@ After moving an OpenCode version pin, confirm no old version string remains:
 grep -rn '<old-version>' --include='*.json' --include='*.md' --include='*.ts' . \
   | grep -v node_modules
 ```
+
+`test/opencode-version.test.ts` holds every default the build cannot derive to the pin. `scripts/check-docs.ts` and `eval/container/image.ts` read the version through `scripts/host-version.ts`, and the `Makefile` extracts it with `sed` at parse time. The `Dockerfile` `ARG` default and the CI clone branch stay literal, and the test compares them to the manifest and to `make print-opencode-version`. A partial bump fails on the file that was missed.
 
 ## Aligning `effect-best-practices`
 

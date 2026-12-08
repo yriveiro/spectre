@@ -300,9 +300,7 @@ const beginStart = (ctx: Plugin.Context) =>
         const cut =
           where === branch
             ? branch
-            : yield* Effect.promise(() =>
-                resumeCut(projectDirectory, mine.directory, input.base),
-              );
+            : yield* Effect.promise(() => resumeCut(projectDirectory, mine.directory, input.base));
         const expected = yield* Effect.promise(() => commitOf(projectDirectory, cut));
         return {
           kind: "start" as const,
@@ -366,7 +364,7 @@ const beginStart = (ctx: Plugin.Context) =>
         // falls back to the project row when it is absent. That row is the bare
         // repository in this layout, and the host finds a repository by walking up for
         // a `.git` entry, which a bare repository does not have
-        // (`packages/core/src/git.ts` at v2.4.5). Naming the session's own worktree
+        // (`packages/core/src/git.ts` at v2.4.6). Naming the session's own worktree
         // gives it a `.git` file pointing back at the bare one, and for an ordinary
         // checkout this is the same path the fallback would have used.
         from: AbsolutePath.make(sessionDirectory!),
@@ -663,8 +661,7 @@ export const worktrees = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof O
     wait: (data) =>
       Effect.gen(function* () {
         if (data.kind === "answer") return { output: data.output as unknown as typeof Output.Type };
-        if (data.kind === "remove")
-          return { output: data.result as unknown as typeof Output.Type };
+        if (data.kind === "remove") return { output: data.result as unknown as typeof Output.Type };
         if (data.kind === "list") {
           const report = yield* Effect.promise(() => audit(data.repo));
           return {

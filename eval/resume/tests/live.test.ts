@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import {
-  renderLiveConfig,
   buildLiveEnv,
   checkOpencodeVersion,
   copyHostAuth,
@@ -10,6 +9,7 @@ import {
   LiveAuthMissingError,
   LiveVersionError,
   mirrorTree,
+  renderLiveConfig,
   startLive,
   waitForCatalogue,
 } from "../live";
@@ -309,21 +309,21 @@ describe("the startup catalogue wait", () => {
 
 describe("the opencode version preflight", () => {
   test("accepts the pinned version and rejects an older one", async () => {
-    expect((await checkOpencodeVersion(await fakeOpencode("2.4.5"))).ok).toBe(true);
+    expect((await checkOpencodeVersion(await fakeOpencode("2.4.6"))).ok).toBe(true);
     const old = await checkOpencodeVersion(await fakeOpencode("2.0.18"));
     expect(old.ok).toBe(false);
     expect(old.version).toBe("2.0.18");
-    expect(old.minimum).toBe("2.4.5");
+    expect(old.minimum).toBe("2.4.6");
   });
 
   test("parses only a version line from stdout, not stderr", async () => {
     const noisy = await checkOpencodeVersion(
-      await fakeOpencodeOutput("notice: update available\nopencode v2.4.5"),
+      await fakeOpencodeOutput("notice: update available\nopencode v2.4.6"),
     );
-    expect(noisy.version).toBe("2.4.5");
+    expect(noisy.version).toBe("2.4.6");
     expect(noisy.ok).toBe(true);
 
-    const stderrOnly = await checkOpencodeVersion(await fakeOpencodeOutput("", "2.4.5"));
+    const stderrOnly = await checkOpencodeVersion(await fakeOpencodeOutput("", "2.4.6"));
     expect(stderrOnly.version).toBeUndefined();
     expect(stderrOnly.ok).toBe(false);
   });

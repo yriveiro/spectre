@@ -1,5 +1,5 @@
-import { mkdir, rm } from "node:fs/promises";
 import { afterAll, describe, expect, test } from "bun:test";
+import { mkdir, rm } from "node:fs/promises";
 
 const ROOT = `${import.meta.dir}/../..`;
 const SCRIPT = `${ROOT}/scripts/check-docs.ts`;
@@ -11,7 +11,7 @@ title: Probe
 description: A valid probe page.
 status: built
 owner: index.ts
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: none
 ---

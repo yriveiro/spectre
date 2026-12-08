@@ -20,7 +20,7 @@
     "tools"
   ],
   "engines": {
-    "opencode": ">=2.4.5"
+    "opencode": ">=2.4.6"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -39,18 +39,18 @@
     "docs.check": "bun run scripts/check-docs.ts"
   },
   "dependencies": {
-    "@opencode/ai": "2.4.5",
-    "@opencode/plugin": "2.4.5",
-    "@opencode/schema": "2.4.5",
+    "@opencode/ai": "2.4.6",
+    "@opencode/plugin": "2.4.6",
+    "@opencode/schema": "2.4.6",
     "@pierre/highlights": "0.2.0",
     "d3": "^7.9.2",
     "pele": "1.13.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
-    "@opencode/client": "2.4.5",
-    "@opencode/codemode": "2.4.5",
-    "@opencode/theme": "2.4.5",
+    "@opencode/client": "2.4.6",
+    "@opencode/codemode": "2.4.6",
+    "@opencode/theme": "2.4.6",
     "@opentui/core": "0.9.13",
     "@opentui/solid": "0.9.13",
     "@types/bun": "1.4.4",
@@ -60,7 +60,7 @@
     "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "@opencode/theme": ">=2.4.5",
+    "@opencode/theme": ">=2.4.6",
     "@opentui/core": ">=0.9.13",
     "@opentui/solid": ">=0.9.13",
     "effect": "^4.0.0",
@@ -81,6 +81,7 @@
     }
   },
   "imports": {
+    "#scripts/host-version": "./scripts/host-version.ts",
     "#tools/durable": "./tools/durable.ts",
     "#tools/guard": "./tools/guard.ts",
     "#tools/scoped": "./tools/scoped.ts",

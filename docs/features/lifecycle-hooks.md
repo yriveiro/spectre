@@ -4,7 +4,7 @@ title: Lifecycle hooks
 description: Attach Spectre's session, tool, and event hooks for routing, search, memory, preloads, telemetry, and drift, each gated and scoped.
 status: built
 owner: tools/index.ts, skills/index.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/routing/guard.ts, tools/definitions/search/apply.ts, tools/definitions/search/measure.ts, tools/definitions/brain/inject.ts, tools/definitions/nocturna/telemetry.ts, skills/preload.ts, skills/catalog.ts, skills/definitions/effect-best-practices/watch.ts
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: none
 ---
@@ -93,23 +93,23 @@ Read the diagram left to right. Every arrow starts at a Spectre attach function 
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below is at `v2.4.5`, the pin in `package.json`.
+Every OpenCode source below is at `v2.4.6`, the pin in `package.json`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.session.hook("prompt", callback)` | six callbacks: effect drift, skill preload, session return, brain index, routing reset, skill telemetry | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/session.ts:208-224` |
+| `ctx.session.hook("prompt", callback)` | six callbacks: effect drift, skill preload, session return, brain index, routing reset, skill telemetry | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/session.ts:209-225` |
 | `ctx.session.hook("context", callback)` | five callbacks: skill tool contract, preload replay, search catalogue, routing shape, telemetry snapshot | same |
 | `ctx.session.hook("compaction", callback)` | one callback: preload replay | same |
 | `ctx.tool.hook("execute.before", callback)` | three callbacks: session return, search guard, routing model check | `packages/plugin/src/effect/tool.ts:25-35` |
 | `ctx.tool.hook("execute.after", callback)` | four callbacks: preload, search measure, routing drift, telemetry | `packages/plugin/src/effect/tool.ts:36-61` |
 | `ctx.event.subscribe({ types })` | `filesystem.changed` for the effect pin, and 15 server event types for skill telemetry | `packages/plugin/src/effect/event.ts:6-9` |
-| `ctx.session.instructions.entry` | durable per-session text under `spectre.brain`, `spectre.effect-watch`, `spectre.delegation`, and `spectre.end-of-work` | `packages/plugin/src/effect/session.ts:245` |
+| `ctx.session.instructions.entry` | durable per-session text under `spectre.brain`, `spectre.effect-watch`, `spectre.delegation`, and `spectre.end-of-work` | `packages/plugin/src/effect/session.ts:246` |
 
-Every callback arrives as a typed event, so a misspelled field is a compile error. The host types the failure channel per domain, and only `tool.execute.before` may fail, with a `Tool.Error` that rejects the call (`packages/core/src/plugin/hooks.ts:23-33`). Spectre relies on that: a refusal is a failed `execute.before`, never a message the model may ignore.
+Every callback arrives as a typed event, so a misspelled field is a compile error. The host types the failure channel per domain, and only `tool.execute.before` may fail, with a `Tool.Error` that rejects the call (`packages/core/src/plugin/hooks.ts:24-34`). Spectre relies on that: a refusal is a failed `execute.before`, never a message the model may ignore.
 
-Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:74-78`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:72-98`). Section 6 lists the resulting order.
+Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:74-78`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:75-92`). Section 6 lists the resulting order.
 
-Teardown belongs to the host. Each registration adds a finalizer to the calling scope, and that finalizer removes the entry (`packages/core/src/plugin/hooks.ts:79-87`). The plugin effect runs inside that scope (`packages/plugin/src/effect/plugin.ts:67-70`), and both event subscriptions fork a scoped fiber (`skills/definitions/effect-best-practices/watch.ts:154`, `tools/definitions/nocturna/telemetry.ts:1266`). The attach functions that own an in-memory cache add `scopedFinalizer(ctx)` from `tools/scoped.ts`. The same scope close that removes the callback also drops every cache entry. Spectre calls no detach function, because none exists to call.
+Teardown belongs to the host. Each registration adds a finalizer to the calling scope, and that finalizer removes the entry (`packages/core/src/plugin/hooks.ts:82-90`). The plugin effect runs inside that scope (`packages/plugin/src/effect/plugin.ts:67-70`), and both event subscriptions fork a scoped fiber (`skills/definitions/effect-best-practices/watch.ts:154`, `tools/definitions/nocturna/telemetry.ts:1266`). The attach functions that own an in-memory cache add `scopedFinalizer(ctx)` from `tools/scoped.ts`. The same scope close that removes the callback also drops every cache entry. Spectre calls no detach function, because none exists to call.
 
 Spectre registers nothing on `fork`, `generate`, `title`, `retry`, `experimental.idle`, `ctx.shell.hook`, or `ctx.permission.hook`. No Spectre hook is gated by provider, so every callback serves every model. The host already runs its own plugins on the same events, and their callbacks and Spectre's share one ordered list.
 
@@ -335,7 +335,7 @@ grep -rn 'hook("' tools/index.ts skills/index.ts \
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.5:packages/core/src/plugin/hooks.ts | sed -n '78p;86p;92,96p'
+  show v2.4.6:packages/core/src/plugin/hooks.ts | sed -n '78p;86p;92,96p'
 #         callbacks.set(id, [...(callbacks.get(id) ?? []), entry])
 #         yield* Scope.addFinalizer(scope, dispose)
 #       for (const entry of callbacks.get(key(domain, name)) ?? []) {
@@ -391,5 +391,5 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:324`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/session.ts:208`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:72`
+- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:75`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

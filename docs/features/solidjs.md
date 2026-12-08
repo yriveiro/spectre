@@ -4,7 +4,7 @@ title: Solid version detection and reactivity audit
 description: Detect the Solid line a project runs, then audit its source for version mixing and reactivity mistakes
 status: built
 owner: tools/definitions/solidjs/detect.ts, tools/definitions/solidjs/audit.ts, tools/definitions/solidjs/index.ts, skills/definitions/solidjs-best-practices/index.ts, skills/definitions/solidjs-best-practices/SKILL.md, skills/definitions/solidjs-best-practices/references/anti-patterns.md
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: 196, 215, 216, 217
 ---
@@ -73,17 +73,17 @@ flowchart TD
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.location.directory` | the project directory the tool resolves `target` against | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/plugin.ts:30` and `packages/schema/src/location.ts:20` |
-| `ctx.tool.transform` | one `solidjs` tool in the shared `spectre` namespace | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/tool.ts:64` |
-| `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.4.5`: `packages/schema/src/tool.ts:142` |
-| `Tool.Options` | `permission: "read"` and `codemode.idempotent: true` | `@opencode/plugin` `v2.4.5`: `packages/schema/src/tool.ts:69` |
-| `ctx.skill.transform` | the `solidjs-best-practices` skill | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/skill.ts:15` |
-| `Skill.Info` | id, name, description, autoinvoke, path, and content | `@opencode/plugin` `v2.4.5`: `packages/schema/src/skill.ts:27` |
-| `ctx.session.hook("prompt")` | chooses the skill preloads that a prompt names | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/session.ts:210` |
-| `ctx.session.hook("context")` | splices the framed preload block into the user message | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/session.ts:211` |
-| `ctx.tool.hook("execute.after")` | appends the preload block when the model calls the skill tool | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/tool.ts:36` |
+| `ctx.location.directory` | the project directory the tool resolves `target` against | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/plugin.ts:30` and `packages/schema/src/location.ts:20` |
+| `ctx.tool.transform` | one `solidjs` tool in the shared `spectre` namespace | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/tool.ts:64` |
+| `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:147` |
+| `Tool.Options` | `permission: "read"` and `codemode.idempotent: true` | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:74` |
+| `ctx.skill.transform` | the `solidjs-best-practices` skill | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/skill.ts:15` |
+| `Skill.Info` | id, name, description, autoinvoke, path, and content | `@opencode/plugin` `v2.4.6`: `packages/schema/src/skill.ts:27` |
+| `ctx.session.hook("prompt")` | chooses the skill preloads that a prompt names | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/session.ts:211` |
+| `ctx.session.hook("context")` | splices the framed preload block into the user message | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/session.ts:212` |
+| `ctx.tool.hook("execute.after")` | appends the preload block when the model calls the skill tool | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/tool.ts:36` |
 
-The tool registers inside `tools.update`, which runs third in the plugin effect (index.ts:34-37), after skills. It captures `ctx.location.directory` once, so `target` resolves against the project directory and not the process working directory (tools/index.ts:36). The host supplies no Solid detector and no file-read domain in `Plugin.Context`, so Spectre reads the tree with `Bun.file` and `Bun.Glob`. The tool declares `permission: "read"`, and the host permission policy checks that action name before it offers the tool (packages/core/src/tool.ts:669). The reader adds a value and never replaces a host registry entry.
+The tool registers inside `tools.update`, which runs third in the plugin effect (index.ts:34-37), after skills. It captures `ctx.location.directory` once, so `target` resolves against the project directory and not the process working directory (tools/index.ts:36). The host supplies no Solid detector and no file-read domain in `Plugin.Context`, so Spectre reads the tree with `Bun.file` and `Bun.Glob`. The tool declares `permission: "read"`, and the host permission policy checks that action name before it offers the tool (packages/core/src/tool.ts:659). The reader adds a value and never replaces a host registry entry.
 
 The skill and the tool are separate surfaces. The skill sets `autoinvoke: false`, so the host never loads it on its own, and its body tells the model to call `tools.spectre.solidjs` (skills/definitions/solidjs-best-practices/SKILL.md:9). The preload is the only automatic path. `attachSkillPreload` registers three hooks inside the plugin scope: `ctx.tool.hook("execute.after")`, `ctx.session.hook("prompt")`, and `ctx.session.hook("context")` (skills/preload.ts:904-915). The prompt hook stores the result in message metadata, and the context hook rewrites the user message before the model call (skills/preload.ts:687-705).
 
@@ -369,7 +369,7 @@ The fixtures pin each verdict: `v1`, `v2`, `start-v1`, `start-v2`, `start-v2-on-
 | --- | --- | --- |
 | `limit` and `offset` use `Schema.Number`, so a fraction or a negative decodes and then silently truncates or clamps, where `Schema.Int` would refuse it | tools/definitions/solidjs/index.ts:104-109 and tools/definitions/solidjs/index.ts:214-216. A `limit: 1.5` returned one finding, and an `offset: -5` returned the page from zero | #196 |
 
-The seven gap-lens checks keep their previous verdicts except on the closed gaps. Check 1 names `ctx.location.directory`, `ctx.tool.transform`, `ctx.skill.transform`, and the session and tool hooks. It no longer measures a `process.cwd()` deviation, because `report.directory` follows the caller's base (tools/definitions/solidjs/detect.ts:548-555). Check 4 passes because `permission: "read"` is the host action name. The refusal for a bad `target` is a validation result inside `execute`, not a security boundary. Check 5 fails once, on `limit` and `offset`. Check 6 passes because a read-only tool may set `codemode.idempotent`, and it writes nothing. Check 7 passes for the OpenCode claims at `v2.4.5`.
+The seven gap-lens checks keep their previous verdicts except on the closed gaps. Check 1 names `ctx.location.directory`, `ctx.tool.transform`, `ctx.skill.transform`, and the session and tool hooks. It no longer measures a `process.cwd()` deviation, because `report.directory` follows the caller's base (tools/definitions/solidjs/detect.ts:548-555). Check 4 passes because `permission: "read"` is the host action name. The refusal for a bad `target` is a validation result inside `execute`, not a security boundary. Check 5 fails once, on `limit` and `offset`. Check 6 passes because a read-only tool may set `codemode.idempotent`, and it writes nothing. Check 7 passes for the OpenCode claims at `v2.4.6`.
 
 ## 10. References
 
@@ -378,5 +378,5 @@ The seven gap-lens checks keep their previous verdicts except on the closed gaps
 - **Registration:** tools/index.ts:36, skills/index.ts:16, skills/index.ts:26
 - **Catalogue:** skills/definitions/solidjs-best-practices/SKILL.md:5, skills/definitions/solidjs-best-practices/references/anti-patterns.md:3, skills/definitions/solidjs-best-practices/references/version-gate.md
 - **Tests:** test/tools/solidjs.test.ts, test/skills/solidjs-best-practices.test.ts
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:142`, `packages/schema/src/tool.ts:69`, `packages/plugin/src/effect/skill.ts:15`, `packages/schema/src/skill.ts:27`, `packages/plugin/src/effect/session.ts:210`, `packages/plugin/src/effect/session.ts:211`, `packages/core/src/tool.ts:669`
+- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:147`, `packages/schema/src/tool.ts:74`, `packages/plugin/src/effect/skill.ts:15`, `packages/schema/src/skill.ts:27`, `packages/plugin/src/effect/session.ts:211`, `packages/plugin/src/effect/session.ts:212`, `packages/core/src/tool.ts:659`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Skill catalog](./skill-catalog.md), [Skills system](./skills-system.md), [Tool registration and Code Mode](./tools-system.md)
