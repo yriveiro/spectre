@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { runSelfTest } from "../selftest";
 
 describe("deterministic zero-LLM --self-test", () => {
-  test("exercises real staging, oracle verification, wire decoding, and catches all 5 injected faults", async () => {
+  test("exercises real staging, oracle verification, wire decoding, and catches all 6 injected faults", async () => {
     const result = await runSelfTest({ trials: 2 });
     expect(result.passed).toBe(true);
     expect(result.summary.validity.allPassed).toBe(true);
@@ -15,6 +15,7 @@ describe("deterministic zero-LLM --self-test", () => {
       "surviving_tdd_cue_caught",
       "false_red_witness_caught",
       "order_disagreement_caught",
+      "blinding_gate_fails_on_same_arm_disagreement",
       "incomplete_timed_out_trial_caught",
     ]);
     for (const check of result.faultChecks) {

@@ -74,7 +74,7 @@ which `eval/routing/tests/` holds them to.
 
 ```sh
 bun run eval:routing -- --blind          # the blind slice only
-bun run eval:routing -- --tuned          # the in-sample slice, empty today
+bun run eval:routing -- --tuned          # the in-sample slice, empty today: refuses
 bun run eval:routing -- --rows=12        # a head of the corpus
 bun run eval:routing -- --no-model       # drop the model arms, not the judge
 ```
@@ -84,7 +84,9 @@ The default is `opencode-go/minimax-m3.1-flash-free`, which
 overrides it. `--tuned` reads `eval/routing/fixture.ts`, where `tuned` is an empty
 array: no in-sample row anchors the surface, so the blind slice is the measured
 corpus. `--no-model` drops the model arms, and the `jev` arm still asks the judge
-once per row when the config names a judge.
+once per row when the config names a judge. The `tuned` slice is empty
+(`eval/routing/fixture.ts:30`), so `--tuned` is a named refusal and never an arm
+scored over zero rows.
 
 Two arms, and the table prints the price of being wrong beside the hit rate,
 because a hit rate without it hides the point of the measurement:
