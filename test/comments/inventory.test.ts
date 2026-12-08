@@ -277,10 +277,30 @@ describe("page", () => {
     expect(page.empty).toEqual(["b.ts"]);
   });
 
-  test("a bad target lands in errors and the call still succeeds", async () => {
-    const page = await run({ "a.ts": "// one\n" });
-    expect(page.errors).toEqual([]);
-    expect(page.total).toBe(1);
+  const unreadable = process.getuid?.() === 0 ? test.skip : test;
+
+  unreadable("a bad target lands in errors and the call still succeeds", async () => {
+    // The `errors` branch needs a target the scan cannot read. An unreadable
+    // file fails the read, and an unreadable directory fails the walk.
+    const root = `${TMP}/spectre-comments-${process.pid}-${seq++}`;
+    roots.push(root);
+    await Bun.write(`${root}/a.ts`, "// one\n");
+    await Bun.write(`${root}/secret.ts`, "// hidden\n");
+    await Bun.write(`${root}/denied/inside.ts`, "// hidden\n");
+    await Bun.$`chmod 000 ${root}/secret.ts ${root}/denied`.quiet();
+    try {
+      const result = await Effect.runPromise(
+        comments(root as never).execute({ targets: ["a.ts", "secret.ts", "denied"] }, context),
+      );
+      const page = result.output as Page;
+      expect(page.errors.map((one) => one.target)).toEqual(["secret.ts", "denied"]);
+      expect(page.errors[0]?.reason).toContain("EACCES");
+      expect(page.errors[1]?.reason).toContain("EACCES");
+      expect(page.hits.map((hit) => hit.file)).toEqual(["a.ts"]);
+      expect(page.total).toBe(1);
+    } finally {
+      await Bun.$`chmod 700 ${root}/secret.ts ${root}/denied`.quiet();
+    }
   });
 
   test("file paths are relative to the project directory", async () => {

@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/prose/index.ts, tools/definitions/prose/rules.ts, tools/definitions/prose/dictionary.ts, tools/definitions/prose/DICTIONARY.md, skills/definitions/grammar/SKILL.md
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 181, 196, 203, 204, 221
+issues: 181, 196
 ---
 
 # Prose check
@@ -178,7 +178,7 @@ A relative path resolves against the config file that names it. A value of `null
 | `rulings` | array of `{ word, verdict, pos, headword, approvedFor, alternatives, meaning, page, alsoNotApprovedFor }` | One row per asked word. |
 | `dictionary` | `{ path, issue, entries, problem? }` | Present only when the call ruled on words. |
 
-- **Errors:** an unknown name in `disable` rejects the call with `unknown rule: <names>. known: <rule list>` (`tools/definitions/prose/index.ts:208-210`). An unreadable target becomes an `errors` row, never a throw (`tools/definitions/prose/index.ts:120-127`). An unreadable dictionary becomes `dictionary.problem` and every verdict is `unknown` (`tools/definitions/prose/dictionary.ts:131-150`).
+- **Errors:** an unknown name in `disable` fails the call with `Tool.Error` and the message `unknown rule: <names>. known: <rule list>` (`tools/definitions/prose/index.ts:113-119`, `tools/definitions/prose/index.ts:278-282`). An unreadable target becomes an `errors` row, never a throw (`tools/definitions/prose/index.ts:121-134`). An unreadable dictionary becomes `dictionary.problem` and every verdict is `unknown` (`tools/definitions/prose/dictionary.ts:131-150`).
 
 The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adjective`, `passive-voice`, `present-perfect`, and `long-sentence` (`tools/definitions/prose/rules.ts:81`). The first four and the length cap are hard. Passive voice and present perfect are advisory.
 
@@ -206,7 +206,7 @@ The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adject
 ### `lintProse` and `countWords`
 
 - **Kind:** library export
-- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/index.ts:262`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:202`)
+- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/index.ts:267`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:202`)
 - **Parameters / properties:** `text` is Markdown. `disabled` names rule ids to skip.
 - **Returns / effects:** `lint` returns findings with `rule`, `level`, `line`, `text`, and `why`. `countWords` counts an inline code span, a link, and a hyphenated compound as one word each (`tools/definitions/prose/rules.ts:83-91`).
 - **Errors:** none. An unknown disabled name is ignored here, and only the tool refuses it.
@@ -242,10 +242,10 @@ The tool registers once per plugin instance, in the third load step after agents
 | What breaks | How it surfaces | What recovers |
 | --- | --- | --- |
 | A target does not exist | `errors` row with `no such file or directory`, the call succeeds | read the row and fix the path |
-| `disable` names no known rule | the call rejects with `unknown rule: ...` and the known list | remove the name |
+| `disable` names no known rule | the call fails with `Tool.Error` and `unknown rule: ...`, plus the known list | remove the name |
 | The dictionary file is missing or is not JSON | `dictionary.problem` names the file, and every ruling is `unknown` | fix the path and call again |
 | No dictionary is configured and `words` is asked | `rulings: []` with no `dictionary` block | nothing to fix, the question was not answerable |
-| A file vanishes between the walk and the read | the call rejects, because `Bun.file(path).text()` throws inside the loop (`tools/definitions/prose/index.ts:134`) | call again. Read at source, not probed as a race. |
+| A file vanishes between the walk and the read | the call rejects, because `Bun.file(path).text()` throws inside the loop (`tools/definitions/prose/index.ts:142`) | call again. Read at source, not probed as a race. |
 | `limit` or `offset` is negative | a wrong page, and `truncated` still reports `true` | pass a non-negative number. Probed in section 8. |
 
 The structural half never throws on content. A bad sentence is a finding, and a bad file name is an error row.
@@ -256,13 +256,13 @@ Probe run on 2026-12-08 in the repository root. The three scripted probes below 
 
 ```sh
 bun test test/tools/prose.test.ts test/tools/dictionary.test.ts
-# 58 pass
-# 1 fail
-# 93 expect() calls
-# Ran 59 tests across 2 files.
+# 61 pass
+# 0 fail
+# 103 expect() calls
+# Ran 61 tests across 2 files.
 ```
 
-The one failure is the repo-wide count pinned in `test/tools/prose.test.ts:311-362`. It expected `passiveVoice: 275` and `longSentences: 0`. The final run reported `319` and `2`. A probe over the 207 Markdown files counted 318 passive lines at the moment it ran. Of those, 43 sit in `docs/features/` and 4 on this page. Both numbers move as sibling workers add pages, because the count covers the whole tree. The coupling is the gap in section 9.
+The repo-wide count is pinned at `test/tools/prose.test.ts:345-402` over the tracked surface: `275` passive lines, zero semicolons, zero long sentences, and `9` marketing adjectives. The `docs/` set is outside that surface because `docs.check` gates those pages with the same rules, so an unrelated docs edit cannot move this count.
 
 ```sh
 bun run .probe/live-prose.ts
@@ -318,19 +318,14 @@ Two claims rest on a source line alone. The first is the position of tools in th
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The configured dictionary path is read at registration and held in a closure, so a change to `spectre.json` needs a restart. `docs/ARCHITECTURE.md:69` says config is read on the call that needs a value. | `tools/index.ts:28-30` reads the config and passes the path, `tools/definitions/prose/index.ts:264-267` takes it as a constructor argument, and `tools/definitions/prose/index.ts:241` reads only the per-call override or that frozen value. | #181 |
-| `limit` and `offset` accept a negative number, and `slice` then returns a wrong page while `truncated` reports `true`. A negative value cannot mean anything here. | Probe in section 8 (`NEG-LIMIT`, `NEG-OFFSET`), with `tools/definitions/prose/index.ts:238-239` and `tools/definitions/prose/index.ts:251`. | #196 |
-| The `targets` description promises `.md` and `.mdx`, while the walk accepts `.markdown` too. | `tools/definitions/prose/index.ts:11` against `tools/definitions/prose/index.ts:84` and `tools/definitions/prose/index.ts:94`. | #203 |
-| The repo-wide prose gate pins absolute counts for the whole tree, so an edit to an unrelated page fails this feature's test. | `test/tools/prose.test.ts:311-362`. The probe in section 8 read 275 pinned against 319 observed, over 207 files. | #204 |
+| The configured dictionary path is read at registration and held in a closure, so a change to `spectre.json` needs a restart. `docs/ARCHITECTURE.md:69` says config is read on the call that needs a value. | `tools/index.ts:28-30` reads the config and passes the path, `tools/definitions/prose/index.ts:269-272` takes it as a constructor argument, and `tools/definitions/prose/index.ts:246` reads only the per-call override or that frozen value. | #181 |
+| `limit` and `offset` accept a negative number, and `slice` then returns a wrong page while `truncated` reports `true`. A negative value cannot mean anything here. | Probe in section 8 (`NEG-LIMIT`, `NEG-OFFSET`), with `tools/definitions/prose/index.ts:242-244` and `tools/definitions/prose/index.ts:256`. | #196 |
 
-
-| An unknown name in `disable` throws a bare `Error` through `Effect.promise`, so the host receives a `Die` and cannot classify it as a `Tool.Error` | `tools/definitions/prose/index.ts:209-210`, `:273-274`, and the probe in section 8 | #221 |
-
-The other checks pass. The tool reaches the host only through `ctx.tool.transform`, and it declares no hook or subscription. The refusal is a typed `Error` from `execute`. The schemas hold no rejected constructor. The tool marks itself idempotent, which a read-only tool may do.
+The other checks pass. The tool reaches the host only through `ctx.tool.transform`, and it declares no hook or subscription. The refusal is a typed `Tool.Error` from `execute`. The schemas hold no rejected constructor. The tool marks itself idempotent, which a read-only tool may do.
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/prose/index.ts:264`, `tools/index.ts:30`, `skills/definitions/grammar/index.ts:4`
+- **Entry points:** `tools/definitions/prose/index.ts:269`, `tools/index.ts:30`, `skills/definitions/grammar/index.ts:4`
 - **Rules:** `tools/definitions/prose/rules.ts:12`, `tools/definitions/prose/rules.ts:26`, `tools/definitions/prose/rules.ts:81`, `tools/definitions/prose/rules.ts:202`
 - **Dictionary:** `tools/definitions/prose/dictionary.ts:90`, `tools/definitions/prose/dictionary.ts:122`, `tools/definitions/prose/dictionary.ts:173`, `tools/definitions/prose/DICTIONARY.md:7`
 - **Config:** `tools/definitions/routing/load.ts:189`, `spectre.json:75`

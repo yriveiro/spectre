@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/comments/index.ts, skills/definitions/code-hygiene/SKILL.md, skills/definitions/playbook-refactoring/SKILL.md, test/comments/inventory.test.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 196, 209
+issues: 196
 ---
 
 # Comment and suppression inventory
@@ -189,25 +189,25 @@ sequenceDiagram
   Execute-->>Model: result
 ```
 
-Registration happens once per project instance, and `execute` runs per call. A call reads every file in scope, so work grows with the tree, not with `limit`. `limit` and `offset` only cut the returned array (tools/definitions/comments/index.ts:169). The tool holds no state between calls, so `codemode.idempotent` is honest here. A suspend and a re-run read the same files and return the same page. Order is deterministic because `filesIn` sorts its result and `inventory` keeps the target order (tools/definitions/comments/index.ts:125). A file that changes between two calls changes the output, and that is the only source of variation.
+Registration happens once per project instance, and `execute` runs per call. A call reads every file in scope, so work grows with the tree, not with `limit`. `limit` and `offset` only cut the returned array (tools/definitions/comments/index.ts:178). The tool holds no state between calls, so `codemode.idempotent` is honest here. A suspend and a re-run read the same files and return the same page. Order is deterministic because `filesIn` sorts its result and `inventory` keeps the target order (tools/definitions/comments/index.ts:125). A file that changes between two calls changes the output, and that is the only source of variation.
 
 ## 7. Failure modes
 
 | Condition | Surface | Recovery |
 | --- | --- | --- |
 | A target does not resolve | an `errors` entry with reason `no such file or directory` (tools/definitions/comments/index.ts:114), and the other targets still scan | fix the path |
-| A target has no supported file | the target name in `empty` (tools/definitions/comments/index.ts:166) | use a listed extension |
+| A target has no supported file | the target name in `empty` (tools/definitions/comments/index.ts:175) | use a listed extension |
 | A dot directory such as `.github` holds the file | the glob runs with `dot: false` (tools/definitions/comments/index.ts:120), so the file yields no hit | name the file as a target |
 | `limit` or `offset` is negative | `slice` reads from the end, and the page is silently wrong (Evidence) | pass a non-negative integer |
-| Two targets overlap, such as `.` and a file inside it | the same line appears twice and `total` counts both (tools/definitions/comments/index.ts:143-167) | de-duplicate the target list |
+| Two targets overlap, such as `.` and a file inside it | the same line appears twice and `total` counts both (tools/definitions/comments/index.ts:145-175) | de-duplicate the target list |
 | A plain block line starts with `*` | the line classifies as `doc`, not `comment` (tools/definitions/comments/index.ts:62) | read `kind` as a hint |
-| A file disappears between the walk and the read | the read at tools/definitions/comments/index.ts:159 has no guard, so the call rejects | run the call again |
+| A file cannot be read between the walk and the read | an `errors` row names the file and the read reason (tools/definitions/comments/index.ts:161-168), and the other targets still scan | fix the permission, or run the call again |
 
 ## 8. Evidence
 
 ```sh
 bun test test/comments
-# 30 pass, 0 fail, 7792 expect() calls, Ran 30 tests across 1 file
+# 30 pass, 0 fail, 7795 expect() calls, Ran 30 tests across 1 file
 ```
 
 ```sh
@@ -266,20 +266,19 @@ ls skills/definitions | grep -i hygiene
 # principle-hygiene
 ```
 
-The test name at test/comments/inventory.test.ts:280 says `a bad target lands in errors and the call still succeeds`, and its body passes only a good target. The `errors` path runs in the probe above, not in that test.
+The test at test/comments/inventory.test.ts:282 drives an unreadable file and an unreadable directory, and asserts the `errors` rows for both.
 
 ## 9. Gaps and friction
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
 | `limit` and `offset` use `Schema.Number` with no refinement, so the schema accepts negatives and the page silently misreports | the decode probe returns `limit: -5, offset: -2`, and the paging probe returns lines from the end (tools/definitions/comments/index.ts:21-26) | #196 |
-| A test name claims the error path and its body never reaches it, so the `errors` branch has no regression gate | test/comments/inventory.test.ts:280-284 | #209 |
 
-The seven gap-lens checks return pass for primitive, registration, scope, permission, and suspend. Check 1 names `Bun.file` and finds no file-read domain on the plugin `Context` at the pin. Check 6 accepts `codemode.idempotent` because the tool reads and writes nothing. Checks 5 and 7 find the rows above.
+The seven gap-lens checks return pass for primitive, registration, scope, permission, and suspend. Check 1 names `Bun.file` and finds no file-read domain on the plugin `Context` at the pin. Check 6 accepts `codemode.idempotent` because the tool reads and writes nothing. Checks 5 and 7 find the row above.
 
 ## 10. References
 
-- **Entry points:** tools/definitions/comments/index.ts:181, tools/definitions/comments/index.ts:128
+- **Entry points:** tools/definitions/comments/index.ts:190, tools/definitions/comments/index.ts:130
 - **Internals:** tools/definitions/comments/index.ts:70, tools/definitions/comments/index.ts:60, tools/definitions/comments/index.ts:110, tools/definitions/comments/index.ts:14, tools/definitions/comments/index.ts:16, tools/definitions/comments/index.ts:29
 - **Registration:** tools/index.ts:29, tools/index.ts:49, tools/index.ts:65
 - **Tests:** test/comments/inventory.test.ts
