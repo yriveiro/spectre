@@ -67,6 +67,15 @@ const encodeStore = Schema.encodeSync(Stored);
 
 const key = (project: string): string => `${PREFIX}${project}`;
 
+const CHECK_PREFIX = "usage:check:";
+const CHECK_CAP = 64;
+const ChecksStore = Schema.Struct({ ids: Schema.Array(Schema.String) });
+const StoredChecks = Schema.fromJsonString(ChecksStore);
+const decodeChecks = Schema.decodeUnknownOption(StoredChecks);
+const encodeChecks = Schema.encodeSync(StoredChecks);
+
+const checksKey = (project: string): string => `${CHECK_PREFIX}${project}`;
+
 /** Every record this project holds, oldest first. An unreadable value reads as no records. */
 export const recordsOf = (
   storage: Plugin.Context["storage"],
@@ -209,18 +218,33 @@ const write = (
     }),
   );
 
-export const recordCheck = (
+export const recordCheckOnce = (
   storage: Plugin.Context["storage"] | undefined,
   project: string,
   session: Session.ID,
-  affected: boolean = true,
-): Effect.Effect<void> =>
-  storage === undefined
-    ? Effect.void
-    : write(storage, project, {
-        session,
-        changes: [{ kind: "ripwire", lookup: true, delta: true, affected, fanout: false }],
-      });
+  affected: boolean,
+  checkID: string,
+): Effect.Effect<boolean> => {
+  if (storage === undefined) return Effect.succeed(true);
+  const event: Observed = {
+    session,
+    changes: [{ kind: "ripwire", lookup: true, delta: true, affected, fanout: false }],
+  };
+  return writes.withPermits(1)(
+    Effect.gen(function* () {
+      const raw = yield* storage.get(checksKey(project));
+      const ids = Option.getOrUndefined(decodeChecks(raw))?.ids ?? [];
+      if (ids.includes(checkID)) return false;
+      const records = yield* recordsOf(storage, project);
+      yield* storage.set(key(project), encodeStore({ records: advance(records, project, event) }));
+      yield* storage.set(
+        checksKey(project),
+        encodeChecks({ ids: [...ids, checkID].slice(-CHECK_CAP) }),
+      );
+      return true;
+    }),
+  );
+};
 
 const SearchInput = Schema.Struct({
   query: Schema.optional(Schema.String),

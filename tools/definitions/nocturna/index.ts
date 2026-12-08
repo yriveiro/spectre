@@ -1,6 +1,7 @@
 import { Agent, type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Cause, Effect, Option, Result, Schema } from "effect";
+import { durableTool } from "#tools/durable";
 import { type PapercutRollup, PapercutRollupSchema, summarizeOpenPapercuts } from "../papercuts";
 import {
   digestSession,
@@ -1009,13 +1010,30 @@ const runMark = (ctx: Plugin.Context, input: typeof MarkInput.Type, now: number)
     };
   });
 
+interface NocturnaPayload {
+  readonly input: typeof NocturnaInput.Type;
+  readonly now: number;
+}
+
+type NocturnaResult = {
+  readonly output: typeof NocturnaOutput.Type;
+  readonly content: string;
+};
+
+const runNocturna = (
+  ctx: Plugin.Context,
+  payload: NocturnaPayload,
+  context: Tool.Context,
+): Effect.Effect<NocturnaResult, Tool.Error> => {
+  if (payload.input.action === "inspect") return runInspect(ctx, payload.input);
+  if (payload.input.action === "mark") return runMark(ctx, payload.input, payload.now);
+  return collectNocturna(ctx, payload.input, context, payload.now);
+};
+
 const DESCRIPTION = `Collect, inspect, and watermark past OpenCode sessions for Nocturna audits over a rolling lookback window.
 Uses ctx.session to digest root and subagent token spend, tool errors, retries, compactions, and loaded skills over the last 7 days by default, and tracks analyzed session updatedAt watermarks in ctx.storage so unchanged sessions are skipped until resumed.`;
 
-export const nocturnaTool = (
-  ctx: Plugin.Context,
-  clock: () => number = Date.now,
-): Tool.Info<typeof NocturnaInput, typeof NocturnaOutput> => ({
+const NOCTURNA_INFO = {
   name: "nocturna",
   description: DESCRIPTION,
   options: {
@@ -1025,10 +1043,15 @@ export const nocturnaTool = (
   },
   input: NocturnaInput,
   output: NocturnaOutput,
-  execute: (input, context) => {
-    const now = clock();
-    if (input.action === "inspect") return runInspect(ctx, input);
-    if (input.action === "mark") return runMark(ctx, input, now);
-    return collectNocturna(ctx, input, context, now);
-  },
-});
+};
+
+export const nocturnaTool = (
+  ctx: Plugin.Context,
+  clock: () => number = Date.now,
+): Tool.Info<typeof NocturnaInput, typeof NocturnaOutput> =>
+  durableTool(
+    NOCTURNA_INFO,
+    (input: typeof NocturnaInput.Type) => ({ input, now: clock() }),
+    (payload: NocturnaPayload, context: Tool.Context) =>
+      Effect.runPromise(runNocturna(ctx, payload, context)),
+  );

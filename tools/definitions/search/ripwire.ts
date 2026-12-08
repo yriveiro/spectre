@@ -1,8 +1,9 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
+import { durableTool } from "#tools/durable";
 import { CONTRACT, INSTALL } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
-import { recordCheck, recordsOf, type UsageRecord } from "./measure";
+import { recordCheckOnce, recordsOf, type UsageRecord } from "./measure";
 import { codeMutationOf, type Health } from "./policy";
 import { probe } from "./probe";
 import { rootOf } from "./root";
@@ -496,11 +497,20 @@ const recordCompletedCheck = (
   sessionID: Tool.Context["sessionID"],
   root: string,
   targetPaths: ReadonlyArray<string>,
+  checkID: string,
 ) =>
   Effect.gen(function* () {
     const prev = memoryOf(ctx, sessionID);
     const full = coversEditedPaths(root, targetPaths, prev.editedCode);
     const code = codeMutationOf(prev);
+    const recorded = yield* recordCheckOnce(
+      ctx.storage,
+      ctx.location.project.id,
+      sessionID,
+      full,
+      checkID,
+    );
+    if (!recorded) return;
     remember(ctx, sessionID, {
       ...prev,
       touched: prev.touched + 1,
@@ -510,7 +520,6 @@ const recordCompletedCheck = (
         ...(full ? { affected: code } : {}),
       },
     });
-    yield* recordCheck(ctx.storage, ctx.location.project.id, sessionID, full);
   });
 
 const absentSummary = (health: Exclude<Health, { readonly kind: "ready" }>): string =>
@@ -518,7 +527,12 @@ const absentSummary = (health: Exclude<Health, { readonly kind: "ready" }>): str
     ? `${health.binary} is version ${health.version}, older than 0.7.1. Run ripwire --doctor.`
     : `${health.why}. Install it:\n${INSTALL}`;
 
-const runCheck = (ctx: Plugin.Context, input: typeof RipwireInput.Type, context: Tool.Context) =>
+const runCheck = (
+  ctx: Plugin.Context,
+  input: typeof RipwireInput.Type,
+  context: Tool.Context,
+  checkID: string,
+) =>
   Effect.gen(function* () {
     const root = yield* rootOf(ctx, context.sessionID);
     yield* ctx.permission.assert({
@@ -560,19 +574,42 @@ const runCheck = (ctx: Plugin.Context, input: typeof RipwireInput.Type, context:
       executeCheckSpawns(ctx, health.binary, root, context.sessionID, targetPaths, input.range),
     );
     if (run.ok && run.output.status !== "partial") {
-      yield* recordCompletedCheck(ctx, context.sessionID, root, targetPaths);
+      yield* recordCompletedCheck(ctx, context.sessionID, root, targetPaths, checkID);
     }
     return { output: run.output, content: run.output.summary };
   });
 
+interface RipwirePayload {
+  readonly input: typeof RipwireInput.Type;
+  readonly checkID: string;
+}
+
+type RipwireResult = {
+  readonly output: typeof RipwireOutput.Type;
+  readonly content: string;
+};
+
+const runRipwire = (
+  ctx: Plugin.Context,
+  payload: RipwirePayload,
+  context: Tool.Context,
+): Effect.Effect<RipwireResult, Tool.Error> =>
+  (payload.input.action ?? "check") === "report"
+    ? runReport(ctx)
+    : runCheck(ctx, payload.input, context, payload.checkID);
+
 export const ripwire = (
   ctx: Plugin.Context,
-): Tool.Info<typeof RipwireInput, typeof RipwireOutput> => ({
-  name: "ripwire",
-  description: CONTRACT.ripwire,
-  input: RipwireInput,
-  output: RipwireOutput,
-  options: { namespace: "spectre", codemode: true },
-  execute: (input, context) =>
-    (input.action ?? "check") === "report" ? runReport(ctx) : runCheck(ctx, input, context),
-});
+): Tool.Info<typeof RipwireInput, typeof RipwireOutput> =>
+  durableTool(
+    {
+      name: "ripwire",
+      description: CONTRACT.ripwire,
+      input: RipwireInput,
+      output: RipwireOutput,
+      options: { namespace: "spectre", codemode: true },
+    },
+    (input: typeof RipwireInput.Type) => ({ input, checkID: crypto.randomUUID() }),
+    (payload: RipwirePayload, context: Tool.Context) =>
+      Effect.runPromise(runRipwire(ctx, payload, context)),
+  );

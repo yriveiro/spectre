@@ -1,5 +1,5 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Cause, Effect, Option } from "effect";
+import { Cause, Effect, Option, type Schema } from "effect";
 import { assertPermission } from "#tools/guard";
 import { snapshot as snapshotBrain } from "../brain";
 import { collectNocturna } from "../nocturna";
@@ -381,6 +381,8 @@ const executeCanvas = (ctx: Plugin.Context, clock: () => number) =>
     };
   });
 
+type Data = { readonly kind: "answer"; readonly output: Schema.Json };
+
 export const canvases = (
   ctx: Plugin.Context,
   clock: () => number = Date.now,
@@ -390,5 +392,13 @@ export const canvases = (
   input: Input,
   output: Output,
   options: { namespace: "spectre", codemode: true, permission: "canvas" },
-  execute: executeCanvas(ctx, clock),
+  execute: Tool.durable<typeof Input.Type, typeof Output, Data>({
+    start: (input, context) =>
+      Effect.map(executeCanvas(ctx, clock)(input, context), (result) => ({
+        kind: "answer" as const,
+        output: result.output as unknown as Schema.Json,
+      })),
+    wait: (data) => Effect.succeed({ output: data.output as unknown as typeof Output.Type }),
+    cancel: () => Effect.void,
+  }),
 });
