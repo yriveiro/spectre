@@ -358,9 +358,7 @@ describe("list through the durable start and wait phases", () => {
     };
     const durable = { ...context, sessionID: "test" as never } as Tool.Context;
 
-    const data = await Effect.runPromise(
-      phases.start({ action: "list", repo: root }, durable),
-    );
+    const data = await Effect.runPromise(phases.start({ action: "list", repo: root }, durable));
     const done = await Effect.runPromise(phases.wait(data, durable));
 
     expect(done.output.counts.safe).toBe(1);
