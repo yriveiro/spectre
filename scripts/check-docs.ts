@@ -3,7 +3,7 @@
 /**
  * Validates the documentation set against `docs/TEMPLATE.md`.
  *
- * Eight checks, each one a claim the docs make about themselves:
+ * Nine checks, each one a claim the docs make about themselves:
  * 1. Frontmatter carries every required field with a legal value.
  * 2. Headings appear once and in template order.
  * 3. Section 9 holds the fixed gap table or states `None measured`.

@@ -1,17 +1,9 @@
 #!/usr/bin/env bun
 
 /**
- * Records and verifies the OpenCode line citations in `docs/features`.
- *
- * A citation such as `packages/core/src/tool.ts:120-140` is a claim about the
- * host source at the pin. `check-docs.ts` proves the line exists; this script
- * proves the line is the code the page meant. The first run records a sha256
- * of the cited block at the lock tag; every later run compares the bytes at
- * the cited line and reports `same`, `moved`, `changed`, `missing`,
- * `unrecorded`, or `stale`.
- *
- * `--write` rewrites the lock and refuses unless `--accept` says the drift is
- * intended. `--write` never records a citation that is absent or past EOF.
+ * Verifies the OpenCode line citations in `docs/features` against
+ * `docs/citations.lock.json`. `--write` rewrites the lock and refuses unless
+ * `--accept` says the drift is intended.
  */
 
 import { Glob } from "bun";
@@ -87,10 +79,6 @@ const splitLines = (text: string): Array<string> => {
 
 const cache = new Map<string, ReadonlyArray<string> | undefined>();
 
-/**
- * The cited file at `tag`, or `undefined` when the tag has no such path. One
- * `git show` per repository, tag, and path: a page repeats the same citation.
- */
 export const upstreamLines = (
   repo: string,
   tag: string,
