@@ -64,6 +64,10 @@ const brainAllow = { action: "edit", resource: ".spectre/brain/*", effect: "allo
 const brainToolDeny = { action: "brain", resource: ".spectre/brain/*", effect: "deny" as const };
 const brainToolAllow = { action: "brain", resource: ".spectre/brain/*", effect: "allow" as const };
 
+const nocturnaIssues = { action: "issues", resource: "*", effect: "allow" as const };
+
+const nocturnaSubagent = { action: "subagent", resource: "nocturna", effect: "allow" as const };
+
 export const update = (ctx: Pick<Plugin.Context, "agent">) =>
   Effect.gen(function* () {
     yield* ctx.agent.transform((editor) => {
@@ -73,6 +77,9 @@ export const update = (ctx: Pick<Plugin.Context, "agent">) =>
           Object.assign(agent, definition);
           agent.permissions.push(...dataPermissions, brainDeny, brainToolDeny);
           if (definition.id === mnemonic.id) agent.permissions.push(brainAllow, brainToolAllow);
+          if (definition.id === nocturna.id) agent.permissions.push(nocturnaIssues);
+          if (definition.id === spectre.id || definition.id === spectreLean.id)
+            agent.permissions.push(nocturnaSubagent);
         });
       }
       for (const agent of editor.list()) {

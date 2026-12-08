@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { brain } from "#tools/definitions/brain";
 import { canvases } from "#tools/definitions/canvas";
 import { goal } from "#tools/definitions/goal";
+import { issues } from "#tools/definitions/issues";
 import { papercuts } from "#tools/definitions/papercuts";
 import { pr } from "#tools/definitions/pr";
 import { worktrees } from "#tools/definitions/worktrees";
@@ -73,6 +74,12 @@ describe("every mutating tool asks the host permission engine first", () => {
       action: "canvas",
     },
     {
+      name: "issues file",
+      tool: (ctx: Plugin.Context) => issues(ctx),
+      input: { repo: "yriveiro/spectre", issues: [] },
+      action: "issues",
+    },
+    {
       name: "papercuts log",
       tool: (ctx: Plugin.Context) => papercuts(ctx, () => 0),
       input: { action: "log" },
@@ -105,16 +112,17 @@ describe("every mutating tool asks the host permission engine first", () => {
   test("a brain recall never asks for the write action", async () => {
     const { ctx, calls } = fakeContext("deny");
     await run(
-      brain(ctx).execute({ action: "recall", query: "permission" } as never, toolContext("ses_test")),
+      brain(ctx).execute(
+        { action: "recall", query: "permission" } as never,
+        toolContext("ses_test"),
+      ),
     );
     expect(calls).toEqual([]);
   });
 
   test("a brain status never asks for the write action", async () => {
     const { ctx, calls } = fakeContext("deny");
-    await run(
-      brain(ctx).execute({ action: "status" } as never, toolContext("ses_test")),
-    );
+    await run(brain(ctx).execute({ action: "status" } as never, toolContext("ses_test")));
     expect(calls).toEqual([]);
   });
 

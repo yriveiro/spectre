@@ -4,14 +4,14 @@ Read this before adding or changing a skill definition. The gates named below ru
 
 ## Skill tiers and counts
 
-`skills/definitions/index.ts` exports 85 skill definitions partitioned by `catalog: SkillCatalog` (`skills/definitions/definition.ts`):
+`skills/definitions/index.ts` exports 86 skill definitions partitioned by `catalog: SkillCatalog` (`skills/definitions/definition.ts`):
 
 - **Push leaves (32):** 28 `principle-*` skills plus `code-hygiene`, `grammar`, `model-router`, and `look-first`. Each declares `tier: "push"`, `group: "leaf"`, and a single-line `trigger`.
 - **Push communication (1):** `communication` (`tier: "push"`, `group: "communication"`).
 - **Hubs (3):** `spectre-mode`, `playbook`, and `ripwire` (`tier: "hub"`).
-- **Pull skills (49):** 25 `playbook` skills (24 `playbook-*` plus `worktree-cleanup`) and 24 domain skills. Domain skills cover 6 `design`, 6 `writing`, 5 `stack`, 4 `verification`, and 3 `visual` (`tier: "pull"`).
+- **Pull skills (50):** 26 `playbook` skills (25 `playbook-*` plus `worktree-cleanup`) and 24 domain skills. Domain skills cover 6 `design`, 6 `writing`, 5 `stack`, 4 `verification`, and 3 `visual` (`tier: "pull"`).
 
-`skills/definitions/index.ts` derives `notALeaf` automatically from `!(tier === "push" && group === "leaf")` (53 ids). `skills/catalog.ts` embeds the 33 push triggers into `agents/definitions/spectre.ts` within a `1,500`-token budget, and `tools.spectre.skills` indexes all 85 skills for BM25 lookup. Do not maintain duplicate skill index tables in Markdown.
+`skills/definitions/index.ts` derives `notALeaf` automatically from `!(tier === "push" && group === "leaf")` (54 ids). `skills/catalog.ts` embeds the 33 push triggers into `agents/definitions/spectre.ts` within a `1,500`-token budget, and `tools.spectre.skills` indexes all 86 skills for BM25 lookup. Do not maintain duplicate skill index tables in Markdown.
 
 `load()` scans `skills/definitions/*/SKILL.md` at startup and throws if any folder is missing from `skills/definitions/index.ts`. Only `ripwire` declares `autoinvoke: true` (`skills/index.ts` switches it to `false` when no `ripwire` binary exists). The other 84 definitions declare `autoinvoke: false`.
 

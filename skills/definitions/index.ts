@@ -40,6 +40,7 @@ import { playbookFeature } from "./playbook-feature";
 import { playbookHillclimb } from "./playbook-hillclimb";
 import { playbookInvestigation } from "./playbook-investigation";
 import { playbookMultiPhasePlan } from "./playbook-multi-phase-plan";
+import { playbookNocturnaIssues } from "./playbook-nocturna-issues";
 import { playbookOpeningAPr } from "./playbook-opening-a-pr";
 import { playbookOrchestrate } from "./playbook-orchestrate";
 import { playbookPauseSafely } from "./playbook-pause-safely";
@@ -104,6 +105,7 @@ export const definitions: ReadonlyArray<Definition> = [
   how,
   interrogate,
   maintainVerificationSkill,
+  playbookNocturnaIssues,
   showMeYourWork,
   tdd,
   teach,
@@ -192,7 +194,9 @@ export {
 
 export const notALeaf: ReadonlySet<string> = new Set(
   definitions
-    .filter((definition) => !(definition.catalog.tier === "push" && definition.catalog.group === "leaf"))
+    .filter(
+      (definition) => !(definition.catalog.tier === "push" && definition.catalog.group === "leaf"),
+    )
     .map((definition) => definition.id),
 );
 

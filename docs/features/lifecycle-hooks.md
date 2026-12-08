@@ -146,7 +146,7 @@ Delete the worktree a session is running in, then send it any prompt. The prompt
 - **Kind:** loader, plugin effect
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** `ctx.location.directory` for the routing and prose config, `ctx.tool` for the registry, plus the domains each attach function uses.
-- **Returns / effects:** registers 16 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:45-78`).
+- **Returns / effects:** registers 17 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:45-78`).
 - **Errors:** never. A config problem becomes a reported problem on the call that needs the value.
 
 ### `sessionReturn`
@@ -385,7 +385,7 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 
 ## 10. References
 
-- **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:22`
+- **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:96`
 - **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:730`, `tools/definitions/routing/guard.ts:370`, `skills/catalog.ts:119`, `skills/preload.ts:892`, `skills/definitions/effect-best-practices/watch.ts:147`
 - **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:714`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:387`, `skills/preload.ts:904`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`

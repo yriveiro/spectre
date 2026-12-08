@@ -267,8 +267,8 @@ const applyTddStripEdits = async (
   await replaceExactAnchor(
     pluginDir,
     "tools/definitions/skills/index.ts",
-    '      "Exact skill id, such as `playbook-bug-fix`, `opencode-platform`, or `pr-canvas`.",',
-    '      "Exact skill id to inspect.",',
+    '"Exact skill id, such as `playbook-bug-fix`, `opencode-platform`, or `pr-canvas`.",',
+    '"Exact skill id to inspect.",',
     "remove starter examples from skills InspectInput.id",
     edits,
   );
