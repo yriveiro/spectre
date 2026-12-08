@@ -48,7 +48,7 @@
     "configuration.md|packages/plugin/src/effect/plugin.ts:28-28": "276d88c4e2146681c8bf165e37dda37af8c222a4561e70d35930940bff03955b",
     "configuration.md|packages/plugin/src/effect/plugin.ts:30-30": "54aee6b1aa8ad6cae3f8b700fb5a153af752b729f9583f0d5214a9c9b1422dc4",
     "configuration.md|packages/plugin/src/effect/session.ts:209-209": "4fb99f03bcaf7092b0f94ba531c5f18cb1a5638d4a33b7d1bffb51083b535e33",
-    "configuration.md|packages/plugin/src/effect/tool.ts:24-24": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "configuration.md|packages/plugin/src/effect/tool.ts:25-36": "8776a9a30c7fa459dd1504e9d59f44a781bf7467aa34f7899024449d45607a02",
     "configuration.md|packages/plugin/src/effect/tool.ts:64-64": "966ed1aee0d16a95bcabd1f5d2b289e089dbe6b6cfcf8c0f33b2c5e41caa4e53",
     "configuration.md|packages/schema/src/location.ts:25-25": "b04b2481c9256216fb2c033ffb25f7a0c0262e60c87cc537593e303ae58bd73e",
     "configuration.md|packages/util/src/global-roots.ts:7-7": "ca7078a77bf7b09a28998f01f025095534b048a050cbae7966ddb348a1845bb5",
