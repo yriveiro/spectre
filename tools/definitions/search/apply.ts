@@ -46,7 +46,7 @@ import {
   readAsk,
   shellAsk,
 } from "./signals";
-import { markRerouted, memories, memoryOf, remember } from "./state";
+import { endOfWorkSyncedOf, markRerouted, memoriesOf, memoryOf, remember } from "./state";
 
 /**
  * The appliers. A verdict is a decision; this file is what it costs on the host:
@@ -134,7 +134,7 @@ const applyReroute = (
 ): Effect.Effect<void, Tool.Error> =>
   Effect.gen(function* () {
     yield* assertSearch(ctx, event, asks);
-    markRerouted(event.id, verdict.origin);
+    markRerouted(ctx, event.id, verdict.origin);
     event.input = verdict.input;
     event.tool = "spectre_search";
   });
@@ -186,8 +186,8 @@ const askOf = (root: string, event: ToolBefore): Ask | undefined => {
   }
 };
 
-const healthOf = (): Effect.Effect<Health | undefined> =>
-  Effect.promise(() => probe()).pipe(
+const healthOf = (ctx: Plugin.Context): Effect.Effect<Health | undefined> =>
+  Effect.promise(() => probe(ctx)).pipe(
     Effect.catchDefect((defect) =>
       Effect.logWarning("search guard could not probe ripwire", { defect }).pipe(
         Effect.as(undefined),
@@ -197,8 +197,6 @@ const healthOf = (): Effect.Effect<Health | undefined> =>
 
 const END_OF_WORK_KEY = InstructionEntry.Key.make("spectre.end-of-work");
 const MAX_SYNCED = 256;
-
-export const endOfWorkSynced: Set<Session.ID> = new Set();
 
 export const needsEndOfWork = (memory: Memory, health: Health): boolean => {
   if (health.kind !== "ready") return false;
@@ -213,17 +211,18 @@ export const syncEndOfWork = (
 ): Effect.Effect<void> => {
   const entry = ctx.session?.instructions?.entry;
   if (entry === undefined) return Effect.void;
-  const present = endOfWorkSynced.has(sessionID);
+  const synced = endOfWorkSyncedOf(ctx);
+  const present = synced.has(sessionID);
   if (active === present) return Effect.void;
   if (active) {
     return entry.put({ sessionID, key: END_OF_WORK_KEY, value: END_OF_WORK }).pipe(
       Effect.tap(() =>
         Effect.sync(() => {
-          if (endOfWorkSynced.size >= MAX_SYNCED) {
-            const oldest = endOfWorkSynced.values().next();
-            if (!oldest.done) endOfWorkSynced.delete(oldest.value);
+          if (synced.size >= MAX_SYNCED) {
+            const oldest = synced.values().next();
+            if (!oldest.done) synced.delete(oldest.value);
           }
-          endOfWorkSynced.add(sessionID);
+          synced.add(sessionID);
         }),
       ),
       Effect.catchCause((cause) =>
@@ -236,7 +235,7 @@ export const syncEndOfWork = (
   return entry.remove({ sessionID, key: END_OF_WORK_KEY }).pipe(
     Effect.tap(() =>
       Effect.sync(() => {
-        endOfWorkSynced.delete(sessionID);
+        synced.delete(sessionID);
       }),
     ),
     Effect.catchCause((cause) =>
@@ -252,13 +251,14 @@ export const syncEndOfWorkFromMemory = (
   sessionID: Session.ID,
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const memory = memories.get(sessionID);
+    const synced = endOfWorkSyncedOf(ctx);
+    const memory = memoriesOf(ctx).get(sessionID);
     if (memory === undefined) {
-      if (endOfWorkSynced.has(sessionID)) yield* syncEndOfWork(ctx, sessionID, false);
+      if (synced.has(sessionID)) yield* syncEndOfWork(ctx, sessionID, false);
       return;
     }
-    if (!endOfWorkSynced.has(sessionID) && memory.editedCode.size === 0) return;
-    const health = yield* healthOf();
+    if (!synced.has(sessionID) && memory.editedCode.size === 0) return;
+    const health = yield* healthOf(ctx);
     if (health === undefined) return;
     yield* syncEndOfWork(ctx, sessionID, needsEndOfWork(memory, health));
   });
@@ -287,11 +287,11 @@ const applyRefusal = (
   Effect.gen(function* () {
     if (verdict.gate === "read" && step.childSubagent) {
       const bypassed = { ...step.prev, reads: step.prev.reads + 1 };
-      remember(step.event.sessionID, bypassed);
+      remember(step.ctx, step.event.sessionID, bypassed);
       yield* syncEndOfWork(step.ctx, step.event.sessionID, needsEndOfWork(bypassed, step.health));
       return;
     }
-    remember(step.event.sessionID, step.decision.next);
+    remember(step.ctx, step.event.sessionID, step.decision.next);
     yield* Effect.fail(new Tool.Error({ message: verdict.message }));
   });
 
@@ -306,7 +306,7 @@ const applyVerdict = (step: GuardStep): Effect.Effect<void, Tool.Error> =>
       const asks = rerouteAsksOf(step.ask, step.root);
       if (asks !== undefined) yield* applyReroute(step.ctx, step.event, asks, verdict);
     }
-    remember(step.event.sessionID, step.decision.next);
+    remember(step.ctx, step.event.sessionID, step.decision.next);
     yield* syncEndOfWork(
       step.ctx,
       step.event.sessionID,
@@ -333,11 +333,7 @@ const isLargeFile = async (resolved: string, cfg: ShuntConfig): Promise<boolean>
   }
 };
 
-const resolveShellReadPath = (
-  root: string,
-  path: string,
-  workdir?: string,
-): string | undefined => {
+const resolveShellReadPath = (root: string, path: string, workdir?: string): string | undefined => {
   if (workdir === undefined) return scope(root, path);
   const base = scope(root, workdir);
   if (base === undefined) return undefined;
@@ -353,6 +349,7 @@ const isSmallShellSlice = (
   (parsed.boundedBytes !== undefined && parsed.boundedBytes < cfg.minBytes);
 
 interface ShellReadStep {
+  readonly ctx: Plugin.Context;
   readonly event: ToolBefore;
   readonly root: string;
   readonly parsed: Extract<ShellAsk, { readonly kind: "read" }>;
@@ -374,7 +371,7 @@ const guardShellRead = (step: ShellReadStep): Effect.Effect<void, Tool.Error> =>
     if (!large) return;
     const shellDecision = decideShellRead(resolved, step.parsed.path, step.prev, step.health);
     if (shellDecision.verdict.kind !== "refuse") return;
-    remember(step.event.sessionID, shellDecision.next);
+    remember(step.ctx, step.event.sessionID, shellDecision.next);
     return yield* Effect.fail(new Tool.Error({ message: shellDecision.verdict.message }));
   });
 
@@ -392,11 +389,12 @@ const guardBefore = (
     if (ask.surface === "shell" && ask.parsed.kind === "destructive") {
       return yield* Effect.fail(new Tool.Error({ message: SPECTRE_DELETE_REFUSAL }));
     }
-    const health = yield* healthOf();
+    const health = yield* healthOf(ctx);
     if (health === undefined) return;
-    const prev = memoryOf(event.sessionID);
+    const prev = memoryOf(ctx, event.sessionID);
     if (ask.surface === "shell" && ask.parsed.kind === "read") {
       yield* guardShellRead({
+        ctx,
         event,
         root: sessionScope.directory,
         parsed: ask.parsed,
@@ -466,15 +464,15 @@ const mutateReadResult = (result: Tool.Result, attempt: SummarizedAttempt): void
   };
 };
 
-const shuntMutateAfter = (root: string, event: ToolAfter): undefined => {
+const shuntMutateAfter = (ctx: Plugin.Context, root: string, event: ToolAfter): undefined => {
   const parsed = decodeReadInput(event.input);
   if (parsed === undefined) return undefined;
   const resolved = scope(root, parsed.path);
   if (resolved === undefined) return undefined;
-  const prev = memoryOf(event.sessionID);
+  const prev = memoryOf(ctx, event.sessionID);
   const shunted = new Map(prev.shunted);
   shunted.set(resolved, { kind: "edited" });
-  remember(event.sessionID, { ...prev, shunted });
+  remember(ctx, event.sessionID, { ...prev, shunted });
   return undefined;
 };
 
@@ -585,6 +583,7 @@ const maybeStatDisk = (
 };
 
 interface ShuntDecisionContext {
+  readonly ctx: Plugin.Context;
   readonly readInput: ReadInputParsed;
   readonly resolved: string | undefined;
   readonly root: string;
@@ -594,46 +593,51 @@ interface ShuntDecisionContext {
   readonly sessionID: Session.ID;
 }
 
-const shuntDecisionFor = (ctx: ShuntDecisionContext) =>
+const shuntDecisionFor = (input: ShuntDecisionContext) =>
   decideShunt(
     {
-      resolvedPath: ctx.resolved ?? ctx.readInput.path,
-      insideRoot: ctx.resolved !== undefined,
+      resolvedPath: input.resolved ?? input.readInput.path,
+      insideRoot: input.resolved !== undefined,
       controlPlane:
-        ctx.resolved === undefined
+        input.resolved === undefined
           ? true
-          : isControlPlanePath(ctx.readInput.path, ctx.resolved, ctx.root),
-      sliced: ctx.readInput.offset !== undefined || ctx.readInput.limit !== undefined,
-      mediaOrDirectory: ctx.shape.kind !== "text",
-      lines: ctx.shape.lines,
-      bytes: Math.max(ctx.shape.rawBytes, ctx.diskSize),
-      minLines: ctx.cfg.minLines,
-      minBytes: ctx.cfg.minBytes,
+          : isControlPlanePath(input.readInput.path, input.resolved, input.root),
+      sliced: input.readInput.offset !== undefined || input.readInput.limit !== undefined,
+      mediaOrDirectory: input.shape.kind !== "text",
+      lines: input.shape.lines,
+      bytes: Math.max(input.shape.rawBytes, input.diskSize),
+      minLines: input.cfg.minLines,
+      minBytes: input.cfg.minBytes,
     },
-    memoryOf(ctx.sessionID),
+    memoryOf(input.ctx, input.sessionID),
   );
 
-const commitSummaryState = (sessionID: Session.ID, resolved: string): boolean => {
-  const latest = memoryOf(sessionID);
+const commitSummaryState = (
+  ctx: Plugin.Context,
+  sessionID: Session.ID,
+  resolved: string,
+): boolean => {
+  const latest = memoryOf(ctx, sessionID);
   const current = latest.shunted?.get(resolved)?.kind;
   if (current === "edited" || current === "verbatim-unlocked") return false;
   const shunted = new Map(latest.shunted);
   shunted.set(resolved, { kind: "summarized" });
-  remember(sessionID, { ...latest, shunted });
+  remember(ctx, sessionID, { ...latest, shunted });
   return true;
 };
 
 const finishSummary = (
+  ctx: Plugin.Context,
   event: Extract<ToolAfter, { readonly status: "completed" }>,
   resolved: string,
   health: Health,
   attempt: SummarizedAttempt,
 ): Effect.Effect<ShuntTelemetryEvent | undefined> =>
   Effect.gen(function* () {
-    if (!commitSummaryState(event.sessionID, resolved)) return undefined;
+    if (!commitSummaryState(ctx, event.sessionID, resolved)) return undefined;
     if (attempt.legendXml !== undefined && health.kind === "ready") {
       const xml = attempt.legendXml;
-      yield* Effect.promise(() => recordLegendSeen(health.binary, event.sessionID, xml)).pipe(
+      yield* Effect.promise(() => recordLegendSeen(ctx, health.binary, event.sessionID, xml)).pipe(
         Effect.catchCause(() => Effect.void),
       );
     }
@@ -647,6 +651,7 @@ const finishSummary = (
   });
 
 const shuntReadAfter = (
+  ctx: Plugin.Context,
   root: string,
   event: Extract<ToolAfter, { readonly status: "completed" }>,
   health: Health,
@@ -660,6 +665,7 @@ const shuntReadAfter = (
     const disk = yield* maybeStatDisk(resolved, readInput, root, shape);
     const cfg = readShuntConfig();
     const { verdict, next } = shuntDecisionFor({
+      ctx,
       readInput,
       resolved,
       root,
@@ -670,7 +676,7 @@ const shuntReadAfter = (
     });
     if (verdict.kind === "bypass") {
       if (!verdict.escalation) return undefined;
-      remember(event.sessionID, next);
+      remember(ctx, event.sessionID, next);
       return { bytesRaw: 0, bytesServed: shape.rawBytes, summarized: false, escalation: true };
     }
     if (resolved === undefined) return undefined;
@@ -685,11 +691,11 @@ const shuntReadAfter = (
         displayPath: readInput.path,
         ...source,
         health,
-        legendSeenFile: legendSeenFile(event.sessionID),
+        legendSeenFile: legendSeenFile(ctx, event.sessionID),
       }),
     );
     if (attempt.kind === "fail-open") return undefined;
-    return yield* finishSummary(event, resolved, health, attempt);
+    return yield* finishSummary(ctx, event, resolved, health, attempt);
   });
 
 export const shuntAfter = (
@@ -702,11 +708,11 @@ export const shuntAfter = (
     if (event.status !== "completed") return undefined;
     if (event.tool === "edit" || event.tool === "write") {
       const dir = root ?? (yield* rootOf(ctx, event.sessionID));
-      return shuntMutateAfter(dir, event);
+      return shuntMutateAfter(ctx, dir, event);
     }
     if (event.tool === "read") {
       const dir = root ?? (yield* rootOf(ctx, event.sessionID));
-      return yield* shuntReadAfter(dir, event, health);
+      return yield* shuntReadAfter(ctx, dir, event, health);
     }
     return undefined;
   }).pipe(Effect.catchCause(() => Effect.succeed(undefined)));
@@ -736,15 +742,15 @@ export const attachCatalogue = (ctx: Plugin.Context): Effect.Effect<void, never,
         const ask = contextAsk(event);
         if (ask === undefined) return shape(event);
 
-        const health = yield* Effect.promise(() => probe()).pipe(
+        const health = yield* Effect.promise(() => probe(ctx)).pipe(
           Effect.catchCause(() => Effect.succeed(undefined)),
         );
         if (health === undefined) return shape(event);
 
-        const decision = decide(ask, memoryOf(event.sessionID), envOf(health));
+        const decision = decide(ask, memoryOf(ctx, event.sessionID), envOf(health));
         const { verdict } = decision;
         shape(event, { ...CONTRACT, rule: contextRule(health) });
-        remember(event.sessionID, decision.next);
+        remember(ctx, event.sessionID, decision.next);
         yield* syncEndOfWork(
           ctx,
           event.sessionID,

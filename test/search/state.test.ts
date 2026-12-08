@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { Session } from "@opencode/schema/session";
+import type { Plugin } from "@opencode/plugin/effect";
 import { Tool } from "@opencode/plugin/effect";
+import { Session } from "@opencode/schema/session";
 import { type Health, type Memory, decide } from "../../tools/definitions/search/policy";
-import { markRerouted, memories, memoryOf, remember, rerouted } from "../../tools/definitions/search/state";
+import {
+  markRerouted,
+  memoriesOf,
+  memoryOf,
+  remember,
+  reroutedOf,
+} from "../../tools/definitions/search/state";
 
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
+
+const context = (): Plugin.Context => ({}) as Plugin.Context;
 
 const held = (overrides?: Partial<Memory>): Memory => ({
   search: true,
@@ -24,15 +33,16 @@ const session = (index: number): Session.ID => Session.ID.make(`ses_state_cap_${
 
 describe("one Memory per session", () => {
   test("a session keeps one memory, and a second session keeps another", () => {
+    const ctx = context();
     const first = Session.ID.make("ses_state_test_a");
     const second = Session.ID.make("ses_state_test_b");
-    const created = memoryOf(first);
-    expect(memoryOf(first)).toBe(created);
-    expect(memoryOf(second)).not.toBe(created);
+    const created = memoryOf(ctx, first);
+    expect(memoryOf(ctx, first)).toBe(created);
+    expect(memoryOf(ctx, second)).not.toBe(created);
     created.asked.set("resolveTool", { kind: "pending" });
-    expect(memoryOf(second).asked.size).toBe(0);
-    memories.delete(first);
-    memories.delete(second);
+    expect(memoryOf(ctx, second).asked.size).toBe(0);
+    memoriesOf(ctx).delete(first);
+    memoriesOf(ctx).delete(second);
   });
 
   test("an asked pattern stays on the text tool", () => {
@@ -45,19 +55,22 @@ describe("one Memory per session", () => {
   });
 
   test("remember replaces the session's memory", () => {
+    const ctx = context();
     const id = Session.ID.make("ses_state_test_remember");
     const next = held({ reads: 4 });
-    remember(id, next);
-    expect(memoryOf(id)).toBe(next);
-    memories.delete(id);
+    remember(ctx, id, next);
+    expect(memoryOf(ctx, id)).toBe(next);
+    memoriesOf(ctx).delete(id);
   });
 
   test("the 65th session evicts the oldest", () => {
+    const ctx = context();
+    const memories = memoriesOf(ctx);
     memories.clear();
     const oldest = session(0);
-    for (let index = 0; index < 64; index++) memoryOf(session(index));
+    for (let index = 0; index < 64; index++) memoryOf(ctx, session(index));
     expect(memories.size).toBe(64);
-    memoryOf(session(64));
+    memoryOf(ctx, session(64));
     expect(memories.size).toBe(64);
     expect(memories.has(oldest)).toBe(false);
   });
@@ -65,18 +78,22 @@ describe("one Memory per session", () => {
 
 describe("the reroute record", () => {
   test("markRerouted records the call id once, with its origin", () => {
+    const ctx = context();
     const call = Tool.CallID.make("state-test-call");
-    markRerouted(call, "grep");
-    expect(rerouted.get(call)).toBe("grep");
-    markRerouted(call, "shell");
-    expect(rerouted.get(call)).toBe("grep");
-    rerouted.delete(call);
+    markRerouted(ctx, call, "grep");
+    expect(reroutedOf(ctx).get(call)).toBe("grep");
+    markRerouted(ctx, call, "shell");
+    expect(reroutedOf(ctx).get(call)).toBe("grep");
+    reroutedOf(ctx).delete(call);
   });
 
   test("the 257th reroute evicts the oldest", () => {
+    const ctx = context();
+    const rerouted = reroutedOf(ctx);
     rerouted.clear();
     const oldest = Tool.CallID.make("state_call_0");
-    for (let index = 0; index < 257; index++) markRerouted(Tool.CallID.make(`state_call_${index}`), "grep");
+    for (let index = 0; index < 257; index++)
+      markRerouted(ctx, Tool.CallID.make(`state_call_${index}`), "grep");
     expect(rerouted.size).toBe(256);
     expect(rerouted.has(oldest)).toBe(false);
     rerouted.clear();

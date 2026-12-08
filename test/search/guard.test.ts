@@ -4,9 +4,10 @@ import { Session } from "@opencode/schema/session";
 import { Effect, Exit } from "effect";
 import { decide, type Health, type Memory } from "../../tools/definitions/search/policy";
 import { grepAsk } from "../../tools/definitions/search/signals";
-import { memories, rerouted } from "../../tools/definitions/search/state";
+import { memoriesOf, reroutedOf } from "../../tools/definitions/search/state";
 import {
   captureGuard,
+  hostContext,
   cleanupDirs,
   forget,
   makeBin,
@@ -39,6 +40,15 @@ const held = (overrides?: Partial<Memory>): Memory => ({
 });
 
 afterEach(cleanupDirs);
+const ctx = hostContext();
+const memories = memoriesOf(ctx);
+const rerouted = reroutedOf(ctx);
+
+const guardOn = (
+  assert?: Parameters<typeof captureGuard>[0],
+  read?: Parameters<typeof captureGuard>[1],
+) => captureGuard(assert, read, ctx);
+
 
 const session = (name: string): Session.ID => Session.ID.make(name);
 
@@ -64,7 +74,7 @@ describe("a stock agent's tools are left alone", () => {
   test("grep keeps its name and the first code read is not refused", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback, asserts } = await captureGuard();
+      const { callback, asserts } = await guardOn();
       const name = "ses_guard_stock";
 
       const grep = toolEvent("grep", { pattern: "resolveTool" }, name, "call_stock_grep", "build");
@@ -86,7 +96,7 @@ describe("the guard's text rows", () => {
   test("a code-shaped grep reroutes and records the pattern", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback, asserts } = await captureGuard();
+      const { callback, asserts } = await guardOn();
       const asked = toolEvent(
         "grep",
         { pattern: "resolveTool" },
@@ -104,14 +114,14 @@ describe("the guard's text rows", () => {
       });
       expect(asserts.map((one) => one.action)).toEqual(["grep", "read"]);
       rerouted.delete(Tool.CallID.make("call_guard_grep"));
-      forget("ses_guard_grep");
+      forget(ctx, "ses_guard_grep");
     });
   });
 
   test("a code-shaped ripgrep reroutes", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = toolEvent(
         "ripgrep",
         { pattern: "resolveTool" },
@@ -123,14 +133,14 @@ describe("the guard's text rows", () => {
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("spectre_search");
       rerouted.delete(Tool.CallID.make("call_guard_rg"));
-      forget("ses_guard_rg");
+      forget(ctx, "ses_guard_rg");
     });
   });
 
   test("a plain-text path stays native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = toolEvent(
         "grep",
         { pattern: "resolveTool", path: "debug.log" },
@@ -140,14 +150,14 @@ describe("the guard's text rows", () => {
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("grep");
       expect(memories.get(session("ses_guard_plain"))?.asked.size).toBe(0);
-      forget("ses_guard_plain");
+      forget(ctx, "ses_guard_plain");
     });
   });
 
   test("a pattern the session already asked stays native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const first = toolEvent(
         "grep",
         { pattern: "resolveTool" },
@@ -166,27 +176,27 @@ describe("the guard's text rows", () => {
       await Effect.runPromise(callback(second));
       expect(second.tool).toBe("grep");
       rerouted.delete(Tool.CallID.make("call_guard_first"));
-      forget("ses_guard_twice");
+      forget(ctx, "ses_guard_twice");
     });
   });
 
   test("a too-broad pattern stays native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = toolEvent("grep", { pattern: "ab" }, "ses_guard_broad", "call_guard_broad") as {
         tool: string;
       };
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("grep");
-      forget("ses_guard_broad");
+      forget(ctx, "ses_guard_broad");
     });
   });
 
   test("an absent binary passes every row", async () => {
     const bin = `${tempDir()}/missing-ripwire`;
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = toolEvent(
         "grep",
         { pattern: "resolveTool" },
@@ -197,7 +207,7 @@ describe("the guard's text rows", () => {
       };
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("grep");
-      forget("ses_guard_absent");
+      forget(ctx, "ses_guard_absent");
     });
   });
 
@@ -206,7 +216,7 @@ describe("the guard's text rows", () => {
 echo "ripwire 0.1.0 (Release, built_from=test)"
 `);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = toolEvent(
         "grep",
         { pattern: "resolveTool" },
@@ -217,7 +227,7 @@ echo "ripwire 0.1.0 (Release, built_from=test)"
       };
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("grep");
-      forget("ses_guard_stale");
+      forget(ctx, "ses_guard_stale");
     });
   });
 
@@ -235,7 +245,7 @@ describe("the guard remembers every allow", () => {
   test("a non-reroute verdict persists the next memory through remember", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_guard_remember";
       memories.set(
         session(name),
@@ -252,7 +262,7 @@ describe("the guard remembers every allow", () => {
       const after = memories.get(session(name));
       expect(after?.touched).toBe(1);
       expect(after?.measured.delta).toBe(4);
-      forget(name);
+      forget(ctx, name);
     });
   });
 });
@@ -261,7 +271,7 @@ describe("the guard's shell reroute", () => {
   test("a bare rg reroutes under the shell and read actions", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback, asserts } = await captureGuard();
+      const { callback, asserts } = await guardOn();
       const asked = toolEvent(
         "shell",
         { command: "rg -n resolveTool src" },
@@ -276,14 +286,14 @@ describe("the guard's shell reroute", () => {
         { action: "read", resources: ["src"] },
       ]);
       rerouted.delete(Tool.CallID.make("call_guard_shell"));
-      forget("ses_guard_shell");
+      forget(ctx, "ses_guard_shell");
     });
   });
 
   test("a pipe, a second path, an unknown flag and a plain-text path stay native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       for (const [index, command] of [
         "rg -n resolveTool src | head",
         "rg -n resolveTool src docs",
@@ -302,14 +312,14 @@ describe("the guard's shell reroute", () => {
         await Effect.runPromise(callback(asked));
         expect(asked.tool).toBe("shell");
       }
-      forget("ses_guard_native");
+      forget(ctx, "ses_guard_native");
     });
   });
 
   test("a shell grep reroutes like rg", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = toolEvent(
         "shell",
         { command: "grep -rn resolveTool src" },
@@ -319,14 +329,14 @@ describe("the guard's shell reroute", () => {
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("spectre_search");
       rerouted.delete(Tool.CallID.make("call_guard_grep_shell"));
-      forget("ses_guard_grep");
+      forget(ctx, "ses_guard_grep");
     });
   });
 
   test("a non-search command stays native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = toolEvent(
         "shell",
         { command: "npm run typecheck" },
@@ -337,7 +347,7 @@ describe("the guard's shell reroute", () => {
       };
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("shell");
-      forget("ses_guard_other");
+      forget(ctx, "ses_guard_other");
     });
   });
 });
@@ -346,7 +356,7 @@ describe("the guard's failure channel", () => {
   test("a plain permission decline is not swallowed, and records nothing", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard(() => Effect.die(new Error("declined")));
+      const { callback } = await guardOn(() => Effect.die(new Error("declined")));
       const asked = toolEvent(
         "grep",
         { pattern: "resolveTool" },
@@ -356,7 +366,7 @@ describe("the guard's failure channel", () => {
       const exit = await Effect.runPromiseExit(callback(asked));
       expect(Exit.isFailure(exit)).toBe(true);
       expect(memories.get(session("ses_guard_decline"))?.asked.size ?? 0).toBe(0);
-      forget("ses_guard_decline");
+      forget(ctx, "ses_guard_decline");
     });
   });
 });
@@ -365,7 +375,7 @@ describe("the applier depends on the reader", () => {
   test("the text reroute depends on the reader", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const enforced = await captureGuard();
+      const enforced = await guardOn();
       const routed = toolEvent(
         "grep",
         { pattern: "resolveTool" },
@@ -377,7 +387,7 @@ describe("the applier depends on the reader", () => {
       await Effect.runPromise(enforced.callback(routed));
       expect(routed.tool).toBe("spectre_search");
 
-      const absent = await captureGuard(undefined, () => undefined);
+      const absent = await guardOn(undefined, () => undefined);
       const kept = toolEvent(
         "grep",
         { pattern: "resolveTool" },
@@ -391,14 +401,14 @@ describe("the applier depends on the reader", () => {
       expect(memories.get(session("ses_guard_reader_off"))).toBeUndefined();
 
       rerouted.delete(Tool.CallID.make("call_guard_on"));
-      forget("ses_guard_reader_on");
+      forget(ctx, "ses_guard_reader_on");
     });
   });
 
   test("the edit observation depends on the reader", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const enforced = await captureGuard();
+      const enforced = await guardOn();
       await Effect.runPromise(
         enforced.callback(
           toolEvent("edit", { path: "src/retry.ts" }, "ses_guard_edit_on", "call_edit_on"),
@@ -406,7 +416,7 @@ describe("the applier depends on the reader", () => {
       );
       expect(memories.get(session("ses_guard_edit_on"))?.mutation).toBe(1);
 
-      const absent = await captureGuard(undefined, () => undefined);
+      const absent = await guardOn(undefined, () => undefined);
       await Effect.runPromise(
         absent.callback(
           toolEvent("edit", { path: "src/retry.ts" }, "ses_guard_edit_off", "call_edit_off"),
@@ -414,7 +424,7 @@ describe("the applier depends on the reader", () => {
       );
       expect(memories.get(session("ses_guard_edit_off"))).toBeUndefined();
 
-      forget("ses_guard_edit_on");
+      forget(ctx, "ses_guard_edit_on");
     });
   });
 });
@@ -423,7 +433,7 @@ describe("the guard refuses recursive .spectre deletion", () => {
   test("rm -rf .spectre and .spectre/brain fail on every attempt even when ripwire is absent", async () => {
     const missing = `${tempDir()}/missing-ripwire`;
     await withBinary(missing, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_guard_spectre_rm";
       for (const [idx, command] of [
         "rm -rf .spectre",
@@ -439,7 +449,7 @@ describe("the guard refuses recursive .spectre deletion", () => {
           expect(String(exit.cause)).toContain("institutional memory");
         }
       }
-      forget(name);
+      forget(ctx, name);
     });
   });
 });

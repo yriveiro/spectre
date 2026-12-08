@@ -1,5 +1,6 @@
-import { type Plugin, Tool } from "@opencode/plugin/effect";
+import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema, type Scope } from "effect";
+import { scopedFinalizer } from "#tools/scoped";
 import { attachCatalogue, attachGuard } from "./apply";
 import { CONTRACT, INSTALL } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
@@ -8,7 +9,7 @@ import { argv, type Health, type Route } from "./policy";
 import { probe } from "./probe";
 import { rootOf } from "./root";
 import { type RunResult, run, scope } from "./run";
-import { rerouted } from "./state";
+import { reroutedOf } from "./state";
 
 export { ripwire } from "./ripwire";
 
@@ -17,7 +18,8 @@ export const SearchInput = Schema.Struct({
     description: "A code question in words, answered with the enclosing symbol.",
   }),
   pattern: Schema.optional(Schema.String).annotate({
-    description: "A symbol, literal, or regex already in hand. `ripgrep`'s own field name, kept so a rerouted call decodes.",
+    description:
+      "A symbol, literal, or regex already in hand. `ripgrep`'s own field name, kept so a rerouted call decodes.",
   }),
   expand: Schema.optional(Schema.String).annotate({
     description:
@@ -41,16 +43,20 @@ export const SearchInput = Schema.Struct({
     description: "Re-read the index instead of using the cache.",
   }),
   include: Schema.optional(Schema.String).annotate({
-    description: "Declared so a rerouted `ripgrep` payload decodes. Ignored: the code index does not filter by it.",
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored: the code index does not filter by it.",
   }),
   literal: Schema.optional(Schema.Boolean).annotate({
-    description: "Declared so a rerouted `ripgrep` payload decodes. Ignored here: a direct call already chose the instrument.",
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored here: a direct call already chose the instrument.",
   }),
   caseSensitive: Schema.optional(Schema.Boolean).annotate({
-    description: "Declared so a rerouted `ripgrep` payload decodes. Ignored: the code index decides case handling.",
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored: the code index decides case handling.",
   }),
   limit: Schema.optional(Schema.Number).annotate({
-    description: "Declared so a rerouted `ripgrep` payload decodes. Ignored: the answer carries what the index ranked.",
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored: the answer carries what the index ranked.",
   }),
 });
 
@@ -65,7 +71,8 @@ export const SearchOutput = Schema.Struct({
     description: "The argv that ran, joined. Empty when nothing ran.",
   }),
   answer: Schema.String.annotate({
-    description: "What the index said, prefixed with the sentinel when a rerouted `ripgrep` call was answered.",
+    description:
+      "What the index said, prefixed with the sentinel when a rerouted `ripgrep` call was answered.",
   }),
   rerouted: Schema.optional(Schema.Boolean).annotate({
     description: "True when this answer settled a `ripgrep` call the guard renamed.",
@@ -178,7 +185,8 @@ const thinCoverage = (result: RunResult): number | undefined => {
 
 const mergeWidened = (initial: RunResult, widened: RunResult, coverage: number): RunResult => {
   if (widened.status !== "answered" && widened.status !== "partial") return initial;
-  const status = initial.status === "partial" || widened.status === "partial" ? "partial" : "answered";
+  const status =
+    initial.status === "partial" || widened.status === "partial" ? "partial" : "answered";
   const widenNote = `Widened with --limit=40 because initial coverage was ${coverage}% (<50%).`;
   const note = [initial.note, widened.note, widenNote]
     .filter((part): part is string => part !== undefined && part !== "")
@@ -192,20 +200,32 @@ const mergeWidened = (initial: RunResult, widened: RunResult, coverage: number):
 };
 
 const recordIfAnswered = async (
+  ctx: Plugin.Context,
   binary: string,
   sessionID: string,
   result: RunResult,
 ): Promise<void> => {
   if (result.status !== "answered" && result.status !== "partial") return;
-  await recordLegendSeen(binary, sessionID, result.answer);
+  await recordLegendSeen(ctx, binary, sessionID, result.answer);
 };
 
-const widenArgs = (scoped: string, task: string, sessionID: string): string[] => {
-  const seen = legendSeenFile(sessionID);
-  return [scoped, `--for=${task}`, "--limit=40", ...(seen === undefined ? [] : [`--legend-seen=${seen}`])];
+const widenArgs = (
+  ctx: Plugin.Context,
+  scoped: string,
+  task: string,
+  sessionID: string,
+): string[] => {
+  const seen = legendSeenFile(ctx, sessionID);
+  return [
+    scoped,
+    `--for=${task}`,
+    "--limit=40",
+    ...(seen === undefined ? [] : [`--legend-seen=${seen}`]),
+  ];
 };
 
 const runSearchRoute = async (params: {
+  readonly ctx: Plugin.Context;
   readonly binary: string;
   readonly sessionID: string;
   readonly root: string;
@@ -216,7 +236,7 @@ const runSearchRoute = async (params: {
   readonly fresh?: boolean;
 }): Promise<RunResult> => {
   const options = params.fresh === undefined ? {} : { fresh: params.fresh };
-  const initialSeen = legendSeenFile(params.sessionID);
+  const initialSeen = legendSeenFile(params.ctx, params.sessionID);
   const initial = await run(
     params.root,
     argv({
@@ -228,22 +248,27 @@ const runSearchRoute = async (params: {
     }),
     options,
   );
-  await recordIfAnswered(params.binary, params.sessionID, initial);
+  await recordIfAnswered(params.ctx, params.binary, params.sessionID, initial);
   if (params.route.kind !== "task" || (params.page ?? 1) > 1) return initial;
   const coverage = thinCoverage(initial);
   if (coverage === undefined) return initial;
-  const widened = await run(params.root, widenArgs(params.scoped, params.route.task, params.sessionID), options);
-  await recordIfAnswered(params.binary, params.sessionID, widened);
+  const widened = await run(
+    params.root,
+    widenArgs(params.ctx, params.scoped, params.route.task, params.sessionID),
+    options,
+  );
+  await recordIfAnswered(params.ctx, params.binary, params.sessionID, widened);
   return mergeWidened(initial, widened, coverage);
 };
 
 const formatSearchResult = (
+  ctx: Plugin.Context,
   selected: SelectedRoute,
   result: RunResult,
   ignored: string,
   callID: Tool.CallID,
 ) => {
-  const wasRerouted = rerouted.delete(callID);
+  const wasRerouted = reroutedOf(ctx).delete(callID);
   const answer = wasRerouted ? `${CONTRACT.sentinel}\n${result.answer}` : result.answer;
   const output = {
     tool: "spectre_search" as const,
@@ -266,7 +291,9 @@ const formatSearchResult = (
  * regex; anything else runs as a literal. `scope` refuses a path outside the
  * root before the spawn, and a non-ready probe is `absent` without spawning.
  */
-export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({
+export const search = (
+  ctx: Plugin.Context,
+): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({
   name: "search",
   description: CONTRACT.search,
   input: SearchInput,
@@ -279,7 +306,10 @@ export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeo
       // `undefined` for both, so branch before calling it.
       const scoped = input.path === undefined ? root : scope(root, input.path);
       if (scoped === undefined) {
-        return refusedOutput("outside-root", `${input.path} is outside ${root}, so no code index was read.`);
+        return refusedOutput(
+          "outside-root",
+          `${input.path} is outside ${root}, so no code index was read.`,
+        );
       }
 
       yield* ctx.permission.assert({
@@ -290,7 +320,7 @@ export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeo
         source: { type: "tool", messageID: context.messageID, id: context.id },
       });
 
-      const health = yield* Effect.promise(() => probe());
+      const health = yield* Effect.promise(() => probe(ctx));
       if (health.kind !== "ready") return absentOutput(health);
 
       if (input.budget !== undefined && (!Number.isInteger(input.budget) || input.budget < 1)) {
@@ -302,11 +332,15 @@ export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeo
 
       const selected = routeOf(input);
       if (selected === undefined) {
-        return refusedOutput("empty-query", "Neither query, pattern, nor expand was given, so nothing was asked.");
+        return refusedOutput(
+          "empty-query",
+          "Neither query, pattern, nor expand was given, so nothing was asked.",
+        );
       }
 
       const result = yield* Effect.promise(() =>
         runSearchRoute({
+          ctx,
           binary: health.binary,
           sessionID: context.sessionID,
           root,
@@ -317,12 +351,13 @@ export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeo
           ...(input.fresh === undefined ? {} : { fresh: input.fresh }),
         }),
       );
-      return formatSearchResult(selected, result, ignoredOf(input), context.id);
+      return formatSearchResult(ctx, selected, result, ignoredOf(input), context.id);
     }),
 });
 
 export const attachSearch = (ctx: Plugin.Context): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
+    yield* scopedFinalizer(ctx);
     yield* attachCatalogue(ctx);
     yield* attachGuard(ctx);
     yield* attachMeasure(ctx);

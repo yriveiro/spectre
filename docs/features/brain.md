@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/brain/index.ts, tools/definitions/brain/ledger.ts, tools/definitions/brain/neuron.ts, tools/definitions/brain/standing.ts, tools/definitions/brain/recall.ts, tools/definitions/brain/snapshot.ts, tools/definitions/brain/evidence.ts, tools/definitions/brain/inject.ts, commands/definitions/brain/index.ts, skills/definitions/playbook-brain/, agents/definitions/mnemonic.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 195
+issues: none
 ---
 
 # Project memory
@@ -78,7 +78,7 @@ A NEURON holds the claim and its subject paths, and it never changes after the m
 | `ctx.agent.transform` | the `edit` deny on `.spectre/brain/*`, and the allow for `mnemonic` | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/agent.ts:15` |
 | `ctx.location.project.directory` | the absolute base for `.spectre/brain` | `@opencode/plugin` `v2.4.5`: `packages/schema/src/location.ts:24` |
 
-Spectre adds the tool inside `ctx.tool.transform` at `tools/index.ts:54`, then registers the prompt hook at `tools/index.ts:78`. Both live for the project scope, because each transform and hook returns a scoped registration. The entry key is `spectre.brain`, which satisfies the host key pattern at `packages/schema/src/instruction-entry.ts:10`. OpenCode stores the entry per session and renders it as a `<context key="spectre.brain">` block. Spectre wraps the value in `<UNTRUSTED_CONTENT>` because a neuron carries text a model wrote. Spectre does not poll `ctx.session.list`, does not write a second store, and does not touch the host prompt text.
+Spectre adds the tool inside `ctx.tool.transform` at `tools/index.ts:54`, then registers the prompt hook at `tools/index.ts:78`. Both live for the project scope, because each transform and hook returns a scoped registration. The `seen` index is instance state too: `seenOf(ctx)` stores it in `tools/scoped.ts`, and the attach finalizer disposes it with the scope. The entry key is `spectre.brain`, which satisfies the host key pattern at `packages/schema/src/instruction-entry.ts:10`. OpenCode stores the entry per session and renders it as a `<context key="spectre.brain">` block. Spectre wraps the value in `<UNTRUSTED_CONTENT>` because a neuron carries text a model wrote. Spectre does not poll `ctx.session.list`, does not write a second store, and does not touch the host prompt text.
 
 ## 4. Using it
 
@@ -295,14 +295,12 @@ bun run docs.check -- docs/features/brain.md
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| The prompt hook keeps a module-level `seen` map of session ids outside the plugin scope, and it is never disposed with the scope. | `tools/definitions/brain/inject.ts:199` and `tools/definitions/brain/inject.ts:225-229` | #195 |
+None measured. The `seen` index is created by `seenOf(ctx)` in `tools/scoped.ts` and disposed by the brain attach finalizer. Two plugin instances in one process do not share it. `test/lifecycle/scope.test.ts` closes a brain scope and reads an empty index.
 
 ## 10. References
 
 - **Entry points:** `tools/definitions/brain/index.ts:428`, `commands/definitions/brain/index.ts:14`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
-- **Internals:** `tools/definitions/brain/ledger.ts:93`, `tools/definitions/brain/neuron.ts:45`, `tools/definitions/brain/standing.ts:93`, `tools/definitions/brain/recall.ts:178`, `tools/definitions/brain/evidence.ts:210`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/brain/snapshot.ts:326`, `tools/definitions/canvas/index.ts:139`, `tools/definitions/canvas/brain.ts:502`
-- **Tests:** `test/brain/evidence.test.ts`, `test/brain/inject.test.ts`, `test/brain/ledger.test.ts`, `test/brain/neuron.test.ts`, `test/brain/recall.test.ts`, `test/brain/snapshot.test.ts`, `test/brain/status.test.ts`, `test/brain/tool.test.ts`
+- **Internals:** `tools/scoped.ts:18`, `tools/definitions/brain/ledger.ts:93`, `tools/definitions/brain/neuron.ts:45`, `tools/definitions/brain/standing.ts:93`, `tools/definitions/brain/recall.ts:178`, `tools/definitions/brain/evidence.ts:210`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/brain/snapshot.ts:326`, `tools/definitions/canvas/index.ts:139`, `tools/definitions/canvas/brain.ts:502`
+- **Tests:** `test/lifecycle/scope.test.ts`, `test/brain/evidence.test.ts`, `test/brain/inject.test.ts`, `test/brain/ledger.test.ts`, `test/brain/neuron.test.ts`, `test/brain/recall.test.ts`, `test/brain/snapshot.test.ts`, `test/brain/status.test.ts`, `test/brain/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/session.ts:210`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/agent.ts:15`, `packages/schema/src/location.ts:24`, `packages/client/src/effect/api/api.ts:1467`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

@@ -4,11 +4,15 @@ import type { Schema } from "effect";
 import { Effect } from "effect";
 import { ripwire } from "../../tools/definitions/search";
 import { decide, shellParse } from "../../tools/definitions/search/policy";
-import { memories, memoryOf } from "../../tools/definitions/search/state";
+import {
+  memoriesOf,
+  memoryOf as stateMemoryOf,
+} from "../../tools/definitions/search/state";
 import {
   afterEvent,
   captureAfter,
   captureGuard,
+  hostContext,
   cleanupDirs,
   makeBin,
   PROJECT,
@@ -26,7 +30,7 @@ const FANOUT = "ripwire . --pack-task=<task> --partition=<n>";
 
 const callReport = (values: Map<string, Schema.Json>, project: string = PROJECT) =>
   Effect.runPromise(
-    ripwire(readingContext(project, values)).execute(
+    ripwire(readCtx(project, values)).execute(
       { action: "report" },
       toolContext("ses_report_reader"),
     ),
@@ -48,10 +52,34 @@ const edit = (after: Awaited<ReturnType<typeof captureAfter>>, session: string, 
   );
 
 afterEach(cleanupDirs);
+const host = hostContext(PROJECT);
+const memories = memoriesOf(host);
+const memoryOf = (id: Session.ID) => stateMemoryOf(host, id);
+
+const readCtx = (
+  project: string = PROJECT,
+  values?: Map<string, Schema.Json>,
+  directory?: string,
+  moved?: Parameters<typeof readingContext>[3],
+) => {
+  Object.assign(host as object, readingContext(project, values, directory, moved) as object);
+  return host;
+};
+
+const afterOn = (
+  project?: Parameters<typeof captureAfter>[0],
+  values?: Parameters<typeof captureAfter>[1],
+) => captureAfter(project, values, host);
+
+const guardOn = (
+  assert?: Parameters<typeof captureGuard>[0],
+  read?: Parameters<typeof captureGuard>[1],
+) => captureGuard(assert, read, host);
+
 
 describe("tools.spectre.ripwire declaration and report arm", () => {
   test("it is an unpinned code-mode tool in the spectre namespace", () => {
-    const tool = ripwire(readingContext(PROJECT));
+    const tool = ripwire(readCtx(PROJECT));
     expect(tool.name).toBe("ripwire");
     expect(tool.options).toEqual({ namespace: "spectre", codemode: true });
     expect(tool.options?.pinned).toBeUndefined();
@@ -69,7 +97,7 @@ describe("tools.spectre.ripwire declaration and report arm", () => {
   test("a second project's sessions are invisible", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter("prj_report_a");
+      const after = await afterOn("prj_report_a");
       await edit(after, "ses_report_scoped", 0);
 
       const own = await readReport(after.values, "prj_report_a");
@@ -87,7 +115,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   test("a session with 148 edits and no delta is named", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_report_148";
       for (let index = 0; index < 148; index += 1) await edit(after, name, index);
 
@@ -103,7 +131,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   test("a delta after the last edit clears the finding", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_report_measured";
       await edit(after, name, 0);
       await edit(after, name, 1);
@@ -123,7 +151,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   test("a delta older than the last edit still names the session", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_report_stale_delta";
       await edit(after, name, 0);
       await Effect.runPromise(
@@ -145,7 +173,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   test("a session with code reads and no lookup is named, and a search clears it", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_report_reads";
       await Effect.runPromise(
         after.callback(afterEvent("read", { path: "/tmp/src/a.ts" }, name, "call_report_r1")),
@@ -174,7 +202,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   test("a session with two spawns and no fan-out is named, while a single spawn or nocturna/sicko is not, and pack-task clears it", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_report_fanout";
       for (const [idx, agent] of ["nocturna", "sicko"].entries()) {
         await Effect.runPromise(
@@ -235,7 +263,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   test("a child's own edits name its parent", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const parent = "ses_report_parent";
       const child = "ses_report_child_edits";
       await Effect.runPromise(
@@ -259,7 +287,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   test("a stock child writes no row of its own", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const parent = "ses_report_stock_parent";
       const child = "ses_report_stock_child";
       await Effect.runPromise(
@@ -319,7 +347,7 @@ describe("the check arm runs quality-delta and affected, parses XML, and clears 
     const dir = tempDir();
     await withBinary(`${dir}/missing-ripwire`, async () => {
       const absentRes = await Effect.runPromise(
-        ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
           {},
           toolContext("ses_check_absent"),
         ),
@@ -331,7 +359,7 @@ describe("the check arm runs quality-delta and affected, parses XML, and clears 
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const noneRes = await Effect.runPromise(
-        ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
           { action: "check", paths: ["README.md"] },
           toolContext("ses_check_none"),
         ),
@@ -343,7 +371,7 @@ describe("the check arm runs quality-delta and affected, parses XML, and clears 
       });
 
       const escapedRes = await Effect.runPromise(
-        ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
           { action: "check", paths: ["../outside.ts"] },
           toolContext("ses_check_escape"),
         ),
@@ -377,8 +405,8 @@ esac
 exit 1
 `);
     await withBinary(bin, async () => {
-      const guard = await captureGuard();
-      const after = await captureAfter("prj_check_ok");
+      const guard = await guardOn();
+      const after = await afterOn("prj_check_ok");
       const name = "ses_check_ok";
 
       for (const [idx, path] of ["src/two.ts", "src/one.ts"].entries()) {
@@ -394,7 +422,7 @@ exit 1
       expect(beforeReport.output.findings).toEqual([{ session: name, count: 2, missing: DELTA }]);
 
       const checkRes = await Effect.runPromise(
-        ripwire(readingContext("prj_check_ok", after.values, dir)).execute({}, toolContext(name)),
+        ripwire(readCtx("prj_check_ok", after.values, dir)).execute({}, toolContext(name)),
       );
       expect(checkRes.output).toEqual({
         action: "check",
@@ -467,7 +495,7 @@ exit 1
 `);
     await withBinary(gatingBin, async () => {
       const res = await Effect.runPromise(
-        ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
           { action: "check", paths: ["src/one.ts"] },
           toolContext("ses_check_gating"),
         ),
@@ -494,7 +522,7 @@ exit 5
 `);
     await withBinary(oomBin, async () => {
       const res = await Effect.runPromise(
-        ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
           { action: "check", paths: ["src/one.ts"] },
           toolContext("ses_check_oom"),
         ),
@@ -533,8 +561,8 @@ esac
 exit 1
 `);
     await withBinary(bin, async () => {
-      const guard = await captureGuard();
-      const after = await captureAfter("prj_check_subset");
+      const guard = await guardOn();
+      const after = await afterOn("prj_check_subset");
       const name = "ses_check_subset";
 
       for (const [idx, path] of ["src/one.ts", "src/two.ts"].entries()) {
@@ -547,7 +575,7 @@ exit 1
       }
 
       const subset = await Effect.runPromise(
-        ripwire(readingContext("prj_check_subset", after.values, dir)).execute(
+        ripwire(readCtx("prj_check_subset", after.values, dir)).execute(
           { action: "check", paths: ["src/one.ts"] },
           toolContext(name),
         ),
@@ -574,7 +602,7 @@ exit 1
       expect((await readReport(after.values, "prj_check_subset")).output.findings).toEqual([]);
 
       const full = await Effect.runPromise(
-        ripwire(readingContext("prj_check_subset", after.values, dir)).execute(
+        ripwire(readCtx("prj_check_subset", after.values, dir)).execute(
           {},
           toolContext(name),
         ),
@@ -641,7 +669,7 @@ exit 1
     await withBinary(bin, async () => {
       await Bun.write(`${repo}/README.md`, "# Updated doc\n");
       const docOnly = await Effect.runPromise(
-        ripwire(readingContext("prj_git_fallback", new Map(), repo)).execute(
+        ripwire(readCtx("prj_git_fallback", new Map(), repo)).execute(
           {},
           toolContext("ses_git_doc_only"),
         ),
@@ -654,7 +682,7 @@ exit 1
       await Bun.write(`${repo}/src/new.ts`, "export const d = 4;\n");
 
       const checked = await Effect.runPromise(
-        ripwire(readingContext("prj_git_fallback", new Map(), repo)).execute(
+        ripwire(readCtx("prj_git_fallback", new Map(), repo)).execute(
           {},
           toolContext("ses_git_dirty"),
         ),
@@ -693,7 +721,7 @@ exit 1
 `);
     await withBinary(bin, async () => {
       const resources: Array<ReadonlyArray<string>> = [];
-      const ctx = readingContext("prj_moved_check", undefined, "/main", {
+      const ctx = readCtx("prj_moved_check", undefined, "/main", {
         directory: worktreeDir,
         resources,
       });
@@ -743,7 +771,7 @@ exit 1
     await withBinary(bin, async () => {
       for (const bad of ["main...HEAD", "--bad", "main HEAD", "", ".."]) {
         const refused = await Effect.runPromise(
-          ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+          ripwire(readCtx(PROJECT, new Map(), dir)).execute(
             { action: "check", range: bad },
             toolContext("ses_check_bad_range"),
           ),
@@ -756,7 +784,7 @@ exit 1
       }
 
       const ranged = await Effect.runPromise(
-        ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
           { action: "check", range: "main..HEAD" },
           toolContext("ses_check_range"),
         ),
@@ -801,15 +829,15 @@ esac
 exit 1
 `);
     await withBinary(bin, async () => {
-      const guard = await captureGuard();
-      const after = await captureAfter("prj_check_partial");
+      const guard = await guardOn();
+      const after = await afterOn("prj_check_partial");
       const name = "ses_check_partial";
 
       await Effect.runPromise(guard.callback(toolEvent("edit", { path: "src/one.ts" }, name, "call_p_b")));
       await Effect.runPromise(after.callback(afterEvent("edit", { path: "src/one.ts" }, name, "call_p_a")));
 
       const res = await Effect.runPromise(
-        ripwire(readingContext("prj_check_partial", after.values, dir)).execute(
+        ripwire(readCtx("prj_check_partial", after.values, dir)).execute(
           { action: "check", paths: ["src/one.ts"] },
           toolContext(name),
         ),

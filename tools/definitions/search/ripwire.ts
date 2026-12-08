@@ -414,13 +414,14 @@ const buildCheckOutput = (
 };
 
 const buildCheckCommands = (
+  ctx: Plugin.Context,
   binary: string,
   root: string,
   sessionID: string,
   targetPaths: Array<string>,
   range?: string,
 ) => {
-  const seen = legendSeenFile(sessionID);
+  const seen = legendSeenFile(ctx, sessionID);
   const seenArg = seen === undefined ? [] : [`--legend-seen=${seen}`];
   const deltaFlag = range === undefined ? "--quality-delta" : `--quality-delta=${range}`;
   const deltaArgs = [binary, root, deltaFlag, ...seenArg];
@@ -436,6 +437,7 @@ const buildCheckCommands = (
 };
 
 const executeCheckSpawns = async (
+  ctx: Plugin.Context,
   binary: string,
   root: string,
   sessionID: string,
@@ -443,6 +445,7 @@ const executeCheckSpawns = async (
   range?: string,
 ): Promise<{ readonly ok: boolean; readonly output: CheckOutput }> => {
   const { deltaArgs, affectedArgs, commands } = buildCheckCommands(
+    ctx,
     binary,
     root,
     sessionID,
@@ -453,32 +456,22 @@ const executeCheckSpawns = async (
     spawnRipwire(deltaArgs, root),
     affectedArgs === undefined ? Promise.resolve(undefined) : spawnRipwire(affectedArgs, root),
   ]);
-  if (delta.ok && delta.code === 5) {
-    return {
-      ok: false,
-      output: emptyCheck(
-        "partial",
-        `${failureMessage("ripwire --quality-delta", delta)} The changed files did not fit the memory limit or could not stand in for the trees, so no kind was measured.`,
-        targetPaths,
-        commands,
-      ),
-    };
-  }
-  if (!delta.ok || ![0, 2, 6].includes(delta.code)) {
-    return {
-      ok: false,
-      output: emptyCheck("refused", failureMessage("ripwire --quality-delta", delta), targetPaths, commands),
-    };
-  }
-  if (affected !== undefined && (!affected.ok || affected.code !== 0)) {
-    return {
-      ok: false,
-      output: emptyCheck("refused", failureMessage("ripwire --affected", affected), targetPaths, commands),
-    };
-  }
+  const fail = (status: CheckOutput["status"], why: string) => ({
+    ok: false as const,
+    output: emptyCheck(status, why, targetPaths, commands),
+  });
+  if (delta.ok && delta.code === 5)
+    return fail(
+      "partial",
+      `${failureMessage("ripwire --quality-delta", delta)} The changed files did not fit the memory limit or could not stand in for the trees, so no kind was measured.`,
+    );
+  if (!delta.ok || ![0, 2, 6].includes(delta.code))
+    return fail("refused", failureMessage("ripwire --quality-delta", delta));
+  if (affected !== undefined && (!affected.ok || affected.code !== 0))
+    return fail("refused", failureMessage("ripwire --affected", affected));
   await Promise.all([
-    recordLegendSeen(binary, sessionID, delta.stdout),
-    ...(affected === undefined ? [] : [recordLegendSeen(binary, sessionID, affected.stdout)]),
+    recordLegendSeen(ctx, binary, sessionID, delta.stdout),
+    ...(affected === undefined ? [] : [recordLegendSeen(ctx, binary, sessionID, affected.stdout)]),
   ]);
   return {
     ok: true,
@@ -505,10 +498,10 @@ const recordCompletedCheck = (
   targetPaths: ReadonlyArray<string>,
 ) =>
   Effect.gen(function* () {
-    const prev = memoryOf(sessionID);
+    const prev = memoryOf(ctx, sessionID);
     const full = coversEditedPaths(root, targetPaths, prev.editedCode);
     const code = codeMutationOf(prev);
-    remember(sessionID, {
+    remember(ctx, sessionID, {
       ...prev,
       touched: prev.touched + 1,
       measured: {
@@ -544,14 +537,14 @@ const runCheck = (ctx: Plugin.Context, input: typeof RipwireInput.Type, context:
       return { output, content: output.summary };
     }
 
-    const health = yield* Effect.promise(() => probe());
+    const health = yield* Effect.promise(() => probe(ctx));
     if (health.kind !== "ready") {
       const output = emptyCheck("absent", absentSummary(health));
       return { output, content: output.summary };
     }
 
     const selected = yield* Effect.promise(() =>
-      resolveTargetPaths(root, input.paths, memoryOf(context.sessionID).editedCode),
+      resolveTargetPaths(root, input.paths, memoryOf(ctx, context.sessionID).editedCode),
     );
     if (selected.kind === "refused") {
       const output = emptyCheck("refused", selected.summary);
@@ -564,7 +557,7 @@ const runCheck = (ctx: Plugin.Context, input: typeof RipwireInput.Type, context:
 
     const targetPaths = selected.kind === "ready" ? selected.paths : [];
     const run = yield* Effect.promise(() =>
-      executeCheckSpawns(health.binary, root, context.sessionID, targetPaths, input.range),
+      executeCheckSpawns(ctx, health.binary, root, context.sessionID, targetPaths, input.range),
     );
     if (run.ok && run.output.status !== "partial") {
       yield* recordCompletedCheck(ctx, context.sessionID, root, targetPaths);

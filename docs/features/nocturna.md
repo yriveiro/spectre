@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/nocturna/index.ts, tools/definitions/nocturna/digest.ts, tools/definitions/nocturna/ledger.ts, tools/definitions/nocturna/telemetry.ts, tools/definitions/nocturna/telemetry-store.ts, agents/definitions/nocturna.ts, test/tools/nocturna.test.ts, test/tools/nocturna-telemetry.test.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 195, 196
+issues: 196
 ---
 
 # Nocturna — rolling session audit
@@ -85,7 +85,7 @@ Dispatch reads `input.action` and falls through to `collect` when the field is a
 | `ctx.agent.get` | caller agent permission rules | `@opencode/plugin` `v2.4.5`, `packages/client/src/effect/api/api.ts` lines 91-96 |
 | `ctx.skill.list` | known skill IDs for failed-load canonicalization | `@opencode/plugin` `v2.4.5`, `packages/plugin/src/effect/skill.ts` lines 14-17 |
 
-Registration happens in `tools/index.ts`. The tool value is built at `tools/index.ts:40`, added through the transform at `tools/index.ts:60`, and the telemetry hooks attach last at `tools/index.ts:78`. Every hook returns a `Registration` scoped to the plugin instance, so teardown disposes the hooks (`packages/plugin/src/effect/registration.ts` lines 12-25). Spectre adds no second registry. `ctx.storage` is the host KV namespace `plugin:<hex plugin id>:` over the host sqlite store. The ledger and telemetry keys therefore never touch the filesystem (`packages/core/src/plugin/host.ts` lines 771-780). The tool declares `permission: "read"` (`tools/definitions/nocturna/index.ts:1020`), and the only writes it makes are audit bookkeeping in the plugin namespace. The papercuts gate reads the caller rule set locally before `ctx.permission.assert`, because assert prompts when approval is required. A deny or ask rule therefore returns `unavailable` without a prompt (`tools/definitions/nocturna/index.ts:330-338`).
+Registration happens in `tools/index.ts`. The tool value is built at `tools/index.ts:40`, added through the transform at `tools/index.ts:60`, and the telemetry hooks attach last at `tools/index.ts:78`. Every hook returns a `Registration` scoped to the plugin instance, so teardown disposes the hooks (`packages/plugin/src/effect/registration.ts` lines 12-25). The prune throttle is a `WeakMap` keyed by the storage object, not a module-global map of projects. It cannot outlive or cross a distinct storage instance. The ledger write lock stays process-wide because the same `ctx.storage` has no compare-and-set. `#226` allows that exception. Spectre adds no second registry. `ctx.storage` is the host KV namespace `plugin:<hex plugin id>:` over the host sqlite store. The ledger and telemetry keys therefore never touch the filesystem (`packages/core/src/plugin/host.ts` lines 771-780). The tool declares `permission: "read"` (`tools/definitions/nocturna/index.ts:1020`), and the only writes it makes are audit bookkeeping in the plugin namespace. The papercuts gate reads the caller rule set locally before `ctx.permission.assert`, because assert prompts when approval is required. A deny or ask rule therefore returns `unavailable` without a prompt (`tools/definitions/nocturna/index.ts:330-338`).
 
 ## 4. Using it
 
@@ -294,9 +294,8 @@ The hook disposal and the finalizer flush are read at source, not torn down in a
 | Gap | Evidence | Issue |
 | --- | --- | --- |
 | The `sessions` count is described as 1..10, but the schema does not encode an array length, so an empty or over-long array decodes and the code truncates it silently (gap lens check 5) | the `bun -e` decode probe above accepts `sessions: []`, and the description states the range at `tools/definitions/nocturna/index.ts:54` | #196 |
-| The prune throttle lives outside the plugin scope, so a reload inherits the previous scope one-hour skip window (gap lens check 3) | module-level `lastPruneByStorage` at `tools/definitions/nocturna/telemetry-store.ts:189`, read and written at lines 203-212 | #195 |
 
-Checks 1, 2, 4, 6, and 7 return pass. Check 3 fails on the throttle row, and check 5 passes on the integer bounds and leaves the `sessions` count open.
+Checks 1, 2, 4, 6, and 7 return pass. Check 3 passes because `lastPruneByStorage` is a `WeakMap` keyed by the storage object (`tools/definitions/nocturna/telemetry-store.ts:189`). The one-hour throttle is a fact about that store, not a module-global map that two contexts share. Check 5 passes on the integer bounds and leaves the `sessions` count open.
 
 ## 10. References
 

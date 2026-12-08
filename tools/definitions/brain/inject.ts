@@ -4,6 +4,7 @@ import { InstructionEntry } from "@opencode/schema/instruction-entry";
 import type { PromptInput } from "@opencode/schema/prompt-input";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
+import { scopedFinalizer, scopedState } from "#tools/scoped";
 import { ledger } from "./ledger";
 import type { Claim } from "./neuron";
 import { standing } from "./standing";
@@ -163,9 +164,7 @@ const readIndex = (
       latestOf(AbsolutePath.make(join(project, ".spectre", "brain"))),
     );
     if (brain.claims.length === 0 && latest < 0) {
-      return workerOnly
-        ? undefined
-        : { key: "cold", claims: [], totalOnDisk: 0, cap: CORTEX_CAP };
+      return workerOnly ? undefined : { key: "cold", claims: [], totalOnDisk: 0, cap: CORTEX_CAP };
     }
     const active = standing(brain.claims, brain.edges).active;
     const pool = workerOnly
@@ -196,10 +195,13 @@ const renderIndex = (index: Index): string => {
 };
 
 const MAX_SEEN = 256;
-const seen = new Map<string, string>();
+
+export const seenOf = (ctx: Plugin.Context): Map<string, string> =>
+  scopedState(ctx, "brain.seen", () => new Map());
 
 export const attach = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
+    yield* scopedFinalizer(ctx);
     yield* ctx.session.hook("prompt", (event) =>
       Effect.gen(function* () {
         if (event.prompt.agents?.some((agent) => agent.name === "mnemonic") === true) return;
@@ -215,6 +217,7 @@ export const attach = (ctx: Plugin.Context) =>
           Effect.succeed(undefined),
         );
         if (index === undefined) return;
+        const seen = seenOf(ctx);
         if (seen.get(event.sessionID) === index.key) return;
         const text = renderIndex(index);
         yield* entry.put({

@@ -5,8 +5,16 @@ import { Effect, Exit } from "effect";
 import { readRefusal } from "../../tools/definitions/search/contract";
 import { decide, type Health, type Memory } from "../../tools/definitions/search/policy";
 import { readAsk } from "../../tools/definitions/search/signals";
-import { memories } from "../../tools/definitions/search/state";
-import { captureGuard, cleanupDirs, makeBin, READY_BIN, toolEvent, withBinary } from "./host";
+import { memoriesOf } from "../../tools/definitions/search/state";
+import {
+  captureGuard,
+  cleanupDirs,
+  hostContext,
+  makeBin,
+  READY_BIN,
+  toolEvent,
+  withBinary,
+} from "./host";
 
 /**
  * The read gate: the first code-file read with no ripwire call in the session
@@ -34,6 +42,14 @@ const held = (overrides?: Partial<Memory>): Memory => ({
 });
 
 afterEach(cleanupDirs);
+const ctx = hostContext();
+const memories = memoriesOf(ctx);
+
+const guardOn = (
+  assert?: Parameters<typeof captureGuard>[0],
+  read?: Parameters<typeof captureGuard>[1],
+) => captureGuard(assert, read, ctx);
+
 
 const read = (overrides?: Partial<Memory>, health: Health = ready) =>
   decide(
@@ -138,7 +154,7 @@ describe("decide, the read refusal", () => {
 });
 
 const capture = async (): Promise<((event: unknown) => Effect.Effect<void, Tool.Error>)> =>
-  (await captureGuard()).callback;
+  (await guardOn()).callback;
 
 const readEvent = (session: string, id: string): unknown =>
   toolEvent("read", { path: "src/retry.ts" }, session, id);
@@ -172,13 +188,13 @@ describe("the read gate on the host", () => {
   test("the refusal depends on the reader", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const enforced = await captureGuard();
+      const enforced = await guardOn();
       const refused = await Effect.runPromiseExit(
         enforced.callback(readEvent("ses_read_absent_enforced", "call_read_absent_one")),
       );
       expect(Exit.isFailure(refused)).toBe(true);
 
-      const absent = await captureGuard(undefined, () => undefined);
+      const absent = await guardOn(undefined, () => undefined);
       const passed = await Effect.runPromiseExit(
         absent.callback(readEvent("ses_read_absent_off", "call_read_absent_two")),
       );

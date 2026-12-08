@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { shellReadRefusal } from "../../tools/definitions/search/contract";
 import {
@@ -16,7 +17,14 @@ import {
   isControlPlanePath,
   shellAsk,
 } from "../../tools/definitions/search/signals";
-import { memories, memoryOf } from "../../tools/definitions/search/state";
+import {
+  memoriesOf,
+  memoryOf as stateMemoryOf,
+} from "../../tools/definitions/search/state";
+
+const ctx = {} as Plugin.Context;
+const memories = memoriesOf(ctx);
+const memoryOf = (id: Session.ID) => stateMemoryOf(ctx, id);
 
 const ROOT = "/project";
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
