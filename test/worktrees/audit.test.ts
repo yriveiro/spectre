@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import type { Plugin, Tool } from "@opencode/plugin/effect";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { worktrees } from "../../tools/definitions/worktrees";
@@ -338,5 +338,31 @@ describe("what the tool cannot do", () => {
     // "unauthenticated" would send the reader to fix the wrong thing.
     expect(reported).toContain("`gh pr list` failed:");
     expect(reported).toContain("the buckets do not depend on it");
+  });
+});
+
+describe("list through the durable start and wait phases", () => {
+  test("start names the repository and wait reports the survey", async () => {
+    const { root } = await repo();
+    const found = Tool.durablePhases(worktrees(ctx(root)).execute);
+    if (found === undefined) throw new Error("expected durable phases");
+    const phases = found as unknown as {
+      start: (
+        input: { action: "list"; repo: string },
+        context: Tool.Context,
+      ) => Effect.Effect<never, Tool.Error>;
+      wait: (
+        data: never,
+        context: Tool.Context,
+      ) => Effect.Effect<{ output: { counts: Record<string, number> } }, Tool.Error>;
+    };
+    const durable = { ...context, sessionID: "test" as never } as Tool.Context;
+
+    const data = await Effect.runPromise(
+      phases.start({ action: "list", repo: root }, durable),
+    );
+    const done = await Effect.runPromise(phases.wait(data, durable));
+
+    expect(done.output.counts.safe).toBe(1);
   });
 });
