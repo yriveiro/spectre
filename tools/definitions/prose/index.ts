@@ -1,5 +1,5 @@
 import { relative, resolve } from "node:path";
-import type { Tool } from "@opencode/plugin/effect";
+import { Tool } from "@opencode/plugin/effect";
 import type { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
 import { approves, deciding, type Loaded, loadDictionary, lookup } from "./dictionary";
@@ -8,7 +8,7 @@ import { lint, RULE_NAMES } from "./rules";
 const Input = Schema.Struct({
   targets: Schema.optional(Schema.Array(Schema.String)).annotate({
     description:
-      "Files or directories holding prose, relative to the project directory or absolute. A directory is walked for .md and .mdx. Omit to check `text` in memory or ask about words only.",
+      "Files or directories holding prose, relative to the project directory or absolute. A directory is walked for .md, .mdx and .markdown. Omit to check `text` in memory or ask about words only.",
   }),
   text: Schema.optional(Schema.String).annotate({
     description: "Inline Markdown text to check in memory without writing a scratch file on disk.",
@@ -79,7 +79,7 @@ type Page = typeof Output.Type;
 const DEFAULT_LIMIT = 400;
 
 const DESCRIPTION = `Check Markdown prose against ASD-STE100 Simplified Technical English grammar rules and approved-word dictionaries.
-Reports hard violations (semicolons, phrasal verbs, nominalizations, marketing adjectives, sentences over 25 words) and advisory findings (passive voice, present perfect) across .md and .mdx files, plus optional lexical word rulings against a configured STE dictionary JSON export.`;
+Reports hard violations (semicolons, phrasal verbs, nominalizations, marketing adjectives, sentences over 25 words) and advisory findings (passive voice, present perfect) across .md, .mdx and .markdown files, plus optional lexical word rulings against a configured STE dictionary JSON export.`;
 
 const PROSE = new Set([".md", ".mdx", ".markdown"]);
 
@@ -109,6 +109,14 @@ type Scan = {
 };
 
 const reason = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
+
+const unknownRules = (names: ReadonlyArray<string> | undefined): ReadonlyArray<string> =>
+  [...new Set(names ?? [])].filter((name) => !RULE_NAMES.includes(name));
+
+const unrecognized = (names: ReadonlyArray<string>): Tool.Error =>
+  new Tool.Error({
+    message: `unknown rule: ${names.join(", ")}. known: ${RULE_NAMES.join(", ")}`,
+  });
 
 /** One target, one answer. A target that cannot be read is an error row, never a throw. */
 const scanTarget = async (
@@ -205,9 +213,6 @@ const inventory = async (
   const offset = input.offset ?? 0;
   const limit = input.limit ?? DEFAULT_LIMIT;
   const disabled = new Set(input.disable ?? []);
-  const unknown = [...disabled].filter((name) => !RULE_NAMES.includes(name));
-  if (unknown.length > 0)
-    throw new Error(`unknown rule: ${unknown.join(", ")}. known: ${RULE_NAMES.join(", ")}`);
 
   const found: Array<Page["findings"][number]> = [];
   const errors: Array<{ target: string; reason: string }> = [];
@@ -270,6 +275,9 @@ export const prose = (
   input: Input,
   output: Output,
   options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
-  execute: (input) =>
-    Effect.promise(async () => ({ output: await inventory(directory, input, dictionary) })),
+  execute: (input) => {
+    const unknown = unknownRules(input.disable);
+    if (unknown.length > 0) return Effect.fail(unrecognized(unknown));
+    return Effect.promise(async () => ({ output: await inventory(directory, input, dictionary) }));
+  },
 });

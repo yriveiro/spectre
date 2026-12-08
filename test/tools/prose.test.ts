@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect } from "effect";
+import { Effect, Exit } from "effect";
 import { prose } from "../../tools/definitions/prose";
 import { toolContext } from "../tool-context";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
@@ -10,7 +11,7 @@ import { countWords, lint, sentences } from "../../tools/definitions/prose/rules
  * Each test names the rule it pins, so a failure says which STE rule moved.
  */
 
-const PASSIVE_VOICE_BASELINE = 320;
+const PASSIVE_VOICE_BASELINE = 275;
 
 const rules = (text: string) => lint(text).map((f) => f.rule);
 const hard = (text: string) =>
@@ -217,6 +218,19 @@ describe("the tool", () => {
     expect(tool.options?.permission).toBe("read");
   });
 
+  test("the descriptions name every extension the walk accepts", () => {
+    // A reader plans a target list from this text, so an extension the walk
+    // accepts but the text omits is a silent surprise.
+    const field = tool.input.fields.targets as unknown as {
+      ast: { annotations?: { description?: string } };
+    };
+    const targets = field.ast.annotations?.description ?? "";
+    for (const extension of [".md", ".mdx", ".markdown"]) {
+      expect(targets).toContain(extension);
+      expect(tool.description).toContain(extension);
+    }
+  });
+
   test("declares no schema field the boundary rejects", () => {
     // tools/FOR_AGENTS.md measured this at 2.0.18: Int, Finite, NonEmptyString, URL,
     // Natural and Trim all typecheck and are then rejected at call time, and the last
@@ -263,6 +277,24 @@ describe("the tool", () => {
       toolContext("ses_test"),
     );
     await expect(Effect.runPromise(rejected)).rejects.toThrow(/unknown rule: no-such-rule/);
+  });
+
+  test("an unknown rule is a Tool.Error failure, not a die", async () => {
+    // A plain `Error` thrown inside `Effect.promise` becomes a defect, and the
+    // host cannot classify a defect as a typed refusal. The call must fail.
+    const exit = await Effect.runPromiseExit(
+      tool.execute(
+        { targets: ["README.md"], disable: ["no-such-rule"] },
+        toolContext("ses_test"),
+      ),
+    );
+    expect(Exit.isFailure(exit)).toBe(true);
+    if (!Exit.isFailure(exit)) throw new Error("expected a failure exit");
+    expect(exit.cause.reasons.some((one) => one._tag === "Die")).toBe(false);
+    const failure = exit.cause.reasons.find((one) => one._tag === "Fail");
+    if (failure === undefined) throw new Error("expected a Fail reason");
+    expect(failure.error).toBeInstanceOf(Tool.Error);
+    expect((failure.error as Tool.Error).message).toContain("unknown rule: no-such-rule");
   });
 });
 
@@ -326,11 +358,14 @@ describe("the set's own prose", () => {
     //
     // The rule counts per line, so rewrapping a paragraph without changing a word can
     // move this number. Read it as a count of lines, not of sentences.
-    //
-    // The baseline includes the `docs/` set: 45 passive lines over the 275 the
-    // tracked surface held.
+    // The baseline excludes the `docs/` set: `docs.check` already gates those
+    // pages against the template and the same rules, so an unrelated docs edit
+    // must not move this count. This test holds the tracked surface only.
     const productDocs = [...new Bun.Glob("**/*.{md,mdx}").scanSync({ cwd: process.cwd() })].filter(
-      (path) => !path.startsWith(".spectre/") && !path.startsWith("node_modules/"),
+      (path) =>
+        !path.startsWith(".spectre/") &&
+        !path.startsWith("node_modules/") &&
+        !path.startsWith("docs/"),
     );
     const out = await call(productDocs);
     const byRule: Record<string, number> = {};

@@ -26,12 +26,17 @@ const sourceFiles = async () => {
 
 const byModule = new Map<string, Array<string>>();
 
+const FROM_ONLY = /from\s+["'](node:[a-z_/]+)["']/g;
+
+const SPECIFIER = /(?:\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*)["'](node:[a-z_/]+)["']/g;
+
+const specifiersIn = (text: string): ReadonlyArray<string> =>
+  [...text.matchAll(SPECIFIER)].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
+
 beforeAll(async () => {
   for (const file of await sourceFiles()) {
     const text = await Bun.file(join(ROOT, file)).text();
-    for (const match of text.matchAll(/from\s+["'](node:[a-z_/]+)["']/g)) {
-      const specifier = match[1];
-      if (!specifier) continue;
+    for (const specifier of specifiersIn(text)) {
       const files = byModule.get(specifier) ?? [];
       files.push(file);
       byModule.set(specifier, files.toSorted());
@@ -40,6 +45,17 @@ beforeAll(async () => {
 });
 
 describe("every node:* import is an approved exception", () => {
+  test("a dynamic import or require is seen, and the from-only matcher misses it", () => {
+    // `from` is one binding form. A file can reach a node module through
+    // `await import("node:fs")` or `require("node:fs")` and pass the old scan.
+    const synthetic = [
+      'const fs = await import("node:fs");',
+      'const path = require("node:path");',
+    ].join("\n");
+    expect(synthetic.match(FROM_ONLY)).toBeNull();
+    expect(specifiersIn(synthetic)).toEqual(["node:fs", "node:path"]);
+  });
+
   test("no source file imports an unapproved node:* module", () => {
     const unapproved = [...byModule.keys()].filter((one) => !APPROVED.includes(one as never));
     expect(unapproved.toSorted()).toEqual([]);

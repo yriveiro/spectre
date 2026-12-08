@@ -125,6 +125,8 @@ const filesIn = async (target: string): Promise<ReadonlyArray<string>> => {
   return found.toSorted();
 };
 
+const reason = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
+
 const inventory = async (
   directory: string,
   input: {
@@ -143,27 +145,34 @@ const inventory = async (
   for (const asked of input.targets) {
     const target = resolve(directory, asked);
     const before = found.length;
+    let failed = false;
 
     let files: ReadonlyArray<string>;
     try {
       files = await filesIn(target);
     } catch (cause) {
-      errors.push({
-        target: asked,
-        reason: cause instanceof Error ? cause.message : String(cause),
-      });
+      failed = true;
+      errors.push({ target: asked, reason: reason(cause) });
       continue;
     }
 
     for (const file of files) {
-      const hits = scanFile(await Bun.file(file).text(), file.slice(file.lastIndexOf(".")));
+      const name = relative(directory, file).split("\\").join("/");
+      let text: string;
+      try {
+        text = await Bun.file(file).text();
+      } catch (cause) {
+        failed = true;
+        errors.push({ target: name, reason: reason(cause) });
+        continue;
+      }
+      const hits = scanFile(text, file.slice(file.lastIndexOf(".")));
       if (hits.length === 0) continue;
       scanned += 1;
-      const name = relative(directory, file).split("\\").join("/");
       for (const hit of hits) found.push({ ...hit, file: name });
     }
 
-    if (found.length === before) empty.push(asked);
+    if (found.length === before && !failed) empty.push(asked);
   }
 
   const hits = found.slice(offset, offset + limit);
