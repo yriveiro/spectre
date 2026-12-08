@@ -42,6 +42,7 @@ const HEADINGS = [
 
 const MAX_LINES = 400;
 const MAX_DESCRIPTION = 140;
+const GAP_COLUMNS = "| Gap | Evidence | Issue |";
 
 type Problem = { readonly page: string; readonly line: number; readonly message: string };
 
@@ -215,13 +216,9 @@ const checkHeadings = (body: string, name: string): ReadonlyArray<Problem> => {
 };
 
 const checkGapTable = (body: string, name: string): ReadonlyArray<Problem> => {
-  // The gap table is the hand-off to the issue tracker. Its columns are fixed
-  // so an issue number has one place to live.
   const section = /^## 9\. Gaps and friction\s*$([\s\S]*?)^## 10\./m.exec(body)?.[1];
-  if (section === undefined || section.includes("| Gap | Evidence | Issue |") || section.includes("None measured")) {
-    return [];
-  }
-  return [{ page: name, line: 1, message: "section 9 is missing the `| Gap | Evidence | Issue |` table" }];
+  if (section === undefined || section.includes(GAP_COLUMNS) || section.includes("None measured")) return [];
+  return [{ page: name, line: 1, message: `section 9 is missing the ${GAP_COLUMNS} table` }];
 };
 
 const checkFences = (body: string, name: string): ReadonlyArray<Problem> => {
@@ -241,7 +238,7 @@ const checkFences = (body: string, name: string): ReadonlyArray<Problem> => {
   return problems;
 };
 
-const checkLinks = async (path: string, body: string, name: string): Promise<ReadonlyArray<Problem>> => {
+const resolveRelativePageLinks = async (path: string, body: string, name: string): Promise<ReadonlyArray<Problem>> => {
   // A relative page link is a promise that the target exists. A renamed page
   // must not leave a dead link behind.
   const problems: Problem[] = [];
@@ -288,15 +285,13 @@ const checkLength = (source: string, name: string): ReadonlyArray<Problem> => {
   return lines > MAX_LINES ? [{ page: name, line: 1, message: `${lines} lines, max ${MAX_LINES}` }] : [];
 };
 
-const checkProse = (source: string, name: string): ReadonlyArray<Problem> => {
-  // The same prose gate the repository runs over every Markdown file. A hard
-  // finding fails the page. Present perfect is advisory to the tool and pinned
-  // to zero by `test/tools/prose.test.ts`, so it fails here too. Passive voice
-  // stays counted, because the house style uses it to state a fact about code.
-  return lint(source)
-    .filter((finding) => finding.level === "hard" || finding.rule === "present-perfect")
+const failsPage = (finding: { readonly level: string; readonly rule: string }): boolean =>
+  finding.level === "hard" || finding.rule === "present-perfect";
+
+const checkProse = (source: string, name: string): ReadonlyArray<Problem> =>
+  lint(source)
+    .filter(failsPage)
     .map((finding) => ({ page: name, line: finding.line, message: `${finding.rule}: ${finding.why}` }));
-};
 
 const checkPage = async (path: string, name: string): Promise<ReadonlyArray<Problem>> => {
   const source = await Bun.file(path).text();
@@ -310,7 +305,7 @@ const checkPage = async (path: string, name: string): Promise<ReadonlyArray<Prob
     ...checkGapTable(parsed.body, name),
     ...checkSections(parsed.body, name),
     ...checkFences(parsed.body, name),
-    ...(await checkLinks(path, parsed.body, name)),
+    ...(await resolveRelativePageLinks(path, parsed.body, name)),
     ...(await checkReferences(parsed.body, name)),
     ...checkLength(source, name),
     ...checkProse(source, name),
@@ -334,7 +329,7 @@ const checkSupportPage = async (path: string, name: string): Promise<ReadonlyArr
   const source = await Bun.file(path).text();
   return [
     ...checkFences(source, name),
-    ...(await checkLinks(path, source, name)),
+    ...(await resolveRelativePageLinks(path, source, name)),
     ...(await checkReferences(source, name)),
     ...checkLength(source, name),
     ...checkProse(source, name),
