@@ -21,10 +21,6 @@ export const NAMESPACE_DESCRIPTION =
 
 export const update = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
-    // The dictionary path is config, and a config mistake must be reported to
-    // whoever asked for a word rather than stopping the session. The loader runs
-    // on `prose.execute`, so registration reads no config. The routing tool
-    // reports the same problems, so the two do not disagree about what is wrong.
     const listed = comments(ctx.location.directory);
     const said = prose(ctx.location.directory, () =>
       dictionaryPath(ctx, ctx.location.directory),

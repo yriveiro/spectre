@@ -86,7 +86,7 @@ flowchart LR
 | `isPinned` | nothing, so the catalog lists no Spectre signature inline | OpenCode `v2.4.5` `packages/core/src/codemode/tool.ts#L955` |
 | `ctx.tool.hook` | `execute.before` and `execute.after` handlers owned by other features | `@opencode/plugin` `v2.4.5` `node_modules/@opencode/plugin/dist/effect/tool.d.ts#L21` |
 
-`index.ts:36` calls `tools.update(ctx)` third in the plugin effect, after agents and skills. Inside `update`, the transform is the only registration call. The five attachments in `tools/index.ts:77-81` belong to other features: the worktree session return, the brain prompt injection, the search guard, the routing guard, and nocturna skill telemetry. Each of those owns a page in this set.
+`index.ts:36` calls `tools.update(ctx)` third in the plugin effect, after agents and skills. Inside `update`, the transform is the only registration call. The five attachments in `tools/index.ts:74-78` belong to other features: the worktree session return, the brain prompt injection, the search guard, the routing guard, and nocturna skill telemetry. Each of those owns a page in this set.
 
 The host stores a tool under its effective name, so a second registration with the same name replaces the first (`packages/core/src/tool.ts#L948`). A tool whose namespace fails the host check is skipped, and the host logs `Skipping invalid tool registration` (`packages/core/src/tool.ts#L598`, `packages/core/src/tool.ts#L632`). Spectre registers no built-in id and does not touch the host `execute` tool, which stays the only Code Mode entry.
 
@@ -136,10 +136,10 @@ return { history, comments }
 ### `tools.update(ctx)`
 
 - **Kind:** registration function
-- **Signature:** `export const update = (ctx: Plugin.Context) => Effect.gen(function* () { ... })` (`tools/index.ts:23`)
+- **Signature:** `export const update = (ctx: Plugin.Context) => Effect.gen(function* () { ... })` (`tools/index.ts:22`)
 - **Parameters / properties:** `ctx` is required and supplies `location.directory`, `tool`, `storage`, `session`, and `permission`.
-- **Returns / effects:** one `ctx.tool.transform` call that adds 16 tools and one namespace, then four hook attachments. It logs `Registered tools` with the 16 effective names (`tools/index.ts:71`).
-- **Errors:** none declared. `load` parses `spectre.json` before the transform, so a malformed file fails `update`. A dictionary path that points nowhere is a value, and the prose or routing call reports it (`tools/index.ts:28`).
+- **Returns / effects:** one `ctx.tool.transform` call that adds 16 tools and one namespace, then four hook attachments. It logs `Registered tools` with the 16 effective names (`tools/index.ts:68`).
+- **Errors:** none declared. Registration reads no config. A malformed file surfaces on the prose or routing call that reads it (`tools/index.ts:25`).
 
 ### `NAMESPACE_DESCRIPTION`
 
@@ -305,7 +305,7 @@ One claim has no runtime probe. The catalog text at `INLINE_BUDGET = 0` comes fr
 
 ## 10. References
 
-- **Entry points:** `tools/index.ts:20`, `tools/index.ts:23`, `tools/index.ts:48`, `tools/index.ts:65`, `tools/index.ts:77`
+- **Entry points:** `tools/index.ts:20`, `tools/index.ts:22`, `tools/index.ts:45`, `tools/index.ts:62`, `tools/index.ts:74`
 - **Internals:** `tools/FOR_AGENTS.md:7`, `tools/FOR_AGENTS.md:40`, `node_modules/@opencode/plugin/dist/effect/tool.d.ts#L53`, `node_modules/@opencode/schema/dist/tool.d.ts#L65`
 - **Tests:** `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts`
 - **Upstream:** OpenCode `v2.4.5` `packages/core/src/tool/runtime.ts#L349`, `packages/core/src/tool.ts#L669`, `packages/core/src/codemode/tool.ts#L1078`, `packages/core/src/codemode/catalog.ts#L53`
