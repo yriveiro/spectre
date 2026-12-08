@@ -120,6 +120,46 @@ describe("the guard's permission path", () => {
   });
 });
 
+describe("the guard's identity gate", () => {
+  const tools = ["read", "edit", "write"] as const;
+
+  test("another agent's file input passes through byte-identical", async () => {
+    const { callback } = await captureGuard(
+      () => Effect.void,
+      () => undefined,
+    );
+    for (const tool of tools) {
+      const event = toolEvent(
+        tool,
+        { file: "notes.txt" },
+        "ses_identity_other",
+        `call_identity_other_${tool}`,
+        "build",
+      );
+      const before = JSON.stringify(event.input);
+      await Effect.runPromise(callback(event));
+      expect(JSON.stringify(event.input)).toBe(before);
+    }
+  });
+
+  test("a Spectre agent's file input becomes path", async () => {
+    const { callback } = await captureGuard(
+      () => Effect.void,
+      () => undefined,
+    );
+    for (const tool of tools) {
+      const event = toolEvent(
+        tool,
+        { file: "notes.txt" },
+        "ses_identity_spectre",
+        `call_identity_spectre_${tool}`,
+      );
+      await Effect.runPromise(callback(event));
+      expect(event.input).toEqual({ path: "notes.txt" });
+    }
+  });
+});
+
 describe("the catalogue's defect path", () => {
   test("a defect is logged, never thrown, so the step continues", async () => {
     const callback = await captureContext();

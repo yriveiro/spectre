@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/worktrees/index.ts, tools/definitions/worktrees/classify.ts, tools/definitions/worktrees/read.ts, tools/definitions/worktrees/survey.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/worktrees/return/home.ts, tools/definitions/worktrees/return/standing.ts, commands/definitions/wt/index.ts, commands/definitions/wt/prompt.md, skills/definitions/playbook-worktree-init/SKILL.md, skills/definitions/worktree-cleanup/SKILL.md
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 213, 218
+issues: 227
 ---
 
 # Git worktrees
@@ -67,7 +67,7 @@ flowchart TD
   Remote -->|"present or unknown"| Review
 ```
 
-The survey builds one row per linked worktree and skips the bare entry and `main` (`tools/definitions/worktrees/survey.ts:95`). A row with tracked edits becomes `hold-wip` before any other test runs. A clean row then asks whether the work landed on `origin/main`, by ancestry or by the `git cherry` verdict (`tools/definitions/worktrees/survey.ts:67`). Landed work becomes `safe`, unless stray content other than the goal ledger remains, which sends it to `review`. A row that did not land becomes `hold-unpushed` when git holds no remote-tracking ref for its branch. Every other row is `review`, which means a pushed branch whose landing git cannot prove. An unreadable read becomes `unknown`, which skips `hold-wip` and follows the merge branch (`tools/definitions/worktrees/classify.ts:83`). The four buckets answer one question: does deleting the directory lose work? `hold-wip` and `hold-unpushed` say yes, `safe` says no, and `review` says git cannot prove either answer.
+The survey builds one row per linked worktree and skips the bare entry and `main` (`tools/definitions/worktrees/survey.ts:95`). A row with tracked edits becomes `hold-wip` before any other test runs. A clean row then asks whether the work landed on `origin/main`, by ancestry or by the `git cherry` verdict (`tools/definitions/worktrees/survey.ts:67`). Landed work becomes `safe`, unless stray content other than the goal ledger remains, which sends it to `review`. A row that did not land becomes `hold-unpushed` when git holds no remote-tracking ref for its branch. Every other row is `review`, which means a pushed branch whose landing git cannot prove. An unreadable read becomes `unknown`, which skips `hold-wip` and stays `review` (`tools/definitions/worktrees/classify.ts:83`). The four buckets answer one question: does deleting the directory lose work? `hold-wip` and `hold-unpushed` say yes, `safe` says no, and `review` says git cannot prove either answer.
 
 ## 3. How it integrates with OpenCode
 
@@ -290,12 +290,12 @@ All probes ran on 2026-12-08 from this checkout.
 
 ```sh
 bun test test/worktrees
-# 93 pass, 0 fail, 214 expect() calls, 6 files
+# 94 pass, 0 fail, 215 expect() calls, 6 files
 ```
 
 ```sh
 bun test test/worktrees test/commands/wt.test.ts test/hooks/session-return.test.ts test/skills/worktree-rule.test.ts
-# 123 pass, 0 fail, 258 expect() calls, 9 files
+# 124 pass, 0 fail, 259 expect() calls, 9 files
 ```
 
 The live survey, through the same `audit` the tool calls:
@@ -333,11 +333,11 @@ for (const [n,d,m,p,s] of c) console.log(n, "=>", bucket({dirty:d,merged:m,patch
 # clean => review
 ```
 
-The unreadable-dirty case, which the gap table below records:
+An unreadable dirty state stays `review` even when the branch merged and landed:
 
 ```sh
 bun -e 'import { bucket } from "./tools/definitions/worktrees/classify.ts"; console.log(bucket({ dirty: { kind: "unknown" }, merged: true, patches: "landed", pushed: true }))'
-# safe
+# review
 ```
 
 The worktree root, computed from the repository path:
@@ -353,9 +353,8 @@ Both Mermaid fences render through `pele`, and every `path:line` above resolves,
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `ctx.worktree.create` always detaches, so `start` runs one raw `git switch` as a second step. The host input names a `branch`, but the git strategy passes it as the detach ref. | `packages/schema/src/worktree.ts:14` names `branch`, `packages/core/src/worktree/git.ts:19` passes it as `ref`, and `packages/core/src/git.ts:1399` runs `worktree add --detach`. `tools/definitions/worktrees/read.ts:189-192` runs `switch -c` to put a branch on it. | #218 |
-| `ctx.worktree.list` returns `directory` and `type` only, so the survey runs raw `git worktree list --porcelain` to read branch and HEAD. | `packages/schema/src/worktree.ts:35` and `packages/schema/src/worktree.ts:52` define the payload, `packages/plugin/src/effect/worktree.ts:10` returns it, and `tools/definitions/worktrees/read.ts:83` runs the raw command. | #218 |
-| A worktree whose `git status` read failed reads `safe` when its HEAD merged, so an unreadable tree becomes a deletion candidate. | `tools/definitions/worktrees/classify.ts:75-77` says `unknown` is not `clean`, but `tools/definitions/worktrees/classify.ts:133-141` returns `safe` for an `unknown` dirty with `merged: true`. `tools/definitions/worktrees/survey.ts:148-150` produces that `unknown` on a failed status. The probe is in section 8 and prints `safe`. | #213 |
+| `ctx.worktree.create` always detaches, so `start` runs one raw `git switch` as a second step. The host input names a `branch`, but the git strategy passes it as the detach ref. | `packages/schema/src/worktree.ts:14` names `branch`, `packages/core/src/worktree/git.ts:19` passes it as `ref`, and `packages/core/src/git.ts:1399` runs `worktree add --detach`. The plugin supplements the host contract with `git switch`, which puts the branch on the new worktree (`tools/definitions/worktrees/read.ts:189-192`). | #227 |
+| `ctx.worktree.list` returns `directory` and `type` only, so the survey cannot read branch and HEAD from the host. | `packages/schema/src/worktree.ts:35` and `packages/schema/src/worktree.ts:52` define the payload, and `packages/plugin/src/effect/worktree.ts:10` returns it. The plugin supplements the host contract with `git worktree list --porcelain` (`tools/definitions/worktrees/read.ts:83`). | #227 |
 
 The registration, scope, permission, schema, suspend, and docs checks pass. The tool reaches the host only through `ctx.tool.transform`, declares its permission, and keeps every hook in the plugin scope. Its input and output are JSON-safe Effect schemas. It is a writer, so it does not declare `codemode.idempotent`. Refusals live in `execute`, not in the description.
 
