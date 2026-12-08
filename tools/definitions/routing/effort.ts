@@ -63,12 +63,12 @@ export const effortOf = (name: string): Effort => {
  * The rungs a model holds, read as a ladder and sorted by the known order.
  *
  * The variant ids are the effort names, because the host builds the variants
- * from the provider's own effort list. `packages/core/src/variant.ts:13-22`
- * reads that list, `:49-50` maps each declared value through unchanged, and
- * `:29-38` resolves the protocol, all at `v2.1.1`. The array order is that
+ * from the provider's own effort list. `packages/core/src/variant.ts:14-23`
+ * reads that list, `:52-55` maps each declared value through unchanged, and
+ * `:30-41` resolves the protocol, all at `v2.4.5`. The array order is that
  * provider's taste and not a ladder order, because
- * `packages/core/src/models-dev.ts:115` stores the result with no sort at
- * `v2.1.1`. A provider that declared `["high", "low"]` would make a resolver
+ * `packages/core/src/models-dev.ts:281-298` stores the result with no sort at
+ * `v2.4.5`. A provider that declared `["high", "low"]` would make a resolver
  * that trusted the array order step down, so the order here is the known
  * order.
  */
@@ -79,7 +79,7 @@ export const ladderOf = (variants: ReadonlyArray<{ readonly id: string }>): Ladd
 
   for (const one of variants) {
     // One id twice is one rung. The host removes the duplicate as well
-    // (`packages/core/src/variant.ts:37` at `v2.1.1`), and a ladder that
+    // (`packages/core/src/variant.ts:40` at `v2.4.5`), and a ladder that
     // counted it twice would misreport its own capacity.
     if (seen.has(one.id)) continue;
     seen.add(one.id);
@@ -125,7 +125,7 @@ export const fit = (one: Ladder, want: Effort): Fit => {
   // A model with no rungs at all has no thinking control. It is spent at its
   // own default whatever the requirement says, so the requirement is not read.
   // A toggle model is not this case: it declares `none` and `thinking`, so it
-  // holds a rung (`packages/core/src/variant.ts:36` and `:52` at `v2.1.1`).
+  // holds a rung (`packages/core/src/variant.ts:39` and `:55` at `v2.4.5`).
   if (one.ranked.length === 0 && one.unranked.length === 0) return { kind: "floor" };
 
   if (want.kind === "unknown") {

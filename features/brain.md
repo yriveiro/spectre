@@ -221,7 +221,7 @@ Numeric fields are `Schema.Number`, never `Schema.Int`. No `Int`, `Trim`,
 
 ```
 tools/definitions/brain/
-  index.ts     the tool. Five actions, five structs in one Union, one permission.
+  index.ts     the tool. Six actions, six structs in one Union, one permission.
   neuron.ts    a claim.      NoteFrontmatter (private) → Claim (exported), plus optional body render.
   ledger.ts    the substrate. Two write primitives, tmp→rename, ULIDs,
                content compare, `live`. The only module that writes.

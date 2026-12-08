@@ -1,9 +1,9 @@
 # Code hardness
 
-Status: evidence, nothing built. This file states what the literature says about
-hard code, what this repository already measures, and the four changes the
-evidence asks for. Every number carries the paper it came from and the caveat
-that paper gives.
+Status: built. All four changes the evidence asked for landed, and `TODO.md`
+records each one. This file keeps the sources, the measurements, and the cost of
+each change. Every number carries the paper it came from and the caveat that
+paper gives.
 
 ## Goal
 

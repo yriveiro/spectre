@@ -41,7 +41,6 @@ commands/definitions/<id>/prompt.md   prompt
 - Agent definitions stay flat files under `agents/definitions/<id>.ts`.
 - Nothing outside a definition folder imports its internal files. Add siblings beside `index.ts` when a definition grows.
 - Each TUI feature lives in its own folder under `tui/<feature>/` and registers through `register<Feature>(context)` from `tui/index.tsx`. Shared render helpers stay in `tui/render.ts`, `tui/blade.tsx`, and `tui/blade-layout.ts`.
-- Moving definitions across top-level folders requires updating the `comments` self-check source list.
 
 ## On-demand docs
 

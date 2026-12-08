@@ -98,35 +98,38 @@ Spectre declares its agents the way OpenCode declares its own built-ins: a typed
 value in TypeScript, applied through `ctx.agent.transform`, with the prompt
 inline.
 
-```ts title="agents/definitions/spectre.ts"
-import { Agent } from "@opencode/plugin/effect"
+```ts title="agents/definitions/spectre.ts (prompt elided)"
+import { Agent } from "@opencode/plugin/effect";
+import type { Definition } from "./definition";
 
-export const spectre: Partial<Agent.Info> & Pick<Agent.Info, "id"> = {
+export const spectre: Definition = {
   id: Agent.ID.make("spectre"),
-  description: "Spectre's coding agent.",
-  mode: "primary",
+  description:
+    "Operates in Spectre mode, and is the agent model routing spawns. Use it to turn the mode on, or when a routed task should run under it.",
+  mode: "all",
   color: "primary",
-  system: `You are Spectre, a coding agent.
-`,
-}
+  system: `# Spectre agent
+…`,
+};
 ```
 
-The annotation checks every field against `Agent.Info` at compile time and
+The annotation checks every field against `Definition` at compile time and
 rejects a key it does not have, so a typo or a bad enum is a build error rather
 than a silently half-configured agent:
 
 ```text
-agents/definitions/spectre.ts(17,3): error TS2561: Object literal may only specify known
-properties, but 'colour' does not exist in type 'Partial<Info> & Pick<Info, "id">'.
+agents/definitions/spectre.ts(9,3): error TS2561: Object literal may only specify known
+properties, but 'colour' does not exist in type 'Definition'.
 Did you mean to write 'color'?
 ```
 
 Omitted fields keep the value `Agent.Info.default(id)` already supplies, so a
-definition only states what it changes. `permissions` **extend** the agent's
-seeded rules rather than replacing them. It is the same layering OpenCode's own agent
-plugins use, so a project's global rules still land on top and the last matching
-rule wins. Leaving `permissions` off gives the agent OpenCode's standard coding
-rules: allow tools, ask on `.env` reads and outside the worktree.
+definition only states what it changes. `Definition` omits `permissions` on
+purpose: a definition cannot carry a rule, and `agents/index.ts` pushes the
+data-root allows and the brain deny-or-allow pair onto every registered agent.
+The host seeds each agent with a wildcard allow and asks on `.env` reads, so the
+plugin adds only the rules it means to change. A project's rules still land on
+top and the last matching rule wins.
 
 ### How an agent gets registered
 
@@ -146,13 +149,14 @@ Spectre declares agents in TypeScript.
 | Path                               | Purpose                                                       |
 | ---------------------------------- | ------------------------------------------------------------- |
 | `index.ts`                         | Plugin entrypoint: `id` plus the `effect` that runs.          |
-| `agents/definitions/spectre.ts`    | One agent: its id, description, mode, and prompt.             |
-| `agents/index.ts`                  | Applies every definition to OpenCode's agent registry.        |
+| `agents/definitions/<id>.ts`       | Six agents, each flat: id, description, mode, and prompt.     |
+| `agents/definitions/definition.ts` | The shared `Definition` type. It omits `permissions`.         |
+| `agents/index.ts`                  | Applies every definition and the pushed rules to the registry. |
 | `skills/definitions/<id>/`         | One skill per directory: `index.ts`, `SKILL.md`.              |
 | `skills/definitions/index.ts`      | The skill list, checked against what is on disk, plus bodies. |
 | `skills/definitions/definition.ts` | What every `index.ts` declares, and the `SKILL.md` anchor.    |
 | `skills/index.ts`                  | Applies every definition to OpenCode's skill registry.        |
-| `tools/definitions/comments.ts`    | One tool: the comment and suppression inventory.              |
+| `tools/definitions/<id>/`          | One tool per directory: `index.ts` and its siblings.          |
 | `tools/index.ts`                   | Applies every definition to OpenCode's tool registry.         |
 | `tools/FOR_AGENTS.md`              | Read by hand before touching a tool schema. Not auto-loaded.  |
 | `commands/definitions/<id>/`       | One command per directory: `index.ts`, `prompt.md`.           |
@@ -162,10 +166,10 @@ Spectre declares agents in TypeScript.
 ## Tools
 
 A tool is a typed `Tool.Info` applied through `ctx.tool.transform`. Spectre ships
-one, `spectre.comments`, and it exists to be called from inside a Code Mode
-script rather than as a direct tool call:
+sixteen. `spectre.comments` is one of them, and it exists to be called from
+inside a Code Mode script rather than as a direct tool call:
 
-```ts title="tools/definitions/comments.ts"
+```ts title="tools/definitions/comments/index.ts"
 import { Effect, Schema } from "effect";
 import type { Tool } from "@opencode/plugin/effect";
 
@@ -227,20 +231,19 @@ own internal error instead of naming the field.
 [`tools/FOR_AGENTS.md`](tools/FOR_AGENTS.md) has the measured table, the rule,
 and the command that proves a tool actually runs.
 
-## `execute` is on in Spectre Mode
+## `execute` is on by default
 
-The `spectre` agent allows the `execute` action outright:
+No Spectre agent definition carries an `execute` rule. OpenCode's
+`Agent.Info.default` seeds every agent with `{ action: "*", resource: "*", effect:
+"allow" }` (`packages/schema/src/agent.ts:55-57` at v2.4.5), and the plugin
+relies on that default.
 
-```ts title="agents/definitions/spectre.ts"
-permissions: [{ action: "execute", resource: "*", effect: "allow" }],
-```
-
-A tool registered with `codemode: true` is invisible to the model without it, so
-a skill that depends on one has to be able to assume it. This is a floor, not an
-override: session and project permission rules merge over an agent's own and the
-last match wins, so a user who denies `execute` still wins. `code-hygiene` is the
-skill that tests the assumption. Step 1 checks for `execute` and stops with a
-message rather than falling back to `grep`.
+A tool registered with `codemode: true` is invisible to the model unless the
+model may `execute`, so a skill that depends on one has to be able to assume it.
+This is a default, not an override: session and project permission rules merge
+over an agent's own and the last match wins, so a user who denies `execute` still
+wins. `code-hygiene` is the skill that tests the assumption. Step 1 checks for
+`execute` and stops with a message rather than falling back to `grep`.
 
 ## Development
 

@@ -88,7 +88,7 @@ structural half alone.
 ### What the lexical half actually is
 
 Not a lint. `scanTarget` takes `(asked, directory, disabled)` and no dictionary
-(`prose/index.ts:273`), and `rulings` returns an empty array unless `words` is
+(`prose/index.ts:114`), and `rulings` returns an empty array unless `words` is
 supplied. So a scan of files **cannot** emit a lexical finding in this version,
 and the repo's zero lexical findings held before any dictionary existed, because
 nothing looked. A caller checks vocabulary by naming the words.

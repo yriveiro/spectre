@@ -207,13 +207,13 @@ that ignores the rename runs `grep` on the same payload. The schema accepts
 | `tools/definitions/search/policy.ts` | `judge` and `argv`. Pure, no Effect, no I/O |
 | `tools/definitions/search/run.ts` | Spawn, argument safety, path containment, status, truncation |
 | `tools/definitions/search/binary.ts` | Which ripwire binary: `SPECTRE_RIPWIRE` or PATH |
-| `tools/definitions/search/context.ts` | `shape(draft, contract)` for `session.context` |
-| `tools/definitions/search/guard.ts` | `execute.before` on `event.tool === "ripgrep"`: permission asserts with `grep` and `read`, `judge`, rename, `seen` |
+| `tools/definitions/search/apply.ts` | `execute.before` and `execute.after`: the identity gate, input repair, rename, read gate, end-of-work sync, telemetry |
+| `tools/definitions/search/catalogue.ts` | `shape(draft, contract)` for `session.context` and the catalog line |
 | `tools/definitions/search/probe.ts` | Which version, one cached fact |
 | `mcp/index.ts` | The optional MCP registration, its version gate and its conflict rule. Slice 3 |
 | `tools/index.ts` | The search slice's contribution: one `editor.add`, one `editor.namespace`, two `attach` calls |
 | `test/search/policy.test.ts` | The rule table, with a code phrase and a text phrase |
-| `test/search/context.test.ts` | Append once, rewrite `grep` to `ripgrep`, leave a `.log` path alone |
+| `test/search/apply.test.ts` | The guard: append once, rewrite `grep` to `ripgrep`, leave a `.log` path alone |
 | `test/search/run.test.ts` | A fake binary: answered, empty, absent, refused, partial, timeout, escape |
 | `eval/search/` | Not built. The scripted-model gate and the four arms |
 
