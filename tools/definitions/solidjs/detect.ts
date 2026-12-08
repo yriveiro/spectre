@@ -12,7 +12,7 @@
  * The `solidjs` tool is the agent surface; the tests call this function directly.
  */
 
-import { join, relative } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 
 export type Line = "1" | "2" | "unknown";
 export type Mode = "solid-1" | "solid-2" | "mixed" | "unknown";
@@ -51,6 +51,7 @@ export interface Report {
 }
 
 export interface DetectOptions {
+  readonly base?: string;
   readonly signal?: AbortSignal;
   readonly canRead?: (absolutePath: string) => Promise<boolean>;
   readonly maxSourceFiles?: number;
@@ -544,10 +545,14 @@ export const detect = async (directory: string, options?: DetectOptions): Promis
     startLine === "1" ? "solidstart-1" : startLine === "2" ? "solidstart-2" : "none";
 
   const compatible = incompatible.length === 0 && mode !== "mixed" && mode !== "unknown";
-  const relativeRoot = relative(process.cwd(), root);
+  const base = options?.base === undefined ? root : resolve(options.base);
+  const absoluteRoot = resolve(root);
+  const relativeRoot = relative(base, absoluteRoot);
+  const outsideBase = relativeRoot === ".." || relativeRoot.startsWith(`..${sep}`);
+  const reportedDirectory = outsideBase ? absoluteRoot : relativeRoot === "" ? "." : relativeRoot;
 
   return {
-    directory: relativeRoot === "" ? "." : relativeRoot,
+    directory: reportedDirectory,
     mode,
     compatible,
     framework,

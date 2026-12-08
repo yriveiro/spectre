@@ -4,16 +4,10 @@ import {
   DetectAbortedError,
   DetectBoundedError,
   detect,
+  SOLIDJS_DETECT_BOUNDS,
   type SolidDetectReport,
 } from "../../../tools/definitions/solidjs";
 import { anchor, type Definition, type PreloadOutcome, type SkillPreload } from "../definition";
-
-const SOLIDJS_DETECT_BOUNDS = {
-  maxSourceFiles: 200,
-  maxFileBytes: 256 * 1024,
-  maxTotalBytes: 2 * 1024 * 1024,
-  maxLockBytes: 8 * 1024 * 1024,
-} as const;
 
 const MAX_EVIDENCE_ITEMS = 10;
 
