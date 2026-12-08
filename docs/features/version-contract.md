@@ -72,7 +72,7 @@ OpenCode registers the redirect once, at CLI start, before it loads any plugin `
 
 The `effect` pin follows the host catalog. At `v2.4.5` the plugin takes `effect` from the workspace catalog `[packages/plugin/package.json:50](packages/plugin/package.json:50)`. The catalog resolves that entry to `4.1.0`, and `devDependencies` holds the same string `[package.json:52](package.json:52)`. The probe in section 8 prints the catalog value. The peer range stays `^4.0.0` because a published plugin must declare a range `[package.json:60](package.json:60)`. `VERSIONING.md` states the split between the range a consumer sees and the exact build the repository tests `[VERSIONING.md:26](VERSIONING.md:26)`.
 
-The plugin reads `ctx.app.version` once, to log it `[index.ts:32](index.ts:32)`. `App` declares that field as a string `[packages/plugin/src/app.ts:3](packages/plugin/src/app.ts:3)`, and `Context` exposes it as `readonly app` `[packages/plugin/src/effect/plugin.ts:29](packages/plugin/src/effect/plugin.ts:29)`. No code compares it to the floor. OpenCode hands the value to the plugin and stops there, and the plugin logs it and stops there.
+The plugin reads `ctx.app.version` at load and compares it to `engines.opencode` `[index.ts:40-49](index.ts:40-49)`. `App` declares that field as a string `[packages/plugin/src/app.ts:3](packages/plugin/src/app.ts:3)`, and `Context` exposes it as `readonly app` `[packages/plugin/src/effect/plugin.ts:29](packages/plugin/src/effect/plugin.ts:29)`. No host code reads the floor: OpenCode hands the value to the plugin and stops there. The plugin logs a warning with both versions when the host is older, then continues registration.
 
 ## 4. Using it
 
@@ -105,7 +105,7 @@ Name the module inside `APPROVED` and in `AGENTS.md`, or the test fails `[test/r
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `engines.opencode` | `">=2.4.5"` | none | The floor the plugin documents. Nothing enforces it `[VERSIONING.md:23](VERSIONING.md:23)`. |
+| `engines.opencode` | `">=2.4.5"` | none | The floor the plugin documents and compares with `ctx.app.version` at load. No host code reads it `[VERSIONING.md:23](VERSIONING.md:23)`. |
 | `dependencies["@opencode/*"]` | exact `"2.4.5"` | none | The runtime pins, compared to `VERIFIED.opencode`. |
 | `devDependencies["@opencode/*"]` | exact `"2.4.5"` | none | The dev pins, compared to `VERIFIED.opencode`. |
 | `devDependencies.effect` | exact `"4.1.0"` | none | The build the typecheck and the suite resolve. |
@@ -239,10 +239,12 @@ No host path reads a plugin `engines.opencode`, which is the first gap row.
 
 ```sh
 grep -rn "app.version" --include=*.ts --include=*.tsx . | grep -v node_modules
-# ./index.ts:32:        version: ctx.app.version,
+# ./index.ts:42:        version: ctx.app.version,
+# ./index.ts:44:      if (floor !== undefined && belowFloor(ctx.app.version, floor)) {
+# ./index.ts:46:          host: ctx.app.version,
 ```
 
-The one read of the host version feeds a log line, which is the first gap row.
+The host version feeds the load log and the floor comparison, which is the first gap row.
 
 ```sh
 bun -e 'const re=/from\s+["'"'"'](node:[a-z_/]+)["'"'"']/g
@@ -266,7 +268,7 @@ bun -e 'import { render } from "pele"; render(`flowchart TD\n  A --> B`)'
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `engines.opencode` states a floor that no host code reads, and the plugin logs `ctx.app.version` without comparing it to that floor. | `[package.json:22](package.json:22)`, `[index.ts:32](index.ts:32)`, the `grep` over the three host source trees in section 8 | #205 |
+| The floor is a load-time warning, not an enforcement. An older host still loads the plugin and can fail later at a moved import. | `[index.ts:44](index.ts:44)`, `[VERSIONING.md:23](VERSIONING.md:23)`, the `grep` over the three host source trees in section 8 | #205 |
 | The allowlist test scans `from` specifiers only, so `await import("node:fs")` and `require("node:fs")` pass unmeasured. The rule in `AGENTS.md` covers every `node:*` import, and the check covers one form. | `[test/runtime-exceptions.test.ts:32](test/runtime-exceptions.test.ts:32)`, `[AGENTS.md:15](AGENTS.md:15)`, the `bun -e` probe in section 8 | #206 |
 
 ## 10. References

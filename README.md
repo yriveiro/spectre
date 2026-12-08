@@ -11,7 +11,10 @@ as an OpenCode plugin.
 
 ## Requirements
 
-- OpenCode `>= 2.4.5`
+- OpenCode `>= 2.4.5`. OpenCode does not read `engines.opencode`, so the plugin
+  compares `ctx.app.version` with that floor at load and logs a warning when the
+  host is older. Registration continues, and an older host can still fail later
+  at an import that the package needs.
 - `experimental.todo: true` in `opencode.jsonc` when you want the skills'
   multi-step tracking. OpenCode 2.1.1 ships the `todowrite` tool behind that
   flag, and twenty playbooks open a todolist with one entry per phase. Without

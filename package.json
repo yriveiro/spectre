@@ -10,6 +10,7 @@
   },
   "files": [
     "index.ts",
+    "version.ts",
     "tui",
     "spectre.default.json",
     "agents",

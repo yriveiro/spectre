@@ -20,7 +20,7 @@ curl -s https://registry.npmjs.org/@opencode/cli | grep -o '"latest":"[^"]*"'
 
 ## Version pins in `package.json`
 
-- `engines.opencode` documents the minimum floor (`>=2.4.5`). Neither npm nor OpenCode enforces it.
+- `engines.opencode` documents the minimum floor (`>=2.4.5`). Neither npm nor OpenCode enforces it. The plugin reads the value at load, compares `ctx.app.version` with it, and logs a named warning when the host is older. Registration continues, so an older host can fail later at an import the package needs.
 - `@opencode/ai`, `@opencode/plugin`, and `@opencode/schema` are exact runtime pins. `@opencode/schema` matches `@opencode/plugin` so branded types such as `AbsolutePath` never split across two copies.
 - `@opencode/client`, `@opencode/codemode`, and `@opencode/theme` are exact dev pins. `@opencode/theme` is also an optional peer (`>=2.4.5`).
 - `effect` is a `^4.0.0` peer dependency plus an exact dev pin (`4.1.0`) matching OpenCode's catalog at the target tag. OpenCode redirects `effect` and `@opencode/plugin` to its own runtime and refuses a plugin-local copy (`packages/plugin/src/runtime.ts`, `ensurePluginRuntime`).
