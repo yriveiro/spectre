@@ -1,19 +1,34 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
-import { create, update } from "../../tools/definitions/canvas/publish";
+import { create, readArtifact, update } from "../../tools/definitions/canvas/publish";
+import { artifactTool } from "../tool-context";
 
-const context = {
-  sessionID: "ses_test",
-  agent: "build",
-  messageID: "msg_test",
-  id: "call_test",
-  progress: () => Effect.void,
-} as unknown as Tool.Context;
+type Called = { readonly name: string; readonly input: unknown };
 
-type Fake = Record<string, unknown>;
+const context = (call: Tool.Context["tool"]["call"]): Tool.Context =>
+  ({
+    sessionID: "ses_test",
+    agent: "build",
+    messageID: "msg_test",
+    id: "call_test",
+    progress: () => Effect.void,
+    tool: { call },
+  }) as unknown as Tool.Context;
 
-const registryCtx = (tools: ReadonlyArray<Fake>): Plugin.Context =>
+const host = (calls: Array<Called>, reply: (name: string) => unknown) =>
+  context((name, input) => {
+    calls.push({ name, input });
+    return Effect.succeed({ output: reply(name) } as Tool.Result);
+  });
+
+const failingHost = (calls: Array<Called>) =>
+  context((name, input) => {
+    calls.push({ name, input });
+    return Effect.fail(new Tool.Error({ message: "provider blew up" }));
+  });
+
+const registryCtx = (tools: ReadonlyArray<unknown>): Plugin.Context =>
   ({ tool: { list: () => Effect.succeed(tools) } }) as unknown as Plugin.Context;
 
 const info = {
@@ -25,33 +40,32 @@ const info = {
   time: { created: 1, updated: 1 },
 };
 
+const content = {
+  info,
+  files: { "index.html": "<h1>ok</h1>", ".spectre-canvas.json": "{}" },
+};
+
 const files = { "index.html": "<h1>ok</h1>" };
 
 describe("create", () => {
-  test("passes the exact input and the current context, and publishes the decoded info", async () => {
-    let seenInput: unknown;
-    let seenContext: unknown;
-    const fake: Fake = {
-      name: "artifact_create",
-      description: "fake",
-      input: {},
-      options: { namespace: "opencode" },
-      execute: (input: unknown, ctx: unknown) => {
-        seenInput = input;
-        seenContext = ctx;
-        return Effect.succeed({ output: info });
-      },
-    };
+  test("calls artifact_create through the tool context and publishes the decoded info", async () => {
+    const calls: Array<Called> = [];
     const result = await Effect.runPromise(
-      create({ ctx: registryCtx([fake]), context, title: "Draft title", files }),
+      create({
+        ctx: registryCtx([artifactTool("artifact_create")]),
+        context: host(calls, () => info),
+        title: "Draft title",
+        files,
+      }),
     );
-    expect(seenInput).toEqual({
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.name).toBe("artifact_create");
+    expect(calls[0]?.input).toEqual({
       title: "Draft title",
       files,
       entry: "index.html",
       provider: "local",
     });
-    expect(seenContext).toBe(context);
     expect(result).toEqual({
       status: "published",
       id: info.id,
@@ -62,22 +76,22 @@ describe("create", () => {
   });
 
   test("a tool under another namespace is not the artifact tool", async () => {
-    const fake: Fake = {
-      name: "artifact_create",
-      description: "fake",
-      input: {},
-      options: { namespace: "other" },
-      execute: () => Effect.succeed({ output: info }),
-    };
+    const calls: Array<Called> = [];
     const result = await Effect.runPromise(
-      create({ ctx: registryCtx([fake]), context, title: "T", files }),
+      create({
+        ctx: registryCtx([artifactTool("artifact_create", "other")]),
+        context: host(calls, () => info),
+        title: "T",
+        files,
+      }),
     );
     expect(result.status).toBe("unavailable");
+    expect(calls).toHaveLength(0);
   });
 
   test("a missing tool is unavailable and names the flag", async () => {
     const result = await Effect.runPromise(
-      create({ ctx: registryCtx([]), context, title: "T", files }),
+      create({ ctx: registryCtx([]), context: host([], () => info), title: "T", files }),
     );
     expect(result.status).toBe("unavailable");
     if (result.status !== "unavailable") return;
@@ -87,76 +101,122 @@ describe("create", () => {
     expect(result.problem).toContain("diff");
   });
 
-  test("a thrown error is failed with its message", async () => {
-    const fake: Fake = {
-      name: "artifact_create",
-      description: "fake",
-      input: {},
-      options: { namespace: "opencode" },
-      execute: () => Effect.fail(new Tool.Error({ message: "provider blew up" })),
-    };
+  test("a tool.call failure is failed with its message", async () => {
+    const calls: Array<Called> = [];
     const result = await Effect.runPromise(
-      create({ ctx: registryCtx([fake]), context, title: "T", files }),
+      create({
+        ctx: registryCtx([artifactTool("artifact_create")]),
+        context: failingHost(calls),
+        title: "T",
+        files,
+      }),
     );
+    expect(calls).toHaveLength(1);
     expect(result).toEqual({ status: "failed", problem: "provider blew up" });
   });
 
   test("an output that is not an Artifact.Info is failed", async () => {
-    const fake: Fake = {
-      name: "artifact_create",
-      description: "fake",
-      input: {},
-      options: { namespace: "opencode" },
-      execute: () => Effect.succeed({ output: { nope: true } }),
-    };
     const result = await Effect.runPromise(
-      create({ ctx: registryCtx([fake]), context, title: "T", files }),
+      create({
+        ctx: registryCtx([artifactTool("artifact_create")]),
+        context: host([], () => ({ nope: true })),
+        title: "T",
+        files,
+      }),
     );
     expect(result.status).toBe("failed");
   });
 
   test("an empty url is failed", async () => {
-    const fake: Fake = {
-      name: "artifact_create",
-      description: "fake",
-      input: {},
-      options: { namespace: "opencode" },
-      execute: () => Effect.succeed({ output: { ...info, url: "" } }),
-    };
     const result = await Effect.runPromise(
-      create({ ctx: registryCtx([fake]), context, title: "T", files }),
+      create({
+        ctx: registryCtx([artifactTool("artifact_create")]),
+        context: host([], () => ({ ...info, url: "" })),
+        title: "T",
+        files,
+      }),
     );
     expect(result.status).toBe("failed");
   });
 });
 
 describe("update", () => {
-  test("passes the id and no provider", async () => {
-    let seenInput: unknown;
-    const fake: Fake = {
-      name: "artifact_update",
-      description: "fake",
-      input: {},
-      options: { namespace: "opencode" },
-      execute: (input: unknown) => {
-        seenInput = input;
-        return Effect.succeed({ output: info });
-      },
-    };
+  test("calls artifact_update with the id and no provider", async () => {
+    const calls: Array<Called> = [];
     const result = await Effect.runPromise(
-      update({ ctx: registryCtx([fake]), context, id: "art_abc", title: "T", files }),
+      update({
+        ctx: registryCtx([artifactTool("artifact_update")]),
+        context: host(calls, () => info),
+        id: "art_abc",
+        title: "T",
+        files,
+      }),
     );
-    expect(seenInput).toEqual({ id: "art_abc", title: "T", files, entry: "index.html" });
-    expect(seenInput).not.toHaveProperty("provider");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.name).toBe("artifact_update");
+    expect(calls[0]?.input).toEqual({ id: "art_abc", title: "T", files, entry: "index.html" });
+    expect(calls[0]?.input).not.toHaveProperty("provider");
     expect(result.status).toBe("published");
   });
 
   test("a missing tool is unavailable and names the flag", async () => {
     const result = await Effect.runPromise(
-      update({ ctx: registryCtx([]), context, id: "art_abc", title: "T", files }),
+      update({ ctx: registryCtx([]), context: host([], () => info), id: "art_abc", title: "T", files }),
     );
     expect(result.status).toBe("unavailable");
     if (result.status !== "unavailable") return;
     expect(result.problem).toContain("experimental.artifacts");
+  });
+});
+
+describe("readArtifact", () => {
+  test("calls artifact_read through the tool context and decodes the content", async () => {
+    const calls: Array<Called> = [];
+    const result = await Effect.runPromise(
+      readArtifact({
+        ctx: registryCtx([artifactTool("artifact_read")]),
+        context: host(calls, () => content),
+        id: "art_abc",
+      }),
+    );
+    expect(calls).toEqual([{ name: "artifact_read", input: { id: "art_abc" } }]);
+    expect(result).toEqual({
+      status: "read",
+      id: info.id,
+      title: info.title,
+      provider: info.provider,
+      files: content.files,
+    });
+  });
+
+  test("an output that is not an Artifact.Content is failed", async () => {
+    const result = await Effect.runPromise(
+      readArtifact({
+        ctx: registryCtx([artifactTool("artifact_read")]),
+        context: host([], () => ({ files: {} })),
+        id: "art_abc",
+      }),
+    );
+    expect(result.status).toBe("failed");
+  });
+
+  test("a tool.call failure is failed with its message", async () => {
+    const calls: Array<Called> = [];
+    const result = await Effect.runPromise(
+      readArtifact({
+        ctx: registryCtx([artifactTool("artifact_read")]),
+        context: failingHost(calls),
+        id: "art_abc",
+      }),
+    );
+    expect(calls).toHaveLength(1);
+    expect(result).toEqual({ status: "failed", problem: "provider blew up" });
+  });
+
+  test("a missing tool is unavailable", async () => {
+    const result = await Effect.runPromise(
+      readArtifact({ ctx: registryCtx([]), context: host([], () => content), id: "art_abc" }),
+    );
+    expect(result.status).toBe("unavailable");
   });
 });

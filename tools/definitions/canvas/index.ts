@@ -8,6 +8,7 @@ import { diagram, page, report } from "./compose";
 import {
   type Composed,
   type DiffInput,
+  emptyContentProblem,
   Input,
   type Input as InputType,
   Output,
@@ -342,6 +343,9 @@ const executeCanvas = (ctx: Plugin.Context, clock: () => number) =>
     const now = clock();
     const resolved = yield* resolveTargetContent(ctx, context, input, now);
     if (!resolved.ok) return { output: refused(resolved.problem) };
+
+    const empty = emptyContentProblem(resolved.content);
+    if (empty !== undefined) return { output: refused(empty) };
 
     const built: Composed = yield* buildContent(ctx, context.sessionID, resolved.content, now);
     if (!built.ok) return { output: refused(built.problem) };

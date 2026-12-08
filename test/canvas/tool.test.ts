@@ -8,6 +8,7 @@ import type { Input as CanvasInput, Output, Review } from "../../tools/definitio
 import { CACHE_ROOT, write } from "../../tools/definitions/canvas/evidence";
 import { decodeCanvasState } from "../../tools/definitions/canvas/patch";
 import type { Read } from "../../tools/definitions/canvas/read";
+import { artifactTool, hostContext } from "../tool-context";
 
 const PROJECT = join(Bun.env.TMPDIR ?? "/tmp", `canvas-tool-${process.pid}`);
 
@@ -252,20 +253,15 @@ const ctxForNocturna = (
   };
 };
 
-const toolContext = {
-  sessionID: "ses_test",
-  agent: "spectre",
-  messageID: "msg_test",
-  id: "call_test",
-  progress: () => Effect.void,
-} as unknown as Tool.Context;
+const toolContext = (ctx: Plugin.Context): Tool.Context => hostContext(ctx, "ses_test", "spectre");
 
 const run = async (
   ctx: Plugin.Context,
   input: CanvasInput,
   clock?: () => number,
+  context: Tool.Context = toolContext(ctx),
 ): Promise<Output> => {
-  const result = await Effect.runPromise(canvases(ctx, clock).execute(input, toolContext));
+  const result = await Effect.runPromise(canvases(ctx, clock).execute(input, context));
   if (result.output === undefined) throw new Error("canvas returned no output");
   return result.output;
 };
@@ -503,7 +499,7 @@ describe("publish and update through the host artifact tools", () => {
     const exit = await Effect.runPromiseExit(
       canvases(fixture.ctx, fixture.clock).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
-        toolContext,
+        toolContext(fixture.ctx),
       ),
     );
 
@@ -578,7 +574,7 @@ describe("publish and update through the host artifact tools", () => {
     const declinedExit = await Effect.runPromiseExit(
       canvases(declined.ctx, declined.clock).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
-        toolContext,
+        toolContext(declined.ctx),
       ),
     );
     expect(Exit.isFailure(declinedExit)).toBe(true);
@@ -595,7 +591,7 @@ describe("publish and update through the host artifact tools", () => {
     const exit = await Effect.runPromiseExit(
       canvases(fixture.ctx, fixture.clock).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
-        toolContext,
+        toolContext(fixture.ctx),
       ),
     );
 
@@ -781,6 +777,148 @@ describe("publish and update through the host artifact tools", () => {
     if (output.status !== "refused") throw new Error("expected refused");
     expect(output.problem).toContain("experimental.artifacts");
     expect(output.problem).toContain("OPENCODE_FLAGS=artifacts");
+  });
+
+  test("publish, update, and patch reach the host through context.tool.call", async () => {
+    const names: Array<string> = [];
+    const stored: { id: string; title: string; files: Record<string, string> } = {
+      id: "art_test",
+      title: "",
+      files: {},
+    };
+    const ctx = ctxFor(PROJECT, [
+      artifactTool("artifact_create"),
+      artifactTool("artifact_update"),
+      artifactTool("artifact_read"),
+    ]);
+    const context = {
+      sessionID: "ses_test",
+      agent: "spectre",
+      messageID: "msg_test",
+      id: "call_test",
+      progress: () => Effect.void,
+      tool: {
+        call: (name: string, input: unknown) => {
+          names.push(name);
+          const recorded = (input ?? {}) as RecordedInput;
+          if (name === "artifact_read")
+            return Effect.succeed({
+              output: {
+                info: info(stored.title === "" ? "Untitled" : stored.title, stored.id),
+                files: stored.files,
+              },
+            });
+          stored.id = recorded.id ?? stored.id;
+          stored.title = recorded.title ?? "Untitled";
+          stored.files = recorded.files ?? {};
+          return Effect.succeed({ output: info(stored.title, stored.id) });
+        },
+      },
+    } as unknown as Tool.Context;
+
+    published(
+      await run(
+        ctx,
+        { action: "publish", content: { kind: "report", title: "First", markdown: "## A\n\nBody." } },
+        undefined,
+        context,
+      ),
+    );
+    published(
+      await run(
+        ctx,
+        {
+          action: "update",
+          id: "art_test",
+          content: { kind: "report", title: "Second", markdown: "## A\n\nBody." },
+        },
+        undefined,
+        context,
+      ),
+    );
+    published(
+      await run(
+        ctx,
+        { action: "patch", id: "art_test", ops: [{ op: "set-title", title: "Third" }] },
+        undefined,
+        context,
+      ),
+    );
+
+    expect(names).toEqual([
+      "artifact_create",
+      "artifact_update",
+      "artifact_read",
+      "artifact_update",
+    ]);
+  });
+});
+
+describe("empty authored content", () => {
+  test("refuses an empty report title and body before any host call", async () => {
+    const calls: Array<Recorded> = [];
+    const output = await run(ctxFor(PROJECT, [fakeTool("artifact_create", calls)]), {
+      action: "publish",
+      content: { kind: "report", title: "", markdown: "" },
+    });
+
+    expect(output).toEqual({ status: "refused", problem: "the report title must not be empty" });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("refuses a blank report body even when the title is set", async () => {
+    const calls: Array<Recorded> = [];
+    const output = await run(ctxFor(PROJECT, [fakeTool("artifact_create", calls)]), {
+      action: "publish",
+      content: { kind: "report", title: "Ledger review", markdown: " \n\t" },
+    });
+
+    expect(output).toEqual({ status: "refused", problem: "the report body must not be empty" });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("refuses a blank title for a page, a diagram, and a board", async () => {
+    const calls: Array<Recorded> = [];
+    const ctx = ctxFor(PROJECT, [fakeTool("artifact_create", calls)]);
+
+    const page = await run(ctx, {
+      action: "publish",
+      content: { kind: "page", title: " ", html: "<!doctype html><html><body>x</body></html>" },
+    });
+    const diagram = await run(ctx, {
+      action: "publish",
+      content: { kind: "diagram", title: "", takeaway: "One fact.", mermaid: "flowchart LR\n  A --> B" },
+    });
+    const board = await run(ctx, {
+      action: "publish",
+      content: {
+        kind: "board",
+        title: "",
+        sections: [{ kind: "kpi", heading: "Overview", items: [{ label: "Count", value: "1" }] }],
+      },
+    });
+
+    expect(page).toEqual({ status: "refused", problem: "the page title must not be empty" });
+    expect(diagram).toEqual({ status: "refused", problem: "the diagram title must not be empty" });
+    expect(board).toEqual({ status: "refused", problem: "the board title must not be empty" });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("still publishes a report with a title and a body", async () => {
+    const calls: Array<Recorded> = [];
+    const output = published(
+      await run(ctxFor(PROJECT, [fakeTool("artifact_create", calls)]), {
+        action: "publish",
+        content: {
+          kind: "report",
+          title: "Ledger review",
+          markdown: "## Findings\n\nBoth the title and the body are set.\n",
+        },
+      }),
+    );
+
+    expect(output.title).toBe("Ledger review");
+    expect(calls).toHaveLength(1);
   });
 });
 
