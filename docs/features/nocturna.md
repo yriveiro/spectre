@@ -37,7 +37,7 @@ A session ends and its evidence leaves with it. Token spend, retries, failed she
 
 | Term | Meaning |
 | --- | --- |
-| Window | The lookback interval in days. `collect` defaults to 7 and clamps to 1..90. |
+| Window | The lookback interval in days. `collect` defaults to 7 and refuses values outside 1..90. |
 | Cutoff | `now - windowDays * 86_400_000`. The scan stops at the first session older than it. |
 | Watermark | The `updatedAt` recorded for an audited session. A session at or below it is skipped until it resumes. |
 | Ledger | The `ctx.storage` record of watermarks, keyed by project. |
@@ -158,12 +158,12 @@ export const nocturnaTool = (
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `action` | `"collect" \| "inspect" \| "mark"` | no | collect | select the action |
-| `days` | finite number | no | 7 | lookback window, clamped to 1..90 |
-| `limit` | integer | no | 25 | unanalyzed sessions per call, clamped to 1..100 |
-| `offset` | integer | no | 0 | ranked pending sessions to skip, clamped to 0 or more |
+| `days` | integer | no | 7 | lookback window, refused outside 1..90 |
+| `limit` | integer | no | 25 | unanalyzed sessions per call, refused outside 1..100 |
+| `offset` | integer | no | 0 | ranked pending sessions to skip, refused below 0 |
 | `includeAnalyzed` | boolean | no | false | rescan sessions whose watermark matches `updatedAt` |
 | `sessions` | string[] | yes for inspect and mark | none | session IDs, inspect keeps the first 10 after dedupe |
-| `maxChars` | integer | no | 300 | snippet length for inspect, clamped to 80..2000 |
+| `maxChars` | integer | no | 300 | snippet length for inspect, refused outside 80..2000 |
 
 - **Returns / effects:** the tool dispatches on `action` (`tools/definitions/nocturna/index.ts:1024-1029`). `collect` reads storage and sessions and returns:
 
@@ -265,8 +265,8 @@ bun test ./test/tools/nocturna-telemetry.test.ts
 ```
 
 ```sh
-bun -e 'import { Schema } from "effect"; const m = await import("/Users/yriveiro/Development/github/spectre-worktrees/feature-docs/tools/definitions/nocturna/index.ts"); const d = Schema.decodeUnknownSync(m.NocturnaInput); console.log(JSON.stringify(d({ action: "collect", days: -5 })), JSON.stringify(d({ action: "inspect", sessions: [] })));'
-# {"action":"collect","days":-5} {"action":"inspect","sessions":[]}
+bun -e 'import { Schema } from "effect"; const m = await import("./tools/definitions/nocturna/index.ts"); const d = Schema.decodeUnknownOption(m.NocturnaInput); console.log(d({ action: "collect", days: -5 })._tag, d({ action: "collect", days: 1.5 })._tag, d({ action: "inspect", sessions: [] })._tag);'
+# None None Some
 ```
 
 ```sh
@@ -293,10 +293,10 @@ The hook disposal and the finalizer flush are read at source, not torn down in a
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The input schemas do not encode their documented bounds, so `days: -5`, `days: 999`, `limit: 0`, and an empty `sessions` array decode, then the code clamps or truncates them silently (gap lens check 5) | the `bun -e` decode probe above accepts every payload, and `clampFinite` forces the range at `tools/definitions/nocturna/index.ts:846-848` | #196 |
+| The `sessions` count is described as 1..10, but the schema does not encode an array length, so an empty or over-long array decodes and the code truncates it silently (gap lens check 5) | the `bun -e` decode probe above accepts `sessions: []`, and the description states the range at `tools/definitions/nocturna/index.ts:54` | #196 |
 | The prune throttle lives outside the plugin scope, so a reload inherits the previous scope one-hour skip window (gap lens check 3) | module-level `lastPruneByStorage` at `tools/definitions/nocturna/telemetry-store.ts:189`, read and written at lines 203-212 | #195 |
 
-Checks 1, 2, 4, 6, and 7 return pass. Check 3 fails on the throttle row, and check 5 fails on the bounds row.
+Checks 1, 2, 4, 6, and 7 return pass. Check 3 fails on the throttle row, and check 5 passes on the integer bounds and leaves the `sessions` count open.
 
 ## 10. References
 

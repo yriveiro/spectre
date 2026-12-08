@@ -146,12 +146,12 @@ export const SkillsOutput = Schema.Union([
 | --- | --- | --- | --- | --- |
 | `action` | `"inspect" \| "search" \| "list"` | no | derived | Matches the struct that decodes |
 | `id` | `string` | inspect | none | Exact skill id |
-| `previewLines` | `number` | no | `24` | Opening lines to preview, clamped `0..80` |
+| `previewLines` | `number` | no | `24` | Opening lines to preview, refused outside `0..80` |
 | `query` | `string` | search | none | Task, stack, artifact, or symptom in plain words |
 | `tier` | `"push" \| "hub" \| "pull"` | no | all 85 | Search scope |
 | `group` | `"leaf" \| "communication"` | no | none | Push filter |
 | `category` | `PullCategory` | no | none | Pull filter |
-| `limit` | `number` | no | `5` | Ranked rows to return, clamped `1..25` |
+| `limit` | `number` | no | `5` | Ranked rows to return, refused outside `1..25` |
 | `tier` (list) | `"push" \| "hub" \| "pull" \| "all"` | no | `pull` | Listed tier |
 
 - **Returns / effects:** four shapes, all JSON.
@@ -200,9 +200,9 @@ The tool registers once per project instance inside the scoped effect and disapp
 | Unknown id | `status: "not-found"` and up to 5 ids in `suggestions` | `{ id: "ripwir" }` returns `["ripwire"]` |
 | No scoring term | `matched`, `total: 0`, empty `items` | `tools/definitions/skills/rank.ts:247` |
 | Contradictory filters | `listed`, `count: 0` | `test/tools/skills.test.ts:72-76` |
-| `limit` above 25 | 25 rows, `total` unchanged | `limit: 100` gives 25 rows of 30 |
-| `limit` at or below 0 | 1 row | `limit: -3` gives 1 row |
-| `previewLines` outside `0..80` | silent clamp, empty preview at 0 | `previewLines: -5` returns `""` |
+| `limit` above 25 | a decode refusal (`None`) | `limit: 100` returns `None` |
+| `limit` at or below 0 | a decode refusal (`None`) | `limit: 0` and `limit: -3` return `None` |
+| `previewLines` outside `0..80` | a decode refusal (`None`) | `previewLines: -5` and `previewLines: 81` return `None` |
 | Preview cut inside a fence | an unbalanced code fence in the preview | 6 of 85 previews at 24 lines |
 | Both `id` and `query` | decodes to inspect, and `query` disappears | decode yields `{ id: "tdd" }` |
 | Definition without a readable `SKILL.md` | `load()` dies before any action | `skills/definitions/index.ts:229-231` |
@@ -254,19 +254,18 @@ bun -e 'import { Effect } from "effect"; const { load } = await import("./skills
 
 ```sh
 bun -e 'import { Schema } from "effect"; const { SkillsInput } = await import("./tools/definitions/skills/index.ts"); const d = (p) => Schema.decodeUnknownOption(SkillsInput)(p); const t = (p) => d(p)._tag; console.log(t({ query: "bug", limit: -5 }), t({ id: "tdd", previewLines: -5 }), t({ id: "tdd", query: "bug" }), JSON.stringify(d({ id: "tdd", query: "bug" }).value));'
-# Some Some Some {"id":"tdd"}
+# None None Some {"id":"tdd"}
 ```
 
 The Mermaid fences render through `pele` 1.13.0: the flowchart returns a 1758x272 SVG and the sequence diagram a 1061x537 SVG.
 
 ## 9. Gaps and friction
 
-Checks 2 to 4 and 6 to 7 of the gap lens pass. The feature registers through `ctx.tool.transform`, declares its permission action, sets `codemode.idempotent`, and its description matches the 85-skill set. Check 1 differs on the registry source, and check 5 fails on the bounds of two integer fields.
+Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.transform`, declares its permission action, and sets `codemode.idempotent`. Its description matches the 85-skill set, and its numeric bounds refuse out-of-range values. Check 1 differs on the registry source.
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `limit` and `previewLines` use plain `Schema.Int`, so a negative value decodes and the ranker clamps it with no diagnostic | `Schema.decodeUnknownOption(SkillsInput)({ query: "bug", limit: -5 })` returns `Some`, and `{ id: "tdd", previewLines: -5 }` returns an empty preview instead of a refusal (`tools/definitions/skills/index.ts:36-38`, `tools/definitions/skills/index.ts:59-61`) | #196 |
-| A tool `execute` has no live skill registry at the pin, so the tool reports the package's definitions and cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/index.ts:241-247`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`). The tool description states this scope, and [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap | #227 |
+| A tool `execute` has no live skill registry at the pin, so the tool reports the package's definitions and cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/index.ts:247-253`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`). The tool description states this scope, and [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap | #227 |
 
 ## 10. References
 

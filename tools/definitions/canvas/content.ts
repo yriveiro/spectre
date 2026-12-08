@@ -8,8 +8,8 @@ import { Schema } from "effect";
  * Everything here stays inside the tool boundary subset measured in
  * `tools/FOR_AGENTS.md`: `Struct`, `Union`, `Literals`, `String`, `Number`,
  * `Array`, `optional`. A non-empty title or body is checked in `execute`, not
- * by a schema refinement, because the schema describes the JSON shape and does
- * not enforce it.
+ * by a schema refinement, because the schema describes the JSON shape. Only the
+ * numeric ranges the descriptions state are enforced here.
  */
 
 const PullRequestSubjectSchema = Schema.Struct({
@@ -284,12 +284,14 @@ export type SessionContent = Schema.Schema.Type<typeof SessionContent>;
 
 export const NocturnaContent = Schema.Struct({
   kind: Schema.Literals(["nocturna"]),
-  days: Schema.optional(Schema.Finite).annotate({
+  days: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 90 }))).annotate({
     description: "Rolling lookback window in days (1..90). Default 7.",
   }),
-  limit: Schema.optional(Schema.Int).annotate({
-    description: "Maximum sessions to digest in this batch (1..100). Default 25.",
-  }),
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))).annotate(
+    {
+      description: "Maximum sessions to digest in this batch (1..100). Default 25.",
+    },
+  ),
   includeAnalyzed: Schema.optional(Schema.Boolean).annotate({
     description: "Include sessions already watermarked in Nocturna storage. Default false.",
   }),

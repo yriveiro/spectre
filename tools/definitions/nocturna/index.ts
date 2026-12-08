@@ -30,13 +30,15 @@ export const CollectInput = Schema.Struct({
     description:
       "Scan the rolling session window via ctx.session and skip unchanged sessions already recorded in ctx.storage. Default action.",
   }),
-  days: Schema.optional(Schema.Finite).annotate({
+  days: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 90 }))).annotate({
     description: "Rolling lookback window in days (1..90). Default 7.",
   }),
-  limit: Schema.optional(Schema.Int).annotate({
-    description: "Maximum unanalyzed sessions to digest in this call (1..100). Default 25.",
-  }),
-  offset: Schema.optional(Schema.Int).annotate({
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))).annotate(
+    {
+      description: "Maximum unanalyzed sessions to digest in this call (1..100). Default 25.",
+    },
+  ),
+  offset: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description:
       "Number of ranked pending sessions to skip before slicing limit (>= 0). Default 0.",
   }),
@@ -53,7 +55,9 @@ export const InspectInput = Schema.Struct({
   sessions: Schema.Array(Schema.String).annotate({
     description: "Session IDs (1..10) returned by collect to inspect in detail.",
   }),
-  maxChars: Schema.optional(Schema.Int).annotate({
+  maxChars: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 80, maximum: 2_000 })),
+  ).annotate({
     description:
       "Maximum characters per text, input, output, or error snippet (80..2000). Default 300.",
   }),

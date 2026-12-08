@@ -347,9 +347,7 @@ The page's two diagrams render through the same pele call that `docs.check` runs
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| The canvas `nocturna` content kind describes `days` as 1..90 and `limit` as 1..100, yet its schemas accept any finite number and any integer, including negatives | `tools/definitions/canvas/content.ts:287-292`, decode of `days: -3, limit: -1` returns `Some` | #196 |
+None measured.
 
 ## 10. References
 

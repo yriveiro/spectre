@@ -130,8 +130,8 @@ Read `suppressions` for the count, and filter `hits` on `kind === "suppression"`
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `targets` | array of string | yes | none | files or directories to inventory, relative to the project directory or absolute |
-| `limit` | number | no | 400 | hits to return in the page |
-| `offset` | number | no | 0 | hits to skip before the page starts |
+| `limit` | integer | no | 400 | hits to return in the page, refused below 0 |
+| `offset` | integer | no | 0 | hits to skip before the page starts, refused below 0 |
 
 - **Returns / effects:** one object wrapped by the host as `{ output }` (tools/definitions/comments/index.ts:187). The tool writes no file and keeps no state.
 - **Errors:** no `Tool.Error`. A target that does not resolve becomes an `errors` entry, and the other targets still scan (tools/definitions/comments/index.ts:148-156).
@@ -198,7 +198,7 @@ Registration happens once per project instance, and `execute` runs per call. A c
 | A target does not resolve | an `errors` entry with reason `no such file or directory` (tools/definitions/comments/index.ts:114), and the other targets still scan | fix the path |
 | A target has no supported file | the target name in `empty` (tools/definitions/comments/index.ts:175) | use a listed extension |
 | A dot directory such as `.github` holds the file | the glob runs with `dot: false` (tools/definitions/comments/index.ts:120), so the file yields no hit | name the file as a target |
-| `limit` or `offset` is negative | `slice` reads from the end, and the page is silently wrong (Evidence) | pass a non-negative integer |
+| `limit` or `offset` is negative | a decode refusal (`None`) | pass a non-negative integer |
 | Two targets overlap, such as `.` and a file inside it | the same line appears twice and `total` counts both (tools/definitions/comments/index.ts:145-175) | de-duplicate the target list |
 | A plain block line starts with `*` | the line classifies as `doc`, not `comment` (tools/definitions/comments/index.ts:62) | read `kind` as a hint |
 | A file cannot be read between the walk and the read | an `errors` row names the file and the read reason (tools/definitions/comments/index.ts:161-168), and the other targets still scan | fix the permission, or run the call again |
@@ -230,19 +230,6 @@ console.log(JSON.stringify({ errors: page.errors, total: page.total, scanned: pa
 ```
 
 ```sh
-bun -e 'import { Effect } from "effect"; import { comments } from "./tools/definitions/comments/index.ts";
-const run = async (input) => (await Effect.runPromise(comments(process.cwd()).execute(input,
-  { progress: () => Effect.void }))).output;
-for (const input of [{ targets: ["tools/definitions/search/probe.ts"], limit: -2 },
-  { targets: ["tools/definitions/search/probe.ts"], offset: -3, limit: 2 }]) {
-  const page = await run(input);
-  console.log(JSON.stringify({ input, lines: page.hits.map((h) => h.line), total: page.total, truncated: page.truncated }));
-}'
-# {"input":{"targets":["tools/definitions/search/probe.ts"],"limit":-2},"lines":[1,2,3,4],"total":6,"truncated":true}
-# {"input":{"targets":["tools/definitions/search/probe.ts"],"offset":-3,"limit":2},"lines":[4,5],"total":6,"truncated":true}
-```
-
-```sh
 D=$(mktemp -d); mkdir -p "$D/.github/workflows" "$D/src"
 printf '# ci\n' > "$D/.github/workflows/ci.yml"; printf '// app\n' > "$D/src/app.ts"
 D="$D" bun -e 'import { Effect } from "effect"; import { comments } from "./tools/definitions/comments/index.ts";
@@ -256,8 +243,8 @@ The `.github` file produces no hit, while `src/app.ts` does. The glob never ente
 
 ```sh
 bun -e 'import { comments } from "./tools/definitions/comments/index.ts"; import { Schema } from "effect";
-console.log(Schema.decodeUnknownSync(comments("/tmp").input)({ targets: ["."], limit: -5, offset: -2 }))'
-# { targets: [ "." ], limit: -5, offset: -2 }
+console.log(Schema.decodeUnknownOption(comments("/tmp").input)({ targets: ["."], limit: -5, offset: -2 })._tag)'
+# None
 ```
 
 ```sh
@@ -270,11 +257,9 @@ The test at test/comments/inventory.test.ts:282 drives an unreadable file and an
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| `limit` and `offset` use `Schema.Number` with no refinement, so the schema accepts negatives and the page silently misreports | the decode probe returns `limit: -5, offset: -2`, and the paging probe returns lines from the end (tools/definitions/comments/index.ts:21-26) | #196 |
+None measured.
 
-The seven gap-lens checks return pass for primitive, registration, scope, permission, and suspend. Check 1 names `Bun.file` and finds no file-read domain on the plugin `Context` at the pin. Check 6 accepts `codemode.idempotent` because the tool reads and writes nothing. Checks 5 and 7 find the row above.
+The seven gap-lens checks return pass for primitive, registration, scope, permission, suspend, schema, and docs. Check 1 names `Bun.file` and finds no file-read domain on the plugin `Context` at the pin. Check 6 accepts `codemode.idempotent` because the tool reads and writes nothing.
 
 ## 10. References
 

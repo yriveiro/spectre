@@ -1,6 +1,6 @@
-import { Tool } from "@opencode/plugin/effect";
+import type { Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
-import { load, type LoadedSkill } from "../../../skills/definitions";
+import { type LoadedSkill, load } from "../../../skills/definitions";
 import {
   bodyTokensOf,
   extractHeadings,
@@ -33,7 +33,9 @@ export const InspectInput = Schema.Struct({
     description:
       "Exact skill id, such as `playbook-bug-fix`, `opencode-platform`, or `pr-canvas`.",
   }),
-  previewLines: Schema.optional(Schema.Int).annotate({
+  previewLines: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 80 })),
+  ).annotate({
     description: "Opening lines of SKILL.md to preview (0..80). Default 24.",
   }),
 });
@@ -56,7 +58,7 @@ export const SearchInput = Schema.Struct({
     description:
       "Restrict search to one pull category (`playbook`, `stack`, `visual`, `design`, `verification`, `writing`).",
   }),
-  limit: Schema.optional(Schema.Int).annotate({
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 25 }))).annotate({
     description: "Maximum ranked matches to return (1..25). Default 5.",
   }),
 });
@@ -66,6 +68,10 @@ export const ListInput = Schema.Struct({
     description:
       "List compact catalog entries without full descriptions. Default when neither `id` nor `query` is provided.",
   }),
+  id: Schema.optional(Schema.Never),
+  query: Schema.optional(Schema.Never),
+  previewLines: Schema.optional(Schema.Never),
+  limit: Schema.optional(Schema.Never),
   tier: Schema.optional(ListTier).annotate({
     description:
       "Which tier to list. Defaults to `pull` (the 25 playbooks and 24 domain/workflow skills not pushed inline).",
@@ -149,7 +155,8 @@ Ranks all 85 skill definitions by BM25 over ids, triggers, summaries, and full d
 
 const taxonomyFields = (skill: LoadedSkill) => {
   if (skill.catalog.tier === "push") return { tier: "push" as const, group: skill.catalog.group };
-  if (skill.catalog.tier === "pull") return { tier: "pull" as const, category: skill.catalog.category };
+  if (skill.catalog.tier === "pull")
+    return { tier: "pull" as const, category: skill.catalog.category };
   return { tier: "hub" as const };
 };
 
@@ -241,8 +248,8 @@ export const skillsTool = (): Tool.Info<typeof SkillsInput, typeof SkillsOutput>
   execute: (input) =>
     Effect.gen(function* () {
       const all = yield* load();
-      if ("id" in input) return yield* inspectSkill(all, input);
-      if ("query" in input) return searchSkills(all, input);
+      if ("id" in input && input.id !== undefined) return yield* inspectSkill(all, input);
+      if ("query" in input && input.query !== undefined) return searchSkills(all, input);
       return listSkills(all, input);
     }),
 });

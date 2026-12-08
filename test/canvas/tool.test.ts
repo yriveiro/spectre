@@ -2,9 +2,14 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Cause, DateTime, Effect, Exit, type Schema } from "effect";
+import { Cause, DateTime, Effect, Exit, Schema } from "effect";
 import { canvases } from "../../tools/definitions/canvas";
-import type { Input as CanvasInput, Output, Review } from "../../tools/definitions/canvas/content";
+import {
+  type Input as CanvasInput,
+  Input as CanvasInputSchema,
+  type Output,
+  type Review,
+} from "../../tools/definitions/canvas/content";
 import { CACHE_ROOT, write } from "../../tools/definitions/canvas/evidence";
 import { decodeCanvasState } from "../../tools/definitions/canvas/patch";
 import type { Read } from "../../tools/definitions/canvas/read";
@@ -55,9 +60,7 @@ const fakeTool = (
     },
   }) as unknown as Tool.Info & { readonly id: string };
 
-const fakeReadTool = (
-  calls: Array<Recorded>,
-): Tool.Info & { readonly id: string } =>
+const fakeReadTool = (calls: Array<Recorded>): Tool.Info & { readonly id: string } =>
   ({
     id: "opencode_artifact_read",
     name: "artifact_read",
@@ -320,6 +323,23 @@ afterAll(async () => {
   await rm(join(CACHE_ROOT, digest(PROJECT)), { recursive: true, force: true });
 });
 
+describe("canvas input schema", () => {
+  const decode = (payload: unknown) => Schema.decodeUnknownOption(CanvasInputSchema)(payload)._tag;
+
+  test("refuses nocturna days and limit outside the documented range", () => {
+    expect(decode({ action: "publish", content: { kind: "nocturna" } })).toBe("Some");
+    expect(decode({ action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } })).toBe(
+      "Some",
+    );
+    expect(decode({ action: "publish", content: { kind: "nocturna", days: 1.5 } })).toBe("None");
+    expect(decode({ action: "publish", content: { kind: "nocturna", days: 0 } })).toBe("None");
+    expect(decode({ action: "publish", content: { kind: "nocturna", days: 91 } })).toBe("None");
+    expect(decode({ action: "publish", content: { kind: "nocturna", limit: 0 } })).toBe("None");
+    expect(decode({ action: "publish", content: { kind: "nocturna", limit: 101 } })).toBe("None");
+    expect(decode({ action: "publish", content: { kind: "nocturna", limit: 1.5 } })).toBe("None");
+  });
+});
+
 describe("publish and update through the host artifact tools", () => {
   test("a report becomes an artifact with a static Mermaid SVG", async () => {
     const calls: Array<Recorded> = [];
@@ -454,7 +474,9 @@ describe("publish and update through the host artifact tools", () => {
 
   test("refuses Nocturna publish when read permission is denied", async () => {
     const calls: Array<Recorded> = [];
-    const fixture = ctxForNocturna(PROJECT, [fakeTool("artifact_create", calls)], { denyRead: true });
+    const fixture = ctxForNocturna(PROJECT, [fakeTool("artifact_create", calls)], {
+      denyRead: true,
+    });
 
     const output = await run(
       fixture.ctx,
@@ -731,7 +753,11 @@ describe("publish and update through the host artifact tools", () => {
         id: "art_test",
         ops: [
           { op: "set-title", title: "Patched Report" },
-          { op: "replace-section", heading: "Findings", markdown: "Updated finding with `const x = 1`." },
+          {
+            op: "replace-section",
+            heading: "Findings",
+            markdown: "Updated finding with `const x = 1`.",
+          },
         ],
       }),
     );
@@ -975,9 +1001,7 @@ describe("the PR arm reads the evidence cache and publishes the page", () => {
       ].join("\n"),
     );
 
-    const created = published(
-      await run(ctx, { action: "publish", content: { kind: "brain" } }),
-    );
+    const created = published(await run(ctx, { action: "publish", content: { kind: "brain" } }));
     expect(created.title).toContain("Brain");
     expect(Object.keys(calls[0]?.input.files ?? {}).toSorted()).toEqual([
       "index.html",

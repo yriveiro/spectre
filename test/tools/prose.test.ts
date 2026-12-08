@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, Schema } from "effect";
 import { prose } from "../../tools/definitions/prose";
 import { dictionaryPath } from "../../tools/definitions/routing/host";
-import { toolContext } from "../tool-context";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
+import { toolContext } from "../tool-context";
 
 /**
  * The rules are an instrument, and an instrument nobody checked is a claim.
@@ -13,6 +13,20 @@ import { countWords, lint, sentences } from "../../tools/definitions/prose/rules
  */
 
 const PASSIVE_VOICE_BASELINE = 275;
+
+describe("prose input schema", () => {
+  const decode = (payload: unknown) =>
+    Schema.decodeUnknownOption(prose("/" as never).input)(payload)._tag;
+
+  test("refuses a negative or fractional limit and offset", () => {
+    expect(decode({})).toBe("Some");
+    expect(decode({ limit: 0, offset: 0 })).toBe("Some");
+    expect(decode({ limit: -1 })).toBe("None");
+    expect(decode({ limit: 1.5 })).toBe("None");
+    expect(decode({ offset: -1 })).toBe("None");
+    expect(decode({ offset: 1.5 })).toBe("None");
+  });
+});
 
 const rules = (text: string) => lint(text).map((f) => f.rule);
 const hard = (text: string) =>
@@ -303,10 +317,7 @@ describe("the set's own prose", () => {
   const call = async (targets: ReadonlyArray<string>, disable?: ReadonlyArray<string>) => {
     const tool = prose(AbsolutePath.make(process.cwd()));
     const result = await Effect.runPromise(
-      tool.execute(
-        { targets, disable },
-        toolContext("ses_test"),
-      ),
+      tool.execute({ targets, disable }, toolContext("ses_test")),
     );
     // `output` is optional on Tool.Info, so a tool that declared none would arrive
     // undefined here. The guard turns that into a readable failure.
@@ -473,9 +484,7 @@ describe("with no dictionary configured", () => {
   const bare = prose(AbsolutePath.make(process.cwd()));
 
   const call = async (input: Parameters<typeof bare.execute>[0]) => {
-    const result = await Effect.runPromise(
-      bare.execute(input, toolContext("ses_test")),
-    );
+    const result = await Effect.runPromise(bare.execute(input, toolContext("ses_test")));
     if (result.output === undefined) throw new Error("the tool returned no output");
     return result.output;
   };

@@ -148,8 +148,8 @@ A later occurrence that folds after the resolution reopens the group and keeps `
 | `groupId` | `pc_[0-9a-f]{12}` | no | none | read one group, or attach a log |
 | `status` | `"open" \| "resolved" \| "all"` | no | `open` | status filter, ignored with `groupId` |
 | `project` | `"all" \| "current"` | no | `all` | scope the read to the calling project |
-| `sinceDays` | integer | no | none | lookback window on `lastSeenAt`, clamped to 1..365 |
-| `limit` | integer | no | `10` | groups returned, clamped to 1..50 |
+| `sinceDays` | integer | no | none | lookback window on `lastSeenAt`, refused outside 1..365 |
+| `limit` | integer | no | `10` | groups returned, refused outside 1..50 |
 | `includeOccurrences` | boolean | no | `false` | add up to 5 samples, forced true with `groupId` |
 | `tried` | string | for `log` | none | the command, tool call, flag, or skill step |
 | `expected` | string | for `log` | none | behavior the contract promises |
@@ -269,7 +269,7 @@ bun run ~/.local/share/spectre/feature-docs/swarms/docs/papercuts/probe.ts
 bun -e 'import { Schema } from "effect"; import { PapercutsInput } from "./tools/definitions/papercuts/index.ts";
 console.log(Schema.decodeUnknownOption(PapercutsInput)({ limit: -5 })._tag,
   Schema.decodeUnknownOption(PapercutsInput)({ limit: 9999 })._tag)'
-# Some Some
+# None None
 ```
 
 ```sh
@@ -295,12 +295,11 @@ Mermaid rendering for both diagrams comes from the page check: `bun run docs.che
 
 ## 9. Gaps and friction
 
-The seven gap-lens checks, measured: primitive pass (`ctx.storage` and `Tool.Error`), registration pass (`ctx.tool.transform`), and docs pass. Scope holds one gap. Schema holds one gap. Permission passes, because the host engine holds the `papercuts` action. Suspend does not apply, because each call is one local write.
+The seven gap-lens checks, measured: primitive pass (`ctx.storage` and `Tool.Error`), registration pass (`ctx.tool.transform`), and docs pass. Scope holds one gap. Schema passes, because the input schemas refuse the ranges their descriptions state. Permission passes, because the host engine holds the `papercuts` action. Suspend does not apply, because each call is one local write.
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
 | a module-level `Semaphore` serializes writes across every `papercuts` instance in the process, and nothing disposes it | `tools/definitions/papercuts/store.ts:41`, `tools/definitions/papercuts/index.ts:846` | #195 |
-| `limit` and `sinceDays` accept values outside the range their own descriptions state, and `boundedInt` clamps them at call time | `tools/definitions/papercuts/index.ts:142`, `tools/definitions/papercuts/index.ts:408`, `tools/definitions/papercuts/index.ts:429`, decode probe above | #196 |
 
 ## 10. References
 

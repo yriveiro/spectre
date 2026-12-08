@@ -173,7 +173,7 @@ Schema.Struct({
 
 A profile holds six optional keys, and the table of them is in [configuration.references.md](./configuration.references.md). `effort` and `model` are the requirement and its pin. `crosscheck` states the second opinion, `match` and `why` are for the human, and `agent` must name a Spectre agent ([types.ts](tools/definitions/routing/types.ts:24)).
 
-A judge holds four optional keys. `kind` accepts only `"jev"`. `timeout` is in milliseconds. `threshold` is the confidence below which the profile is spent one rung higher ([types.ts](tools/definitions/routing/types.ts:47)).
+A judge holds four optional keys. `kind` accepts only `"jev"`. `timeout` is a non-negative integer in milliseconds. `threshold` is the confidence below which the profile is spent one rung higher, and it is a probability in 0..1 ([types.ts](tools/definitions/routing/types.ts:47)).
 
 **Default profiles.** Seven ship in `DEFAULT_PROFILES` ([types.ts](tools/definitions/routing/types.ts:236)). The table of all seven, with each effort and each agent, is in [configuration.references.md](./configuration.references.md). `defaultAgentFor` sends `mechanical`, `search`, and `worker` to `operator`, and every other profile to `spectre` ([types.ts](tools/definitions/routing/types.ts:233)).
 

@@ -18,10 +18,10 @@ const Input = Schema.Struct({
     description:
       "Files or directories to inventory, relative to the project directory or absolute.",
   }),
-  limit: Schema.optional(Schema.Number).annotate({
+  limit: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: `Maximum hits to return. Default ${DEFAULT_LIMIT}.`,
   }),
-  offset: Schema.optional(Schema.Number).annotate({
+  offset: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: "Hits to skip before the returned page starts. Default 0.",
   }),
 });

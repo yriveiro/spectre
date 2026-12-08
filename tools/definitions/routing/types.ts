@@ -6,8 +6,8 @@ import { Schema } from "effect";
  *
  * A profile states a requirement, not a spend. `effort` is the requirement,
  * `model` is a pin that overrides it, and `match` is the routing surface. The
- * schema describes the file and it enforces nothing: the policy lives in
- * `check.ts`, which reports what the schema cannot express.
+ * schema describes the file and enforces its documented numeric bounds; the
+ * policy lives in `check.ts`, which reports what the schema cannot express.
  */
 
 /** One model, or several in order of preference. */
@@ -49,12 +49,12 @@ const Judge = Schema.Struct({
   kind: Schema.optional(Schema.Literals(["jev"])),
   model: Schema.optional(Schema.String),
   /** The budget for one question, in milliseconds. */
-  timeout: Schema.optional(Schema.Int),
+  timeout: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   /**
    * The probability below which the judge is treated as unsure. A profile the
    * judge names with less confidence than this is spent one step higher.
    */
-  threshold: Schema.optional(Schema.Number),
+  threshold: Schema.optional(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
 });
 export type JudgeConfig = typeof Judge.Type;
 
