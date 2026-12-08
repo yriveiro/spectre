@@ -86,39 +86,6 @@ export const normalizeSubpath = (raw: string): string | undefined => {
   return segments.length === 0 ? undefined : segments.join("/");
 };
 
-export const contentTypeFor = (filePath: string): string => {
-  const detected = Bun.file(filePath).type;
-  if (detected.startsWith("text/") && !detected.includes("charset=")) {
-    return `${detected}; charset=utf-8`;
-  }
-  return detected || "text/plain; charset=utf-8";
-};
-
-const MARKDOWN_CSS = `:root {
-  color-scheme: light dark;
-  --bg: #fbfbf9; --surface: #f3f3ef; --fg: #191917; --muted: #55554f; --border: #c9c9c1; --accent: #7a4b00;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #161615; --surface: #1f1f1d; --fg: #ecece7; --muted: #a8a8a0; --border: #44443f; --accent: #f0b45e; }
-}
-*, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.65 var(--font); }
-main { max-width: 78ch; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
-pre, code { font-family: var(--mono); }
-code { background: var(--surface); padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.9em; }
-pre { background: var(--surface); border: 1px solid var(--border); padding: 1rem; border-radius: 6px; overflow-x: auto; }
-pre code { background: none; padding: 0; }
-a { color: var(--fg); text-decoration-color: var(--accent); }
-table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
-th, td { border: 1px solid var(--border); padding: 0.45rem 0.65rem; text-align: left; }`;
-
-const markdownDocument = (title: string, markdown: string): string => {
-  const rendered = Bun.markdown.html(markdown, { noHtmlBlocks: true, noHtmlSpans: true });
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${Bun.escapeHTML(title)}</title><style>${MARKDOWN_CSS}</style></head><body><main>${rendered}</main></body></html>`;
-};
-
 const GALLERY_CSS_A = `:root {
   color-scheme: light dark;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -532,29 +499,6 @@ const isAllowedLoopbackHost = (url: URL, expectedPort?: () => number): boolean =
 const statusForReadFailure = (status: "not-found" | "disabled" | "error"): number =>
   status === "not-found" ? 404 : status === "disabled" ? 403 : 502;
 
-const renderArtifactPayload = (
-  title: string,
-  targetPath: string,
-  fileContent: string,
-  isEntryRequest: boolean,
-  rawQuery: string | null,
-): { readonly body: string; readonly contentType: string; readonly csp: string } => {
-  const renderMarkdownHtml =
-    isEntryRequest && targetPath.toLowerCase().endsWith(".md") && rawQuery !== "1";
-  if (renderMarkdownHtml) {
-    return {
-      body: markdownDocument(title, fileContent),
-      contentType: "text/html; charset=utf-8",
-      csp: "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-    };
-  }
-  return {
-    body: fileContent,
-    contentType: contentTypeFor(targetPath),
-    csp: "sandbox allow-scripts",
-  };
-};
-
 export const parseArtifactsRequestScope = (url: URL): ArtifactScope => {
   if (url.searchParams.get("scope") === "all") return { kind: "all" };
   const directory = url.searchParams.get("directory")?.trim();
@@ -669,26 +613,8 @@ const serveArtifactRoute = async (
     return respond(method, 400, "text/plain; charset=utf-8", "Invalid artifact file path");
   }
 
-  const fileContent = Object.hasOwn(found.files, targetPath) ? found.files[targetPath] : undefined;
-  if (fileContent === undefined) {
-    return respond(
-      method,
-      404,
-      "text/plain; charset=utf-8",
-      `Artifact file not found: ${targetPath}`,
-    );
-  }
-
-  const payload = renderArtifactPayload(
-    found.title,
-    targetPath,
-    fileContent,
-    isEntryRequest,
-    url.searchParams.get("raw"),
-  );
-  return respond(method, 200, payload.contentType, payload.body, {
-    "content-security-policy": payload.csp,
-  });
+  const location = isEntryRequest ? found.url : new URL(targetPath, found.url).toString();
+  return new Response(null, { status: 302, headers: { location } });
 };
 
 export const formatGalleryUrl = (

@@ -1,3 +1,4 @@
+import type { OpenCodeClient } from "@opencode/client";
 import { Plugin } from "@opencode/plugin/tui";
 import {
   artifactCommands,
@@ -36,6 +37,17 @@ export const opener = (
   ],
 });
 
+const resolveClientBaseUrl = async (client: OpenCodeClient): Promise<string> => {
+  const direct = (client as { readonly baseUrl?: unknown }).baseUrl;
+  if (typeof direct === "string" && direct.length > 0) return direct;
+  try {
+    const info = await client.server.info();
+    return info.urls[0] ?? "";
+  } catch {
+    return "";
+  }
+};
+
 export default Plugin.define({
   id: "spectre.ui",
   setup: async (context) => {
@@ -54,7 +66,13 @@ export default Plugin.define({
 
     const artifacts = createArtifactsController({
       store: makeClientArtifactStore({
-        client: context.client,
+        client: {
+          baseUrl: await resolveClientBaseUrl(context.client),
+          experimental: context.client.experimental,
+          project: context.client.project,
+          worktree: context.client.worktree,
+          file: context.client.file,
+        },
         sessionTitle: (sessionID) => context.data.session.get(sessionID)?.title,
         projects: () =>
           context.data.project.list().map((project) => ({
