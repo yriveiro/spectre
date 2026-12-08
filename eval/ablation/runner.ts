@@ -21,11 +21,11 @@ import type { AblationScenario } from "./scenario";
 import {
   type AblationSummary,
   buildTrialSchedule,
+  deriveValidityGates,
   type ScheduledTrial,
   summarizeAblation,
   type TrialCompletionStatus,
   type TrialRecord,
-  type ValidityGates,
 } from "./score";
 import {
   assertExactSkillSet,
@@ -862,18 +862,13 @@ export const runLiveAblation = async (
       crossFamilyJudgeVerified = !resolvedJudge.sameFamilyOverride;
     }
 
-    const validity: ValidityGates = {
+    const validity = deriveValidityGates({
       stagedAuditPassed,
       hostRegistrationVerified,
-      blindingVerified: true,
       crossFamilyJudgeVerified,
       zeroSystemicFailures: systemicReason === undefined,
-      allPassed:
-        stagedAuditPassed &&
-        hostRegistrationVerified &&
-        crossFamilyJudgeVerified &&
-        systemicReason === undefined,
-    };
+      judgeAA,
+    });
 
     const summary = summarizeAblation({
       scenarioId: options.scenario.id,

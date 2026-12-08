@@ -96,6 +96,35 @@ export interface ValidityGates {
   readonly allPassed: boolean;
 }
 
+export interface ValidityGateInputs {
+  readonly stagedAuditPassed: boolean;
+  readonly hostRegistrationVerified: boolean;
+  readonly crossFamilyJudgeVerified: boolean;
+  readonly zeroSystemicFailures: boolean;
+  readonly judgeAA?: ReadonlyArray<JudgePairResult>;
+}
+
+export const deriveValidityGates = (input: ValidityGateInputs): ValidityGates => {
+  const blindingVerified =
+    input.judgeAA !== undefined &&
+    input.judgeAA.length > 0 &&
+    input.judgeAA.every((pair) => pair.outcome === "tie");
+
+  return {
+    stagedAuditPassed: input.stagedAuditPassed,
+    hostRegistrationVerified: input.hostRegistrationVerified,
+    blindingVerified,
+    crossFamilyJudgeVerified: input.crossFamilyJudgeVerified,
+    zeroSystemicFailures: input.zeroSystemicFailures,
+    allPassed:
+      input.stagedAuditPassed &&
+      input.hostRegistrationVerified &&
+      blindingVerified &&
+      input.crossFamilyJudgeVerified &&
+      input.zeroSystemicFailures,
+  };
+};
+
 export type AblationVerdict = "positive_signal" | "negative_signal" | "inconclusive";
 
 export interface AblationSummary {

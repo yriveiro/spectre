@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import type { JudgePairResult } from "../judge";
 import {
   buildTrialSchedule,
+  deriveValidityGates,
   summarizeAblation,
   type TrialCompletionStatus,
   type TrialRecord,
@@ -216,5 +218,36 @@ describe("balanced trial rotation and descriptive ablation scoring", () => {
     expect(summary.pairedAB.causalRedBeforeEdit.netDeltaCount).toBe(5);
     expect(summary.noiseAA.causalRedDisagreements).toBe(0);
     expect(summary.arms.present.totalHostRecordedUsd).toBe(0);
+  });
+});
+
+describe("validity gates", () => {
+  const measured = {
+    stagedAuditPassed: true,
+    hostRegistrationVerified: true,
+    crossFamilyJudgeVerified: true,
+    zeroSystemicFailures: true,
+  };
+
+  test("derives blinding from same-arm judge pairs and folds it into allPassed", () => {
+    const agreeing = deriveValidityGates({
+      ...measured,
+      judgeAA: [{ outcome: "tie", hostRecordedUsd: 0, inputTokens: 0, outputTokens: 0 }],
+    });
+    expect(agreeing.blindingVerified).toBe(true);
+    expect(agreeing.allPassed).toBe(true);
+
+    for (const outcome of ["unresolved", "left", "right"] as const) {
+      const disagreeing = deriveValidityGates({
+        ...measured,
+        judgeAA: [{ outcome, hostRecordedUsd: 0, inputTokens: 0, outputTokens: 0 }],
+      });
+      expect(disagreeing.blindingVerified).toBe(false);
+      expect(disagreeing.allPassed).toBe(false);
+    }
+
+    const unmeasured = deriveValidityGates(measured);
+    expect(unmeasured.blindingVerified).toBe(false);
+    expect(unmeasured.allPassed).toBe(false);
   });
 });

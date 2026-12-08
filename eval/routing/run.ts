@@ -24,13 +24,14 @@ import {
   load,
   resolveProfile,
 } from "../../tools/definitions/routing";
-import { head, systemic } from "../guard";
+import { systemic } from "../guard";
 import { progress } from "../progress";
 import { startHost } from "../subject";
 import { ask, type Description, jev, lexical } from "./arms";
 import { blind, tuned } from "./fixture";
 import { prices } from "./prices";
 import { blendedRate, type Report, score } from "./score";
+import { selectCorpus } from "./select";
 
 const PLUGIN = new URL("../../", import.meta.url).pathname;
 // The project the config is read from. The checkout's own file is the default,
@@ -112,8 +113,16 @@ const table = (arms: ReadonlyArray<{ name: string; report: Report }>): string =>
   return lines.join("\n");
 };
 
-const all = [...tuned, ...blind];
-const corpus = BLIND ? blind : TUNED ? tuned : ROWS === 0 ? all : head(all, ROWS);
+const selection = selectCorpus({
+  blindFlag: BLIND,
+  tunedFlag: TUNED,
+  rows: ROWS,
+  blindRows: blind,
+  tunedRows: tuned,
+});
+if (selection.refusal !== undefined) refuse(selection.refusal);
+const corpus = selection.rows;
+const slice = selection.slice;
 
 // The tool reads the global file first and the project's second. The eval reads
 // through the same loader, so the surface it prices is the surface the tool
@@ -137,7 +146,6 @@ if (allowed.length === 0)
 // The judge's settings, from the same config the tool reads.
 const judgeSettings = tables.judge;
 
-const slice = BLIND ? "blind" : TUNED ? "tuned" : "all";
 say(
   `  ${corpus.length} rows (${slice}), ${Object.keys(tables.profiles).length} profiles, ` +
     `allowlist ${allowed.length} model${allowed.length === 1 ? "" : "s"}`,

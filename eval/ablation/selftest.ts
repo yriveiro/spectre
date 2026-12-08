@@ -4,7 +4,6 @@ import type { SessionMessageAssistant, SessionMessageAssistantTool } from "@open
 import type { Transcript } from "../opencode";
 import {
   artifactFromVerification,
-  type JudgePairResult,
   type JudgeSubmissionArtifact,
   type JudgeTransport,
   judgePairSwapped,
@@ -13,6 +12,7 @@ import { formatAblationReport } from "./report";
 import { type AblationScenario, loadScenario } from "./scenario";
 import {
   type AblationSummary,
+  deriveValidityGates,
   summarizeAblation,
   type TrialRecord,
   type ValidityGates,
@@ -256,10 +256,7 @@ const runFaultInjections = async (input: {
   readonly baseTrials: ReadonlyArray<TrialRecord>;
   readonly validity: ValidityGates;
   readonly scratchRoot: string;
-}): Promise<{
-  readonly faultChecks: ReadonlyArray<FaultInjectionCheck>;
-  readonly disagreedJudge: JudgePairResult;
-}> => {
+}): Promise<ReadonlyArray<FaultInjectionCheck>> => {
   const faultChecks: Array<FaultInjectionCheck> = [];
 
   const extraIdCheck = assertExactSkillSet(
@@ -364,6 +361,19 @@ const runFaultInjections = async (input: {
     detail: `outcome=${disagreedJudge.outcome}`,
   });
 
+  const blindingGate = deriveValidityGates({
+    stagedAuditPassed: true,
+    hostRegistrationVerified: true,
+    crossFamilyJudgeVerified: true,
+    zeroSystemicFailures: true,
+    judgeAA: [disagreedJudge],
+  });
+  faultChecks.push({
+    id: "blinding_gate_fails_on_same_arm_disagreement",
+    caught: !blindingGate.blindingVerified && !blindingGate.allPassed,
+    detail: `blinding=${blindingGate.blindingVerified}; allPassed=${blindingGate.allPassed}`,
+  });
+
   const incompleteSummary = summarizeAblation({
     scenarioId: input.scenario.id,
     targetSkill: input.scenario.targetSkill,
@@ -386,7 +396,7 @@ const runFaultInjections = async (input: {
     detail: `verdict=${incompleteSummary.verdict} (${incompleteSummary.verdictReasons.join(",")})`,
   });
 
-  return { faultChecks, disagreedJudge };
+  return faultChecks;
 };
 
 export const runSelfTest = async (options?: {
@@ -481,24 +491,6 @@ export const runSelfTest = async (options?: {
       );
     }
 
-    const validity: ValidityGates = {
-      stagedAuditPassed,
-      hostRegistrationVerified: true,
-      blindingVerified: true,
-      crossFamilyJudgeVerified: true,
-      zeroSystemicFailures: true,
-      allPassed: stagedAuditPassed,
-    };
-
-    const { faultChecks, disagreedJudge } = await runFaultInjections({
-      scenario,
-      strippedStage,
-      artifact,
-      baseTrials: trials,
-      validity,
-      scratchRoot,
-    });
-
     const judgeAB = [
       await judgePairSwapped({
         scenario,
@@ -508,6 +500,32 @@ export const runSelfTest = async (options?: {
         forbiddenTokens: [scratchRoot],
       }),
     ];
+    const judgeAA = [
+      await judgePairSwapped({
+        scenario,
+        left: artifact,
+        right: artifact,
+        transport: makeScriptedJudgeTransport("TIE", "equivalent replicate diffs"),
+        forbiddenTokens: [scratchRoot],
+      }),
+    ];
+
+    const validity = deriveValidityGates({
+      stagedAuditPassed,
+      hostRegistrationVerified: true,
+      crossFamilyJudgeVerified: true,
+      zeroSystemicFailures: true,
+      judgeAA,
+    });
+
+    const faultChecks = await runFaultInjections({
+      scenario,
+      strippedStage,
+      artifact,
+      baseTrials: trials,
+      validity,
+      scratchRoot,
+    });
 
     const summary = summarizeAblation({
       scenarioId: scenario.id,
@@ -515,7 +533,7 @@ export const runSelfTest = async (options?: {
       trialsPerArm,
       trials,
       judgeAB,
-      judgeAA: [disagreedJudge],
+      judgeAA,
       validity,
     });
 
@@ -536,7 +554,7 @@ export const runSelfTest = async (options?: {
     }).trimEnd()}\n${faultLines.join("\n")}\n`;
 
     return {
-      passed: stagedAuditPassed && faultChecks.every((check) => check.caught),
+      passed: validity.allPassed && faultChecks.every((check) => check.caught),
       summary,
       faultChecks,
       markdown,

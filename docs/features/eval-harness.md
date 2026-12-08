@@ -23,11 +23,11 @@ issues: 200, 201, 202
 
 | | |
 | --- | --- |
-| Status | built. Four runners exist and pass a self-test or a corpus test. The routing in-sample slice holds no rows (see Gaps). |
+| Status | built. Four runners exist and pass a self-test or a corpus test. The routing in-sample slice holds no rows, so `--tuned` refuses it. |
 | OpenCode surface | none in the plugin. Each runner drives a child `opencode serve` through `@opencode/client`. The child loads Spectre, which registers through `ctx.skill.transform`. |
 | Entry points | `bun run eval`, `bun run eval:routing`, `bun run eval:delegation`, `bun run eval:ablation` |
 | Configuration | environment variables and CLI flags only, no config key. See Contract. |
-| Tests | `eval/tests/` (15 suites), `eval/routing/tests/` (3), `eval/delegation/tests/` (1), `eval/ablation/tests/` (9), plus `eval/resume/tests/` (6) and `eval/container/tests/` (3) |
+| Tests | `eval/tests/` (15 suites), `eval/routing/tests/` (4), `eval/delegation/tests/` (1), `eval/ablation/tests/` (9), plus `eval/resume/tests/` (6) and `eval/container/tests/` (3) |
 
 ## 1. Problem
 
@@ -105,7 +105,7 @@ bun run eval:routing -- --blind
 bun run eval:routing -- --no-model
 ```
 
-The table prints the hit rate and the price of the misses, priced by the tool's own resolver. `--no-model` drops the chat arm only. The `jev` arm still calls the judge model when the config names one (`eval/routing/run.ts:248-259`). `--tuned` selects the in-sample slice, which holds zero rows at HEAD (`eval/routing/fixture.ts:30`).
+The table prints the hit rate and the price of the misses, priced by the tool's own resolver. `--no-model` drops the chat arm only. The `jev` arm still calls the judge model when the config names one (`eval/routing/run.ts:256-267`). `--tuned` selects the in-sample slice, which holds zero rows at HEAD. The runner refuses it rather than scoring an empty arm (`eval/routing/fixture.ts:30`, `eval/routing/select.ts:18`).
 
 ### Run the delegation A/B
 
@@ -187,7 +187,7 @@ const ABORT_AFTER = Number(Bun.env.SPECTRE_ROUTING_ABORT_AFTER ?? 3)
 | `--no-model` | off | Skip the chat arm. The `jev` arm still runs. |
 
 - **Returns:** one table with `hit/scored`, hit rate, regret, regret per row, abstentions, and fired negative rows (`eval/routing/run.ts:91-113`). Prints the priced profile list and the miss list. Writes no file.
-- **Errors:** a config problem, an empty allowlist, a missing model, an unpriced judged row, or no `match` line sets `exitCode = 1` (`eval/routing/run.ts:122-135`, `:155-212`, `:367`).
+- **Errors:** an empty selected slice, a config problem, an empty allowlist, a missing model, an unpriced judged row, or no `match` line sets `exitCode = 1` (`eval/routing/run.ts:123`, `:131-144`, `:210-219`, `:371`).
 
 ### `bun run eval:delegation`
 
@@ -258,7 +258,7 @@ export interface ValidityGates {
 }
 ```
 
-`allPassed` requires the staged audit, host registration, cross-family judge, and zero systemic failures (`eval/ablation/runner.ts:871-875`). The three arms are `present`, `stripped`, and `replicate`, scheduled in rotated blocks (`eval/ablation/score.ts:138-150`).
+`blindingVerified` is measured from the same-arm `judgeAA` pairs: every present-vs-replicate pair must tie, and a pair the judge separates or cannot parse fails the gate. `allPassed` requires the staged audit, host registration, blinding, cross-family judge, and zero systemic failures (`eval/ablation/runner.ts:865-871`). The three arms are `present`, `stripped`, and `replicate`, scheduled in rotated blocks (`eval/ablation/score.ts:158-179`).
 
 ### Corpora
 
@@ -312,7 +312,7 @@ sequenceDiagram
   R->>D: remove scratch dir
 ```
 
-A run owns one child server and one scratch directory. The `finally` block stops the server, closes the reporter, and removes the scratch directory (`eval/run.ts:300-303`). The reporter writes each line synchronously, so a killed run keeps its tail. The durable state is the log, the status JSON, and the baseline file. A baseline run rewrites that file, so keep a copy before a comparison you need to repeat. The ablation runner installs `SIGINT` and `SIGTERM` handlers that stop every active server (`eval/ablation/runner.ts:765-769`). No other runner retries a row. A retry lives in the routing chat arm only, at three attempts (`eval/routing/run.ts:303-320`).
+A run owns one child server and one scratch directory. The `finally` block stops the server, closes the reporter, and removes the scratch directory (`eval/run.ts:300-303`). The reporter writes each line synchronously, so a killed run keeps its tail. The durable state is the log, the status JSON, and the baseline file. A baseline run rewrites that file, so keep a copy before a comparison you need to repeat. The ablation runner installs `SIGINT` and `SIGTERM` handlers that stop every active server (`eval/ablation/runner.ts:765-769`). No other runner retries a row. A retry lives in the routing chat arm only, at three attempts (`eval/routing/run.ts:311-328`).
 
 ## 7. Failure modes
 
@@ -322,8 +322,9 @@ A run owns one child server and one scratch directory. The `finally` block stops
 | Systemic upstream failure | the arm is skipped after 3 identical reasons | rerun when the quota resets | `eval/run.ts:239-247` |
 | `ripwire` absent from PATH | a message, and the lexical arms are skipped | install `ripwire` | `eval/run.ts:196-197` |
 | `ripwire` output format changes | every lexical arm reads 0 percent, with no refusal | inspect the output and fix the parser | `eval/score.ts:137-138` |
-| Routing config absent or empty | `REFUSING`, exit 1 | write `models` into `spectre.json` | `eval/routing/run.ts:122-135` |
-| Judged row with no price | `REFUSING`, exit 1 | add the profile or fix the alias | `eval/routing/run.ts:203-211` |
+| Selected slice holds zero rows | `REFUSING`, exit 1 | select `--blind`, or add rows to the slice | `eval/routing/run.ts:123` |
+| Routing config absent or empty | `REFUSING`, exit 1 | write `models` into `spectre.json` | `eval/routing/run.ts:131-144` |
+| Judged row with no price | `REFUSING`, exit 1 | add the profile or fix the alias | `eval/routing/run.ts:210-219` |
 | Delegation gate fails | `Release Gates: FAIL`, exit 1 | read `report.json` and the trial observations | `eval/delegation/run.ts:258` |
 | Ablation validity fails | `Validity Gates: FAIL`, exit 1 | read `report.md` and the arm table | `eval/ablation/run.ts:111` |
 | Host below the pin | `LiveVersionError`, no score | install the pinned CLI or use the container | `eval/resume/live.ts:556` |
@@ -358,7 +359,7 @@ console.log("routing", rt.length, rb.length)'
 
 ```sh
 find eval -name '*.test.ts' | wc -l
-# 37
+# 38
 ```
 
 ```sh
@@ -380,18 +381,15 @@ The host citations use `v2.4.5`, the pin in `package.json`. The installed CLI an
 
 ## 9. Gaps and friction
 
-Checks 1 to 6 from the gap lens pass or do not apply. The harness adds no registry, no hook, no timer, and no permission rule. It owns no durable state outside the run directory. Check 7 finds four claims that disagree with source.
+Checks 1 to 6 from the gap lens pass or do not apply. The harness adds no registry, no hook, no timer, and no permission rule. It owns no durable state outside the run directory. Check 7 finds one claim that disagrees with source.
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The routing `tuned` slice holds zero rows, so `--tuned` and the default corpus score no in-sample row, while `eval/README.md:77` advertises it as the in-sample slice. | `eval/routing/fixture.ts:30`, and the fixture probe reports `routing 0 50`. | #200 |
-| `--no-model` still runs the `jev` arm, so the documented "lexical arm only" spends one judge call per row whenever the config names a judge. | `eval/routing/run.ts:248-259`, `eval/README.md:79`, and `spectre.json` sets `"kind": "jev"`. | #201 |
-| `blindingVerified` is a constant `true`, printed as a validity gate and left out of `allPassed`, so the gate cannot fail and reports no measurement. | `eval/ablation/runner.ts:868` and `eval/ablation/runner.ts:871-875`, `eval/ablation/report.ts:78`, `eval/ablation/selftest.ts:487`. | #202 |
 | The skill run defaults to one pinned model with its variants, not "every free model" as `eval/README.md:15` says. | `eval/models.ts:20` and `eval/models.ts:47`. | #201 |
 
 ## 10. References
 
-- **Entry points:** `package.json:27`, `eval/run.ts:131`, `eval/routing/run.ts:148`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`
+- **Entry points:** `package.json:27`, `eval/run.ts:131`, `eval/routing/run.ts:156`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`
 - **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:908`, `eval/fixture.ts:1049`, `eval/fixture.ts:1255`, `eval/score.ts:56`, `eval/observe.ts:38`, `eval/reporter.ts:30`, `eval/subject.ts:11`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/runner.ts:865`, `eval/ablation/report.ts:101`
 - **Tests:** `eval/tests/score.test.ts`, `eval/tests/guard.test.ts`, `eval/tests/fixture.test.ts`, `eval/routing/tests/fixture.test.ts`, `eval/delegation/tests/score.test.ts`, `eval/ablation/tests/self-test.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts` line 59 and `packages/plugin/src/effect/skill.ts` line 14, `@opencode/protocol` `v2.4.5` `packages/protocol/src/groups/session.ts` line 382 and line 530, `packages/protocol/src/groups/generate.ts` line 39, `packages/protocol/src/groups/skill.ts` line 10, `@opencode/cli` `v2.4.5` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616, `@opencode/core` `v2.4.5` `packages/core/src/config/normalize.ts` line 206
