@@ -2,11 +2,15 @@
 /**
  * Validates the documentation set against `docs/TEMPLATE.md`.
  *
- * Four checks, each one a claim the docs make about themselves:
+ * Eight checks, each one a claim the docs make about themselves:
  * 1. Frontmatter carries every required field with a legal value.
  * 2. Headings appear once and in template order.
- * 3. Every Mermaid fence renders through `pele`, the same renderer a canvas uses.
- * 4. Every `path:line` reference resolves to a file that exists and has that line.
+ * 3. Section 9 holds the fixed gap table or states `None measured`.
+ * 4. Every fence closes, and every Mermaid fence renders through `pele`.
+ * 5. Every relative page link resolves.
+ * 6. Every `path:line` and `path` L line reference resolves at HEAD or at the pin.
+ * 7. A feature page stays at or under 400 lines.
+ * 8. The repository prose rules hold.
  *
  * The script exits 1 on any failure. A page that cannot pass is not published.
  */
@@ -61,35 +65,34 @@ const headingsOf = (body: string): ReadonlyArray<{ readonly text: string; readon
   return out;
 };
 
-const fencesOf = (source: string): ReadonlyArray<{ readonly source: string; readonly line: number }> => {
-  const out: Array<{ source: string; line: number }> = [];
+type Fences = {
+  readonly list: ReadonlyArray<{ readonly source: string; readonly line: number }>;
+  readonly unclosed?: number;
+};
+
+const fencesOf = (source: string): Fences => {
+  const list: Array<{ source: string; line: number }> = [];
   const lines = source.split("\n");
-  let open = false;
-  let start = 0;
-  let language = "";
-  let buffer: Array<string> = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? "";
-    const marker = /^(```|~~~)(.*)$/.exec(line);
-    if (!open) {
-      if (marker === null) continue;
-      open = true;
-      start = index + 2;
-      language = (marker[2] ?? "").trim().split(/\s+/)[0] ?? "";
-      buffer = [];
+  let index = 0;
+  while (index < lines.length) {
+    const opened = /^(```|~~~)(.*)$/.exec(lines[index] ?? "");
+    if (opened === null) {
+      index += 1;
       continue;
     }
-    if (line.startsWith("```") || line.startsWith("~~~")) {
-      if (language === "mermaid") out.push({ source: buffer.join("\n"), line: start });
-      open = false;
-      continue;
-    }
-    buffer.push(line);
+    const marker = opened[1] ?? "```";
+    const language = (opened[2] ?? "").trim().split(/\s+/)[0] ?? "";
+    let close = index + 1;
+    while (close < lines.length && !(lines[close] ?? "").startsWith(marker)) close += 1;
+    if (close >= lines.length) return { list, unclosed: index + 2 };
+    if (language === "mermaid") list.push({ source: lines.slice(index + 1, close).join("\n"), line: index + 2 });
+    index = close + 1;
   }
-  return out;
+  return { list };
 };
 
 const REFERENCES = /\b(?:[\w./@-]+\/)*[\w./@-]+\.(?:ts|tsx|md|mdx|json|jsonc)\b:(?:\d+)(?:-\d+)?/g;
+const L_REFERENCES = /`([^`\n]+?\.(?:ts|tsx|md|mdx|json|jsonc))`\s+L(\d+)(?:-(\d+))?/g;
 const LINE_REFERENCE = /^(.+?):(\d+)(?:-(\d+))?$/;
 
 const referencesOf = (source: string): ReadonlyArray<{ readonly text: string; readonly line: number }> => {
@@ -98,17 +101,27 @@ const referencesOf = (source: string): ReadonlyArray<{ readonly text: string; re
     for (const match of line.matchAll(REFERENCES)) {
       out.push({ text: match[0], line: index + 1 });
     }
+    for (const match of line.matchAll(L_REFERENCES)) {
+      const range = match[3] === undefined ? match[2] : `${match[2]}-${match[3]}`;
+      out.push({ text: `${match[1]}:${range}`, line: index + 1 });
+    }
   });
   return out;
 };
 
-const OPENCODE = "/Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev";
-const OPENCODE_TAG = "v2.4.5";
+const OPENCODE =
+  Bun.env.SPECTRE_OPENCODE_REPO ?? "/Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev";
+const OPENCODE_TAG = Bun.env.SPECTRE_OPENCODE_TAG ?? "v2.4.5";
+
+/** A trailing newline ends the last line, it does not start a new one. */
+const countLines = (text: string): number => {
+  if (text === "") return 0;
+  return text.endsWith("\n") ? text.split("\n").length - 1 : text.split("\n").length;
+};
 
 const lineCount = async (path: string): Promise<number | undefined> => {
   try {
-    const text = await Bun.file(path).text();
-    return text.split("\n").length;
+    return countLines(await Bun.file(path).text());
   } catch {
     return undefined;
   }
@@ -125,14 +138,36 @@ const upstreamCount = (path: string): number | undefined => {
     stderr: "ignore",
   });
   if (result.exitCode !== 0) return undefined;
-  return result.stdout.toString().split("\n").length;
+  return countLines(result.stdout.toString());
 };
 
-const checkFrontmatter = (values: ReadonlyMap<string, string>, name: string): ReadonlyArray<Problem> => {
+const checkIdentity = (values: ReadonlyMap<string, string>, name: string): ReadonlyArray<Problem> => {
   const problems: Problem[] = [];
   for (const field of REQUIRED_FIELDS) {
     if (!values.has(field)) problems.push({ page: name, line: 1, message: `frontmatter missing ${field}` });
   }
+  const feature = values.get("feature") ?? "";
+  if (feature !== name.replace(/\.md$/, "")) {
+    problems.push({ page: name, line: 1, message: `feature "${feature}" does not match the filename` });
+  }
+  const opencode = values.get("opencode") ?? "";
+  if (opencode !== OPENCODE_TAG.replace(/^v/, "")) {
+    problems.push({ page: name, line: 1, message: `opencode "${opencode}" is not ${OPENCODE_TAG}` });
+  }
+  const issues = values.get("issues") ?? "";
+  if (!/^(none|\d+(?:,\s*\d+)*)$/.test(issues)) {
+    problems.push({ page: name, line: 1, message: `issues "${issues}" is not none or a number list` });
+  }
+  for (const field of ["title", "owner"] as const) {
+    if ((values.get(field) ?? "").trim() === "") {
+      problems.push({ page: name, line: 1, message: `${field} is empty` });
+    }
+  }
+  return problems;
+};
+
+const checkStatus = (values: ReadonlyMap<string, string>, name: string): ReadonlyArray<Problem> => {
+  const problems: Problem[] = [];
   const status = values.get("status") ?? "";
   if (!STATUSES.has(status)) {
     problems.push({ page: name, line: 1, message: `status "${status}" is not built|partial|reserved` });
@@ -141,10 +176,17 @@ const checkFrontmatter = (values: ReadonlyMap<string, string>, name: string): Re
   if (description.length > MAX_DESCRIPTION) {
     problems.push({ page: name, line: 1, message: `description is ${description.length} chars, max ${MAX_DESCRIPTION}` });
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.get("verified") ?? "")) {
-    problems.push({ page: name, line: 1, message: "verified is not YYYY-MM-DD" });
-  }
   return problems;
+};
+
+const checkVerified = (values: ReadonlyMap<string, string>, name: string): ReadonlyArray<Problem> => {
+  const verified = values.get("verified") ?? "";
+  const date = new Date(`${verified}T00:00:00Z`);
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(verified) && !Number.isNaN(date.getTime());
+  if (!real || date.toISOString().slice(0, 10) !== verified) {
+    return [{ page: name, line: 1, message: "verified is not a real YYYY-MM-DD date" }];
+  }
+  return [];
 };
 
 const checkHeadings = (body: string, name: string): ReadonlyArray<Problem> => {
@@ -184,7 +226,11 @@ const checkGapTable = (body: string, name: string): ReadonlyArray<Problem> => {
 
 const checkFences = (body: string, name: string): ReadonlyArray<Problem> => {
   const problems: Problem[] = [];
-  for (const fence of fencesOf(body)) {
+  const fences = fencesOf(body);
+  if (fences.unclosed !== undefined) {
+    problems.push({ page: name, line: fences.unclosed, message: "a fenced block is never closed" });
+  }
+  for (const fence of fences.list) {
     try {
       render(fence.source);
     } catch (cause) {
@@ -199,7 +245,7 @@ const checkLinks = async (path: string, body: string, name: string): Promise<Rea
   // A relative page link is a promise that the target exists. A renamed page
   // must not leave a dead link behind.
   const problems: Problem[] = [];
-  const links = /\]\((\.{1,2}\/[^)\s#]+\.md)(?:#[^)]*)?\)/g;
+  const links = /\]\((?!https?:|mailto:|#|\/)([^)\s#]+\.md)(?:#[^)]*)?\)/g;
   for (const match of body.matchAll(links)) {
     const target = resolve(dirname(path), match[1] ?? "");
     if (!(await Bun.file(target).exists())) {
@@ -221,7 +267,8 @@ const checkReference = async (
   const upstream = local === undefined && isUpstream ? upstreamCount(match[1] ?? "") : undefined;
   const total = local ?? upstream;
   if (total === undefined) {
-    return { page: name, line: reference.line, message: `reference does not resolve: ${reference.text}` };
+    const hint = isUpstream ? ` at ${OPENCODE_TAG} (set SPECTRE_OPENCODE_REPO to the host checkout)` : "";
+    return { page: name, line: reference.line, message: `reference does not resolve${hint}: ${reference.text}` };
   }
   const first = Number(match[2]);
   const last = match[3] === undefined ? first : Number(match[3]);
@@ -237,7 +284,7 @@ const checkReferences = async (body: string, name: string): Promise<ReadonlyArra
 };
 
 const checkLength = (source: string, name: string): ReadonlyArray<Problem> => {
-  const lines = source.split("\n").length;
+  const lines = countLines(source);
   return lines > MAX_LINES ? [{ page: name, line: 1, message: `${lines} lines, max ${MAX_LINES}` }] : [];
 };
 
@@ -256,12 +303,39 @@ const checkPage = async (path: string, name: string): Promise<ReadonlyArray<Prob
   const parsed = frontmatter(source);
   if (parsed === undefined) return [{ page: name, line: 1, message: "missing frontmatter" }];
   return [
-    ...checkFrontmatter(parsed.values, name),
+    ...checkIdentity(parsed.values, name),
+    ...checkStatus(parsed.values, name),
+    ...checkVerified(parsed.values, name),
     ...checkHeadings(parsed.body, name),
     ...checkGapTable(parsed.body, name),
+    ...checkSections(parsed.body, name),
     ...checkFences(parsed.body, name),
     ...(await checkLinks(path, parsed.body, name)),
     ...(await checkReferences(parsed.body, name)),
+    ...checkLength(source, name),
+    ...checkProse(source, name),
+  ];
+};
+
+const checkSections = (body: string, name: string): ReadonlyArray<Problem> => {
+  const problems: Problem[] = [];
+  const section3 = /^## 3\. How it integrates with OpenCode\s*$([\s\S]*?)^## 4\./m.exec(body)?.[1];
+  if (section3 !== undefined && !section3.includes("ctx.") && !section3.includes("context.")) {
+    problems.push({ page: name, line: 1, message: "section 3 names no ctx.* or context.* contract" });
+  }
+  const section8 = /^## 8\. Evidence\s*$([\s\S]*?)^## 9\./m.exec(body)?.[1];
+  if (section8 !== undefined && !section8.includes("```")) {
+    problems.push({ page: name, line: 1, message: "section 8 holds no fenced probe" });
+  }
+  return problems;
+};
+
+const checkSupportPage = async (path: string, name: string): Promise<ReadonlyArray<Problem>> => {
+  const source = await Bun.file(path).text();
+  return [
+    ...checkFences(source, name),
+    ...(await checkLinks(path, source, name)),
+    ...(await checkReferences(source, name)),
     ...checkLength(source, name),
     ...checkProse(source, name),
   ];
@@ -277,7 +351,7 @@ const main = async (): Promise<void> => {
           return `${DIRECTORY}/${argument}`;
         })
       : [...new Glob("*.md").scanSync(DIRECTORY)]
-          .filter((file) => file !== "_template.md" && file !== "README.md" && !file.endsWith(".references.md"))
+          .filter((file) => file !== "_template.md" && file !== "README.md")
           .map((file) => `${DIRECTORY}/${file}`);
   if (paths.length === 0) {
     console.error("docs check: no pages in docs/features");
@@ -286,11 +360,13 @@ const main = async (): Promise<void> => {
   const all: Problem[] = [];
   for (const path of [...paths].sort()) {
     const name = path.slice(path.lastIndexOf("/") + 1);
-    const problems = await checkPage(path, name);
+    const problems = name.endsWith(".references.md") ? await checkSupportPage(path, name) : await checkPage(path, name);
     all.push(...problems);
   }
   if (all.length === 0) {
-    console.log(`docs check: ${paths.length} page(s) pass frontmatter, structure, mermaid, and references`);
+    console.log(
+      `docs check: ${paths.length} page(s) pass frontmatter, headings, gap tables, mermaid, links, references, length, and prose`,
+    );
     return;
   }
   for (const problem of all) console.error(`${problem.page}:${problem.line}: ${problem.message}`);
