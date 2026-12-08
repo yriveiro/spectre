@@ -148,6 +148,19 @@ export const Output = Schema.Union([DetectResult, AuditResult, Refused]);
 const DESCRIPTION = `Detect whether a project runs Solid 1 or Solid 2 and SolidStart, and audit JSX reactivity and API anti-patterns.
 Use action "detect" to inspect package manifests, lockfiles, Vite plugins, and JSX config for version compatibility, or action "audit" to scan SolidJS source files for version-mixing bugs, broken reactivity, and rule-specific fixes.`;
 
+const refuse = (action: "detect" | "audit", problems: string) => ({
+  output: { status: "refused" as const, action, problems },
+});
+
+const bounded = async <T>(run: () => Promise<T>): Promise<T | DetectBoundedError> => {
+  try {
+    return await run();
+  } catch (cause) {
+    if (cause instanceof DetectBoundedError) return cause;
+    throw cause;
+  }
+};
+
 export const solidjs = (directory: AbsolutePath): Tool.Info<typeof Input, typeof Output> => ({
   name: "solidjs",
   description: DESCRIPTION,
@@ -163,50 +176,31 @@ export const solidjs = (directory: AbsolutePath): Tool.Info<typeof Input, typeof
         .catch((cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))));
 
       if (stat instanceof Error) {
-        return {
-          output: {
-            status: "refused" as const,
-            action: input.action ?? "detect",
-            problems: `Cannot read ${asked}: ${stat.message}`,
-          },
-        };
+        return refuse(input.action ?? "detect", `Cannot read ${asked}: ${stat.message}`);
       }
 
       if (!stat.isDirectory()) {
+        return refuse(input.action ?? "detect", `Not a directory: ${asked}`);
+      }
+
+      if (input.action !== "audit") {
+        const report = await bounded(() =>
+          detect(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
+        );
+        if (report instanceof DetectBoundedError) return refuse("detect", report.message);
         return {
           output: {
-            status: "refused" as const,
-            action: input.action ?? "detect",
-            problems: `Not a directory: ${asked}`,
+            status: "ok" as const,
+            action: "detect" as const,
+            report,
           },
         };
       }
 
-      if (input.action !== "audit") {
-        try {
-          const report = await detect(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory });
-          return {
-            output: {
-              status: "ok" as const,
-              action: "detect" as const,
-              report,
-            },
-          };
-        } catch (cause) {
-          if (cause instanceof DetectBoundedError) {
-            return {
-              output: {
-                status: "refused" as const,
-                action: "detect" as const,
-                problems: cause.message,
-              },
-            };
-          }
-          throw cause;
-        }
-      }
-
-      const result = await audit(target, { base: directory });
+      const result = await bounded(() =>
+        audit(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
+      );
+      if (result instanceof DetectBoundedError) return refuse("audit", result.message);
       const filtered =
         input.rule === undefined
           ? result.findings

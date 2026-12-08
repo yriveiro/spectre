@@ -143,7 +143,7 @@ describe("the solidjs tool is the agent surface", () => {
     expect(result.truncated).toBe(true);
   });
 
-  test("the tool refuses a tree past the shared read bound and names the cap", async () => {
+  test("both actions refuse a tree past the shared read bound and name the cap", async () => {
     const tree = await mkdtemp(join(tmpdir(), "spectre-solidjs-large-"));
     try {
       await Bun.write(
@@ -153,11 +153,17 @@ describe("the solidjs tool is the agent surface", () => {
       for (let index = 0; index < 201; index += 1) {
         await Bun.write(join(tree, `S${index}.tsx`), "export const Thing = () => <div />;\n");
       }
-      const result = await call({ target: tree });
-      expect(result.status).toBe("refused");
-      if (result.status !== "refused") throw new Error("wrong outcome");
-      expect(result.action).toBe("detect");
-      expect(result.problems).toContain("Source files exceed preload bound (200)");
+      const detected = await call({ target: tree });
+      expect(detected.status).toBe("refused");
+      if (detected.status !== "refused") throw new Error("wrong outcome");
+      expect(detected.action).toBe("detect");
+      expect(detected.problems).toContain("Source files exceed preload bound (200)");
+
+      const audited = await call({ action: "audit", target: tree });
+      expect(audited.status).toBe("refused");
+      if (audited.status !== "refused") throw new Error("wrong outcome");
+      expect(audited.action).toBe("audit");
+      expect(audited.problems).toContain("Source files exceed preload bound (200)");
     } finally {
       await rm(tree, { recursive: true, force: true });
     }
