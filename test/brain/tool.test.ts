@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { brain } from "../../tools/definitions/brain";
+import { brain } from "#tools/definitions/brain";
+import { allowPermission } from "../permission";
 import { useTempDirs } from "../fixture";
 
 const temp = useTempDirs("brain-tool");
@@ -32,6 +33,7 @@ const setup = async () => {
   git(directory, ["add", "src/feature.ts"]);
   git(directory, ["commit", "-q", "-m", "init"]);
   const ctx = {
+    permission: allowPermission(),
     location: {
       directory,
       project: { id: "proj_brain", directory, canonical: directory },

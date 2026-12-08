@@ -53,19 +53,31 @@ const dataPermissions = ["external_directory", "read", "edit"].map((action) => (
  * inside the project (`packages/core/src/file-access.ts:283`, at `v2.4.5`), so an
  * absolute-path rule matches nothing. `read` is denied to nobody: a brain the
  * reader cannot read is not a memory.
+ *
+ * The `edit` pair gates a direct file write, and the `brain` pair gates the
+ * tool's write actions. Both land on every registered agent, including host
+ * built-ins. The tool's `read` label keeps `recall` and `status` out of that
+ * deny.
  */
 const brainDeny = { action: "edit", resource: ".spectre/brain/*", effect: "deny" as const };
 const brainAllow = { action: "edit", resource: ".spectre/brain/*", effect: "allow" as const };
+const brainToolDeny = { action: "brain", resource: ".spectre/brain/*", effect: "deny" as const };
+const brainToolAllow = { action: "brain", resource: ".spectre/brain/*", effect: "allow" as const };
 
 export const update = (ctx: Pick<Plugin.Context, "agent">) =>
   Effect.gen(function* () {
     yield* ctx.agent.transform((editor) => {
+      const own = new Set(definitions.map((definition) => definition.id));
       for (const definition of definitions) {
         editor.update(definition.id, (agent) => {
           Object.assign(agent, definition);
-          agent.permissions.push(...dataPermissions, brainDeny);
-          if (definition.id === mnemonic.id) agent.permissions.push(brainAllow);
+          agent.permissions.push(...dataPermissions, brainDeny, brainToolDeny);
+          if (definition.id === mnemonic.id) agent.permissions.push(brainAllow, brainToolAllow);
         });
+      }
+      for (const agent of editor.list()) {
+        if (own.has(agent.id)) continue;
+        editor.update(agent.id, (item) => item.permissions.push(brainDeny, brainToolDeny));
       }
     });
 

@@ -6,7 +6,7 @@ status: built
 owner: tools/index.ts, tools/FOR_AGENTS.md, tools/definitions/*/index.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 184
+issues: none
 ---
 
 # Tool registration and the Code Mode option matrix
@@ -44,7 +44,7 @@ OpenCode gives a plugin one tool registry and one catalog that the model reads. 
 | Direct tool | `codemode: false`. A normal tool call by the effective name. |
 | Idempotent | Safe to interrupt at a suspend and run again on resume with the same `<runId>:<callId>` key. |
 | Pinned | A tool listed inline in the Code Mode catalog at a token cost. No Spectre tool pins. |
-| Permission label | `options.permission`, the action key the host filters the catalog by. Not an execution check. |
+| Permission label | `options.permission`, the action key the host filters the catalog by. The label is not the check: a mutating tool calls `ctx.permission.assert` with that action before its first side effect. |
 
 ```mermaid Architecture
 flowchart LR
@@ -154,7 +154,7 @@ return { history, comments }
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `namespace` | `string` | no | none | Groups the tool and prefixes the direct name. `spectre` gives `spectre_search`. |
-| `permission` | `string` | no | the effective name | Action key for catalog filtering. |
+| `permission` | `string` | no | the effective name | Action key for catalog filtering, and the action a mutating tool asserts before its first side effect. |
 | `codemode` | `boolean \| object` | no | `true` | `false` keeps a direct tool. An object carries the fields below. |
 | `codemode.idempotent` | `boolean` | no | `false` | Marks a call safe to run again after a suspend. |
 | `codemode.pinned` | `boolean` | no | `false` | Lists the tool inline in the Code Mode catalog. |
@@ -253,7 +253,7 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 
 ```sh
 cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e 'const d=process.cwd();const ctx={location:{directory:d,project:{id:"p",directory:d,canonical:d}}};const f={brain:"brain",canvas:"canvases",comments:"comments",goal:"goal",history:"historyTool",nocturna:"nocturnaTool",papercuts:"papercuts",pr:"pr",prose:"prose",routing:"routing",search:"ripwire",skills:"skillsTool",solidjs:"solidjs",stack:"stack",worktrees:"worktrees"};const ks=Object.keys(f);const mods=await Promise.all(ks.map(k=>import(`./tools/definitions/${k}/index.ts`)));const tools=mods.map((m,i)=>m[f[ks[i]]](ctx));tools.push((await import("./tools/definitions/search/index.ts")).search(ctx));for(const t of tools){const l=(t.description??"").split("\n")[0];console.log(`${t.name} | ${JSON.stringify(t.options)} | first-line ${l.length} | words ${t.description.trim().split(/\s+/).length}`)}console.log("count",tools.length);const {NAMESPACE_DESCRIPTION}=await import("./tools/index.ts");console.log(`namespace chars ${NAMESPACE_DESCRIPTION.length} words ${NAMESPACE_DESCRIPTION.trim().split(/\s+/).length}`)'
-# brain | {"namespace":"spectre","codemode":true,"permission":"brain"} | first-line 115 | words 66
+# brain | {"namespace":"spectre","codemode":true,"permission":"read"} | first-line 115 | words 66
 # comments | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 103 | words 51
 # ripwire | {"namespace":"spectre","codemode":true} | first-line 95 | words 57
 # search | {"namespace":"spectre","codemode":false,"permission":"read"} | first-line 69 | words 52
@@ -299,9 +299,7 @@ One claim has no runtime probe. The catalog text at `INLINE_BUDGET = 0` comes fr
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| An `ask` rule on `pr` or `worktrees` shows no prompt. The host filters the catalog by `options.permission` and asks nothing when a call runs, and only `spectre_search` and `ripwire` call `ctx.permission.assert`. | `packages/core/src/permission/policy.ts#L184` narrows a denial to a blanket deny, `packages/core/src/tool.ts#L669` reads the label only to filter, and `rg "permission.assert" tools/definitions` returns only `tools/definitions/search/apply.ts:104`, `tools/definitions/search/apply.ts:114`, `tools/definitions/search/index.ts:285`, and `tools/definitions/search/ripwire.ts:531` | #184 |
+None measured. Every mutating tool asserts its declared action before the first side effect, and the catalog label only filters the tool. The brain write boundary is the same assert on the `brain` action, with a later `mnemonic` allow.
 
 ## 10. References
 

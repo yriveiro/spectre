@@ -2,8 +2,9 @@ import { afterAll, describe, expect, test } from "bun:test";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
-import { worktrees } from "../../tools/definitions/worktrees";
-import { isDirectory } from "../../tools/definitions/worktrees/return/standing";
+import { worktrees } from "#tools/definitions/worktrees";
+import { allowPermission } from "../permission";
+import { isDirectory } from "#tools/definitions/worktrees/return/standing";
 
 const TMP = Bun.env.TMPDIR ?? "/tmp";
 const roots: Array<string> = [];
@@ -96,6 +97,7 @@ const host = (
     session,
     context: () =>
       ({
+        permission: allowPermission(),
         location: {
           project: { id: "test", directory: AbsolutePath.make(projectRow) },
           location: { directory: AbsolutePath.make(session.where) },

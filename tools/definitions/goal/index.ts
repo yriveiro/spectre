@@ -2,6 +2,7 @@ import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Goal } from "@opencode/schema/goal";
 import type { Session } from "@opencode/schema/session";
 import { Cause, Effect, Schema } from "effect";
+import { assertPermission } from "#tools/guard";
 import { compose, type GoalView, ledgerPath, parseContract, refusal } from "./contract";
 import { ensureHeader } from "./ledger";
 import { place as readPlace } from "./read";
@@ -275,16 +276,21 @@ export const goal = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output
       if (sessionID === undefined)
         return { output: failed("This call carries no session, so no goal can be armed or read.") };
 
-      const output =
-        input.action === "arm" ? yield* arm(ctx, sessionID, input) : yield* status(ctx, sessionID);
-      return { output };
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Cause.hasInterruptsOnly(cause)
-          ? Effect.interrupt
-          : Effect.succeed({
-              output: failed(`The goal tool failed: ${String(Cause.squash(cause))}`),
-            }),
-      ),
-    ),
+      if (input.action === "arm")
+        yield* assertPermission(ctx, context, "goal", [sessionID]);
+
+      return yield* Effect.gen(function* () {
+        const output =
+          input.action === "arm" ? yield* arm(ctx, sessionID, input) : yield* status(ctx, sessionID);
+        return { output };
+      }).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.succeed({
+                output: failed(`The goal tool failed: ${String(Cause.squash(cause))}`),
+              }),
+        ),
+      );
+    }),
 });

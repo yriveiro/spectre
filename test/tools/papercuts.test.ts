@@ -5,29 +5,30 @@ import { join } from "node:path";
 import { CodeMode, Tool as CodeModeTool, Namespace } from "@opencode/codemode";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
-import { nocturnaTool } from "../../tools/definitions/nocturna";
+import { nocturnaTool } from "#tools/definitions/nocturna";
+import { allowPermission } from "../permission";
 import {
   PapercutRollupSchema,
   PapercutsInput,
   PapercutsOutput,
   papercuts,
   summarizeOpenPapercuts,
-} from "../../tools/definitions/papercuts";
+} from "#tools/definitions/papercuts";
 import {
   foldEvents,
   type OccurrenceRecord,
   type StateEventRecord,
-} from "../../tools/definitions/papercuts/fold";
+} from "#tools/definitions/papercuts/fold";
 import {
   canonicalizeTarget,
   computeGroupId,
   isValidGroupId,
-} from "../../tools/definitions/papercuts/normalize";
+} from "#tools/definitions/papercuts/normalize";
 import {
   escapeUntrusted,
   redactText,
   sanitizeRepoName,
-} from "../../tools/definitions/papercuts/redact";
+} from "#tools/definitions/papercuts/redact";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const BASE_TIME = 1_800_000_000_000;
@@ -210,6 +211,7 @@ const makeCtx = (
 ): Plugin.Context => {
   const canonical = options.canonical ?? "/work/payments-api";
   return {
+    permission: allowPermission(),
     app: { version: options.version ?? "2.4.2", name: "opencode", channel: "stable" },
     location: {
       directory: canonical,

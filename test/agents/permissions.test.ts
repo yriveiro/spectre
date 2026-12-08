@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Effect } from "effect";
-import { agentIds, update } from "../../agents";
+import { agentIds, update } from "#agents";
 
 type Rule = { action: string; resource: string; effect: string };
 type Agent = { id: string; permissions: Rule[] } & Record<string, unknown>;
@@ -13,11 +13,13 @@ const BRAIN = ".spectre/brain/*";
 /** Mirrors `Agent.State`'s editor at v2.1.1: `get(id) ?? fresh`, then the mutation runs. */
 const register = async (): Promise<Map<string, Agent>> => {
   const agents = new Map<string, Agent>();
+  agents.set("build", { id: "build", permissions: [] });
   const ctx = {
     agent: {
       transform: (callback: (editor: unknown) => void) =>
         Effect.sync(() => {
           callback({
+            list: () => [...agents.values()],
             update: (id: string, mutate: (agent: Agent) => void) => {
               const agent = agents.get(id) ?? { id, permissions: [] };
               mutate(agent);
@@ -36,8 +38,6 @@ const register = async (): Promise<Map<string, Agent>> => {
 describe("data root permissions", () => {
   test("every registered agent gets external_directory, read and edit on the data root", async () => {
     const agents = await register();
-    expect([...agents.keys()].toSorted()).toEqual([...agentIds].toSorted());
-
     for (const id of agentIds) {
       const rules = agents.get(id)?.permissions ?? [];
       expect(rules.slice(0, 3)).toEqual([
@@ -48,10 +48,23 @@ describe("data root permissions", () => {
     }
   });
 
+  test("a host built-in agent gets the brain pair too", async () => {
+    const agents = await register();
+    const build = agents.get("build")?.permissions ?? [];
+    expect(build.filter((rule) => rule.action === "edit" && rule.resource === BRAIN)).toEqual([
+      { action: "edit", resource: BRAIN, effect: "deny" },
+    ]);
+    expect(build.filter((rule) => rule.action === "brain" && rule.resource === BRAIN)).toEqual([
+      { action: "brain", resource: BRAIN, effect: "deny" },
+    ]);
+  });
+
   test("only mnemonic may write the brain, and the allow lands after the deny", async () => {
     const agents = await register();
     const brain = (id: string) =>
-      (agents.get(id)?.permissions ?? []).filter((rule) => rule.resource === BRAIN);
+      (agents.get(id)?.permissions ?? []).filter(
+        (rule) => rule.action === "edit" && rule.resource === BRAIN,
+      );
 
     for (const id of agentIds.filter((one) => one !== "mnemonic"))
       expect(brain(id)).toEqual([{ action: "edit", resource: BRAIN, effect: "deny" }]);
@@ -66,9 +79,26 @@ describe("data root permissions", () => {
     for (const id of agentIds)
       expect(
         (agents.get(id)?.permissions ?? []).some(
-          (rule) => rule.resource === BRAIN && rule.effect === "allow",
+          (rule) =>
+            rule.action === "edit" && rule.resource === BRAIN && rule.effect === "allow",
         ),
       ).toBe(id === "mnemonic");
+  });
+
+  test("the brain action gates the tool's writes, with the same order", async () => {
+    const agents = await register();
+    const brain = (id: string) =>
+      (agents.get(id)?.permissions ?? []).filter(
+        (rule) => rule.action === "brain" && rule.resource === BRAIN,
+      );
+
+    for (const id of agentIds.filter((one) => one !== "mnemonic"))
+      expect(brain(id)).toEqual([{ action: "brain", resource: BRAIN, effect: "deny" }]);
+
+    expect(brain("mnemonic")).toEqual([
+      { action: "brain", resource: BRAIN, effect: "deny" },
+      { action: "brain", resource: BRAIN, effect: "allow" },
+    ]);
   });
 
   test("the brain glob is project-relative, because a project file's resource is too", async () => {
@@ -90,18 +120,20 @@ describe("data root permissions", () => {
       { action: "read", resource: `${ROOT}/*`, effect: "allow" },
       { action: "edit", resource: `${ROOT}/*`, effect: "allow" },
     ]);
-    expect(operator?.permissions.filter((rule) => rule.resource === BRAIN)).toEqual([
+    expect(operator?.permissions.filter((rule) => rule.action === "edit" && rule.resource === BRAIN)).toEqual([
       { action: "edit", resource: BRAIN, effect: "deny" },
     ]);
     expect(
-      operator?.permissions.some((rule) => rule.resource === BRAIN && rule.effect === "allow"),
+      operator?.permissions.some(
+        (rule) => rule.action === "edit" && rule.resource === BRAIN && rule.effect === "allow",
+      ),
     ).toBe(false);
 
     const nocturna = agents.get("nocturna");
     expect(nocturna?.mode).toBe("subagent");
-    expect(nocturna?.permissions.filter((rule) => rule.resource === BRAIN)).toEqual([
-      { action: "edit", resource: BRAIN, effect: "deny" },
-    ]);
+    expect(
+      nocturna?.permissions.filter((rule) => rule.action === "edit" && rule.resource === BRAIN),
+    ).toEqual([{ action: "edit", resource: BRAIN, effect: "deny" }]);
   });
 
   test("no rule names a home-relative path, which the config loader expands and a plugin does not", async () => {

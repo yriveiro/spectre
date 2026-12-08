@@ -74,5 +74,22 @@
     "solid-js": {
       "optional": true
     }
+  },
+  "imports": {
+    "#tools/guard": "./tools/guard.ts",
+    "#tools/definitions/brain": "./tools/definitions/brain/index.ts",
+    "#tools/definitions/canvas": "./tools/definitions/canvas/index.ts",
+    "#tools/definitions/goal": "./tools/definitions/goal/index.ts",
+    "#tools/definitions/papercuts": "./tools/definitions/papercuts/index.ts",
+    "#tools/definitions/pr": "./tools/definitions/pr/index.ts",
+    "#tools/definitions/worktrees": "./tools/definitions/worktrees/index.ts",
+    "#tools/definitions/nocturna": "./tools/definitions/nocturna/index.ts",
+    "#agents": "./agents/index.ts",
+    "#tools/definitions/canvas/*": "./tools/definitions/canvas/*.ts",
+    "#tools/definitions/papercuts/*": "./tools/definitions/papercuts/*.ts",
+    "#tools/definitions/brain/*": "./tools/definitions/brain/*.ts",
+    "#tools/definitions/worktrees/*": "./tools/definitions/worktrees/*.ts",
+    "#tools/definitions/goal/*": "./tools/definitions/goal/*.ts",
+    "#tools/definitions/pr/*": "./tools/definitions/pr/*.ts"
   }
 }

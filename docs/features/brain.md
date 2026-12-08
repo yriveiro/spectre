@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/brain/index.ts, tools/definitions/brain/ledger.ts, tools/definitions/brain/neuron.ts, tools/definitions/brain/standing.ts, tools/definitions/brain/recall.ts, tools/definitions/brain/snapshot.ts, tools/definitions/brain/evidence.ts, tools/definitions/brain/inject.ts, commands/definitions/brain/index.ts, skills/definitions/playbook-brain/, agents/definitions/mnemonic.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 184, 195
+issues: 195
 ---
 
 # Project memory
@@ -125,7 +125,7 @@ Spawn the `mnemonic` subagent with a scope word: seed, reconcile, or prune. It r
 ### `tools.spectre.brain`
 
 - **Kind:** tool, Code Mode, namespace `spectre`
-- **Signature:** `brain(ctx: Plugin.Context): Tool.Info<typeof Action, typeof Answered>` with `options: { namespace: "spectre", codemode: true, permission: "brain" }`
+- **Signature:** `brain(ctx: Plugin.Context): Tool.Info<typeof Action, typeof Answered>` with `options: { namespace: "spectre", codemode: true, permission: "read" }`. The `read` label keeps the tool in the catalog. The four write actions assert `brain` before the ledger changes, and the agents carry a `brain` deny with a later allow for `mnemonic`.
 - **Parameters / properties:**
 
 | Action | Field | Type | Required | Default | Meaning |
@@ -287,8 +287,8 @@ git -C ~/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
 ```sh
 grep -rn 'action: "brain"' agents/ spectre.default.json
 # (no output, exit 1)
-grep -n 'permission: "brain"' tools/definitions/brain/index.ts
-# 432:  options: { namespace: "spectre", codemode: true, permission: "brain" },
+grep -n 'permission: "read"' tools/definitions/brain/index.ts
+# 433:  options: { namespace: "spectre", codemode: true, permission: "read" },
 bun run docs.check -- docs/features/brain.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
 ```
@@ -297,12 +297,11 @@ bun run docs.check -- docs/features/brain.md
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The stated boundary "only `mnemonic` may write" is a prompt rule plus an `edit` deny on the six Spectre agents. No rule names the tool's `brain` action, and a host built-in agent keeps `edit`. | `skills/definitions/playbook-brain/SKILL.md:7`, `agents/index.ts:10`, `agents/index.ts:56`, `tools/definitions/brain/index.ts:432`, `tools/definitions/brain/ledger.ts:107` | #184 |
 | The prompt hook keeps a module-level `seen` map of session ids outside the plugin scope, and it is never disposed with the scope. | `tools/definitions/brain/inject.ts:199` and `tools/definitions/brain/inject.ts:225-229` | #195 |
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/brain/index.ts:427`, `commands/definitions/brain/index.ts:14`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
+- **Entry points:** `tools/definitions/brain/index.ts:428`, `commands/definitions/brain/index.ts:14`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
 - **Internals:** `tools/definitions/brain/ledger.ts:93`, `tools/definitions/brain/neuron.ts:45`, `tools/definitions/brain/standing.ts:93`, `tools/definitions/brain/recall.ts:178`, `tools/definitions/brain/evidence.ts:210`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/brain/snapshot.ts:326`, `tools/definitions/canvas/index.ts:139`, `tools/definitions/canvas/brain.ts:502`
 - **Tests:** `test/brain/evidence.test.ts`, `test/brain/inject.test.ts`, `test/brain/ledger.test.ts`, `test/brain/neuron.test.ts`, `test/brain/recall.test.ts`, `test/brain/snapshot.test.ts`, `test/brain/status.test.ts`, `test/brain/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/session.ts:210`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/agent.ts:15`, `packages/schema/src/location.ts:24`, `packages/client/src/effect/api/api.ts:1467`

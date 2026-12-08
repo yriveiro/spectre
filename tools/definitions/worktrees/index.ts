@@ -3,6 +3,7 @@ import { Goal } from "@opencode/schema/goal";
 import { AbsolutePath } from "@opencode/schema/schema";
 import type { Session } from "@opencode/schema/session";
 import { Effect, Schema } from "effect";
+import { assertPermission } from "#tools/guard";
 import {
   BASES,
   BUCKETS,
@@ -555,10 +556,14 @@ export const worktrees = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof O
   options: { namespace: "spectre", codemode: true, permission: "worktree" },
   execute: (input, context) =>
     Effect.gen(function* () {
-      if (input.action === "start")
+      if (input.action === "start") {
+        yield* assertPermission(ctx, context, "worktree", [input.name]);
         return { output: yield* runStart(ctx)(input, context?.sessionID) };
-      if (input.action === "remove")
+      }
+      if (input.action === "remove") {
+        yield* assertPermission(ctx, context, "worktree", [input.directory]);
         return { output: yield* runRemove(ctx)(input, context?.sessionID) };
+      }
 
       const report = yield* Effect.promise(() => audit(input.repo ?? ctx.location.directory));
       return {
