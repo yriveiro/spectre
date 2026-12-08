@@ -73,7 +73,7 @@ flowchart LR
   update -->|"Artifact.Info"| tool
 ```
 
-The left lane is the host registry, and the right lane is the one tool the model calls. A `diff` call writes a manifest and per-file JSON into a cache and returns a token (`tools/definitions/canvas/evidence.ts:102`). A `publish` or `update` call asks the registry for the matching host tool (`tools/definitions/canvas/publish.ts:45`). It then resolves the content kind into a file map. The call goes through `context.tool.call`, so the host applies the artifact tool's own input checks, `execute` hooks, and permission rules. The composed file map crosses the boundary on publish and update, and `Artifact.Info` crosses back with the id and URL the host assigned. A `patch` asks `artifact_read` for the stored map first. The state file travels inside that file map, so the host stores it and `patch` reads it later. A `brain` or `session` kind skips the state file, because the composer derives those again from the session tree and the brain snapshot. The diagram leaves out `ctx.permission.assert`, which runs only for a `nocturna` request and gates the telemetry read before any composer sees it.
+The left lane is the host registry, and the right lane is the one tool the model calls. A `diff` call writes a manifest and per-file JSON into a cache and returns a token (`tools/definitions/canvas/evidence.ts:102`). A `publish` or `update` call asks the registry for the matching host tool (`tools/definitions/canvas/publish.ts:43`). It then resolves the content kind into a file map. The call goes through `context.tool.call`, so the host applies the artifact tool's own input checks, `execute` hooks, and permission rules. The composed file map crosses the boundary on publish and update, and `Artifact.Info` crosses back with the id and URL the host assigned. A `patch` asks `artifact_read` for the stored map first. The state file travels inside that file map, so the host stores it and `patch` reads it later. A `brain` or `session` kind skips the state file, because the composer derives those again from the session tree and the brain snapshot. The diagram leaves out `ctx.permission.assert`, which runs only for a `nocturna` request and gates the telemetry read before any composer sees it.
 
 ## 3. How it integrates with OpenCode
 
@@ -207,7 +207,7 @@ The content kinds and their write behaviour:
 `PatchOp` unions ten operations: `set-title`, `set-summary`, `replace-section`, `append-markdown`, `set-diagram`, `upsert-point`, `remove-point`, `upsert-group`, `upsert-board-section`, and `remove-board-section` (`tools/definitions/canvas/content.ts:336`).
 
 - **Returns / effects:** `Published` carries `status`, `id`, `url`, `provider`, `title`, `bytes`, and `warnings`. `ReadOutput` carries `status`, `token`, `subject`, `totals`, `cross`, `files`, and `warnings` (`tools/definitions/canvas/content.ts:405`). A `publish` or `update` calls the host artifact tool through `context.tool.call` and stores the file map. A `patch` writes a new revision of the same artifact.
-- **Errors:** a recoverable problem returns `{ status: "refused", problem }` (`tools/definitions/canvas/content.ts:416`). A blank title, or a blank report body, returns the same refusal before a composer runs (`tools/definitions/canvas/content.ts:449`). A permission decline from `ctx.permission.assert` fails the call as a `Tool.Error` instead, so the host keeps the user's decision (`tools/definitions/canvas/index.ts:255`).
+- **Errors:** a recoverable problem returns `{ status: "refused", problem }` (`tools/definitions/canvas/content.ts:416`). A blank title, or a blank report body, returns the same refusal before a composer runs (`tools/definitions/canvas/content.ts:444`). A permission decline from `ctx.permission.assert` fails the call as a `Tool.Error` instead, so the host keeps the user's decision (`tools/definitions/canvas/index.ts:255`).
 
 ### `canvas`, `diagram`, `pr-canvas`
 
@@ -275,8 +275,8 @@ The evidence write is content-addressed and idempotent. `deriveToken` hashes the
 
 | Failure | Surfaces as | Recovers by |
 | --- | --- | --- |
-| artifact flag off | `refused` with the flag name and the `diff` exception (`tools/definitions/canvas/publish.ts:38`) | turn on `experimental.artifacts` or set `OPENCODE_FLAGS=artifacts` |
-| empty title, or an empty report body | `refused` naming the empty field, before a composer runs (`tools/definitions/canvas/content.ts:449`) | set the title and the body |
+| artifact flag off | `refused` with the flag name and the `diff` exception (`tools/definitions/canvas/publish.ts:36`) | turn on `experimental.artifacts` or set `OPENCODE_FLAGS=artifacts` |
+| empty title, or an empty report body | `refused` naming the empty field, before a composer runs (`tools/definitions/canvas/content.ts:444`) | set the title and the body |
 | `patch` on a canvas with no state file | `refused` naming `.spectre-canvas.json` and `update` (`tools/definitions/canvas/patch.ts:17`) | run `update` once, then `patch` |
 | `patch` on a brain or session canvas | the same refusal, because neither kind writes state | use `update` |
 | `pr` token missing or expired | `refused` naming the token and asking for `diff` again (`tools/definitions/canvas/index.ts:121`) | run `diff` again |
@@ -354,7 +354,7 @@ The page's two diagrams render through the same pele call that `docs.check` runs
 ## 10. References
 
 - **Entry points:** `tools/definitions/canvas/index.ts:381`, `tools/definitions/canvas/index.ts:161`, `tools/definitions/canvas/index.ts:263`, `tools/definitions/canvas/index.ts:330`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:14`, `commands/definitions/session-dag/index.ts:4`
-- **Internals:** `tools/definitions/canvas/content.ts:311`, `tools/definitions/canvas/publish.ts:45`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:121`, `tools/definitions/canvas/markdown.ts:88`, `tools/definitions/canvas/d3.ts:100`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:389`
+- **Internals:** `tools/definitions/canvas/content.ts:311`, `tools/definitions/canvas/publish.ts:43`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:121`, `tools/definitions/canvas/markdown.ts:88`, `tools/definitions/canvas/d3.ts:100`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:389`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts#L67`, `packages/plugin/src/effect/permission.ts#L32`, `packages/schema/src/artifact.ts#L44`, `packages/schema/src/config/flag.ts#L13`, `packages/core/src/tool/plugin/artifact.ts#L70`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

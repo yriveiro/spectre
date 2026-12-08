@@ -5,9 +5,7 @@ import { Effect, Schema } from "effect";
  * The only module that reaches the host's artifact tools. It resolves them from
  * the live registry at call time, so a flag change is respected without a
  * restart, and it maps every outcome to a value the canvas tool can report.
- * Every call goes through `context.tool.call`, so the host runs the artifact
- * tool's input checks, `execute` hooks, and permission rules as it does for a
- * call the model makes.
+ * Every call goes through `context.tool.call`, so the host applies its tool checks and permission rules.
  *
  * `unavailable` is the flag-off path and `failed` is a host or provider error.
  * They stay separate because the fix differs: one is configuration, the other
@@ -89,10 +87,7 @@ type RunOutcome =
   | { readonly ok: true; readonly value: Publication }
   | { readonly ok: false; readonly problem: string };
 
-/**
- * Run one artifact tool call through `context.tool.call`. A `Tool.Error` from
- * the host keeps its message in `failed`.
- */
+/** A host `Tool.Error` keeps its message in `failed`. */
 const run = Effect.fn("Canvas.artifact.run")(function* (
   name: string,
   input: Record<string, unknown>,

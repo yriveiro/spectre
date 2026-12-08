@@ -440,12 +440,7 @@ export const refused = (problem: string): Refused => ({ status: "refused", probl
 
 const blank = (value: string): boolean => value.trim() === "";
 
-/**
- * Page, report, diagram, and board name a `title`, and the report a body too.
- * `execute` refuses a blank one here, before a composer spends work on a page
- * shell; the page, diagram, and board bodies keep the refusals their composers
- * already return.
- */
+/** Refuse a blank title, or a blank report body, before a composer builds a shell. */
 export const emptyContentProblem = (content: RenderableContent): string | undefined => {
   switch (content.kind) {
     case "page":
