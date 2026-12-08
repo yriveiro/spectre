@@ -89,6 +89,7 @@
     "#tools/definitions/goal": "./tools/definitions/goal/index.ts",
     "#tools/definitions/papercuts": "./tools/definitions/papercuts/index.ts",
     "#tools/definitions/pr": "./tools/definitions/pr/index.ts",
+    "#tools/definitions/issues": "./tools/definitions/issues/index.ts",
     "#tools/definitions/worktrees": "./tools/definitions/worktrees/index.ts",
     "#tools/definitions/nocturna": "./tools/definitions/nocturna/index.ts",
     "#agents": "./agents/index.ts",
@@ -97,6 +98,7 @@
     "#tools/definitions/brain/*": "./tools/definitions/brain/*.ts",
     "#tools/definitions/worktrees/*": "./tools/definitions/worktrees/*.ts",
     "#tools/definitions/goal/*": "./tools/definitions/goal/*.ts",
-    "#tools/definitions/pr/*": "./tools/definitions/pr/*.ts"
+    "#tools/definitions/pr/*": "./tools/definitions/pr/*.ts",
+    "#tools/definitions/issues/*": "./tools/definitions/issues/*.ts"
   }
 }

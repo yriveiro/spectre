@@ -9,6 +9,7 @@ import { canvases } from "../../tools/definitions/canvas";
 import { comments } from "../../tools/definitions/comments";
 import { goal } from "../../tools/definitions/goal";
 import { historyTool } from "../../tools/definitions/history";
+import { issues } from "../../tools/definitions/issues";
 import { nocturnaTool } from "../../tools/definitions/nocturna";
 import { papercuts } from "../../tools/definitions/papercuts";
 import { pr } from "../../tools/definitions/pr";
@@ -53,6 +54,7 @@ const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   comments(directory),
   goal(ctx),
   historyTool(directory),
+  issues(ctx),
   nocturnaTool(ctx),
   papercuts(ctx),
   pr(ctx),
@@ -135,15 +137,22 @@ const UV_DISTRACTORS = Namespace.make({
 });
 
 const BIOME_DISTRACTORS = Namespace.make({
-  description: "Run Biome formatting, linting, and code-quality checks on TypeScript and web files.",
+  description:
+    "Run Biome formatting, linting, and code-quality checks on TypeScript and web files.",
   tools: {
     biome_lint: distractor(
       "Run Biome static lint rules across TypeScript, JavaScript, JSX, CSS, and JSON files to report code diagnostics and fixable issues without writing files.",
-      { paths: Schema.optional(Schema.Array(Schema.String)), changed_only: Schema.optional(Schema.Boolean) },
+      {
+        paths: Schema.optional(Schema.Array(Schema.String)),
+        changed_only: Schema.optional(Schema.Boolean),
+      },
     ),
     biome_check: distractor(
       "Run Biome formatting, linting, and import-sorting assist checks across repository files or changed paths with compact token-efficient diagnostic output.",
-      { paths: Schema.optional(Schema.Array(Schema.String)), changed_only: Schema.optional(Schema.Boolean) },
+      {
+        paths: Schema.optional(Schema.Array(Schema.String)),
+        changed_only: Schema.optional(Schema.Boolean),
+      },
     ),
     biome_format: distractor(
       "Verify Biome code formatting on TypeScript, JSX, and JSON files against configured indentation and line-width rules without modifying files on disk.",
@@ -209,7 +218,8 @@ const ATLASSIAN_DISTRACTORS = Namespace.make({
 });
 
 const PLAYWRIGHT_DISTRACTORS = Namespace.make({
-  description: "Automate headless browser testing, DOM snapshots, and network inspection with Playwright.",
+  description:
+    "Automate headless browser testing, DOM snapshots, and network inspection with Playwright.",
   tools: {
     browser_network_request: distractor(
       "List HTTP and XHR network requests, response status codes, headers, and timing captured by Playwright since page load or navigation.",
@@ -276,6 +286,8 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
   ["goal loop status rounds predicate", "tools.spectre.goal"],
   ["file git commit history blame", "tools.spectre.history"],
   ["git pickaxe commit introduced line", "tools.spectre.history"],
+  ["file deduplicated github issues severity labels", "tools.spectre.issues"],
+  ["write audit findings as github issues", "tools.spectre.issues"],
   ["compose and open pull request", "tools.spectre.pr"],
   ["open github pr conventional commit", "tools.spectre.pr"],
   ["asd-ste100 markdown prose grammar", "tools.spectre.prose"],
@@ -300,9 +312,9 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
 ];
 
 describe("Code Mode catalog routing surface", () => {
-  test("mounts a 43-tool catalog (15 spectre tools + 28 MCP distractors)", () => {
-    expect(SPECTRE_TOOLS).toHaveLength(15);
-    expect(runtime.catalog).toHaveLength(43);
+  test("mounts a 44-tool catalog (16 spectre tools + 28 MCP distractors)", () => {
+    expect(SPECTRE_TOOLS).toHaveLength(16);
+    expect(runtime.catalog).toHaveLength(44);
   });
 
   test("zero tools.spectre.* tools pin the catalog, at either location", () => {
@@ -336,7 +348,7 @@ describe("Code Mode catalog routing surface", () => {
     expect(NAMESPACE_DESCRIPTION).toContain("spectre_search");
   });
 
-  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 15 tools", async () => {
+  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 16 tools", async () => {
     for (const tool of SPECTRE_TOOLS) {
       const path = `tools.spectre.${tool.name}`;
       const res = await runSearch(path);
