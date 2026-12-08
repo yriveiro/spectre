@@ -205,7 +205,7 @@ const writeOne = async (
 
 const say = (line: string) => console.error(`[writer] ${line}`);
 
-const scratch = `${Bun.env.TMPDIR ?? "/tmp"}spectre-writer-${process.pid}`;
+const scratch = `${(Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "")}/spectre-writer-${process.pid}`;
 const { client, stop } = await boot({ directory: scratch, port: PORT });
 
 const { load } = await import("../skills/definitions");

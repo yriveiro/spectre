@@ -3,8 +3,8 @@ import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Exit, Schema } from "effect";
 import { prose } from "../../tools/definitions/prose";
-import { dictionaryPath } from "../../tools/definitions/routing/host";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
+import { dictionaryPath } from "../../tools/definitions/routing/host";
 import { toolContext } from "../tool-context";
 
 /**
@@ -298,10 +298,7 @@ describe("the tool", () => {
     // A plain `Error` thrown inside `Effect.promise` becomes a defect, and the
     // host cannot classify a defect as a typed refusal. The call must fail.
     const exit = await Effect.runPromiseExit(
-      tool.execute(
-        { targets: ["README.md"], disable: ["no-such-rule"] },
-        toolContext("ses_test"),
-      ),
+      tool.execute({ targets: ["README.md"], disable: ["no-such-rule"] }, toolContext("ses_test")),
     );
     expect(Exit.isFailure(exit)).toBe(true);
     if (!Exit.isFailure(exit)) throw new Error("expected a failure exit");
@@ -416,7 +413,9 @@ describe("the set's own prose", () => {
 
 describe("the configured dictionary", () => {
   test("is read when the tool executes, not when it registers", async () => {
-    const root = (await Bun.$`mktemp -d -t spectre-prose`.text()).trim();
+    const temp = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
+    const template = `${temp}/spectre-prose.XXXXXX`;
+    const root = (await Bun.$`mktemp -d ${template}`.text()).trim();
     const path = `${root}/dictionary.json`;
     await Bun.write(
       path,
@@ -442,7 +441,9 @@ describe("the configured dictionary", () => {
   });
 
   test("a words call takes the main worktree from the host, not git", async () => {
-    const root = (await Bun.$`mktemp -d -t spectre-prose-host`.text()).trim();
+    const temp = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
+    const template = `${temp}/spectre-prose-host.XXXXXX`;
+    const root = (await Bun.$`mktemp -d ${template}`.text()).trim();
     const mainDir = `${root}/main`;
     const linkedDir = `${root}/linked`;
     const path = `${mainDir}/dictionary.json`;

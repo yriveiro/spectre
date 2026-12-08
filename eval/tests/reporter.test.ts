@@ -11,7 +11,7 @@ const capture = () => {
   return { written, release: () => (process.stdout.write = original) };
 };
 
-const TMP = `${Bun.env.TMPDIR ?? "/tmp"}spectre-reporter-test-${process.pid}`;
+const TMP = `${(Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "")}/spectre-reporter-test-${process.pid}`;
 
 describe("reporter", () => {
   test("a line reaches both the transcript and stdout", async () => {
