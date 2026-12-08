@@ -12,11 +12,6 @@ export const FILE_NAME = "spectre.json";
  */
 export const LEGACY_NAME = "spectre.jsonc";
 
-const set = (name: string): string | undefined => {
-  const value = Bun.env[name];
-  return value === undefined || value === "" ? undefined : value;
-};
-
 /**
  * The directory holding the global config, or `undefined` when the environment
  * cannot name one. Never guesses a path it was not given.
@@ -26,17 +21,29 @@ const set = (name: string): string | undefined => {
  *   - `packages/util/src/global.ts:79` — `OPENCODE_CONFIG_DIR ?? Path.config`
  *   - `packages/util/src/global-roots.ts:7` — `XDG_CONFIG_HOME || home/.config`, and
  *     `roots(app)` joins that with `"opencode"` at line 15
+ *
+ * #227 tracks the upstream context gap that keeps this precedence here.
  */
-const globalConfigDir: Effect.Effect<string | undefined> = Effect.sync((): string | undefined => {
-  const configured = set("OPENCODE_CONFIG_DIR");
+export const globalConfigDirFrom = (
+  env: Readonly<Record<string, string | undefined>>,
+): string | undefined => {
+  const value = (name: string): string | undefined => {
+    const found = env[name];
+    return found === undefined || found === "" ? undefined : found;
+  };
+  const configured = value("OPENCODE_CONFIG_DIR");
   if (configured !== undefined) return configured;
 
-  const xdg = set("XDG_CONFIG_HOME");
+  const xdg = value("XDG_CONFIG_HOME");
   if (xdg !== undefined) return join(xdg, "opencode");
 
-  const home = set("HOME");
+  const home = value("HOME");
   return home === undefined ? undefined : join(home, ".config", "opencode");
-});
+};
+
+const globalConfigDir: Effect.Effect<string | undefined> = Effect.sync(() =>
+  globalConfigDirFrom(Bun.env),
+);
 
 const oneFile = (directory: string): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
@@ -99,41 +106,63 @@ const hasLocalConfigChanges = async (directory: string): Promise<boolean> => {
   return status !== undefined && status !== "";
 };
 
-const resolveProjectFile = (directory: string): Effect.Effect<string | undefined> =>
+export type HostFacts = {
+  readonly canonical?: string;
+  readonly dirtyConfig?: boolean;
+};
+
+const mainWorktree = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<string | undefined> =>
+  facts?.canonical === undefined
+    ? Effect.promise(() => linkedWorktreeMain(directory))
+    : Effect.succeed(facts.canonical === directory ? undefined : facts.canonical);
+
+const dirtyConfig = (directory: string, facts?: HostFacts): Effect.Effect<boolean> =>
+  facts?.dirtyConfig === undefined
+    ? Effect.promise(() => hasLocalConfigChanges(directory))
+    : Effect.succeed(facts.dirtyConfig);
+
+const resolveProjectFile = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
-    const mainDir = yield* Effect.promise(() => linkedWorktreeMain(directory));
+    const mainDir = yield* mainWorktree(directory, facts);
     if (mainDir === undefined) return yield* oneFile(directory);
     const [localFile, mainFile, localDirty] = yield* Effect.all(
-      [
-        oneFile(directory),
-        oneFile(mainDir),
-        Effect.promise(() => hasLocalConfigChanges(directory)),
-      ],
+      [oneFile(directory), oneFile(mainDir), dirtyConfig(directory, facts)],
       { concurrency: "unbounded" },
     );
     if (localFile !== undefined && localDirty) return localFile;
     return mainFile ?? localFile;
   });
 
-export const writePath = (directory: string): Effect.Effect<string> =>
+export const writePath = (directory: string, facts?: HostFacts): Effect.Effect<string> =>
   Effect.gen(function* () {
-    const mainDir = yield* Effect.promise(() => linkedWorktreeMain(directory));
+    const mainDir = yield* mainWorktree(directory, facts);
     if (mainDir === undefined) return join(directory, FILE_NAME);
-    if (yield* Effect.promise(() => hasLocalConfigChanges(directory))) {
+    if (yield* dirtyConfig(directory, facts)) {
       return join(directory, FILE_NAME);
     }
     return join(mainDir, FILE_NAME);
   });
 
-export const inheritedConfigPath = (directory: string): Effect.Effect<string | undefined> =>
-  resolveProjectFile(directory);
+export const inheritedConfigPath = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<string | undefined> => resolveProjectFile(directory, facts);
 
-export const configPaths = (directory: string): Effect.Effect<ReadonlyArray<string>> =>
+export const configPaths = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<ReadonlyArray<string>> =>
   Effect.gen(function* () {
     const global = yield* globalConfigDir;
     const paths: Array<string | undefined> = [
       global === undefined ? undefined : yield* oneFile(global),
-      yield* resolveProjectFile(directory),
+      yield* resolveProjectFile(directory, facts),
     ];
     return paths.filter((one): one is string => one !== undefined);
   });

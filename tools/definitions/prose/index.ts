@@ -260,15 +260,17 @@ const inventory = async (
 };
 
 /**
- * `dictionary` is the path from `spectre.json`, passed in by the caller so this
- * file reads no config. A missing key means the lexical half is off, which is not
- * an error: the structural rules do not need it.
+ * `dictionary` reads the path from `spectre.json` on the call that needs it, so
+ * registration reads no config. A missing path means the lexical half is off,
+ * which is not an error: the structural rules do not need it.
  */
+export type DictionaryLoader = () => Effect.Effect<string | undefined>;
+
 export { countWords, lint as lintProse } from "./rules";
 
 export const prose = (
   directory: AbsolutePath,
-  dictionary?: string,
+  dictionary?: DictionaryLoader,
 ): Tool.Info<typeof Input, typeof Output> => ({
   name: "prose",
   description: DESCRIPTION,
@@ -278,6 +280,14 @@ export const prose = (
   execute: (input) => {
     const unknown = unknownRules(input.disable);
     if (unknown.length > 0) return Effect.fail(unrecognized(unknown));
-    return Effect.promise(async () => ({ output: await inventory(directory, input, dictionary) }));
+    return Effect.gen(function* () {
+      const configured =
+        input.dictionary !== undefined
+          ? input.dictionary
+          : input.words === undefined || dictionary === undefined
+            ? undefined
+            : yield* dictionary();
+      return { output: yield* Effect.promise(() => inventory(directory, input, configured)) };
+    });
   },
 });

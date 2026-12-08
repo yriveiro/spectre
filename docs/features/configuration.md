@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/routing/load.ts, tools/definitions/routing/locate.ts, tools/definitions/routing/types.ts, tools/definitions/routing/write.ts, tools/definitions/routing/order.ts, tools/definitions/routing/check.ts, spectre.json, spectre.default.json
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 181, 207, 210, 212
+issues: 227
 ---
 
 # Configuration
@@ -24,10 +24,10 @@ issues: 181, 207, 210, 212
 | | |
 | --- | --- |
 | Status | built |
-| OpenCode surface | `ctx.location.directory`, `ctx.session.get`, `ctx.model.list`, `ctx.model.default`, `ctx.session.hook`, `ctx.tool.hook`, `ctx.tool.transform` |
+| OpenCode surface | `ctx.location.directory`, `ctx.location.project.canonical`, `ctx.vcs.status`, `ctx.session.get`, `ctx.model.list`, `ctx.model.default`, `ctx.session.hook`, `ctx.tool.hook`, `ctx.tool.transform` |
 | Entry points | `tools.spectre.routing`, and the `spectre.json` file a user writes |
 | Configuration | `spectre.json` or `spectre.jsonc` with `$schema`, `setup`, `provider`, `models`, `priority`, `crosscheck`, `profiles`, `judge`, `dictionary` |
-| Tests | `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts` |
+| Tests | `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts` |
 
 ## 1. Problem
 
@@ -62,13 +62,15 @@ flowchart TD
   check -->|"any problem"| problems["status: problems"]
 ```
 
-The tool starts from the invoking session, not from the plugin instance. `sessionState` reads `ctx.session.get` and takes `location.directory` from the row ([host.ts](tools/definitions/routing/host.ts:29)). It walks the parent chain for a model that a child session did not choose. `configPaths` then produces at most two files, global first and project second ([locate.ts](tools/definitions/routing/locate.ts:131)). Each directory contributes one file, and the canonical `spectre.json` wins over `spectre.jsonc` beside it ([locate.ts](tools/definitions/routing/locate.ts:41)). `load` reads them in that order and folds each file into the tables, key by key. A later file's value for a key replaces the earlier one, and `priority` and `crosscheck` replace whole. A `null` value survives the fold and removes the key an earlier file set ([load.ts](tools/definitions/routing/load.ts:139)). A file that fails to decode contributes a problem and no table, and the other file still merges. `writePath` picks where a write lands, and it prefers the main worktree unless the linked worktree changed the config ([locate.ts](tools/definitions/routing/locate.ts:118)).
+The tool starts from the invoking session, not from the plugin instance. `sessionState` reads `ctx.session.get` and takes `location.directory` from the row ([host.ts](tools/definitions/routing/host.ts:29)). It walks the parent chain for a model that a child session did not choose. `configPaths` then produces at most two files, global first and project second ([locate.ts](tools/definitions/routing/locate.ts:157)). Each directory contributes one file, and the canonical `spectre.json` wins over `spectre.jsonc` beside it ([locate.ts](tools/definitions/routing/locate.ts:48)). `load` reads them in that order and folds each file into the tables, key by key. A later file's value for a key replaces the earlier one, and `priority` and `crosscheck` replace whole. A `null` value survives the fold and removes the key an earlier file set ([load.ts](tools/definitions/routing/load.ts:135)). A file that fails to decode contributes a problem and no table, and the other file still merges. `writePath` picks where a write lands, and it prefers the main worktree unless the linked worktree changed the config ([locate.ts](tools/definitions/routing/locate.ts:142)). The tool asks the host for the main worktree and the dirty file, so it spawns no git ([host.ts](tools/definitions/routing/host.ts:55)).
 
 ## 3. How it integrates with OpenCode
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.location.directory` | the directory the registration-time read of the dictionary path uses | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30` |
+| `ctx.location.directory` | the directory the prose dictionary loader reads on the call | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30` |
+| `ctx.location.project.canonical` | the main worktree a linked worktree inherits from | `@opencode/plugin` `v2.4.5` `packages/schema/src/location.ts:25` |
+| `ctx.vcs.status` | whether a linked worktree changed `spectre.json` or `spectre.jsonc` | `@opencode/plugin` `v2.4.5` `packages/client/src/effect/api/api.ts:3055` |
 | `ctx.session.get` | the session whose `location.directory` and `model` decide which file is read | `@opencode/plugin` `v2.4.5` `packages/client/src/effect/api/api.ts:172` |
 | `ctx.model.list` | the catalogue an alias is resolved against | `@opencode/plugin` `v2.4.5` `packages/client/src/effect/api/api.ts:1511` |
 | `ctx.model.default` | the model used when neither the session nor its parents name one | `@opencode/plugin` `v2.4.5` `packages/client/src/effect/api/api.ts:1515` |
@@ -76,9 +78,9 @@ The tool starts from the invoking session, not from the plugin instance. `sessio
 | `ctx.tool.hook("execute.before")` and `("execute.after")` | a config read and subagent model gate, and a config read after the tool call | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts:24` |
 | `ctx.tool.transform` | the `routing` tool registration | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts:64` |
 
-OpenCode supplies the directory, the session, and the model catalogue. Spectre supplies the file format, the merge, the checks, and the write. OpenCode keeps the global config directory to itself. The plugin `Context` carries `location` and `options`, and `options` is an open record (`packages/plugin/src/effect/plugin.ts:28` at `v2.4.5`). The host computes that directory from `OPENCODE_CONFIG_DIR` and falls back to `XDG_CONFIG_HOME`, then `HOME/.config` (`packages/util/src/global.ts:79` at `v2.4.5`). Spectre repeats that precedence in `globalConfigDir`, because no `ctx` domain publishes it ([locate.ts](tools/definitions/routing/locate.ts:30)).
+OpenCode supplies the directory, the session, and the model catalogue. Spectre supplies the file format, the merge, the checks, and the write. OpenCode keeps the global config directory to itself. The plugin `Context` carries `location` and `options`, and `options` is an open record (`packages/plugin/src/effect/plugin.ts:28` at `v2.4.5`). The host computes that directory from `OPENCODE_CONFIG_DIR` and falls back to `XDG_CONFIG_HOME`, then `HOME/.config` (`packages/util/src/global.ts:79` at `v2.4.5`). Spectre repeats that precedence in the exported `globalConfigDirFrom`, because no `ctx` domain publishes it ([locate.ts](tools/definitions/routing/locate.ts:27)). #227 tracks the upstream context gap.
 
-Registration does not depend on the config. `tools.update` registers every tool and calls `load` once, only to hand a dictionary path to the prose tool ([tools/index.ts](tools/index.ts:28)). A broken file does not fail registration, because `load` returns problems as data rather than as a failure.
+Registration does not read the config. `tools.update` passes a loader to the prose tool, and that loader reads the host facts and calls `load` on `prose.execute` ([tools/index.ts](tools/index.ts:30)). A prose call in a linked worktree therefore reads the main worktree's dictionary without spawning git. A malformed file cannot fail registration, because registration reads no file, and `load` returns problems as data on the call that needs a value.
 
 ## 4. Using it
 
@@ -150,7 +152,7 @@ Schema.Struct({
 | `declined` | `source` | A file stores `setup: "declined"`. |
 | `problems` | `problems`, optional `models` and `crosscheck` | A read or a check found at least one problem. |
 
-**Errors.** A config problem never reaches the error channel. It arrives as `status: "problems"` with one line per problem. A write that the filesystem refuses rejects as a defect, not as the typed problem string, so the setup answer cannot return a page ([write.ts](tools/definitions/routing/write.ts:61)).
+**Errors.** A config problem never reaches the error channel. It arrives as `status: "problems"` with one line per problem. A decode refusal is a typed problem string, and a write the filesystem refuses is a `Tool.Error` naming the target path ([write.ts](tools/definitions/routing/write.ts:68)). The setup arm asserts `edit` permission for that path before it writes, and a plain read asserts nothing ([index.ts](tools/definitions/routing/index.ts:646)).
 
 ### `spectre.json`
 
@@ -184,7 +186,7 @@ Other tools import these functions, so their shapes belong to the contract.
 - `decode(path, text): { file?: File, problem?: string }` ([load.ts](tools/definitions/routing/load.ts:24))
 - `loadProject(directory): Effect<Loaded>` reads the project file alone, so a page write cannot copy global settings into the repository ([load.ts](tools/definitions/routing/load.ts:90))
 - `load(directory): Effect<Loaded>` returns `{ tables, sources, problems, configuredProfiles }` ([load.ts](tools/definitions/routing/load.ts:135))
-- `writeConfig(path, config): Effect<void, string>` refuses a target that does not decode, then writes through a temporary file and a rename ([write.ts](tools/definitions/routing/write.ts:61))
+- `writeConfig(path, config): Effect<void, string | Tool.Error>` refuses a target that does not decode, then writes through a temporary file and a rename ([write.ts](tools/definitions/routing/write.ts:68))
 - `check(tables, catalogue, defaultAgent, spectreAgents): Checked` returns `{ models, profiles, problems }` and collects every problem in one pass ([check.ts](tools/definitions/routing/check.ts:47))
 - `priorityOf(models, priority)` and `crosscheckOf(models, crosscheck, fallback)` return their rows plus one problem per disagreement ([order.ts](tools/definitions/routing/order.ts:34), [order.ts](tools/definitions/routing/order.ts:92))
 
@@ -221,9 +223,9 @@ sequenceDiagram
   Tool-->>OC: resolved, setup, declined, or problems
 ```
 
-The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/index.ts:642), [index.ts](tools/definitions/routing/index.ts:651)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:167)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:326)). Every read site calls `load` again, so an edit lands on the next call.
+The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/index.ts:654), [index.ts](tools/definitions/routing/index.ts:662)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:167)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:326)). Every read site calls `load` again, so an edit lands on the next call.
 
-The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:118)). The startup read is separate from routing. `tools.update` calls `load` once, so the prose tool receives a dictionary path. That read uses the plugin location, not a session directory ([tools/index.ts](tools/index.ts:28)). A config problem surfaces on the routing call that reads it, and never stops registration.
+The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:142)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:389)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:291)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:30)). A config problem surfaces on the routing call that reads it, and never stops registration.
 
 ## 7. Failure modes
 
@@ -234,9 +236,9 @@ The only durable state is the file. `writePath` keeps a linked worktree on the m
 | `priority` disagrees with `models` | One line per missing, unknown, or repeated alias ([order.ts](tools/definitions/routing/order.ts:34)) | Rewrite `priority` so it names every alias once. |
 | No project file, and the session names no model | `status: "setup"` with the starter set | Call again with `setup`. |
 | The session row cannot be read | `problems` page naming the session id | Retry from a live session. |
-| The target file does not decode | `writeConfig` refuses with the decode problem, and the file stands ([write.ts](tools/definitions/routing/write.ts:61)) | Repair the file, then answer the question again. |
-| The target directory is not writable | The call fails with an `EACCES` defect and no page | Fix the permission, then call again. |
-| `setup` arrives when a source exists | `problems` page asking the user to remove the file first ([index.ts](tools/definitions/routing/index.ts:643)) | Remove the file, then answer. |
+| The target file does not decode | `writeConfig` refuses with the decode problem, and the file stands ([write.ts](tools/definitions/routing/write.ts:68)) | Repair the file, then answer the question again. |
+| The target directory is not writable | The call fails with a `Tool.Error` naming the path, and no page | Fix the permission, then call again. |
+| `setup` arrives when a source exists | `problems` page asking the user to remove the file first ([index.ts](tools/definitions/routing/index.ts:654)) | Remove the file, then answer. |
 
 ## 8. Evidence
 
@@ -246,7 +248,7 @@ All commands ran on 2026-12-08 in the repository root.
 bun run docs.check -- docs/features/configuration.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
 bun test test/routing/load.test.ts test/routing/write.test.ts test/routing/order.test.ts test/routing/check.test.ts
-# 110 pass, 0 fail, 211 expect() calls, 4 files
+# 112 pass, 0 fail, 219 expect() calls, 4 files
 ```
 
 Discovery, with a global legacy file, a project legacy file, then a canonical file beside it:
@@ -269,7 +271,7 @@ console.log(JSON.stringify(await Effect.runPromise(configPaths(project))))
 # ["/private/var/.../global/spectre.jsonc","/private/var/.../project/spectre.json"]
 ```
 
-`oneFile` returns on the first file that exists, so a canonical file hides the legacy file beside it ([locate.ts](tools/definitions/routing/locate.ts:41)). The test `one file per directory: the canonical file wins and the legacy one is ignored` asserts the same result.
+`oneFile` returns on the first file that exists, so a canonical file hides the legacy file beside it ([locate.ts](tools/definitions/routing/locate.ts:48)). The test `one file per directory: the canonical file wins and the legacy one is ignored` asserts the same result.
 
 ```sh
 bun -e '
@@ -333,12 +335,29 @@ console.log(refused, "| file:", JSON.stringify(await Bun.file(`${bad}/spectre.js
 '
 # $schema,provider,models,priority,setup
 # "{\n  \"models\": {\n    \"b\": null\n  }\n}\n"
-# Error: EACCES: permission denied, open '/private/var/.../.spectre.json.<uuid>.tmp'
+# Tool.Error: /private/var/.../spectre.json: EACCES: permission denied, open '/private/var/.../.spectre.json.<uuid>.tmp'
 # /private/var/.../spectre.json: JSONC Parse error: Expected string but found "nope" | file: "{ nope"
 ```
 
-The write refuses a target that does not decode, and the file still reads `{ nope` afterwards. The same refusal is what `answer` turns into a `problems` line.
+The write refuses a target that does not decode, and the file still reads `{ nope` afterwards. The same refusal is what `answer` turns into a `problems` line. A platform refusal is a `Tool.Error`, so the call fails instead of returning a page.
 
+The precedence and a fake facts object both answer in a directory that is not a git repository:
+
+```sh
+bun -e '
+import { Effect } from "effect"
+import { globalConfigDirFrom } from "./tools/definitions/routing/locate"
+import { load } from "./tools/definitions/routing/load"
+const root = (await Bun.$`mktemp -d -t spectre-facts`.text()).trim()
+Bun.env.OPENCODE_CONFIG_DIR = `${root}/global`
+await Bun.write(`${root}/main/spectre.json`, JSON.stringify({ models: { main: "acme/one" } }))
+await Bun.write(`${root}/wt/spectre.json`, JSON.stringify({ models: { local: "acme/two" } }))
+await Bun.write(`${root}/wt/.git`, "gitdir: nowhere\n")
+const found = await Effect.runPromise(load(`${root}/wt`, { canonical: `${root}/main`, dirtyConfig: false }))
+console.log(globalConfigDirFrom({ XDG_CONFIG_HOME: "/xdg" }), JSON.stringify(found.sources.map((one) => one.slice(root.length))))
+'
+# /xdg/opencode ["/main/spectre.json"]
+```
 The host lines that section 3 cites, read at the pin:
 
 ```sh
@@ -362,22 +381,19 @@ for (const part of page.split(fence).filter((one) => one.startsWith("mermaid")))
 # 12353
 ```
 
-Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:326)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/index.ts:643) and the test `the setup answer is refused when routing is already configured`.
+Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:326)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/index.ts:654) and the test `the setup answer is refused when routing is already configured`.
 
 ## 9. Gaps and friction
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The dictionary path is read at plugin registration, inside `tools.update`, from `ctx.location.directory`. `ARCHITECTURE.md` says config is read on the call that needs a value, not at startup. The routing tool reads the same file from the session directory, so one feature reads two directories. | [tools/index.ts](tools/index.ts:28), [index.ts](index.ts:36), [host.ts](tools/definitions/routing/host.ts:29) | #181 |
-| Spectre re-derives the global config directory from `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, and `HOME`, because no `ctx` domain publishes the value the host already holds. | [locate.ts](tools/definitions/routing/locate.ts:30) against `v2.4.5` `packages/util/src/global.ts:79` | #207 |
-| The tool writes `spectre.json` on the `setup` path, and it declares `permission: "read"`, so the host gates that write with the read permission. When the write itself fails, the raw platform error escapes as a defect and not as `Tool.Error`. | [index.ts](tools/definitions/routing/index.ts:629), [index.ts](tools/definitions/routing/index.ts:641), `v2.4.5` `packages/core/src/tool.ts:669`, EACCES probe in section 8 | #210 |
-| `locate.ts` spawns `git rev-parse`, `git worktree list`, and `git status` to answer the main-worktree and dirty-file questions, although `ctx.location.project.canonical` and `ctx.vcs.status` answer them, and a non-git VCS silently disables the linked-worktree rule. | `tools/definitions/routing/locate.ts:49-58`, `:86-100`, `:118-138` against `v2.4.5` `packages/core/src/project.ts:381-384` and `packages/schema/src/vcs.ts:35-41` | #212 |
+| OpenCode holds the global config directory, and no `ctx` domain publishes it, so Spectre still repeats the host precedence in `globalConfigDirFrom`. The resolver is exported and an equivalence test pins the three environment shapes. | [locate.ts](tools/definitions/routing/locate.ts:27) against `v2.4.5` `packages/util/src/global.ts:79` and `packages/util/src/global-roots.ts:7`, [locate.test.ts](test/routing/locate.test.ts:11) | #227 |
 
 ## 10. References
 
 - **Entry points:** `tools/definitions/routing/index.ts:621` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
-- **Internals:** `tools/definitions/routing/locate.ts:30` (`globalConfigDir`), `tools/definitions/routing/locate.ts:41` (`oneFile`), `tools/definitions/routing/locate.ts:102` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:118` (`writePath`), `tools/definitions/routing/locate.ts:131` (`configPaths`), `tools/definitions/routing/load.ts:24` (`decode`), `tools/definitions/routing/load.ts:90` (`loadProject`), `tools/definitions/routing/load.ts:135` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:236` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:47` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:61` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/guard.ts:376` (the hooks), `tools/index.ts:28` (the registration-time read)
-- **Tests:** `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:208`, `packages/plugin/src/effect/tool.ts:24`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:172`, `packages/client/src/effect/api/api.ts:1511`, `packages/client/src/effect/api/api.ts:1515`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:669`
+- **Internals:** `tools/definitions/routing/locate.ts:27` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:48` (`oneFile`), `tools/definitions/routing/locate.ts:133` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:142` (`writePath`), `tools/definitions/routing/locate.ts:157` (`configPaths`), `tools/definitions/routing/load.ts:24` (`decode`), `tools/definitions/routing/load.ts:90` (`loadProject`), `tools/definitions/routing/load.ts:135` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:236` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:47` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:68` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/host.ts:55` (`configFacts`), `tools/definitions/routing/guard.ts:376` (the hooks), `tools/index.ts:30` (the lazy dictionary loader)
+- **Tests:** `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`
+- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:208`, `packages/plugin/src/effect/tool.ts:24`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:172`, `packages/client/src/effect/api/api.ts:1511`, `packages/client/src/effect/api/api.ts:1515`, `packages/client/src/effect/api/api.ts:3055`, `packages/schema/src/location.ts:25`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:669`
 - **Tables:** [configuration.references.md](./configuration.references.md) holds the profile keys and the seven default profiles
 - **Related:** [Architecture](../ARCHITECTURE.md), [TEMPLATE](../TEMPLATE.md)

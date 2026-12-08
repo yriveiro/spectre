@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import type { File, Known } from "../../tools/definitions/routing/types";
 import { proposeAlias, serialise, writeConfig } from "../../tools/definitions/routing/write";
@@ -138,6 +139,19 @@ describe("writeConfig", () => {
     await Bun.write(path, '{\n  // the page wrote this\n  "provider": "opencode-go"\n}');
     await run(path, config);
     expect(await Bun.file(path).text()).toBe(serialise(config));
+  });
+
+  test("a directory that refuses the write fails as a Tool.Error", async () => {
+    const directory = (await Bun.$`mktemp -d -t spectre-ro`.text()).trim();
+    await Bun.$`chmod 500 ${directory}`;
+    try {
+      const failure = await run(`${directory}/spectre.json`, config).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(Tool.Error);
+      expect(await Bun.file(`${directory}/spectre.json`).exists()).toBe(false);
+    } finally {
+      await Bun.$`chmod 700 ${directory}`;
+    }
   });
 
   test("a working config is never overwritten by a broken one", async () => {

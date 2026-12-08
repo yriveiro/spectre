@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { decode, load } from "../../tools/definitions/routing/load";
+import { writePath } from "../../tools/definitions/routing/locate";
 import { useScratch } from "./fixture";
 
 const scratch = useScratch();
@@ -384,6 +385,38 @@ describe("linked git worktree inheritance", () => {
     if (code !== 0) throw new Error(`git ${args.join(" ")} failed (${code}): ${err}`);
     return out.trim();
   };
+
+  test("host facts answer both worktree questions without a git repository", async () => {
+    const mainDir = `${scratch.projectDir()}-facts-main`;
+    const linkedDir = `${scratch.projectDir()}-facts-wt`;
+    await Bun.write(
+      `${mainDir}/spectre.json`,
+      JSON.stringify({ models: { main: "acme/falcon-mini" } }),
+    );
+    await Bun.write(
+      `${linkedDir}/spectre.json`,
+      JSON.stringify({ models: { linked: "acme/falcon-max" } }),
+    );
+    await Bun.write(`${linkedDir}/.git`, "gitdir: nowhere\n");
+
+    const clean = await Effect.runPromise(
+      load(linkedDir, { canonical: mainDir, dirtyConfig: false }),
+    );
+    expect(clean.sources).toEqual([`${mainDir}/spectre.json`]);
+    expect(clean.tables.models).toEqual({ main: "acme/falcon-mini" });
+    expect(
+      await Effect.runPromise(writePath(linkedDir, { canonical: mainDir, dirtyConfig: false })),
+    ).toBe(`${mainDir}/spectre.json`);
+
+    const dirty = await Effect.runPromise(
+      load(linkedDir, { canonical: mainDir, dirtyConfig: true }),
+    );
+    expect(dirty.sources).toEqual([`${linkedDir}/spectre.json`]);
+    expect(dirty.tables.models).toEqual({ linked: "acme/falcon-max" });
+    expect(
+      await Effect.runPromise(writePath(linkedDir, { canonical: mainDir, dirtyConfig: true })),
+    ).toBe(`${linkedDir}/spectre.json`);
+  });
 
   test("a linked worktree with no spectre.json inherits an untracked spectre.json from main", async () => {
     const mainDir = `${scratch.projectDir()}-repo`;

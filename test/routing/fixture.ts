@@ -68,9 +68,12 @@ export const context = (
   decide: () => Effect.Effect<unknown, unknown> = () =>
     Effect.fail({ message: "Model not found: opencode/jev-1.13-free" }),
   defaultModel?: SessionModel,
+  canonical: string = directory,
 ) =>
   ({
-    location: { directory },
+    location: { directory, project: { id: "proj_routing", directory, canonical } },
+    permission: { assert: () => Effect.void },
+    vcs: { status: () => Effect.succeed({ location: {}, data: [] }) },
     model: {
       list,
       ...(defaultModel === undefined

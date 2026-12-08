@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { type Page, routing } from "../../tools/definitions/routing";
 import { context, type SessionModel, type Sessions, useScratch } from "./fixture";
+
+type AssertInput = {
+  readonly sessionID: string;
+  readonly agent?: string;
+  readonly action: string;
+  readonly resources: ReadonlyArray<string>;
+};
 
 const scratch = useScratch();
 
@@ -27,16 +35,35 @@ const call = async (
     readonly defaultModel?: SessionModel;
   },
   decide?: () => Effect.Effect<unknown, unknown>,
+  assert?: (input: AssertInput) => Effect.Effect<void, unknown>,
 ) => {
   const sessions = session?.sessions ?? { ses_project: directory };
-  const run = routing(context(directory, list, sessions, decide, session?.defaultModel))
-    .execute as unknown as (
+  const sessionID = session?.id ?? "ses_project";
+  const row = sessions[sessionID];
+  const sessionDirectory = typeof row === "string" ? row : row?.directory;
+  const base = context(
+    directory,
+    list,
+    sessions,
+    decide,
+    session?.defaultModel,
+    sessionDirectory,
+  );
+  const ctx =
+    assert === undefined
+      ? base
+      : ({ ...base, permission: { assert } } as unknown as typeof base);
+  const run = routing(ctx).execute as unknown as (
     given: typeof input,
-    context: { readonly sessionID: string },
+    context: { readonly sessionID: string; readonly agent: string },
   ) => Effect.Effect<{
     output: Page;
   }>;
-  return (await Effect.runPromise(run(input, { sessionID: session?.id ?? "ses_project" }))).output;
+  return (
+    await Effect.runPromise(
+      run(input, { sessionID, agent: "build" }),
+    )
+  ).output;
 };
 
 /** The answer, once the test states which status it expects. */
@@ -570,6 +597,102 @@ describe("tools.spectre.routing", () => {
     ]);
     expect(out.profiles[0]?.model.ref.startsWith("opencode-go/")).toBe(true);
     expect(await Bun.file(`${scratch.projectDir()}/spectre.json`).exists()).toBe(true);
+  });
+
+  test("a read-only call does not assert write permission", async () => {
+    await scratch.writeProject(good);
+    let asserted = 0;
+    const out = at(
+      await call(scratch.projectDir(), {}, undefined, undefined, undefined, () => {
+        asserted += 1;
+        return Effect.void;
+      }),
+      "resolved",
+    );
+
+    expect(out.status).toBe("resolved");
+    expect(asserted).toBe(0);
+  });
+
+  test("the main worktree wins unless the host reports the file dirty", async () => {
+    const mainDir = `${scratch.projectDir()}-host-main`;
+    const linkedDir = `${scratch.projectDir()}-host-wt`;
+    const mainConfig = JSON.stringify({
+      ...allow({ main: "acme/falcon-mini" }),
+      profiles: { explorer: { effort: "high", match: "w" } },
+    });
+    const linkedConfig = JSON.stringify({
+      ...allow({ linked: "acme/falcon-mini" }),
+      profiles: { explorer: { effort: "high", match: "w" } },
+    });
+    await Bun.write(`${mainDir}/spectre.json`, mainConfig);
+    await Bun.write(`${linkedDir}/spectre.json`, linkedConfig);
+    await Bun.write(`${linkedDir}/.git`, "gitdir: nowhere\n");
+
+    const hostCall = async (dirty: boolean) => {
+      const base = context(linkedDir, undefined, { ses_project: linkedDir });
+      const ctx = {
+        ...base,
+        location: {
+          ...base.location,
+          project: { ...base.location.project, canonical: mainDir },
+        },
+        vcs: {
+          status: () =>
+            Effect.succeed({
+              location: {},
+              data: dirty
+                ? [{ file: "spectre.json", additions: 1, deletions: 0, status: "modified" }]
+                : [],
+            }),
+        },
+      };
+      const run = routing(ctx as unknown as typeof base).execute as unknown as (
+        given: Record<string, never>,
+        context: { readonly sessionID: string; readonly agent: string },
+      ) => Effect.Effect<{ output: Page }>;
+      return (await Effect.runPromise(run({}, { sessionID: "ses_project", agent: "build" })))
+        .output;
+    };
+
+    expect(at(await hostCall(false), "resolved").sources).toEqual([`${mainDir}/spectre.json`]);
+    expect(at(await hostCall(true), "resolved").sources).toEqual([`${linkedDir}/spectre.json`]);
+  });
+
+  test("a denied setup assert fails before the file is written", async () => {
+    const seen: Array<AssertInput> = [];
+    const failure = await call(
+      scratch.projectDir(),
+      { setup: "accepted" },
+      undefined,
+      undefined,
+      undefined,
+      (input) => {
+        seen.push(input);
+        return Effect.fail(new Tool.Error({ message: "denied" }));
+      },
+    ).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect(seen[0]?.action).toBe("edit");
+    expect(seen[0]?.sessionID).toBe("ses_project");
+    expect(seen[0]?.agent).toBe("build");
+    expect(seen[0]?.resources).toEqual([`${scratch.projectDir()}/spectre.json`]);
+    expect(await Bun.file(`${scratch.projectDir()}/spectre.json`).exists()).toBe(false);
+  });
+
+  test("a setup write the filesystem refuses fails as a Tool.Error", async () => {
+    const directory = `${scratch.projectDir()}-readonly`;
+    await Bun.$`mkdir -p ${directory}`;
+    await Bun.$`chmod 500 ${directory}`;
+    try {
+      const failure = await call(directory, { setup: "accepted" }).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(Tool.Error);
+      expect(await Bun.file(`${directory}/spectre.json`).exists()).toBe(false);
+    } finally {
+      await Bun.$`chmod 700 ${directory}`;
+    }
   });
 
   test("a config that configures models without profiles falls back to the default profiles", async () => {

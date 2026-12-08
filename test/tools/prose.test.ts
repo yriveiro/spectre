@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { Tool } from "@opencode/plugin/effect";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Exit } from "effect";
 import { prose } from "../../tools/definitions/prose";
+import { dictionaryPath } from "../../tools/definitions/routing/host";
 import { toolContext } from "../tool-context";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
 
@@ -400,6 +401,72 @@ describe("the set's own prose", () => {
       otherRules: [],
     });
   }, 120_000);
+});
+
+describe("the configured dictionary", () => {
+  test("is read when the tool executes, not when it registers", async () => {
+    const root = (await Bun.$`mktemp -d -t spectre-prose`.text()).trim();
+    const path = `${root}/dictionary.json`;
+    await Bun.write(
+      path,
+      JSON.stringify({
+        meta: { issue: "9" },
+        entries: [{ headword: "CHECK (n)", pos: "n", approved: true, page: "1" }],
+      }),
+    );
+    let reads = 0;
+    const tool = prose(AbsolutePath.make(root), () => {
+      reads += 1;
+      return Effect.succeed(path);
+    });
+
+    expect(reads).toBe(0);
+    const result = await Effect.runPromise(
+      tool.execute({ words: ["check"] }, toolContext("ses_test")),
+    );
+
+    expect(reads).toBe(1);
+    expect(result.output?.dictionary?.path).toBe(path);
+    expect(result.output?.rulings[0]?.verdict).toBe("approved");
+  });
+
+  test("a words call takes the main worktree from the host, not git", async () => {
+    const root = (await Bun.$`mktemp -d -t spectre-prose-host`.text()).trim();
+    const mainDir = `${root}/main`;
+    const linkedDir = `${root}/linked`;
+    const path = `${mainDir}/dictionary.json`;
+    await Bun.write(
+      path,
+      JSON.stringify({
+        meta: { issue: "9" },
+        entries: [{ headword: "CHECK (n)", pos: "n", approved: true }],
+      }),
+    );
+    await Bun.write(`${mainDir}/spectre.json`, JSON.stringify({ dictionary: "dictionary.json" }));
+    await Bun.write(`${linkedDir}/.git`, "gitdir: nowhere\n");
+
+    const saved = Bun.env.OPENCODE_CONFIG_DIR;
+    Bun.env.OPENCODE_CONFIG_DIR = `${root}/global`;
+    try {
+      const ctx = {
+        location: {
+          directory: linkedDir,
+          project: { id: "proj_prose", directory: linkedDir, canonical: mainDir },
+        },
+        vcs: { status: () => Effect.succeed({ location: {}, data: [] }) },
+      } as unknown as Plugin.Context;
+      const tool = prose(AbsolutePath.make(linkedDir), () => dictionaryPath(ctx, linkedDir));
+      const result = await Effect.runPromise(
+        tool.execute({ words: ["check"] }, toolContext("ses_test")),
+      );
+
+      expect(result.output?.dictionary?.path).toBe(path);
+      expect(result.output?.rulings[0]?.verdict).toBe("approved");
+    } finally {
+      if (saved === undefined) delete Bun.env.OPENCODE_CONFIG_DIR;
+      else Bun.env.OPENCODE_CONFIG_DIR = saved;
+    }
+  });
 });
 
 describe("with no dictionary configured", () => {

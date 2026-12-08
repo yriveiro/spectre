@@ -12,7 +12,7 @@ import {
   shapeEscalationMessages,
   type TurnDriftState,
 } from "./delegation";
-import { hostCatalogue } from "./host";
+import { configFacts, hostCatalogue } from "./host";
 import { load } from "./load";
 import type { Known } from "./types";
 
@@ -164,7 +164,8 @@ const checkSubagentModel = (
             .pipe(Effect.catch(() => Effect.succeed(undefined)))
         : undefined;
     const directory = session?.location.directory ?? ctx.location.directory;
-    const configured = yield* load(directory);
+    const facts = yield* configFacts(ctx, directory);
+    const configured = yield* load(directory, facts);
     const allowedModels = Object.values(configured.tables.models);
     if (
       configured.tables.setup !== undefined ||
