@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
-import { type BladeSpec, blade } from "../../tui/blade.tsx";
+import { type BladeSpec, blade, bladeCommands } from "../../tui/blade.tsx";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
 const MUTED = RGBA.fromInts(150, 156, 168, 255);
@@ -13,10 +13,19 @@ const theme = {
   border: { base: FAINT },
 } as unknown as Plugin.Context["theme"];
 
+type Command = {
+  readonly bind?: false | string;
+  readonly run: (input?: string) => void | false | Promise<void>;
+};
+
+let commands: ReadonlyArray<Command> = [];
+
 const context = {
   theme,
   keymap: {
-    layer: () => () => undefined,
+    layer: (factory: () => { commands?: ReadonlyArray<Command> }) => {
+      commands = factory().commands ?? [];
+    },
     shortcuts: () => ["t"],
   },
 } as unknown as Plugin.Context;
@@ -86,6 +95,25 @@ const descriptor = (): BladeSpec<Row, Item> => ({
   },
 });
 
+const nested = (): BladeSpec<Row, Item> => ({
+  ...descriptor(),
+  sections: () => [
+    {
+      header: "agent",
+      rows: [
+        {
+          name: "build",
+          n: 3,
+          items: [
+            { label: "one", at: 1 },
+            { label: "two", at: 2 },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
 const isRule = (line: string | undefined) => line !== undefined && /^─+$/.test(line.trim());
 
 describe("blade engine", () => {
@@ -146,6 +174,62 @@ describe("blade engine", () => {
     expect(frame).toContain("Nothing yet.");
     expect(frame).not.toContain("Σ");
     expect(frame).not.toContain("↑↓ select");
+    await setup.dispose();
+  });
+
+  // The default run resolves bare `solid-js` to the server build, so a signal
+  // repaint is unobservable; the commands' run is driven by a fake setter.
+  test("right and left move the nested selection, clamped to its ends", () => {
+    let pickedAt = 0;
+    const table = bladeCommands({
+      id: "spectre.fake",
+      title: "Fake blade",
+      close: () => undefined,
+      expand: undefined,
+      moveRow: () => undefined,
+      nested: {
+        count: () => 3,
+        set: (next) => {
+          pickedAt = next(pickedAt);
+        },
+      },
+    });
+    const bound = (key: string) => table.find((one) => one.bind === key);
+
+    bound("right")?.run();
+    expect(pickedAt).toBe(1);
+    bound("right")?.run();
+    bound("right")?.run();
+    expect(pickedAt).toBe(2);
+    bound("left")?.run();
+    expect(pickedAt).toBe(1);
+    bound("left")?.run();
+    bound("left")?.run();
+    expect(pickedAt).toBe(0);
+  });
+
+  test("a nested table registers the nested arrows and names them in the hints", async () => {
+    const setup = await testRender(() => blade(nested()), { width: 60, height: 30 });
+    await setup.renderOnce();
+
+    expect(commands.map((one) => one.bind)).toEqual(["escape", "up", "down", "left", "right"]);
+    expect(setup.captureCharFrame()).toContain("←→ nested");
+
+    await setup.dispose();
+  });
+
+  test("a blade without a nested table binds no left or right key", async () => {
+    const bandsOnly: BladeSpec<Row, Item> = {
+      ...descriptor(),
+      detail: {
+        bands: () => [{ label: "row", value: "build" }],
+        cap: 4,
+      },
+    };
+    const setup = await testRender(() => blade(bandsOnly), { width: 60, height: 20 });
+    await setup.renderOnce();
+    expect(commands.some((one) => one.bind === "left" || one.bind === "right")).toBe(false);
+    expect(setup.captureCharFrame()).not.toContain("←→ nested");
     await setup.dispose();
   });
 });

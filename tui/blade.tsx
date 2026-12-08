@@ -180,6 +180,52 @@ function selectRow<Row>(
   );
 }
 
+/** The commands a blade registers. `nested` is present only when the spec
+ * declares a nested table, so the nested arrows exist only with one. */
+type BladeCommands = {
+  readonly id: string;
+  readonly title: string;
+  readonly close: () => void;
+  readonly expand: (() => void) | undefined;
+  readonly moveRow: (delta: number) => void;
+  readonly nested:
+    | {
+        readonly count: () => number;
+        readonly set: (next: (held: number) => number) => void;
+      }
+    | undefined;
+};
+
+export const bladeCommands = (input: BladeCommands) => {
+  const nested = input.nested;
+  return [
+    {
+      id: `${input.id}.close`,
+      title: `Close ${input.title}`,
+      bind: "escape",
+      run: input.close,
+    },
+    ...(input.expand === undefined
+      ? []
+      : [
+          {
+            id: `${input.id}.expand`,
+            title: "Expand selected row",
+            bind: "enter",
+            run: input.expand,
+          },
+        ]),
+    { bind: "up", run: () => input.moveRow(-1) },
+    { bind: "down", run: () => input.moveRow(1) },
+    ...(nested === undefined
+      ? []
+      : [
+          { bind: "left", run: () => nested.set((held) => clampIndex(held - 1, nested.count())) },
+          { bind: "right", run: () => nested.set((held) => clampIndex(held + 1, nested.count())) },
+        ]),
+  ];
+};
+
 /**
  * The one blade component. A blade author declares columns, sections, a
  * toggle and a summary; the engine owns the skeleton the session panels
@@ -236,26 +282,20 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
     enabled: () => spec.panel.focused,
     // No letter bindings: a panel open beside the prompt must never eat a
     // letter someone is typing. Arrows and escape cannot collide with prose.
-    commands: [
-      {
-        id: `${spec.id}.close`,
-        title: `Close ${spec.title}`,
-        bind: "escape",
-        run: () => spec.panel.close(),
-      },
-      ...(spec.expand === undefined
-        ? []
-        : [
-            {
-              id: `${spec.id}.expand`,
-              title: "Expand selected row",
-              bind: "enter",
-              run: toggleExpand,
+    commands: bladeCommands({
+      id: spec.id,
+      title: spec.title,
+      close: () => spec.panel.close(),
+      expand: spec.expand === undefined ? undefined : toggleExpand,
+      moveRow: move,
+      nested:
+        table === undefined
+          ? undefined
+          : {
+              count: () => picked().length,
+              set: setPickedAt,
             },
-          ]),
-      { bind: "up", run: () => move(-1) },
-      { bind: "down", run: () => move(1) },
-    ],
+    }),
   }));
 
   const resolved = createMemo(() => resolveColumns(spec.columns, rows(), inner));
@@ -564,6 +604,11 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
           "box",
           { flexDirection: "row", gap: 1, width: "100%", flexShrink: 0 },
           h("text", { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 }, "↑↓ select"),
+          ...(table === undefined
+            ? []
+            : [
+                h("text", { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 }, "· ←→ nested"),
+              ]),
           ...(spec.expand === undefined
             ? []
             : [h("text", { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 }, "· ↵ expand")]),

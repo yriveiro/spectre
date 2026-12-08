@@ -94,7 +94,7 @@ describe("savings blade", () => {
     expect(frame).toContain("✓ tui/routing/controller.tsx");
     expect(frame).toContain("↑ tui/routing/controller.tsx");
     expect(frame).toContain("✓ saved · ↑ escalated · · pass-through");
-    expect(frame).toContain("↑↓ select · esc close (escape)");
+    expect(frame).toContain("↑↓ select · ←→ nested · esc close (escape)");
     expect(frame).not.toContain("↵ expand");
 
     await setup.dispose();
