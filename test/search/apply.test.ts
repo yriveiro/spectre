@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect, Exit } from "effect";
-import { attachGuard, endOfWorkSynced } from "../../tools/definitions/search/apply";
+import { attachGuard } from "../../tools/definitions/search/apply";
 import { END_OF_WORK } from "../../tools/definitions/search/contract";
 import { attachSearch } from "../../tools/definitions/search/index";
 import {
@@ -12,12 +12,17 @@ import {
   rerouteInput,
 } from "../../tools/definitions/search/policy";
 import { probe } from "../../tools/definitions/search/probe";
-import { memories, rerouted } from "../../tools/definitions/search/state";
+import {
+  endOfWorkSyncedOf,
+  memoriesOf,
+  reroutedOf,
+} from "../../tools/definitions/search/state";
 import {
   captureContext,
   captureGuard,
   cleanupDirs,
   guardEvent,
+  hostContext,
   makeBin,
   READY_BIN,
   toolEvent,
@@ -27,6 +32,15 @@ import {
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
 
 afterEach(cleanupDirs);
+const host = hostContext();
+const memories = memoriesOf(host);
+const rerouted = reroutedOf(host);
+
+const guardOn = (
+  assert?: Parameters<typeof captureGuard>[0],
+  read?: Parameters<typeof captureGuard>[1],
+) => captureGuard(assert, read, host);
+
 
 const routed = (pattern: string) => {
   const verdict = judge({ ask: { pattern }, seen: new Set<string>(), health: ready });
@@ -75,7 +89,7 @@ describe("the guard's permission path", () => {
   test("a plain permission decline is not swallowed", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard(() => Effect.die(new Error("declined")));
+      const { callback } = await guardOn(() => Effect.die(new Error("declined")));
       const exit = await Effect.runPromiseExit(callback(guardEvent("resolveTool")));
       expect(Exit.isFailure(exit)).toBe(true);
     });
@@ -84,7 +98,7 @@ describe("the guard's permission path", () => {
   test("a successful assert renames the tool and carries the route", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = guardEvent("resolveTool") as { tool: string; input: Record<string, unknown> };
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("spectre_search");
@@ -97,7 +111,7 @@ describe("the guard's permission path", () => {
   test("a pattern the session already asked stays native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const first = guardEvent("resolveTool", "call_guard_test_first");
       await Effect.runPromise(callback(first));
       const second = guardEvent("resolveTool", "call_guard_test_second");
@@ -111,7 +125,7 @@ describe("the guard's permission path", () => {
   test("a too-broad pattern stays native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const asked = guardEvent("ab", "call_guard_test_broad") as { tool: string };
       await Effect.runPromise(callback(asked));
       expect(asked.tool).toBe("ripgrep");
@@ -124,7 +138,7 @@ describe("the guard's identity gate", () => {
   const tools = ["read", "edit", "write"] as const;
 
   test("another agent's file input passes through byte-identical", async () => {
-    const { callback } = await captureGuard(
+    const { callback } = await guardOn(
       () => Effect.void,
       () => undefined,
     );
@@ -143,7 +157,7 @@ describe("the guard's identity gate", () => {
   });
 
   test("a Spectre agent's file input becomes path", async () => {
-    const { callback } = await captureGuard(
+    const { callback } = await guardOn(
       () => Effect.void,
       () => undefined,
     );
@@ -162,7 +176,7 @@ describe("the guard's identity gate", () => {
 
 describe("the catalogue's defect path", () => {
   test("a defect is logged, never thrown, so the step continues", async () => {
-    const callback = await captureContext();
+    const { callback } = await captureContext(host);
     const broken = {
       agent: "spectre",
       system: [] as Array<{ type: "text"; text: string }>,
@@ -186,7 +200,7 @@ const context = (session: string, tools: ReadonlyArray<string>) => ({
 
 describe("the catalogue's verdict", () => {
   test("a non-gating verdict persists its next memory: the search bit follows the request", async () => {
-    const callback = await captureContext();
+    const { callback } = await captureContext(host);
     const session = Session.ID.make("ses_catalogue_search");
 
     await Effect.runPromise(callback(context("ses_catalogue_search", ["spectre_search"])));
@@ -199,12 +213,12 @@ describe("the catalogue's verdict", () => {
   });
 
   test("the rule the part carries is the one the probe chose", async () => {
-    const callback = await captureContext();
+    const { callback } = await captureContext(host);
     const session = Session.ID.make("ses_catalogue_rule");
     const asked = context("ses_catalogue_rule", ["spectre_search"]);
 
     await Effect.runPromise(callback(asked));
-    expect(asked.system.at(-1)?.text).toBe(contextRule(await probe()));
+    expect(asked.system.at(-1)?.text).toBe(contextRule(await probe(host)));
 
     memories.delete(session);
   });
@@ -311,8 +325,8 @@ describe("attachGuard syncs spectre.end-of-work on edits and measurements", () =
       );
       expect(removes).toEqual([{ sessionID: id, key: "spectre.end-of-work" }]);
 
-      memories.delete(id);
-      endOfWorkSynced.delete(id);
+      memoriesOf(ctx).delete(id);
+      endOfWorkSyncedOf(ctx).delete(id);
     });
   });
 });
@@ -321,7 +335,7 @@ describe("attachGuard exempts child subagents from onRead while preserving onMut
   test("subagent-only Spectre agents bypass onRead while still enforcing onMutate and onLanding", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       for (const agent of ["operator", "sicko", "nocturna", "mnemonic"]) {
         const name = `ses_read_sub_${agent}`;
         const exit = await Effect.runPromiseExit(
@@ -399,8 +413,8 @@ describe("attachGuard exempts child subagents from onRead while preserving onMut
         ),
       );
       expect(Exit.isSuccess(childExit)).toBe(true);
-      expect(memories.get(Session.ID.make("ses_spectre_child"))?.spent.has("read")).toBe(false);
-      expect(memories.get(Session.ID.make("ses_spectre_child"))?.reads).toBe(1);
+      expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_child"))?.spent.has("read")).toBe(false);
+      expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_child"))?.reads).toBe(1);
 
       const rootExit = await Effect.runPromiseExit(
         callback(
@@ -408,10 +422,10 @@ describe("attachGuard exempts child subagents from onRead while preserving onMut
         ),
       );
       expect(Exit.isFailure(rootExit)).toBe(true);
-      expect(memories.get(Session.ID.make("ses_spectre_root"))?.spent.has("read")).toBe(true);
+      expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_root"))?.spent.has("read")).toBe(true);
 
-      memories.delete(Session.ID.make("ses_spectre_child"));
-      memories.delete(Session.ID.make("ses_spectre_root"));
+      memoriesOf(ctx).delete(Session.ID.make("ses_spectre_child"));
+      memoriesOf(ctx).delete(Session.ID.make("ses_spectre_root"));
     });
   });
 });
@@ -420,7 +434,7 @@ describe("attachGuard gates spectre_pr open and repairs file->path inputs", () =
   test("spectre_pr compose passes unmeasured while open refuses until ripwire measurements are fresh", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_pr_gate";
 
       await Effect.runPromise(
@@ -466,7 +480,7 @@ describe("attachGuard gates spectre_pr open and repairs file->path inputs", () =
   test("read, edit, and write normalize { file } to { path } when path is undefined", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_input_repair";
 
       const readDoc = toolEvent("read", { file: "README.md" }, name, "call_repair_read");

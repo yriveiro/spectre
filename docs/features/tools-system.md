@@ -180,7 +180,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:1105` |
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:90` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:272` |
-| `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:582` |
+| `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:568` |
 | `routing` | `true` | `read` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:626` |
 | `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/index.ts:274` |
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:240` |
@@ -232,7 +232,7 @@ sequenceDiagram
   H-->>M: result
 ```
 
-The plugin effect runs once per project instance and `update` registers inside that scope. Registrations live for the scope and disappear when it ends. A host flag change rebuilds the registry from the captured transforms (`packages/core/src/tool.ts#L642`), so a reload needs no plugin code.
+The plugin effect runs once per project instance and `update` registers inside that scope. Registrations live for the scope and disappear when it ends. In-memory tool state follows the same lifetime. `tools/scoped.ts` keys a `WeakMap` by the `Plugin.Context`. Each attach that owns a cache registers a finalizer that empties it at scope close. A host flag change rebuilds the registry from the captured transforms (`packages/core/src/tool.ts#L642`), so a reload needs no plugin code.
 
 A Code Mode call that reaches a suspend keeps its idempotency key. The host saves the before-hook outcome only for an idempotent call (`packages/core/src/tool.ts#L395`). A resume runs that call again with the same key, and the tool runs a second time (`node_modules/@opencode/codemode/dist/codemode/tool.d.ts#L53`). A call whose tool is not idempotent has no saved outcome, and a suspend during it fails instead of interrupting the call (`node_modules/psychoscript/dist/host-function.d.ts#L46`). That is why six read tools carry the flag and every writer leaves it off.
 

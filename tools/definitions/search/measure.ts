@@ -17,7 +17,7 @@ import { probe } from "./probe";
 import { sessionScopeOf } from "./root";
 import { scope } from "./run";
 import { mutateAsk, readAsk, shellAsk, subagentAsk } from "./signals";
-import { memories, memoryOf, remember } from "./state";
+import { memoriesOf, memoryOf, remember } from "./state";
 
 /**
  * The usage record: one small row per session, written on `tool.execute.after`
@@ -188,8 +188,13 @@ const advance = (
   return [...others, ...child, updated].slice(-CAP);
 };
 
-// Two sessions can finish a tool call at once, and a read-modify-write on one
-// key would drop one of them. `ctx.storage` offers no compare-and-set.
+/**
+ * One lock per process, not one per plugin instance. Two sessions can finish a tool call at
+ * once, and a read-modify-write on one key would drop one of them. `ctx.storage` is the host's
+ * process-wide KV store and offers only get, set, remove, and scan
+ * (`packages/plugin/src/effect/storage.ts` at v2.4.5), with no compare-and-set. The lifecycle
+ * tracker #226 allows this exception.
+ */
 const writes = Semaphore.makeUnsafe(1);
 
 const write = (
@@ -245,10 +250,7 @@ const shellTextOf = (event: Extract<ToolAfter, { readonly status: "completed" }>
   if (Array.isArray(content)) {
     return content
       .flatMap((part) =>
-        typeof part === "object" &&
-        part !== null &&
-        "text" in part &&
-        typeof part.text === "string"
+        typeof part === "object" && part !== null && "text" in part && typeof part.text === "string"
           ? [part.text]
           : [],
       )
@@ -310,8 +312,8 @@ const readEvent = (event: ToolAfter, root: string): Observation | undefined => {
   }
 };
 
-const probeHealth = (): Effect.Effect<Health> =>
-  Effect.promise(() => probe()).pipe(
+const probeHealth = (ctx: Plugin.Context): Effect.Effect<Health> =>
+  Effect.promise(() => probe(ctx)).pipe(
     Effect.catchCause(() => Effect.succeed<Health>({ kind: "absent", why: "probe-failed" })),
   );
 
@@ -351,13 +353,13 @@ const applyObservation = (
     ) {
       const text = shellTextOf(event);
       if (text !== "") {
-        yield* Effect.promise(() => recordLegendSeen(health.binary, event.sessionID, text));
+        yield* Effect.promise(() => recordLegendSeen(ctx, health.binary, event.sessionID, text));
       }
     }
 
     if (observation.ask !== undefined) {
-      const decision = decide(observation.ask, memoryOf(event.sessionID), envOf(health));
-      remember(event.sessionID, decision.next);
+      const decision = decide(observation.ask, memoryOf(ctx, event.sessionID), envOf(health));
+      remember(ctx, event.sessionID, decision.next);
     }
 
     yield* writeChanges(
@@ -368,7 +370,7 @@ const applyObservation = (
       observation.child,
     );
 
-    const memory = memories.get(event.sessionID);
+    const memory = memoriesOf(ctx).get(event.sessionID);
     if (memory !== undefined) {
       yield* syncEndOfWork(ctx, event.sessionID, needsEndOfWork(memory, health));
     }
@@ -399,7 +401,7 @@ const observeFiltered = (ctx: Plugin.Context, event: ToolAfter): Effect.Effect<v
   Effect.gen(function* () {
     if (!isShuntAgent(event.agent)) return;
     const sessionScope = yield* sessionScopeOf(ctx, event.sessionID);
-    const health = yield* probeHealth();
+    const health = yield* probeHealth(ctx);
     const shuntEvent = yield* shuntAfter(ctx, event, health, sessionScope.directory);
     const shuntChange: Change | undefined =
       shuntEvent === undefined ? undefined : { kind: "shunt", ...shuntEvent };

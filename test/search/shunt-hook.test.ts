@@ -8,11 +8,12 @@ import { attachMeasure, recordsOf } from "../../tools/definitions/search/measure
 import { probe } from "../../tools/definitions/search/probe";
 import { scope } from "../../tools/definitions/search/run";
 import { utf8Bytes } from "../../tools/definitions/search/shunt";
-import { memories } from "../../tools/definitions/search/state";
+import { memoriesOf } from "../../tools/definitions/search/state";
 import {
   afterEvent,
   cleanupDirs,
   forget,
+  hostContext,
   locationOf,
   makeBin,
   makeStorage,
@@ -24,6 +25,8 @@ import {
 } from "./host";
 
 afterEach(cleanupDirs);
+
+const probeCtx = hostContext();
 
 interface CaptureOptions {
   readonly project?: string;
@@ -79,6 +82,7 @@ const captureHooks = async (directory: string, options: CaptureOptions = {}) => 
     values,
     storage,
     project,
+    ctx,
     counts: () => ({ sessionGetCalls, storageSetCalls }),
   };
 };
@@ -197,7 +201,7 @@ describe("shunt hook integration", () => {
     expect(row?.shunt?.escalations).toBe(0);
     expect(row?.shunt?.bytesServed).toBeLessThan(row?.shunt?.bytesRaw ?? 0);
 
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("sliced read passes through verbatim", async () => {
@@ -221,7 +225,7 @@ describe("shunt hook integration", () => {
 
     const records = await Effect.runPromise(recordsOf(hooks.storage, hooks.project));
     expect(records.find((one) => one.session === session)?.shunt).toBeUndefined();
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("control-plane files pass through verbatim", async () => {
@@ -250,7 +254,7 @@ describe("shunt hook integration", () => {
 
     const records = await Effect.runPromise(recordsOf(hooks.storage, hooks.project));
     expect(records.find((one) => one.session === session)?.shunt).toBeUndefined();
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("small file below thresholds passes through verbatim", async () => {
@@ -271,7 +275,7 @@ describe("shunt hook integration", () => {
 
     const records = await Effect.runPromise(recordsOf(hooks.storage, hooks.project));
     expect(records.find((one) => one.session === session)?.shunt).toBeUndefined();
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("media and directory outputs pass through verbatim", async () => {
@@ -307,7 +311,7 @@ describe("shunt hook integration", () => {
 
     const records = await Effect.runPromise(recordsOf(hooks.storage, hooks.project));
     expect(records.find((one) => one.session === session)?.shunt).toBeUndefined();
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("repeat unsliced read on summarized file returns verbatim and increments escalations without double-counting bytesRaw", async () => {
@@ -342,7 +346,7 @@ describe("shunt hook integration", () => {
     expect(row?.shunt?.escalations).toBe(1);
     expect(row?.shunt?.bytesRaw).toBe(rawBytes);
     expect(row?.shunt?.bytesServed).toBe(summaryBytes + rawBytes);
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("edit completion on summarized file marks edited so next read is verbatim with zero escalations", async () => {
@@ -376,7 +380,7 @@ describe("shunt hook integration", () => {
     const row = records.find((one) => one.session === session);
     expect(row?.shunt?.summarized).toBe(1);
     expect(row?.shunt?.escalations).toBe(0);
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("bare shell read on large file refuses once, piped passes, small passes", async () => {
@@ -414,8 +418,8 @@ describe("shunt hook integration", () => {
       );
       expect(Exit.isSuccess(small)).toBe(true);
 
-      expect(memories.get(Session.ID.make(session))?.shellReadRefused?.size).toBe(1);
-      forget(session);
+      expect(memoriesOf(hooks.ctx).get(Session.ID.make(session))?.shellReadRefused?.size).toBe(1);
+      forget(hooks.ctx, session);
     });
   });
 
@@ -481,7 +485,7 @@ describe("shunt hook integration", () => {
     const row = records.find((one) => one.session === session);
     expect(row?.shunt?.summarized).toBe(1);
     expect(row?.shunt?.bytesRaw).toBe(utf8Bytes(truncated));
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("codemode read passes through verbatim without mutating result or recording shunt state", async () => {
@@ -508,8 +512,8 @@ describe("shunt hook integration", () => {
 
     const records = await Effect.runPromise(recordsOf(hooks.storage, hooks.project));
     expect(records.find((one) => one.session === session)).toBeUndefined();
-    expect(memories.get(Session.ID.make(session))?.shunted?.size ?? 0).toBe(0);
-    forget(session);
+    expect(memoriesOf(hooks.ctx).get(Session.ID.make(session))?.shunted?.size ?? 0).toBe(0);
+    forget(hooks.ctx, session);
   });
 
   test("parallel reads preserve both shunted entries and never clobber a concurrent edit", async () => {
@@ -548,8 +552,8 @@ exit 0
       const resolvedB = scope(dir, "b.json");
       expect(resolvedA).toBeDefined();
       expect(resolvedB).toBeDefined();
-      expect(memories.get(sid)?.shunted?.get(resolvedA ?? "")).toEqual({ kind: "summarized" });
-      expect(memories.get(sid)?.shunted?.get(resolvedB ?? "")).toEqual({ kind: "summarized" });
+      expect(memoriesOf(hooks.ctx).get(sid)?.shunted?.get(resolvedA ?? "")).toEqual({ kind: "summarized" });
+      expect(memoriesOf(hooks.ctx).get(sid)?.shunted?.get(resolvedB ?? "")).toEqual({ kind: "summarized" });
 
       const raceRead = afterEvent("read", { path: "race.ts" }, session, "call_par_race", {
         type: "text",
@@ -564,12 +568,12 @@ exit 0
 
       const resolvedRace = scope(dir, "race.ts");
       expect(resolvedRace).toBeDefined();
-      expect(memories.get(sid)?.shunted?.get(resolvedRace ?? "")).toEqual({ kind: "edited" });
+      expect(memoriesOf(hooks.ctx).get(sid)?.shunted?.get(resolvedRace ?? "")).toEqual({ kind: "edited" });
       expect(raceRead.result.content).toBeUndefined();
       expect((raceRead.result.output as { content: string }).content).toBe(tsCode);
     });
 
-    forget(session);
+    forget(hooks.ctx, session);
   });
 
   test("child subagents and operator shunt reads without counting UsageRecord.reads; sicko and nocturna are excluded", async () => {
@@ -597,7 +601,7 @@ exit 0
       ).find((one) => one.session === childSession);
       expect(childRow?.shunt?.summarized).toBe(1);
       expect(childRow?.reads).toBe(0);
-      forget(childSession);
+      forget(childHooks.ctx, childSession);
 
       const hooks = await captureHooks(dir);
       const opSession = "ses_shunt_operator";
@@ -616,7 +620,7 @@ exit 0
       );
       expect(opRow?.shunt?.summarized).toBe(1);
       expect(opRow?.reads).toBe(0);
-      forget(opSession);
+      forget(hooks.ctx, opSession);
 
       for (const agent of ["sicko", "nocturna"] as const) {
         const excludedSession = `ses_shunt_${agent}`;
@@ -638,7 +642,7 @@ exit 0
           ),
         );
         expect(Exit.isSuccess(shellExit)).toBe(true);
-        forget(excludedSession);
+        forget(hooks.ctx, excludedSession);
       }
 
       const allRows = await Effect.runPromise(recordsOf(hooks.storage, hooks.project));
@@ -710,12 +714,12 @@ exit 0
       );
       expect(Exit.isFailure(envCat)).toBe(true);
 
-      forget(session);
+      forget(hooks.ctx, session);
     });
   });
 
   test("real ripwire shunts a .ts code file through execute.after, records legendSeen, and writes storage once", async () => {
-    const health = await probe();
+    const health = await probe(probeCtx);
     if (health.kind !== "ready") return;
 
     const dir = tempDir();
@@ -724,7 +728,7 @@ exit 0
 
     const hooks = await captureHooks(dir);
     const session = "ses_shunt_real_ripwire";
-    clearLegendSeen(session);
+    clearLegendSeen(hooks.ctx, session);
 
     const ev = afterEvent("read", { path: "src/buckets.ts" }, session, "call_real_ts", {
       type: "text",
@@ -745,10 +749,10 @@ exit 0
     expect(row?.reads).toBe(1);
     expect(row?.shunt?.summarized).toBe(1);
     expect(row?.shunt?.bytesServed).toBeLessThan(row?.shunt?.bytesRaw ?? 0);
-    expect(legendSeenFile(session)).toBeDefined();
+    expect(legendSeenFile(hooks.ctx, session)).toBeDefined();
 
-    clearLegendSeen(session);
-    forget(session);
+    clearLegendSeen(hooks.ctx, session);
+    forget(hooks.ctx, session);
   });
 
   test("legacy UsageRecord without shunt decodes cleanly and merges later shunt telemetry", async () => {
@@ -794,6 +798,6 @@ exit 0
     expect(row?.reads).toBe(2);
     expect(row?.edits).toBe(1);
     expect(row?.shunt?.summarized).toBe(1);
-    forget(session);
+    forget(hooks.ctx, session);
   });
 });

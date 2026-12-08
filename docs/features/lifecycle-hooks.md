@@ -6,7 +6,7 @@ status: built
 owner: tools/index.ts, skills/index.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/routing/guard.ts, tools/definitions/search/apply.ts, tools/definitions/search/measure.ts, tools/definitions/brain/inject.ts, tools/definitions/nocturna/telemetry.ts, skills/preload.ts, skills/catalog.ts, skills/definitions/effect-best-practices/watch.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 195
+issues: none
 ---
 
 # Lifecycle hooks
@@ -45,7 +45,8 @@ An auditor needs one place that says which moment each rule claims, which sessio
 | Hook | A callback on one host event name. The host calls it in turn with every other callback on that name. |
 | Attach function | One exported function that registers one or more hooks and holds their state. |
 | Identity gate | The first condition in a callback. It decides whether this session, agent, or file is one the hook acts on. |
-| Plugin scope | The Effect scope of one `Plugin.define` effect. It owns every registration that instance makes. |
+| Plugin scope | The Effect scope of one `Plugin.define` effect. It owns every registration and every in-memory cache that instance makes. |
+| Scoped state | A value created once per `Plugin.Context` through `tools/scoped.ts` and disposed by the attach finalizer. |
 | Teardown | The host finalizer that removes a callback when the scope closes. |
 | Fail-open | The policy most callbacks follow: a defect becomes a logged warning, not a failed request. |
 
@@ -108,7 +109,7 @@ Every callback arrives as a typed event, so a misspelled field is a compile erro
 
 Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:74-78`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:72-98`). Section 6 lists the resulting order.
 
-Teardown belongs to the host. Each registration adds a finalizer to the calling scope, and that finalizer removes the entry (`packages/core/src/plugin/hooks.ts:79-87`). The plugin effect runs inside that scope (`packages/plugin/src/effect/plugin.ts:67-70`), and both event subscriptions fork a scoped fiber (`skills/definitions/effect-best-practices/watch.ts:154`, `tools/definitions/nocturna/telemetry.ts:1266`). Spectre calls no detach function, because none exists to call.
+Teardown belongs to the host. Each registration adds a finalizer to the calling scope, and that finalizer removes the entry (`packages/core/src/plugin/hooks.ts:79-87`). The plugin effect runs inside that scope (`packages/plugin/src/effect/plugin.ts:67-70`), and both event subscriptions fork a scoped fiber (`skills/definitions/effect-best-practices/watch.ts:154`, `tools/definitions/nocturna/telemetry.ts:1266`). The attach functions that own an in-memory cache add `scopedFinalizer(ctx)` from `tools/scoped.ts`. The same scope close that removes the callback also drops every cache entry. Spectre calls no detach function, because none exists to call.
 
 Spectre registers nothing on `fork`, `generate`, `title`, `retry`, `experimental.idle`, `ctx.shell.hook`, or `ctx.permission.hook`. No Spectre hook is gated by provider, so every callback serves every model. The host already runs its own plugins on the same events, and their callbacks and Spectre's share one ordered list.
 
@@ -173,7 +174,7 @@ Identity gates, per callback. `context` returns unless `event.agent === "spectre
 - **Kind:** hook attach, a composition of three
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** none beyond `ctx`.
-- **Returns / effects:** calls `attachCatalogue`, `attachGuard`, and `attachMeasure` in that order (`tools/definitions/search/index.ts:324-329`).
+- **Returns / effects:** registers the search scope finalizer through `scopedFinalizer(ctx)`, then calls `attachCatalogue`, `attachGuard`, and `attachMeasure` in that order (`tools/definitions/search/index.ts:358-364`).
 - **Errors:** never.
 
 ### `attachCatalogue`
@@ -214,7 +215,7 @@ Identity gate: `isShuntAgent`, which is the six ids minus `nocturna` and `sicko`
 - **Returns / effects:** one `ctx.session.instructions.entry.put` under `spectre.brain` with the project index, capped by the brain token rule (`tools/definitions/brain/inject.ts:201-235`).
 - **Errors:** never. A defect is logged as `brain injection failed`.
 
-Identity gates: a prompt that mentions agent `mnemonic` gets nothing, as do sessions whose agent is `mnemonic` or `nocturna` (`tools/definitions/brain/inject.ts:205-209`). A child session is keyed by `parentID` and receives the gotcha slice only (`tools/definitions/brain/inject.ts:213`). The `seen` map skips an unchanged index and evicts FIFO at 256 sessions (`tools/definitions/brain/inject.ts:218-229`).
+Identity gates: a prompt that mentions agent `mnemonic` gets nothing, as do sessions whose agent is `mnemonic` or `nocturna` (`tools/definitions/brain/inject.ts:205-209`). A child session is keyed by `parentID` and receives the gotcha slice only (`tools/definitions/brain/inject.ts:213`). The `seen` map is the instance's own, created by `seenOf(ctx)`, skips an unchanged index, and evicts FIFO at 256 sessions (`tools/definitions/brain/inject.ts:199-232`). The attach finalizer clears it when the scope closes.
 
 ### `attachSkillTelemetry`
 
@@ -262,7 +263,7 @@ Identity gates: the tool path needs tool `skill`, status `completed`, and no cod
 - **Returns / effects:** records the `effect` pin of the project's `package.json`, then puts one `spectre.effect-watch` instruction entry on the next root prompt (`skills/definitions/effect-best-practices/watch.ts:88-145`).
 - **Errors:** never. Both paths log `effect watch failed` or `effect reminder failed`.
 
-Identity gates: the file must not be under `node_modules` and must be named `package.json` (`skills/definitions/effect-best-practices/watch.ts:80-86`, `skills/definitions/effect-best-practices/watch.ts:152`). The reminder skips an agent `mnemonic` mention, a child session, and an agent `mnemonic` session (`skills/definitions/effect-best-practices/watch.ts:116-132`).
+Identity gates: the file must not be under `node_modules` and must be named `package.json` (`skills/definitions/effect-best-practices/watch.ts:80-86`, `skills/definitions/effect-best-practices/watch.ts:152`). The reminder skips an agent `mnemonic` mention, a child session, and an agent `mnemonic` session (`skills/definitions/effect-best-practices/watch.ts:116-132`). `drifted` and `told` are per-instance maps from `driftedOf(ctx)` and `toldOf(ctx)`, and the attach finalizer disposes them with the scope.
 
 ## 6. Lifecycle
 
@@ -297,9 +298,9 @@ Registration happens once, at plugin load, in the order `agents`, `skills`, `too
 
 Order matters in two places. `session return` registers before `search guard`, so a stranded session is moved before the guard reads its scope. `skill preload` registers before `search measure`, so the shunt measures the preload-augmented result.
 
-Nothing runs twice by accident. The brain hook compares the index key against the `seen` map, and the effect watch compares the drift version against `told`. Both are in-process maps, so a restarted process re-injects once. Durable state lives in `ctx.session.instructions.entry`, which the host keeps per session, and in `ctx.storage` for the search change record and the nocturna watermarks.
+Nothing runs twice by accident. The brain hook compares the index key against its instance's `seen` map, and the effect watch compares the drift version against its instance's `told` map. Both maps live in `tools/scoped.ts` under the plugin context, so a reload starts empty and a restarted process re-injects once. Durable state lives in `ctx.session.instructions.entry`, which the host keeps per session, and in `ctx.storage` for the search change record and the nocturna watermarks.
 
-Teardown is one scope. When the project instance ends, every finalizer removes its callback and both forked streams stop. The nocturna finalizer ends the queue and waits up to 500 ms for the consumer (`tools/definitions/nocturna/telemetry.ts:1382-1387`).
+Teardown is one scope. When the project instance ends, every finalizer removes its callback, both forked streams stop, and `disposeScoped(ctx)` drops every map or set the attach function registered. The nocturna finalizer ends the queue and waits up to 500 ms for the consumer (`tools/definitions/nocturna/telemetry.ts:1382-1387`).
 
 ## 7. Failure modes
 
@@ -378,9 +379,7 @@ bun run docs.check -- docs/features/lifecycle-hooks.md
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| Seven module-level maps and sets hold session state outside the plugin scope, so two plugin instances in one process share them. | `tools/definitions/search/state.ts:17-19` (`memories`, `rerouted`), `tools/definitions/search/apply.ts:201` (`endOfWorkSynced`), `tools/definitions/search/probe.ts:13` (health cache), `tools/definitions/brain/inject.ts:199` (`seen`), `skills/definitions/effect-best-practices/watch.ts:62-63` (`drifted`, `told`). The host removes each callback at scope end (`packages/core/src/plugin/hooks.ts:79-87`), the state stays. | #195 |
+None measured. The seven maps and sets that used to outlive the scope now live under `scopedState(ctx, key, create)` in `tools/scoped.ts`. The key is the `Plugin.Context` instance. `attachSearch`, the brain attach, and the effect watch each register `scopedFinalizer(ctx)`. `test/lifecycle/scope.test.ts` proves a closed scope reads empty and two contexts do not share state. The two storage semaphores stay process-wide by design, because `ctx.storage` has no compare-and-set (`tools/definitions/papercuts/store.ts:48`, `tools/definitions/nocturna/ledger.ts:15`). `#226` allows that exception.
 
 The other six checks in the gap lens pass. The feature uses the host primitive for each job and reaches the host only through `ctx.session.hook`, `ctx.tool.hook`, and `ctx.event.subscribe`. Refusals live in `execute.before`, and the feature declares no tool schema.
 
@@ -390,7 +389,7 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 - **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:730`, `tools/definitions/routing/guard.ts:370`, `skills/catalog.ts:119`, `skills/preload.ts:892`, `skills/definitions/effect-best-practices/watch.ts:147`
 - **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:714`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:387`, `skills/preload.ts:904`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
-- **Internals:** `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:324`
-- **Tests:** `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
+- **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:324`
+- **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/session.ts:208`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:72`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { Plugin } from "@opencode/plugin/effect";
 import { probe } from "../../tools/definitions/search/probe";
 import { run, scope } from "../../tools/definitions/search/run";
 
@@ -9,6 +10,8 @@ import { run, scope } from "../../tools/definitions/search/run";
  * installed ripwire never leaks into an assertion, and the probe's per-path
  * cache never collides between tests.
  */
+
+const ctx = {} as Plugin.Context;
 
 const dirs: Array<string> = [];
 
@@ -115,7 +118,7 @@ describe("a missing binary is absent, never a spawn crash", () => {
   test("probe and run agree when SPECTRE_RIPWIRE names nothing", async () => {
     const dir = tempDir();
     await withBinary(`${dir}/missing`, async () => {
-      const health = await probe();
+      const health = await probe(ctx);
       expect(health.kind).toBe("absent");
       const result = await run(dir, [dir, "--grep=hello"]);
       expect(result.status).toBe("absent");
@@ -134,7 +137,7 @@ echo "unexpected: $@" >&2
 exit 1
 `);
     await withBinary(bin, async () => {
-      const health = await probe();
+      const health = await probe(ctx);
       expect(health).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
     });
   });
@@ -149,7 +152,7 @@ echo "unexpected: $@" >&2
 exit 1
 `);
     await withBinary(bin, async () => {
-      expect(await probe()).toEqual({ kind: "stale", binary: bin, version: "0.7.0" });
+      expect(await probe(ctx)).toEqual({ kind: "stale", binary: bin, version: "0.7.0" });
 
       await Bun.write(
         bin,
@@ -161,7 +164,7 @@ fi
 exit 1
 `,
       );
-      expect(await probe()).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
 
       await Bun.write(
         bin,
@@ -169,7 +172,7 @@ exit 1
 exit 1
 `,
       );
-      expect(await probe()).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
     });
   });
 
@@ -177,7 +180,7 @@ exit 1
     const dir = tempDir();
     const bin = `${dir}/ripwire`;
     await withBinary(bin, async () => {
-      expect((await probe()).kind).toBe("absent");
+      expect((await probe(ctx)).kind).toBe("absent");
 
       await Bun.write(
         bin,
@@ -191,7 +194,7 @@ exit 1
       );
       await Bun.spawn(["chmod", "+x", bin]).exited;
 
-      expect(await probe()).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
     });
   });
 });

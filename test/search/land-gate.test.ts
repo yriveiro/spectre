@@ -13,9 +13,10 @@ import {
   shellParse,
 } from "../../tools/definitions/search/policy";
 import { shellAsk } from "../../tools/definitions/search/signals";
-import { memories } from "../../tools/definitions/search/state";
+import { memoriesOf } from "../../tools/definitions/search/state";
 import {
   captureGuard,
+  hostContext,
   cleanupDirs,
   makeBin,
   PROJECT,
@@ -283,12 +284,30 @@ describe("landRefusal is deterministic", () => {
 });
 
 afterEach(cleanupDirs);
+const ctx = hostContext();
+const memories = memoriesOf(ctx);
+
+const guardOn = (
+  assert?: Parameters<typeof captureGuard>[0],
+  read?: Parameters<typeof captureGuard>[1],
+) => captureGuard(assert, read, ctx);
+
+const readCtx = (
+  project: string = PROJECT,
+  values?: Parameters<typeof readingContext>[1],
+  directory?: string,
+  moved?: Parameters<typeof readingContext>[3],
+) => {
+  Object.assign(ctx as object, readingContext(project, values, directory, moved) as object);
+  return ctx;
+};
+
 
 describe("the landing gate on the host", () => {
   test("an edit raises the mutation, a commit refuses once, and the second commit passes", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_land_gate";
       await Effect.runPromise(
         callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_land_edit")),
@@ -318,7 +337,7 @@ describe("the landing gate on the host", () => {
   test("a measured tree lets the commit through", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_land_measured";
       await Effect.runPromise(
         callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_land_m_edit")),
@@ -352,7 +371,7 @@ describe("the landing gate on the host", () => {
   test("a doc edit and a commit pass the landing gate", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_land_doc";
       await Effect.runPromise(
         callback(toolEvent("edit", { path: "README.md" }, name, "call_land_doc_edit")),
@@ -374,7 +393,7 @@ describe("the landing gate on the host", () => {
   test("a code edit after a measurement refuses until the measurement reruns", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_land_stale";
       await Effect.runPromise(
         callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_land_stale_one")),
@@ -432,7 +451,7 @@ esac
 exit 1
 `);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const shellSession = "ses_land_repeat_shell";
       await Effect.runPromise(
         callback(toolEvent("edit", { path: "src/retry.ts" }, shellSession, "call_rep_s_1")),
@@ -476,7 +495,7 @@ exit 1
         callback(toolEvent("edit", { path: "src/retry.ts" }, toolSession, "call_rep_t_1")),
       );
       await Effect.runPromise(
-        ripwire(readingContext(PROJECT, new Map(), dir)).execute(
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
           { action: "check" },
           toolContext(toolSession),
         ),
@@ -507,7 +526,7 @@ exit 1
   test("the refusal depends on the reader", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const enforced = await captureGuard();
+      const enforced = await guardOn();
       await Effect.runPromise(
         enforced.callback(
           toolEvent("edit", { path: "src/retry.ts" }, "ses_land_reader_on", "call_land_on_edit"),
@@ -525,7 +544,7 @@ exit 1
       );
       expect(Exit.isFailure(refused)).toBe(true);
 
-      const absent = await captureGuard(undefined, () => undefined);
+      const absent = await guardOn(undefined, () => undefined);
       const passed = await Effect.runPromiseExit(
         absent.callback(
           toolEvent(

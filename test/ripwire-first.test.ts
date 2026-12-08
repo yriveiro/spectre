@@ -3,17 +3,21 @@ import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect, Exit, type Schema } from "effect";
 import { attachSearch, ripwire } from "../tools/definitions/search";
-import { endOfWorkSynced } from "../tools/definitions/search/apply";
 import { END_OF_WORK } from "../tools/definitions/search/contract";
 import { contextRule } from "../tools/definitions/search/policy";
-import { memories, rerouted } from "../tools/definitions/search/state";
+import {
+  endOfWorkSyncedOf,
+  memoriesOf,
+  reroutedOf,
+} from "../tools/definitions/search/state";
 import {
   afterEvent,
   captureAfter,
   captureContext,
   captureGuard,
   cleanupDirs,
-  forget,
+  forget as forgetSessions,
+  hostContext,
   locationOf,
   makeBin,
   makeStorage,
@@ -27,6 +31,33 @@ import {
 } from "./search/host";
 
 const session = (name: string): Session.ID => Session.ID.make(name);
+
+const host = hostContext();
+const memories = memoriesOf(host);
+const rerouted = reroutedOf(host);
+
+const readCtx = (
+  project: string = PROJECT,
+  values?: Map<string, Schema.Json>,
+  directory?: string,
+  moved?: Parameters<typeof readingContext>[3],
+) => {
+  Object.assign(host as object, readingContext(project, values, directory, moved) as object);
+  return host;
+};
+
+const afterOn = (
+  project?: Parameters<typeof captureAfter>[0],
+  values?: Parameters<typeof captureAfter>[1],
+) => captureAfter(project, values, host);
+
+const guardOn = (
+  assert?: Parameters<typeof captureGuard>[0],
+  read?: Parameters<typeof captureGuard>[1],
+) => captureGuard(assert, read, host);
+
+const forget = (...names: Array<string>) => forgetSessions(host, ...names);
+
 
 interface ContextEvent {
   readonly sessionID: Session.ID;
@@ -48,7 +79,7 @@ describe("ready context carries moment cues while native context carries none", 
   test("a ready Spectre session appends the compact moment cues to CONTRACT.rule", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const context = await captureContext();
+      const { callback: context } = await captureContext(host);
       const draft = contextEvent("ses_context_ready");
       await Effect.runPromise(context(draft));
 
@@ -70,7 +101,7 @@ describe("a code-shaped text search moves to spectre_search", () => {
   test("grep and ripgrep reroute, a plain-text path stays, and one pattern is asked once", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
 
       const grep = toolEvent("grep", { pattern: "resolveTool" }, "ses_text_grep", "call_text_grep");
       await Effect.runPromise(callback(grep));
@@ -107,7 +138,7 @@ describe("a bare shell search moves and a decline reaches the host", () => {
   test("rg and git grep reroute under the shell and read actions", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback, asserts } = await captureGuard();
+      const { callback, asserts } = await guardOn();
 
       const rg = toolEvent("shell", { command: "rg -n resolveTool src" }, "ses_shell_rg", "call_shell_rg");
       await Effect.runPromise(callback(rg));
@@ -140,7 +171,7 @@ describe("a bare shell search moves and a decline reaches the host", () => {
   test("a piped rg stays native", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
 
       const piped = toolEvent(
         "shell",
@@ -159,7 +190,7 @@ describe("a bare shell search moves and a decline reaches the host", () => {
   test("a permission decline fails the call and records nothing", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard(() => Effect.die(new Error("declined")));
+      const { callback } = await guardOn(() => Effect.die(new Error("declined")));
 
       const decline = toolEvent(
         "shell",
@@ -182,7 +213,7 @@ describe("the first code read refuses once", () => {
   test("the first code read fails, the second completes, and a README passes", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_read_first";
 
       const first = await Effect.runPromiseExit(
@@ -212,7 +243,7 @@ describe("a landing waits for the two measurements", () => {
   test("a code edit refuses the commit until both measurements ran", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_landing_measured";
 
       await Effect.runPromise(callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_landing_edit")));
@@ -247,7 +278,7 @@ describe("a landing waits for the two measurements", () => {
   test("a doc-only tree lands without a measurement", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_landing_doc";
 
       await Effect.runPromise(callback(toolEvent("edit", { path: "README.md" }, name, "call_doc_edit")));
@@ -269,7 +300,7 @@ describe("a host with no ripwire is native", () => {
   test("every surface passes with no-instrument, the context says so with zero CLI cues, and nothing throws", async () => {
     const bin = `${tempDir()}/ripwire-not-installed`;
     await withBinary(bin, async () => {
-      const { callback } = await captureGuard();
+      const { callback } = await guardOn();
       const name = "ses_native_all";
 
       const grep = toolEvent("grep", { pattern: "resolveTool" }, name, "call_native_grep");
@@ -296,7 +327,7 @@ describe("a host with no ripwire is native", () => {
       expect(memories.get(session(name))?.mutation).toBe(0);
       expect(memories.get(session(name))?.spent.size).toBe(0);
 
-      const context = await captureContext();
+      const { callback: context } = await captureContext(host);
       const draft = contextEvent(name);
       const contextExit = await Effect.runPromiseExit(context(draft));
       expect(Exit.isSuccess(contextExit)).toBe(true);
@@ -333,8 +364,8 @@ esac
 exit 1
 `);
     await withBinary(bin, async () => {
-      const guard = await captureGuard();
-      const after = await captureAfter();
+      const guard = await guardOn();
+      const after = await afterOn();
       const name = "ses_report_delta_missing";
 
       for (const [idx, path] of ["src/one.ts", "src/two.ts"].entries()) {
@@ -343,7 +374,7 @@ exit 1
       }
 
       const initial = await Effect.runPromise(
-        ripwire(readingContext(after.project, after.values, dir)).execute({ action: "report" }, toolContext(name)),
+        ripwire(readCtx(after.project, after.values, dir)).execute({ action: "report" }, toolContext(name)),
       );
       if (initial.output?.action !== "report") throw new Error("expected report output");
       expect(initial.output.sessions).toBe(1);
@@ -352,7 +383,7 @@ exit 1
       ]);
 
       const checked = await Effect.runPromise(
-        ripwire(readingContext(after.project, after.values, dir)).execute({ action: "check" }, toolContext(name)),
+        ripwire(readCtx(after.project, after.values, dir)).execute({ action: "check" }, toolContext(name)),
       );
       expect(checked.output).toMatchObject({
         action: "check",
@@ -366,7 +397,7 @@ exit 1
       expect(Exit.isSuccess(commitExit)).toBe(true);
 
       const cleared = await Effect.runPromise(
-        ripwire(readingContext(after.project, after.values, dir)).execute({ action: "report" }, toolContext(name)),
+        ripwire(readCtx(after.project, after.values, dir)).execute({ action: "report" }, toolContext(name)),
       );
       if (cleared.output?.action !== "report") throw new Error("expected report output");
       expect(cleared.output.findings).toEqual([]);
@@ -473,8 +504,8 @@ exit 1
       expect(JSON.stringify(step3.system)).toBe(baseline);
       expect(removes).toHaveLength(1);
 
-      endOfWorkSynced.delete(id);
-      forget(name);
+      endOfWorkSyncedOf(ctx).delete(id);
+      memoriesOf(ctx).delete(id);
     });
   });
 });

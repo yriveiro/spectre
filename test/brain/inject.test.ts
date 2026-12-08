@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, type Scope } from "effect";
 import { DESCRIPTION } from "../../tools/definitions/brain";
 import { attach, COLD } from "../../tools/definitions/brain/inject";
 
@@ -77,7 +77,9 @@ const setup = async (tag: string, info: SessionInfoStub = {}, withInstructions: 
       ...(withInstructions ? { instructions } : {}),
     },
   };
-  await Effect.runPromise(attach(ctx as never) as Effect.Effect<void>);
+  await Effect.runPromise(
+    Effect.scoped(attach(ctx as never) as Effect.Effect<void, never, Scope.Scope>),
+  );
   if (handler === undefined || hookName === undefined) throw new Error("hook was not registered");
   return { dir, sessionID: `ses_${tag}_${seq}`, hookName, handler, puts, stored };
 };

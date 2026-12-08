@@ -2,14 +2,19 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
-import { endOfWorkSynced } from "../../tools/definitions/search/apply";
 import { attachMeasure, recordsOf } from "../../tools/definitions/search/measure";
-import { memories, memoryOf, remember } from "../../tools/definitions/search/state";
+import {
+  endOfWorkSyncedOf,
+  memoriesOf,
+  memoryOf as stateMemoryOf,
+  remember as stateRemember,
+} from "../../tools/definitions/search/state";
 import {
   type After,
   afterEvent,
   captureAfter,
   captureGuard,
+  hostContext,
   cleanupDirs,
   failedEvent,
   locationOf,
@@ -39,12 +44,24 @@ const search = (after: After, session: string, id: string, status: string) =>
   );
 
 afterEach(cleanupDirs);
+const ctx = hostContext();
+const memories = memoriesOf(ctx);
+const endOfWorkSynced = endOfWorkSyncedOf(ctx);
+const memoryOf = (id: Session.ID) => stateMemoryOf(ctx, id);
+const remember = (id: Session.ID, next: ReturnType<typeof stateMemoryOf>) =>
+  stateRemember(ctx, id, next);
+
+const afterOn = (
+  project?: Parameters<typeof captureAfter>[0],
+  values?: Parameters<typeof captureAfter>[1],
+) => captureAfter(project, values, ctx);
+
 
 describe("the record is written on execute.after", () => {
   test("an edit and a write count, and a command that is neither writes nothing", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_edit";
 
       await Effect.runPromise(
@@ -68,7 +85,7 @@ describe("the record is written on execute.after", () => {
   test("markdown and outside-root edits or writes do not count as code edits", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_non_code_edit";
 
       await Effect.runPromise(
@@ -104,7 +121,7 @@ describe("the record is written on execute.after", () => {
   test("a code read is counted, and a doc read is not", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_read";
 
       await Effect.runPromise(
@@ -125,7 +142,7 @@ describe("the record is written on execute.after", () => {
   test("an errored call writes nothing", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_failed";
 
       await Effect.runPromise(
@@ -146,7 +163,7 @@ describe("the record is written on execute.after", () => {
   test("the 65th session drops the oldest row", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       for (let index = 0; index < 65; index += 1) {
         const name = `ses_measure_cap_${index}`;
         await Effect.runPromise(
@@ -164,7 +181,7 @@ describe("the record is written on execute.after", () => {
   test("a stock agent's call writes no row", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
 
       await Effect.runPromise(
         after.callback(
@@ -187,7 +204,7 @@ describe("the record is written on execute.after", () => {
   test("a second project reads none of the first project's rows", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter("prj_measure_a");
+      const after = await afterOn("prj_measure_a");
       await Effect.runPromise(
         after.callback(
           afterEvent("edit", { path: "src/a.ts" }, "ses_measure_scope", "call_m_scope"),
@@ -205,7 +222,7 @@ describe("a completed search is a lookup", () => {
   test("it counts, records its last outcome, and resolves the pattern it asked", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_search";
       await Effect.runPromise(
         after.callback(
@@ -227,7 +244,7 @@ describe("a completed search is a lookup", () => {
   test("a refused answer still counts the reach and resolves the ask", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_refused";
       await search(after, name, "call_m_refused", "refused");
 
@@ -243,12 +260,12 @@ describe("a completed search is a lookup", () => {
   test("a search passes the next code read as already-used", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_rescue";
       await search(after, name, "call_m_rescue", "answered");
       expect(memoryOf(Session.ID.make(name)).touched).toBe(1);
 
-      const { callback } = await captureGuard();
+      const { callback } = await captureGuard(undefined, undefined, ctx);
       await Effect.runPromise(
         callback(toolEvent("read", { path: "/tmp/src/decide.ts" }, name, "call_m_rescue_read")),
       );
@@ -265,7 +282,7 @@ describe("a ripwire lookup records its measurement", () => {
   test("a delta after two edits records the edit count it ran at", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_delta";
       await Effect.runPromise(
         after.callback(afterEvent("edit", { path: "src/a.ts" }, name, "call_m_d1")),
@@ -293,7 +310,7 @@ describe("a ripwire lookup records its measurement", () => {
   test("a help call is recorded and is not a lookup", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_help";
       await Effect.runPromise(
         after.callback(afterEvent("shell", { command: "ripwire --help" }, name, "call_m_help")),
@@ -311,7 +328,7 @@ describe("a spawn is counted and a follow-up is not", () => {
   test("a spawn increments Memory.subagents and seeds the child's parent", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_spawn";
       await Effect.runPromise(
         after.callback(
@@ -335,7 +352,7 @@ describe("a spawn is counted and a follow-up is not", () => {
   test("a stock child is counted and seeds no row", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_stock_spawn";
 
       await Effect.runPromise(
@@ -358,7 +375,7 @@ describe("a spawn is counted and a follow-up is not", () => {
   test("nocturna and sicko spawns do not count as slice-fanout subagents", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_auditor_spawn";
 
       for (const [idx, agent] of ["nocturna", "sicko"].entries()) {
@@ -381,7 +398,7 @@ describe("a spawn is counted and a follow-up is not", () => {
   test("a follow-up names a child and is not a spawn", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const after = await captureAfter();
+      const after = await afterOn();
       const name = "ses_measure_follow";
       const child = "ses_measure_follow_child";
 
@@ -448,15 +465,15 @@ describe("execute.after reconciles spectre.end-of-work after Code Mode ripwire c
 
       const name = "ses_measure_eow";
       const id = Session.ID.make(name);
-      const base = memoryOf(id);
-      remember(id, {
+      const base = stateMemoryOf(ctx, id);
+      stateRemember(ctx, id, {
         ...base,
         mutation: 1,
         edited: new Set(["src/a.ts"]),
         editedCode: new Set(["src/a.ts"]),
         measured: { delta: 1, affected: 1 },
       });
-      endOfWorkSynced.add(id);
+      endOfWorkSyncedOf(ctx).add(id);
 
       await Effect.runPromise(
         callback(
@@ -472,8 +489,8 @@ describe("execute.after reconciles spectre.end-of-work after Code Mode ripwire c
       );
       expect(removes).toHaveLength(1);
 
-      memories.delete(id);
-      endOfWorkSynced.delete(id);
+      memoriesOf(ctx).delete(id);
+      endOfWorkSyncedOf(ctx).delete(id);
     });
   });
 });

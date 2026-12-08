@@ -77,6 +77,7 @@
   },
   "imports": {
     "#tools/guard": "./tools/guard.ts",
+    "#tools/scoped": "./tools/scoped.ts",
     "#tools/definitions/brain": "./tools/definitions/brain/index.ts",
     "#tools/definitions/canvas": "./tools/definitions/canvas/index.ts",
     "#tools/definitions/goal": "./tools/definitions/goal/index.ts",

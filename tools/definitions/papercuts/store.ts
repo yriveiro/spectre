@@ -38,6 +38,13 @@ export const logOccurrenceWriteCap = (occurrenceCap: number): number =>
 export const logStateWriteCap = (stateCap: number): number =>
   stateCap <= 1 ? 0 : reserveWriteHeadroom(stateCap, 0.1, STATE_RESOLVE_HEADROOM);
 
+/**
+ * One lock per process, not one per plugin instance. `ctx.storage` is the host's process-wide
+ * KV store and offers only get, set, remove, and scan (`packages/plugin/src/effect/storage.ts`
+ * at v2.4.5), with no compare-and-set. A per-instance lock would let two project instances
+ * interleave a read-modify-write and lose a record. The lifecycle tracker #226 allows this
+ * exception.
+ */
 export const writeLock = Semaphore.makeUnsafe(1);
 
 const decodeOccurrence = Schema.decodeUnknownOption(OccurrenceRecordSchema);

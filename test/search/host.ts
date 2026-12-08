@@ -4,7 +4,8 @@ import { Effect, type Schema } from "effect";
 import { attachCatalogue, attachGuard } from "../../tools/definitions/search/apply";
 import { attachMeasure } from "../../tools/definitions/search/measure";
 import type { Ask } from "../../tools/definitions/search/policy";
-import { memories } from "../../tools/definitions/search/state";
+import { memoriesOf, reroutedOf } from "../../tools/definitions/search/state";
+import { scopedState } from "../../tools/scoped";
 
 /**
  * The shared host fixture for the guard tests: a stub ripwire binary, a
@@ -60,33 +61,64 @@ export interface Asserts {
 export interface Guard {
   readonly callback: (event: unknown) => Effect.Effect<void, Tool.Error>;
   readonly asserts: ReadonlyArray<Asserts>;
+  readonly ctx: Plugin.Context;
+  readonly memories: ReturnType<typeof memoriesOf>;
+  readonly rerouted: ReturnType<typeof reroutedOf>;
 }
+
+const hooksOf = (ctx: Plugin.Context): Map<string, unknown> =>
+  scopedState(ctx, "test.hooks", () => new Map());
+
+export const hostContext = (
+  project: string = PROJECT,
+  directory: string = "/tmp",
+  values: Map<string, Schema.Json> = new Map(),
+): Plugin.Context => {
+  const ctx = {
+    location: locationOf(project, directory),
+    storage: makeStorage(values),
+    permission: { assert: () => Effect.void },
+    session: {
+      hook: (name: string, cb: unknown) => {
+        hooksOf(ctx as unknown as Plugin.Context).set(name, cb);
+        return Effect.succeed({ dispose: Effect.void });
+      },
+      get: () =>
+        Effect.succeed({
+          location: {
+            directory: (ctx as unknown as { location: { directory: string } }).location.directory,
+          },
+        }),
+    },
+    tool: {
+      hook: (name: string, cb: unknown) => {
+        hooksOf(ctx as unknown as Plugin.Context).set(name, cb);
+        return Effect.succeed({ dispose: Effect.void });
+      },
+    },
+  } as unknown as Plugin.Context;
+  return ctx;
+};
 
 export const captureGuard = async (
   assert: () => Effect.Effect<void, unknown> = () => Effect.void,
   read?: (event: unknown) => Ask | undefined,
+  ctx: Plugin.Context = hostContext(),
 ): Promise<Guard> => {
   const asserts: Array<Asserts> = [];
-  let callback: ((event: unknown) => Effect.Effect<void, Tool.Error>) | undefined;
-  const ctx = {
-    location: { directory: "/tmp" },
-    tool: {
-      hook: (_name: string, cb: (event: unknown) => Effect.Effect<void, Tool.Error>) => {
-        callback = cb;
-        return Effect.succeed({ dispose: Effect.void });
-      },
+  (ctx as unknown as { permission: unknown }).permission = {
+    assert: (input: Asserts) => {
+      asserts.push({ action: input.action, resources: input.resources });
+      return assert();
     },
-    permission: {
-      assert: (input: Asserts) => {
-        asserts.push({ action: input.action, resources: input.resources });
-        return assert();
-      },
-    },
-  } as unknown as Plugin.Context;
+  };
   const registered = read === undefined ? attachGuard(ctx) : attachGuard(ctx, read);
   await Effect.runPromise(Effect.scoped(registered));
+  const callback = hooksOf(ctx).get("execute.before") as
+    | ((event: unknown) => Effect.Effect<void, Tool.Error>)
+    | undefined;
   if (callback === undefined) throw new Error("guard did not register");
-  return { callback, asserts };
+  return { callback, asserts, ctx, memories: memoriesOf(ctx), rerouted: reroutedOf(ctx) };
 };
 
 export interface ToolEvent {
@@ -118,24 +150,25 @@ export const guardEvent = (pattern: string, id: string = "call_guard_test"): unk
   toolEvent("ripgrep", { pattern }, "ses_guard_test_c", id);
 
 /** Drop the in-process memories a test seeded, so a later case starts clean. */
-export const forget = (...names: Array<string>): void => {
-  for (const name of names) memories.delete(Session.ID.make(name));
+export const forget = (ctx: Plugin.Context, ...names: Array<string>): void => {
+  for (const name of names) memoriesOf(ctx).delete(Session.ID.make(name));
 };
 
+export interface ContextCapture {
+  readonly callback: (event: unknown) => Effect.Effect<void, never>;
+  readonly ctx: Plugin.Context;
+}
+
 /** The `session.context` hook, captured for a test that seeds a session's memory. */
-export const captureContext = async (): Promise<((event: unknown) => Effect.Effect<void, never>)> => {
-  let callback: ((event: unknown) => Effect.Effect<void, never>) | undefined;
-  const ctx = {
-    session: {
-      hook: (_name: string, cb: (event: unknown) => Effect.Effect<void, never>) => {
-        callback = cb;
-        return Effect.succeed({ dispose: Effect.void });
-      },
-    },
-  } as unknown as Plugin.Context;
+export const captureContext = async (
+  ctx: Plugin.Context = hostContext(),
+): Promise<ContextCapture> => {
   await Effect.runPromise(Effect.scoped(attachCatalogue(ctx)));
+  const callback = hooksOf(ctx).get("context") as
+    | ((event: unknown) => Effect.Effect<void, never>)
+    | undefined;
   if (callback === undefined) throw new Error("catalogue did not register");
-  return callback;
+  return { callback, ctx };
 };
 
 /** One project, and the storage domain the usage record reads and writes. */
@@ -166,7 +199,9 @@ export const makeStorage = (values: Map<string, Schema.Json>): Plugin.Context["s
       const kept = options.limit === undefined ? keys : keys.slice(0, options.limit);
       return {
         entries: kept.map((key) => ({ key, value: values.get(key) ?? null })),
-        ...(options.limit !== undefined && keys.length > options.limit ? { next: keys[options.limit] } : {}),
+        ...(options.limit !== undefined && keys.length > options.limit
+          ? { next: keys[options.limit] }
+          : {}),
       };
     }),
 });
@@ -175,27 +210,24 @@ export interface After {
   readonly callback: (event: unknown) => Effect.Effect<void>;
   readonly values: Map<string, Schema.Json>;
   readonly project: string;
+  readonly ctx: Plugin.Context;
+  readonly memories: ReturnType<typeof memoriesOf>;
 }
 
 /** The `execute.after` hook, captured with the storage its writes land in. */
 export const captureAfter = async (
   project: string = PROJECT,
   values: Map<string, Schema.Json> = new Map(),
+  ctx: Plugin.Context = hostContext(project, "/tmp", values),
 ): Promise<After> => {
-  let callback: ((event: unknown) => Effect.Effect<void>) | undefined;
-  const ctx = {
-    location: locationOf(project),
-    storage: makeStorage(values),
-    tool: {
-      hook: (_name: string, cb: (event: unknown) => Effect.Effect<void>) => {
-        callback = cb;
-        return Effect.succeed({ dispose: Effect.void });
-      },
-    },
-  } as unknown as Plugin.Context;
+  (ctx as unknown as { location: unknown }).location = locationOf(project);
+  (ctx as unknown as { storage: unknown }).storage = makeStorage(values);
   await Effect.runPromise(Effect.scoped(attachMeasure(ctx)));
+  const callback = hooksOf(ctx).get("execute.after") as
+    | ((event: unknown) => Effect.Effect<void>)
+    | undefined;
   if (callback === undefined) throw new Error("measure did not register");
-  return { callback, values, project };
+  return { callback, values, project, ctx, memories: memoriesOf(ctx) };
 };
 
 export interface MovedSession {
@@ -213,13 +245,9 @@ export const readingContext = (
   ({
     location: locationOf(project, directory),
     storage: makeStorage(values),
-    ...(moved === undefined
-      ? {}
-      : {
-          session: {
-            get: () => Effect.succeed({ location: { directory: moved.directory } }),
-          },
-        }),
+    session: {
+      get: () => Effect.succeed({ location: { directory: moved?.directory ?? directory } }),
+    },
     permission: {
       assert: (input: { readonly resources: ReadonlyArray<string> }) => {
         moved?.resources?.push(input.resources);
@@ -260,7 +288,12 @@ export const afterEvent = (
 });
 
 /** A failed `execute.after` event: the tool ran and returned a `Tool.Error`. */
-export const failedEvent = (tool: string, input: unknown, session: string, id: string): unknown => ({
+export const failedEvent = (
+  tool: string,
+  input: unknown,
+  session: string,
+  id: string,
+): unknown => ({
   tool,
   sessionID: Session.ID.make(session),
   agent: "spectre",

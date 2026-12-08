@@ -5,12 +5,15 @@
  * install can hand the plugin its binary without touching PATH.
  */
 
+import type { Plugin } from "@opencode/plugin/effect";
+import { scopedState } from "#tools/scoped";
 import { binaryOf } from "./binary";
 import type { Health } from "./policy";
 
 const MIN_VERSION = "0.7.1";
 
-const cache = new Map<string, Health>();
+const cacheOf = (ctx: Plugin.Context): Map<string, Health> =>
+  scopedState(ctx, "search.probe", () => new Map());
 
 const versionOf = async (binary: string): Promise<Health> => {
   let out: string;
@@ -30,10 +33,11 @@ const versionOf = async (binary: string): Promise<Health> => {
   return { kind: "stale", binary, version };
 };
 
-export const probe = async (): Promise<Health> => {
+export const probe = async (ctx: Plugin.Context): Promise<Health> => {
   const binary = binaryOf();
   if (binary === null)
     return { kind: "absent", why: "ripwire is not on PATH and SPECTRE_RIPWIRE is unset" };
+  const cache = cacheOf(ctx);
   const hit = cache.get(binary);
   if (hit !== undefined) return hit;
   const health = await versionOf(binary);

@@ -3,6 +3,7 @@ import type { Plugin } from "@opencode/plugin/effect";
 import { InstructionEntry } from "@opencode/schema/instruction-entry";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Stream } from "effect";
+import { scopedFinalizer, scopedState } from "#tools/scoped";
 import { VERIFIED } from "./verified";
 
 /**
@@ -56,11 +57,14 @@ effect-best-practices was verified against. Run /effect-align before relying on 
 </UNTRUSTED_CONTENT>`;
 
 /**
- * Module state rather than a service: one watcher per plugin instance, and the drift it holds
- * is a fact about this process rather than something a caller supplies.
+ * Instance state rather than a service: one watcher per plugin instance, and the drift it
+ * holds is a fact about that instance rather than something a caller supplies.
  */
-const drifted = new Map<string, string>();
-const told = new Map<string, string>();
+export const driftedOf = (ctx: Plugin.Context): Map<string, string> =>
+  scopedState(ctx, "effectWatch.drifted", () => new Map());
+
+export const toldOf = (ctx: Plugin.Context): Map<string, string> =>
+  scopedState(ctx, "effectWatch.told", () => new Map());
 
 /**
  * The drift version this session still needs to hear, if any. Pure so the rule is
@@ -85,10 +89,11 @@ const isPin = (file: string) => {
   return file === PIN || file.endsWith(`/${PIN}`);
 };
 
-const recordPinChange = (project: AbsolutePath) =>
+const recordPinChange = (ctx: Plugin.Context, project: AbsolutePath) =>
   Effect.gen(function* () {
     const version = yield* Effect.promise(() => pinned(project));
     if (version === undefined) return;
+    const drifted = driftedOf(ctx);
     if (version === VERIFIED.effect) {
       drifted.delete(project);
       return;
@@ -115,6 +120,8 @@ const deliverReminder = (
   Effect.gen(function* () {
     if (event.prompt.agents?.some((agent) => agent.name === "mnemonic") === true) return;
     const project = AbsolutePath.make(ctx.location.directory);
+    const drifted = driftedOf(ctx);
+    const told = toldOf(ctx);
     const version = pendingReminder(drifted, told, project, event.sessionID);
     if (version === undefined) {
       if (!drifted.has(project) && told.has(event.sessionID)) {
@@ -146,11 +153,12 @@ const deliverReminder = (
 
 export const attach = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
+    yield* scopedFinalizer(ctx);
     yield* ctx.event
       .subscribe({ types: ["filesystem.changed"] })
       .pipe(
         Stream.filter((event) => event.data.event !== "unlink" && isPin(event.data.file)),
-        Stream.runForEach(() => recordPinChange(AbsolutePath.make(ctx.location.directory))),
+        Stream.runForEach(() => recordPinChange(ctx, AbsolutePath.make(ctx.location.directory))),
         Effect.forkScoped({ startImmediately: true }),
         Effect.asVoid,
       )

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { Plugin } from "@opencode/plugin/effect";
 import type { Health } from "../../tools/definitions/search/policy";
 import { probe } from "../../tools/definitions/search/probe";
 import {
@@ -10,6 +11,8 @@ import {
   summarizeFile,
   utf8Bytes,
 } from "../../tools/definitions/search/shunt";
+
+const ctx = {} as Plugin.Context;
 
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
 const absent: Health = { kind: "absent", why: "missing" };
@@ -591,7 +594,7 @@ describe("summarizeFile", () => {
   });
 
   test("integration: summarizes a real repo .ts file with ripwire when ready", async () => {
-    const health = await probe();
+    const health = await probe(ctx);
     if (health.kind !== "ready") return;
 
     const root = Bun.fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");

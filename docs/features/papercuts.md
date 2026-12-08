@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/papercuts/index.ts, tools/definitions/papercuts/store.ts, tools/definitions/papercuts/fold.ts, tools/definitions/papercuts/normalize.ts, tools/definitions/papercuts/redact.ts, test/tools/papercuts.test.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 195, 196
+issues: 196
 ---
 
 # Papercuts
@@ -190,7 +190,7 @@ The refusal shapes, copied from source:
 
 - **Kind:** tool action
 - **Signature:** `LogInput` (`tools/definitions/papercuts/index.ts:58`)
-- **Returns:** `LoggedOutput`. The write takes the process-wide lock, loads the store, resolves the group, and appends one occurrence at `papercut:v1:o:<uuidv7>` (`tools/definitions/papercuts/index.ts:776`).
+- **Returns:** `LoggedOutput`. The write takes the process-wide lock, loads the store, resolves the group, and appends one occurrence at `papercut:v1:o:<uuidv7>` (`tools/definitions/papercuts/index.ts:776`). The lock is one `Semaphore` for the whole process by design: `ctx.storage` has no compare-and-set, so a per-instance lock would let two project instances interleave a read-modify-write (`tools/definitions/papercuts/store.ts:48`); `#226` allows that exception.
 - **Errors:** the empty-field refusals, the surface-name refusal, an invalid, unknown, or truncated `groupId`, the canonical mismatch, and the occurrence capacity message.
 
 ### `resolve`
@@ -295,11 +295,9 @@ Mermaid rendering for both diagrams comes from the page check: `bun run docs.che
 
 ## 9. Gaps and friction
 
-The seven gap-lens checks, measured: primitive pass (`ctx.storage` and `Tool.Error`), registration pass (`ctx.tool.transform`), and docs pass. Scope holds one gap. Schema passes, because the input schemas refuse the ranges their descriptions state. Permission passes, because the host engine holds the `papercuts` action. Suspend does not apply, because each call is one local write.
+The seven gap-lens checks, measured: primitive pass (`ctx.storage` and `Tool.Error`), registration pass (`ctx.tool.transform`), and docs pass. Schema passes, because the input schemas refuse the ranges their descriptions state. Permission passes, because the host engine holds the `papercuts` action. Suspend does not apply, because each call is one local write.
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| a module-level `Semaphore` serializes writes across every `papercuts` instance in the process, and nothing disposes it | `tools/definitions/papercuts/store.ts:41`, `tools/definitions/papercuts/index.ts:846` | #195 |
+None measured. The process-wide `Semaphore` is the `#226` exception, not a leak. `ctx.storage` is process-wide and has no compare-and-set, so a per-instance lock would let two project instances interleave a read-modify-write. `test/lifecycle/scope.test.ts` asserts the lock is one object per process. It also asserts the source names that reason (`tools/definitions/papercuts/store.ts:48`).
 
 ## 10. References
 

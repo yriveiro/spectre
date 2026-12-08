@@ -5,7 +5,14 @@ const PREFIX = "nocturna:";
 const MAX_ENTRIES = 1_000;
 const RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
 
-const writeLock = Semaphore.makeUnsafe(1);
+/**
+ * One lock per process, not one per plugin instance. `ctx.storage` is the host's process-wide
+ * KV store and offers only get, set, remove, and scan (`packages/plugin/src/effect/storage.ts`
+ * at v2.4.5), with no compare-and-set. A per-instance lock would let two project instances
+ * interleave a read-modify-write and lose a ledger entry. The lifecycle tracker #226 allows
+ * this exception.
+ */
+export const writeLock = Semaphore.makeUnsafe(1);
 
 export const LedgerEntry = Schema.Struct({
   session: Schema.String,

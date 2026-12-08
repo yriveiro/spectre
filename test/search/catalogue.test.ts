@@ -2,11 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
-import { attachCatalogue, endOfWorkSynced } from "../../tools/definitions/search/apply";
+import { attachCatalogue } from "../../tools/definitions/search/apply";
 import { type Draft, shape } from "../../tools/definitions/search/catalogue";
 import { CONTRACT, END_OF_WORK } from "../../tools/definitions/search/contract";
 import { contextRule, type Memory } from "../../tools/definitions/search/policy";
-import { memories } from "../../tools/definitions/search/state";
+import { endOfWorkSyncedOf, memoriesOf } from "../../tools/definitions/search/state";
 import { captureContext, cleanupDirs, makeBin, READY_BIN, withBinary } from "./host";
 
 const draft = (overrides?: Partial<Draft>): Draft => ({
@@ -69,7 +69,7 @@ const captureContextWithEntries = async () => {
   } as unknown as Plugin.Context;
   await Effect.runPromise(Effect.scoped(attachCatalogue(ctx)));
   if (callback === undefined) throw new Error("catalogue did not register");
-  return { callback, puts, removes, stored };
+  return { callback, puts, removes, stored, ctx };
 };
 
 afterEach(cleanupDirs);
@@ -122,7 +122,7 @@ describe("search context shape", () => {
 
 describe("a stock agent's request is left as the host built it", () => {
   test("no rule is appended, grep keeps its name, and ripgrep gains nothing", async () => {
-    const callback = await captureContext();
+    const { callback } = await captureContext();
     const asked = {
       sessionID: Session.ID.make("ses_catalogue_stock"),
       agent: "build",
@@ -142,7 +142,9 @@ describe("KV-cache invariant system prefix and durable end-of-work entry", () =>
   test("event.system stays byte-identical before, during, and after code edits while spectre.end-of-work puts once and removes once", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
-      const { callback, puts, removes, stored } = await captureContextWithEntries();
+      const { callback, puts, removes, stored, ctx } = await captureContextWithEntries();
+      const memories = memoriesOf(ctx);
+      const endOfWorkSynced = endOfWorkSyncedOf(ctx);
       const name = Session.ID.make("ses_catalogue_end");
       const base = {
         sessionID: name,
