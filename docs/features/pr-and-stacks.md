@@ -1,0 +1,339 @@
+---
+feature: pr-and-stacks
+title: Pull request composition and stack merge order
+description: Compose, lint, commit, push, and open a pull request, and rank a stack's merge order.
+status: built
+owner: tools/definitions/pr/index.ts, tools/definitions/pr/read.ts, tools/definitions/pr/render.ts, tools/definitions/pr/lint.ts, tools/definitions/pr/fields.ts, tools/definitions/stack/index.ts, tools/definitions/stack/classify.ts, tools/definitions/stack/read.ts, commands/definitions/pr/index.ts, skills/definitions/playbook-opening-a-pr/SKILL.md
+opencode: 2.4.5
+verified: 2026-12-08
+issues: 182, 194
+---
+
+# Pull request composition and stack merge order
+
+> Two tools and one command that turn finished work into a pull request a reviewer can land, and rank a stack of pull requests by what blocks the merge.
+
+**What you get**
+
+- A title and body composed from typed conventional-commit fields, checked in memory before any network call.
+- An optional atomic commit, a push, and a convergent create or update of the GitHub pull request.
+- A verdict for a stack of pull requests, with the highest-priority blocker named and the landable order returned.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Status | built. Both tools, the `/pr` command and the playbook ship. A live `gh pr create` and a live stack read were not run for this page. |
+| OpenCode surface | `ctx.tool.transform` for registration, `ctx.location.directory` and `ctx.session.get` for the working directory. Neither tool uses `ctx.app`, `ctx.storage`, `ctx.event`, `ctx.shell` or `ctx.vcs`. |
+| Entry points | `tools.spectre.pr`, `tools.spectre.stack`, `/pr`, `playbook-opening-a-pr` |
+| Configuration | none. Each tool names a host permission action: `pr` for the writer and `read` for the reader. |
+| Tests | `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts` |
+
+## 1. Problem
+
+A reviewer reads a pull request in one place. The title, the body and the check result answer what changed and how to undo it. A model writes those under time pressure, so the body drifts into a commit log, the summary restates the diff, and the evidence disappears. The commit, the push and the create also fail differently, and a blind retry either duplicates a pull request or reports success twice. A stack adds a second question that GitHub never answers in one view. Mergeability, review threads and check state live per pull request, while the user needs to know which pull request to fix first. Finishing a stack by hand means reading several pages and holding the order in your head.
+
+## 2. Mental model
+
+| Term | Meaning |
+| --- | --- |
+| Field | one typed value the caller supplies, such as `type`, `scope`, `subject` or `validation` |
+| Draft | the title and body `compose` renders from fields, before any process runs |
+| Lint | the structural and prose gate over the draft and the fields, which returns findings instead of writing |
+| Facts | the branch, base, upstream and ahead count that `read` collects from git and gh |
+| Publish | the commit, push and create-or-update sequence behind `action: "open"` |
+| Snapshot | one pull request as `stack` reads it: mergeability, merge state, draft flag, review decision, CI state and unresolved thread count |
+| Tier | one blocker class, ranked above the next: conflicts, threads, failing checks, then gate |
+| Ready | an open snapshot with no blocker and no pending answer |
+
+```mermaid Architecture
+flowchart TD
+  subgraph pr ["tools.spectre.pr"]
+    fields["Fields"] -->|"compose"| draft["Draft: title and body"]
+    draft -->|"lint"| gate{"findings?"}
+    gate -->|"refuse(lint-failed)"| stopped["nothing runs"]
+    gate -->|"action compose"| composed["status composed"]
+    gate -->|"action open"| maybe{"commit given?"}
+    maybe -->|"commitChanges"| facts["read facts"]
+    maybe -->|"skip"| facts
+    facts -->|"refuse(no gh, detached HEAD, bad base)"| failed["status failed"]
+    facts -->|"push(needsPush)"| remote["git push"]
+    remote -->|"refuse(SSH auth)"| failed
+    remote -->|"openPullRequest"| found{"open PR?"}
+    found -->|"create"| created["status created"]
+    found -->|"edit"| updated["status updated"]
+  end
+  subgraph stack ["tools.spectre.stack"]
+    ask["prs or open listing"] -->|"listingFor"| numbers["numbers, lowest first"]
+    numbers -->|"readPr"| snap["Snapshot per PR"]
+    snap -->|"decideStack"| tier{"tier scan"}
+    tier -->|"merge-conflicts"| blocked["stack blocker"]
+    tier -->|"review-threads"| blocked
+    tier -->|"failing-checks"| blocked
+    tier -->|"merge-gate"| blocked
+    tier -->|"no blocker, one pending"| waiting["stack waiting"]
+    tier -->|"no blocker, none pending"| clear["stack clear"]
+  end
+  subgraph processes ["child processes"]
+    git["git"]
+    gh["gh"]
+  end
+  facts -->|"spawn(git)"| git
+  remote -->|"spawn(git)"| git
+  remote -->|"retry(gh credential)"| gh
+  numbers -->|"spawn(gh)"| gh
+  found -->|"spawn(gh)"| gh
+```
+
+`tools.spectre.pr` composes the draft, then lints the fields and the draft before it reads any process. A finding writes `status: "lint-failed"` and stops, so a `compose` call returns bytes and an `open` call returns a refusal from the same gate. With a clean draft and `action: "open"`, the optional `commit` step stages only the named files and commits. The tool then reads facts, pushes when the upstream lacks a commit, lists the open pull request for the branch, and creates or edits it. A refusal after the gate reaches `status: "failed"` and reports the steps that ran. `tools.spectre.stack` lists numbers, reads one snapshot per number, and ranks the sequence. The tier scan checks conflicts across every row before threads, and threads before failing checks, and failing checks before gates. A row with no blocker joins `ready`, while one pending answer turns the whole stack `waiting`. Both tools cross the process boundary through `git` and `gh`, and share no workflow code.
+
+## 3. How it integrates with OpenCode
+
+| OpenCode contract | What Spectre supplies | Source |
+| --- | --- | --- |
+| `ctx.tool.transform` | `pr` and `stack` added as typed `Tool.Info` values, plus the `spectre` namespace | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/registration.ts:27` |
+| `ctx.location.directory` | the directory bound to `stack` at registration, and the fallback for `pr` | `packages/plugin/src/effect/plugin.ts:30` |
+| `ctx.session.get` | the calling session's active worktree directory for `pr` | `packages/plugin/src/effect/plugin.ts:57`, `packages/client/src/effect/api/api.ts:173` |
+| session location shape | `Session.Info.location.directory`, read as the working directory | `packages/schema/src/session.ts:57` |
+| `Tool.Options.permission` | the action names `pr` and `read` that the host checks | `packages/schema/src/tool.ts:74`, `packages/core/src/tool.ts:669` |
+| `Tool.Options.codemode` | `true` for `pr`, and `{ idempotent: true }` for `stack` | `packages/schema/src/tool.ts:75` |
+| `Tool.Error` | the refusal `stack` raises when `gh` cannot list the pull requests | `packages/schema/src/tool.ts:111` |
+
+Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:48`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:33`, while `pr` resolves the directory per call at `tools/definitions/pr/index.ts:93`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
+
+The host reads `options.codemode` to decide whether a call runs inside Code Mode, and it reads `options.permission` to filter the tool by policy. The Code Mode decision reads that option at `packages/core/src/tool.ts:670`. `pr` sets `codemode: true` and no idempotency, because it writes. `stack` sets `codemode.idempotent`, because it only reads. Neither tool calls `ctx.vcs`. The VCS domain exposes branch, base, status and diff queries at the pin, and the pr tool runs its own `git` reads instead. Section 9 records that difference as a gap.
+
+## 4. Using it
+
+### Open a pull request
+
+Call the tool once with the fields, and pass `commit` when uncommitted branch files belong in the pull request:
+
+```js
+const pr = await tools.spectre.pr({
+  type: "fix",
+  scope: "pr",
+  subject: "name the push the remote refused",
+  summary: "A refused push returned a generic failure, so the caller could not tell a credential problem from a conflict.",
+  review: "Does the retry cover every SSH host spelling?",
+  scopeItems: ["tools/definitions/pr/read.ts"],
+  validation: [
+    { check: "bun test test/pr", result: "34 pass, 0 fail" },
+    { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
+    { check: "ripwire . --affected=tools/definitions/pr", result: "tests=34 reached=120" },
+  ],
+  risk: "Changes the push error text only. Reverting read.ts restores the prior message.",
+  commit: {
+    files: ["tools/definitions/pr/read.ts"],
+    description: "Name the refused push and the credential retry in one message.",
+    changes: ["return the first push failure after the credential retry"],
+  },
+});
+// { status: "created", number: 412, url: "https://github.com/...", pushed: true, changed: true }
+```
+
+The first call on a branch commits, pushes and creates. A second call with the same fields finds the open pull request and sees the same title and body. It returns `status: "updated"` with `changed: false` and `pushed: false`. That convergence is what makes a retry safe. On a GitLab remote, or when you want only the text, pass `action: "compose"`. The tool then returns `{ status: "composed", title, body }` with no `git` or `gh` call.
+
+### Read a stack
+
+Pass the pull request numbers you care about, lowest first, or omit `prs` to read every open pull request in the repository:
+
+```js
+const order = await tools.spectre.stack({ prs: [401, 402, 403] });
+// {
+//   stack: "blocker",
+//   blocker: { kind: "merge-conflicts", pr: 403, detail: "DIRTY" },
+//   ready: [401, 402],
+//   rows: [ ... ],
+// }
+```
+
+`stack` answers for the sequence and `ready` answers per row, so a blocked stack can still list the pull requests below the blocker. Pass `allowDraft: true` only when a draft is landable by policy. A draft whose own CI still runs is `waiting` in either mode, because that answer resolves on its own.
+
+### Reach it through `/pr`
+
+`/pr` is the packaged path. The command hands the model the playbook, an optional `<pr-preflight>` block, and any typed text. The model then calls `tools.spectre.pr` itself. The command never calls the tool, because a plugin context has no tool call surface at the pin. `ToolDomain` exposes `transform`, `reload`, `list` and `hook`, and no execute method, at `packages/plugin/src/effect/tool.ts:63`.
+
+## 5. Contract
+
+### `tools.spectre.pr`
+
+- **Kind:** tool, namespace `spectre`, `codemode: true`, permission `pr`
+- **Signature:** `pr(ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output>` at `tools/definitions/pr/index.ts:85`, with `execute(input: Fields, context: Tool.Context)` returning an `Effect` of `{ output: Lint | Composed | Verdict | Failed }`
+- **Parameters / properties:**
+
+| Name | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `action` | `"open" \| "compose"` | no | `"open"` | `compose` validates in memory and calls neither `git` nor `gh` |
+| `cwd` | `string` | no | session directory | repository directory to run in |
+| `commit` | `{ files: string[], description: string, changes: string[] }` | no | none | stages exactly `files`, then commits the composed message |
+| `type` | one of eleven conventional types | yes | none | the commit type, never a new one |
+| `scope` | `string` | yes | none | lowercase noun naming the changed area |
+| `subject` | `string` | yes | none | one imperative clause, no trailing period |
+| `summary` | `string` | yes | none | why the change exists, under the `## Summary` heading |
+| `review` | `string` | yes | none | the one piece of feedback wanted, on one line |
+| `scopeItems` | `string[]` | yes | none | the `## Scope` bullets, at least one |
+| `validation` | `{ check: string, result: string }[]` | yes | none | the `## Validation` bullets, at least one |
+| `risk` | `string` | yes | none | what it touches and how to revert it |
+| `tradeoffs` | `string` | no | none | the alternative a reviewer would ask about |
+| `breaking` | `string` | no | none | adds `!` to the title and a `## Breaking Changes` section |
+| `base` | `string` | no | repository default | parent branch for a stack |
+
+- **Returns / effects:** one of four shapes at `tools/definitions/pr/fields.ts:168`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
+- **Errors:** a lint finding returns `status: "lint-failed"` and touches nothing. A git or gh failure returns `status: "failed"` with the tool's own message. Neither path throws, so a caller reads `status` rather than catching.
+
+### `tools.spectre.stack`
+
+- **Kind:** tool, namespace `spectre`, `codemode.idempotent`, permission `read`
+- **Signature:** `stack(directory: string): Tool.Info<typeof Input, typeof Output>` at `tools/definitions/stack/index.ts:58`, with `execute(input: { prs?: number[], allowDraft?: boolean })` returning an `Effect` of `{ output }`
+- **Parameters / properties:**
+
+| Name | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `prs` | `number[]` | no | every open PR | numbers in the order to evaluate, lowest first |
+| `allowDraft` | `boolean` | no | `false` | treat a draft as landable |
+
+- **Returns / effects:** `stack` is `blocker`, `waiting` or `clear`. `blocker` names one `{ kind, pr, detail }` where `kind` is `merge-conflicts`, `review-threads`, `failing-checks` or `merge-gate`. `ready` lists the numbers that pass on their own. `rows` carries one entry per pull request, with `decision` and an optional `blocker`. `problems` reports rows that `gh` could not fully read.
+- **Errors:** when `gh` cannot list the pull requests, the call fails with `Tool.Error` and the message `gh could not list the open pull requests, so this stack decides nothing`. An empty listing returns `clear` with empty `ready` and `rows`.
+
+### `/pr`
+
+- **Kind:** command at `commands/definitions/pr/index.ts:5`
+- **Signature:** `promptCommand(ctx, import.meta.dir, { name: "pr", description: "open a pull request for this branch", skills: [Skill.ID.make("playbook-opening-a-pr")], context: collectPreflight })`
+- **Parameters / properties:** typed text is optional and lands behind the marker line. `collectPreflight` reads the directory, branch, base, forge, signing flag, `ripwire` presence, status, commits ahead and two diff stats.
+- **Returns / effects:** one prompt that carries the playbook, the `<pr-preflight>` block when `git` answers, and the typed text.
+- **Errors:** the preflight returns `undefined` when `git rev-parse` fails, and the prompt still arrives without the block. Each git call has a 2.5 s cap at `commands/definitions/pr/preflight.ts:1`.
+
+### `playbook-opening-a-pr`
+
+- **Kind:** skill, attached by `/pr` and loadable by id
+- **Signature:** a procedure with phases A to H at `skills/definitions/playbook-opening-a-pr/SKILL.md:24`
+- **Parameters / properties:** Phase B prefers `commit` over a manual commit, Phase E fixes the field set and the lint rules, Phase F passes `base: "<parent-branch>"` for a stack, and Phase G reads the verdict.
+- **Returns / effects:** no code runs from the skill. It instructs the model to call `tools.spectre.pr` once and to stop at the verdict.
+- **Errors:** none of its own. Every refusal arrives from the tool, and the playbook names the recovery for each field.
+
+## 6. Lifecycle
+
+```mermaid Lifecycle
+sequenceDiagram
+  participant Caller
+  participant Tool as tools.spectre.pr
+  participant Gate as compose and lint
+  participant Git as git
+  participant Gh as gh
+  Caller->>Tool: pr({ action: "open", ...fields })
+  Tool->>Tool: cwd from cwd, session.get, or location
+  Tool->>Gate: compose(fields)
+  Gate-->>Tool: title and body
+  Tool->>Gate: lint(fields, draft)
+  Gate-->>Tool: findings
+  alt findings
+    Tool-->>Caller: status lint-failed
+  end
+  Tool->>Git: log, status, add, commit
+  Git-->>Tool: commit outcome
+  Tool->>Git: rev-parse, config, rev-list
+  Tool->>Gh: repo view defaultBranchRef
+  Gh-->>Tool: base branch
+  Tool->>Git: push HEAD:refs/heads/branch
+  Tool->>Gh: pr list --head branch
+  Gh-->>Tool: open PR or none
+  Tool->>Gh: pr create, or api PATCH
+  Tool->>Gh: pr view selector
+  Gh-->>Tool: number, url, title, body
+  Tool-->>Caller: status created or updated
+```
+
+Registration happens once. `tools/index.ts:33` binds the directory into `stack`, and `tools/index.ts:48` adds both tools in one transform. Nothing runs until a call arrives. The `pr` tool reads no durable state of its own, so git refs and the GitHub pull-request record are the only record of a run. A retry therefore converges rather than resumes. `commitChanges` returns `committed: false` when `HEAD` already carries the message and the named files are clean at `tools/definitions/pr/read.ts:148`. `push` returns `pushed: false` when the upstream holds every commit at `tools/definitions/pr/read.ts:205`. `edit` returns `changed: false` when the title and body match at `tools/definitions/pr/read.ts:400`. `stack` keeps no cache. It resolves the repository slug once per listing at `tools/definitions/stack/index.ts:93`. A long-lived process would outlive an auth lapse or a rename, as the comment at `tools/definitions/stack/read.ts:56` states.
+
+## 7. Failure modes
+
+| What breaks | How it surfaces | What recovers |
+| --- | --- | --- |
+| a field fails lint | `status: "lint-failed"` with one line per finding, and no process runs | fix the named field and call again |
+| `gh` is not on PATH | `status: "failed"` with `` `gh` is not on PATH `` at `tools/definitions/pr/read.ts:102` | install `gh` and authenticate it |
+| the directory is not a repository, or `HEAD` is detached | `failed` with the reason from `branchOf` at `tools/definitions/pr/read.ts:60` | run in a branch checkout |
+| `commit.files` changed nothing | `failed` with `nothing is staged after git add` at `tools/definitions/pr/read.ts:161` | pass paths that carry a change |
+| the commit signature fails | `failed` naming the signing error and the `yubikey_unlock` step at `tools/definitions/pr/read.ts:171` | unlock the key, then call again |
+| the push is refused for SSH auth | a retry over `gh` HTTPS credentials when the remote is SSH at `tools/definitions/pr/read.ts:217`, then `failed` | authenticate `gh` for the host |
+| the open pull request cannot be read | `failed` with the `gh pr list` message at `tools/definitions/pr/read.ts:267` | fix the `gh` access, then call again |
+| `gh pr create` returns no URL | `failed` with `reported success without a URL` at `tools/definitions/pr/read.ts:363` | read the branch on GitHub, then call again |
+| the edit does not stick | `failed` with `does not carry the composed title and body` at `tools/definitions/pr/read.ts:414` | read the pull request, then call again |
+| `gh` cannot list for `stack` | `Tool.Error` with `so this stack decides nothing` at `tools/definitions/stack/index.ts:83` | authenticate `gh` |
+| a row cannot be read | that row reads `threads: -1` and `ci: "pending"`, so it never becomes `ready` | fix the access and call again |
+| mergeability is `UNKNOWN` | the stack reports `waiting`, not `clear`, at `tools/definitions/stack/classify.ts:52` | call again after GitHub finishes computing |
+
+## 8. Evidence
+
+```sh
+cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs
+bun test test/pr test/stack test/commands/pr.test.ts
+# 89 pass, 0 fail, 162 expect() calls
+# Ran 89 tests across 6 files. [1.66s]
+
+bun run ~/.local/share/spectre/feature-docs/swarms/docs/pr-and-stacks/probe-pr.ts
+# A compose: {"output":{"status":"composed","title":"feat(pr): add compose probe","body":"## Summary ...
+# B two clauses: {"output":{"status":"lint-failed","problems":"title-one-clause: an `and` in the subject joins two changes, which is two pull requests",...
+# C open outside a repo: {"output":{"status":"failed","problems":"`git add` failed: fatal: not a git repository (or any of the parent directories): .git","committed":false,"pushed":false,...
+
+bun run ~/.local/share/spectre/feature-docs/swarms/docs/pr-and-stacks/probe-stack.ts
+# A clean PR: {"kind":"ready","pr":1}
+# B unknown mergeability: {"kind":"waiting","pr":1}
+# C tiers: {"kind":"blocker","blocker":{"kind":"merge-conflicts","pr":9,"detail":"CLEAN"}}
+# D pending: {"kind":"waiting","pr":2}
+# E clear: {"kind":"clear","prs":[4,9]}
+# F draft default: {"kind":"blocker","blocker":{"kind":"merge-gate","pr":1,"detail":"draft-pr"}}
+# G draft allowed: {"kind":"ready","pr":1}
+# H listing order: {"numbers":[4,12,31]}
+# I listing failure: {"problem":"gh: could not authenticate"}
+# J decode: {"prs":[4,9],"allowDraft":true}
+# K decode wrong type: refused
+
+env PATH=/Users/yriveiro/Development/github/spectre-worktrees/feature-docs/test/stack/fixtures \
+  bun run ~/.local/share/spectre/feature-docs/swarms/docs/pr-and-stacks/probe-stack-tool.ts
+# FAILED gh could not list the open pull requests, so this stack decides nothing: gh: could not authenticate
+```
+
+Probe C above ran in a fresh `mktemp -d` directory with no git repository, so the commit step refused before any push. The two compose probes call the tool's real `execute` with a stub `ctx` and no second argument, and neither reaches a process. Tests cover the paths this page cannot probe offline. `test/pr/read.test.ts:81` drives the SSH refusal and the HTTPS retry through a fake runner. `test/pr/read.test.ts:124` asserts the REST PATCH with stdin JSON. `test/pr/read.test.ts:191` proves commit convergence and the untouched untracked file. `test/pr/read.test.ts:223` proves the moved session directory wins over the boot directory.
+
+```sh
+cd /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev
+git show v2.4.5:packages/plugin/src/effect/plugin.ts | sed -n '30p;57p;62p'
+#   readonly location: Location.Info
+#   readonly session: SessionDomain
+#   readonly vcs: VcsDomain
+git show v2.4.5:packages/schema/src/tool.ts | sed -n '74,75p;111p'
+#   readonly permission?: string
+#   readonly codemode?:
+# export class Error extends Schema.TaggedError<Error>()("Tool.Error", {
+git show v2.4.5:packages/plugin/src/effect/vcs.ts | sed -n '31,34p'
+#   readonly info: (input: VcsScope) => Effect.Effect<Vcs.Info, unknown>
+#   readonly base?: (input: VcsScope) => Effect.Effect<Vcs.Base | null, unknown>
+#   readonly branches: (input: VcsBranchesInput) => Effect.Effect<Vcs.BranchList, unknown>
+#   readonly status: (input: VcsScope) => Effect.Effect<readonly Vcs.FileStatus[], unknown>
+git show v2.4.5:packages/core/src/tool.ts | sed -n '669p'
+#             if (PermissionPolicy.isActionDenied(policy, tool.options?.permission ?? name)) continue
+```
+
+One claim is unprobed. No live `gh pr create`, `gh api PATCH` or `gh pr list` ran against GitHub for this page, because that needs a remote and a token. The create, edit, push and real stack read rest on the source lines above and on the fake-runner tests.
+
+## 9. Gaps and friction
+
+| Gap | Evidence | Issue |
+| --- | --- | --- |
+| `pr` reads the branch and the default base with raw `git` and `gh`, although `ctx.vcs` exposes `info.branch` and `base` at the pin | `tools/definitions/pr/read.ts:60-99` against `packages/plugin/src/effect/vcs.ts:31-34` | #182 |
+| `pr` mutates a remote and can outlive a Code Mode step, and it declares no `Tool.durable` phase | `tools/definitions/pr/index.ts:90` sets `codemode: true` with no durability, and `tools/definitions/pr/index.ts:103` wraps one promise. `Tool.durable` exists at `packages/schema/src/tool.ts:206` | #194 |
+
+The seven checks give one gap and one friction. Registration passes: both tools arrive through `ctx.tool.transform` and nothing patches the registry after startup. Permission passes: the refusal to run sits in the host policy that reads `options.permission`, and `pr` adds no code-side check of its own. Schema passes: the decode probe accepts `{ prs: [4, 9], allowDraft: true }` and refuses `{ prs: ["4"] }`, and every output field is a JSON-safe primitive. Suspend passes for `stack`, which declares `codemode.idempotent` because it only reads, and fails for `pr`, which declares nothing. The scope check passes: both tools hold no hook, timer or subscription, and each process belongs to one call.
+
+The second row is friction rather than a second gap. The safe retry is real, because `commitChanges`, `push` and `edit` each converge. The missing declaration means a suspend drops the call with no phase to resume. The caller then learns nothing about a create that landed after the drop. The first row is a plain primitive gap, and the fix belongs in `pr/read.ts` rather than in the host.
+
+`stack` binds its directory at registration while `pr` resolves one per call, so a moved session keeps the boot directory for `stack`. No architecture rule covers that difference, so it stays in this paragraph rather than in the table.
+
+## 10. References
+
+- **Entry points:** `tools/definitions/pr/index.ts:85`, `tools/definitions/stack/index.ts:58`, `commands/definitions/pr/index.ts:5`
+- **Internals:** `tools/definitions/pr/render.ts:27`, `tools/definitions/pr/lint.ts:199`, `tools/definitions/pr/read.ts:101`, `tools/definitions/pr/read.ts:437`, `tools/definitions/stack/classify.ts:121`, `tools/definitions/stack/read.ts:135`
+- **Tests:** `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts`
+- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:74`, `packages/schema/src/session.ts:57`
+- **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [commands.md](./commands.md), [tools-system.md](./tools-system.md)

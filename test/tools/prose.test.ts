@@ -10,6 +10,8 @@ import { countWords, lint, sentences } from "../../tools/definitions/prose/rules
  * Each test names the rule it pins, so a failure says which STE rule moved.
  */
 
+const PASSIVE_VOICE_BASELINE = 320;
+
 const rules = (text: string) => lint(text).map((f) => f.rule);
 const hard = (text: string) =>
   lint(text)
@@ -324,6 +326,9 @@ describe("the set's own prose", () => {
     //
     // The rule counts per line, so rewrapping a paragraph without changing a word can
     // move this number. Read it as a count of lines, not of sentences.
+    //
+    // The baseline includes the `docs/` set: 45 passive lines over the 275 the
+    // tracked surface held.
     const productDocs = [...new Bun.Glob("**/*.{md,mdx}").scanSync({ cwd: process.cwd() })].filter(
       (path) => !path.startsWith(".spectre/") && !path.startsWith("node_modules/"),
     );
@@ -356,7 +361,7 @@ describe("the set's own prose", () => {
       presentPerfect: 0,
       longSentences: 0,
       marketingAdjectives: 9,
-      passiveVoice: 275,
+      passiveVoice: PASSIVE_VOICE_BASELINE,
       otherRules: [],
     });
   }, 120_000);

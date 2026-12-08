@@ -1,0 +1,397 @@
+---
+feature: ripwire-search
+title: Code search, the ripwire tool, and the landing gates
+description: Answer a code question through ripwire, reroute a code-shaped ripgrep call, and gate a landing on a measured delta.
+status: built
+owner: tools/definitions/search/index.ts, tools/definitions/search/ripwire.ts, tools/definitions/search/apply.ts, tools/definitions/search/policy.ts, tools/definitions/search/contract.ts, tools/definitions/search/measure.ts, tools/definitions/search/shunt.ts, tools/definitions/search/signals.ts, tools/definitions/search/state.ts, tools/definitions/search/legend.ts, tools/definitions/search/probe.ts, tools/definitions/search/run.ts, tools/definitions/search/root.ts, tools/definitions/search/binary.ts, skills/definitions/ripwire/SKILL.md
+opencode: 2.4.5
+verified: 2026-12-08
+issues: 195
+---
+
+# Code search, the ripwire tool, and the landing gates
+
+> Answer code questions through the ripwire code index, steer a code-shaped `ripgrep` call to the index, and hold a commit until the change is measured. It is for a Spectre-mode session that edits code.
+
+**What you get**
+
+- One call that answers a code question with the enclosing symbol and its call graph, instead of a list of matching lines.
+- A guard that reroutes a code-shaped `ripgrep` or shell search once and leaves a plain-text search alone.
+- A landing gate that refuses the first commit, push, or pull request until `--quality-delta` and `--affected` ran after the last code edit.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Status | built, and it depends on an external `ripwire` binary at version 0.7.1 or later |
+| OpenCode surface | `ctx.tool.hook("execute.before")`, `ctx.tool.hook("execute.after")`, `ctx.session.hook("context")`, `ctx.permission.assert`, `ctx.storage`, `ctx.session.get`, `ctx.session.instructions.entry`, `ctx.location` |
+| Entry points | the `spectre_search` tool, the `spectre.ripwire` tool, the `ripwire` skill |
+| Configuration | `SPECTRE_RIPWIRE` (binary override), `SPECTRE_SHUNT_MIN_LINES` (default 350), `TMPDIR` (legend-seen file). No `spectre.json` keys |
+| Tests | `test/search` (18 files, 349 tests), `test/ripwire-first.test.ts` (11 tests) |
+
+## 1. Problem
+
+A session asks where a symbol lives and the only instrument it holds is `ripgrep`. The answer arrives as hundreds of matching lines with no enclosing symbol, so the model reads five files to answer one question. Every one of those reads costs context, and the fifth read usually answers a question the first line already implied. The same session then edits a function and commits, with nothing measured between the edit and the commit. A quality regression reaches the branch because no step asked for a number. The user is the person reading that pull request a week later.
+
+## 2. Mental model
+
+| Term | Meaning | Source |
+| --- | --- | --- |
+| Instrument | the `ripwire` binary, version 0.7.1 or later, on `PATH` or named by `SPECTRE_RIPWIRE` | `tools/definitions/search/probe.ts:11` |
+| Verb | the ripwire subcommand a call runs: `--for`, `--grep`, `--regex`, or `--expand` | `tools/definitions/search/policy.ts:1330` |
+| Route | the ask kind the tool maps to a verb: `task`, `literal`, `regex`, `expand` | `tools/definitions/search/index.ts:87` |
+| Answer status | `answered`, `empty` (no hits, not proof of absence), `partial` (the graph left edges unresolved), `absent` (no instrument), `refused` (the binary failed or the ask was invalid) | `tools/definitions/search/run.ts:9` |
+| Reroute | a `ripgrep` or shell search renamed in place to `spectre_search`, once per pattern | `tools/definitions/search/apply.ts:129` |
+| Gate | a refusal that spends once and then passes every later call | `tools/definitions/search/policy.ts:1180` |
+| Memory | one per-session record of asks, reads, edits, and measurements, held in process | `tools/definitions/search/state.ts:17` |
+| Shunt | a large file `read` whose result the host replaces with a summary for the next turn | `tools/definitions/search/apply.ts:649` |
+
+```mermaid Architecture
+flowchart TD
+  call["model call: ripgrep, shell, read, edit, git commit"] -->|"decide ask, memory, health"| gate["the policy rule"]
+  gate -->|"absent or stale"| native["pass: no-instrument, native tools run"]
+  gate -->|"code-shaped text"| reroute["reroute: event.tool = spectre_search"]
+  gate -->|"plain text, log, doc, short pattern"| plain["pass: plain-text"]
+  gate -->|"first code read"| refuseRead["refuse: read gate, once per session"]
+  gate -->|"landing with an unmeasured edit"| refuseLand["refuse: land gate, once per session"]
+  gate -->|"recursive rm of .spectre"| refuseDelete["refuse: .spectre delete, every call"]
+  gate -->|"cat or head of a large file"| refuseShell["refuse: shell read, once per file"]
+  reroute -->|"assert grep then read, mark rerouted"| tool["spectre_search"]
+  tool -->|"probe not ready"| absent["answer: absent, with the install line"]
+  tool -->|"run verb, widen thin coverage"| answer["answer: answered, empty, partial, refused"]
+  answer -->|"record usage, legend-seen"| record["ctx.storage and TMPDIR"]
+  answer -->|"prefix sentinel"| settle["the ripgrep call reads as answered"]
+```
+
+The guard reads every tool call, and `decide` turns one ask into one verdict. A call with no instrument passes as `no-instrument`, so a machine without ripwire still runs the native tools. A code-shaped text pattern reroutes through `event.tool` and `event.input`, which the host allows a hook to change. A plain-text pattern passes, and so does a pattern under three characters. The read gate refuses a code read while the session holds no index answer, then spends itself. The landing gate refuses the first landing while a code edit is unmeasured, then spends itself. The delete refusal never spends. The shell refusal spends once per file. `spectre_search` runs the verb and reports one of five statuses. A rerouted call gains a sentinel, so the model learns that the index answered its `ripgrep`. The answer also writes a usage record and a legend-seen file.
+
+## 3. How it integrates with OpenCode
+
+| OpenCode contract | What Spectre supplies | Source |
+| --- | --- | --- |
+| `ctx.tool.transform` | two `Tool.Info` values, `search` and `ripwire`, added to the `spectre` namespace | `packages/plugin/src/effect/tool.ts:64` |
+| `ctx.tool.hook("execute.before")` | the guard, which reroutes and refuses before a tool runs | `packages/plugin/src/effect/tool.ts:26` |
+| `ctx.tool.hook("execute.after")` | the usage record, the legend-seen write, and the shunt summary | `packages/plugin/src/effect/tool.ts:36` |
+| `ctx.session.hook("context")` | the search rule as the last system part, and `grep` renamed to `ripgrep` in the request | `packages/plugin/src/effect/session.ts:211` |
+| `ctx.permission.assert` | a `read` assert on the scoped path, and the two asserts a reroute needs | `packages/plugin/src/effect/permission.ts:32` |
+| `ctx.storage.get/set` | one usage record per project under `usage:<projectID>` | `packages/plugin/src/effect/storage.ts:5` |
+| `ctx.session.get` | the session directory and the parent id, so a moved session searches its own tree | `packages/plugin/src/effect/session.ts:226` |
+| `ctx.session.instructions.entry.put/remove` | the end-of-work nudge, under the key `spectre.end-of-work` | `packages/plugin/src/effect/session.ts:246` |
+| `ctx.location.project.id` | the project key of the usage record | `packages/schema/src/location.ts:22` |
+| `Tool.Options.codemode` | `false` for `spectre_search`, `true` for `spectre.ripwire` | `packages/schema/src/tool.ts:75` |
+
+`tools/index.ts` adds both tools in the third load step (`tools/index.ts:60`) and then calls `attachSearch`, which registers the three hooks (`tools/index.ts:79`). `tools.update` registers the tools before the hooks, so the reroute target comes first in the load order. Every hook registration returns a `Registration` inside the plugin scope, so a project instance owns them and the host disposes them when that scope closes (`packages/plugin/src/effect/registration.ts:12`). The guard runs only for the six Spectre agents, because it reads `isSpectre(event.agent)` first (`tools/definitions/search/apply.ts:388`). The catalogue hook likewise returns early for any other agent (`tools/definitions/search/apply.ts:734`).
+
+The catalogue rewrite works because the host resolves a renamed tool by object identity. A hook that invents a tool object sees it dropped. So `shape` moves the existing `grep` entry to the `ripgrep` key and mutates its description in place (`tools/definitions/search/catalogue.ts:22`, `packages/core/src/session/model-request.ts:282`). Spectre never patches the tool registry after startup and never claims a built-in id. The end-of-work nudge does not touch `event.system`. It lives in a durable instruction entry, so the system part stays byte-identical across edits (`tools/definitions/search/apply.ts:723`).
+
+## 4. Using it
+
+### Ask a question
+
+```ts
+spectre_search({ query: "where is the routing guard attached" })
+```
+
+The tool runs `ripwire <root> --for=<query>` and returns the ranked symbols. Ripwire caps its first page at 7,000 bytes for a lookup and 10,000 for an exploratory question, and `next=` serves the rest.
+
+### Search a symbol or open a body
+
+```ts
+spectre_search({ pattern: "attachSearch", path: "tools/index.ts" })
+spectre_search({ expand: "tools/definitions/search/index.ts:search" })
+```
+
+A pattern runs as a literal `--grep`. Add `kind: "regex"` for a pattern, and `expand` for one symbol body. A long body arrives as a window, with `next=` and `full_next=` for the rest.
+
+### Answer a rerouted call
+
+```ts
+ripgrep({ pattern: "attachSearch" })
+```
+
+The guard renames this call to `spectre_search` and asserts the `grep` and `read` permissions first. The answer starts with the sentinel line, and `rerouted: true` in the output says the rename happened.
+
+### Land a measured change
+
+```ts
+execute(() => tools.spectre.ripwire({ action: "check" }))
+```
+
+```sh
+ripwire . --quality-delta && ripwire . --affected=tools/index.ts
+```
+
+Either route satisfies the gate. The combined shell line works too, because one shell ask records both measurements when it ran after the last edit.
+
+### Audit the sessions
+
+```ts
+execute(() => tools.spectre.ripwire({ action: "report" }))
+```
+
+`report` reads the stored usage records and lists each session that skipped a ripwire verb, with the verb it missed.
+
+## 5. Contract
+
+### `spectre_search`
+
+- **Kind:** tool, direct call (`codemode: false`)
+- **Signature:** `tools/definitions/search/index.ts:269`, with the input schema at `tools/definitions/search/index.ts:15`
+
+```ts
+export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({
+  name: "search",
+  description: CONTRACT.search,
+  input: SearchInput,
+  output: SearchOutput,
+  options: { namespace: "spectre", codemode: false, permission: "read" },
+});
+```
+
+- **Parameters / properties:** every field is optional, and each one carries a description annotation in source.
+
+| Name | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `query` | `string` | no | none | a code question, run as `--for` |
+| `pattern` | `string` | no | none | a symbol or literal already in hand, run as `--grep` |
+| `expand` | `string` | no | none | a `path:name` selector, run as `--expand` |
+| `kind` | `"task" \| "literal" \| "regex"` | no | `"literal"` | how to read `pattern` |
+| `path` | `string` | no | the project root | the scope of the search |
+| `budget` | `number` | no | ripwire's page cap | a token budget, passed as `--token-budget` |
+| `page` | `number` | no | 1 | a page of a task answer, passed as `--page-bytes=12000:<page>` |
+| `fresh` | `boolean` | no | false | adds `--no-cache` |
+| `include`, `literal`, `caseSensitive`, `limit` | several | no | none | accepted so a rerouted `ripgrep` payload decodes, then ignored |
+
+- **Returns / effects:** a `SearchOutput` with `tool`, `verb`, `status`, `command`, `answer`, an optional `rerouted: true`, a `reason`, and an optional `note`. It spawns the binary once, and twice when a task answer covers under 50 percent and is not already settled.
+- **Errors:** a refusal is data, not a throw. `status: "refused"` carries one `reason` of `outside-root` (`tools/definitions/search/index.ts:282`), `invalid-budget` or `invalid-page` (`tools/definitions/search/index.ts:296`), or `empty-query` (`tools/definitions/search/index.ts:303`). `status: "absent"` carries `no-instrument` and the install line (`tools/definitions/search/index.ts:144`). A denied `read` permission fails the call with `Tool.Error` before the spawn (`tools/definitions/search/index.ts:285`).
+
+### `spectre.ripwire`
+
+- **Kind:** tool, Code Mode (`codemode: true`)
+- **Signature:** `tools/definitions/search/ripwire.ts:575`, with the input schema at `tools/definitions/search/ripwire.ts:13`
+
+```ts
+export const ripwire = (ctx: Plugin.Context): Tool.Info<typeof RipwireInput, typeof RipwireOutput> => ({
+  name: "ripwire",
+  description: CONTRACT.ripwire,
+  input: RipwireInput,
+  output: RipwireOutput,
+  options: { namespace: "spectre", codemode: true },
+});
+```
+
+- **Parameters / properties:**
+
+| Name | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `action` | `"check" \| "report"` | no | `"check"` | run the two measurements, or audit the usage records |
+| `paths` | `string[]` | no | the session's edited code, then the git working tree | project-relative code paths to check |
+| `range` | `string` | no | none | a revision or two-dot range, passed as `--quality-delta=<range>` |
+
+- **Returns / effects:** `check` returns `status` (`ok`, `gating`, `partial`, `nothing-edited`, `absent`, `refused`), `sha`, `gating`, `regressions`, `newSymbols`, `newSymbolRows`, `testsToRun`, `paths`, `commands`, and a one-line `summary`. `report` returns `project`, `sessions`, `findings`, and a `summary`. A completed check advances the session's measurement and writes the usage record (`tools/definitions/search/ripwire.ts:501`).
+- **Errors:** `range` fails validation for an empty value, a leading dash, whitespace, or a three-dot range, and returns `refused` with a named message (`tools/definitions/search/ripwire.ts:539`). A spawn past the 20 second timeout returns `refused` with the timeout message (`tools/definitions/search/ripwire.ts:129`). Exit code 5 returns `partial`, because no quality kind was measured.
+
+### `ripwire` skill
+
+- **Kind:** skill, loaded by name
+- **Signature:** `skills/definitions/ripwire/SKILL.md:1`
+- **Parameters / properties:** none. It maps each principle to the verb that answers it, and it names the moments that belong to a ripwire-shipped skill.
+- **Returns / effects:** a prompt the model loads. It changes no state.
+- **Errors:** none. A machine without the binary makes the skill inapplicable, and the skill says so (`skills/definitions/ripwire/SKILL.md:300`).
+
+### Hook surface
+
+- **Kind:** plugin hooks, registered by `attachSearch` (`tools/definitions/search/index.ts:324`)
+- **Signature:**
+
+```ts
+export const attachSearch = (ctx: Plugin.Context): Effect.Effect<void, never, Scope.Scope> =>
+  Effect.gen(function* () {
+    yield* attachCatalogue(ctx);
+    yield* attachGuard(ctx);
+    yield* attachMeasure(ctx);
+  });
+```
+
+- **Parameters / properties:** `ctx` supplies `tool`, `session`, `permission`, `storage`, and `location`. A test may pass a second `AskReader` to `attachGuard` and replace the shipped reader (`tools/definitions/search/apply.ts:714`).
+- **Returns / effects:** `attachCatalogue` registers `session.context` (`tools/definitions/search/apply.ts:730`), `attachGuard` registers `execute.before` (`tools/definitions/search/apply.ts:719`), and `attachMeasure` registers `execute.after` (`tools/definitions/search/measure.ts:425`). All three run inside the plugin scope.
+- **Errors:** a hook returns `never` on its own failure channel. `execute.before` fails the call with `Tool.Error`, which is how a refusal reaches the model (`tools/definitions/search/apply.ts:295`). Any other defect is logged and dropped.
+
+### Configuration
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `SPECTRE_RIPWIRE` | string | unset | the binary path, which wins over `Bun.which("ripwire")` (`tools/definitions/search/binary.ts:6`) |
+| `SPECTRE_SHUNT_MIN_LINES` | integer string | 350 | the line count at or above which a `read` result becomes a summary (`tools/definitions/search/shunt.ts:19`) |
+| `TMPDIR` | string | `/tmp` | where the legend-seen file lives, at `spectre-ripwire-seen/<sessionID>.txt` (`tools/definitions/search/legend.ts:16`) |
+
+## 6. Lifecycle
+
+```mermaid Lifecycle
+sequenceDiagram
+  participant Entry as tools.update
+  participant Attach as attachSearch
+  participant Host as OpenCode
+  participant Guard as execute.before
+  participant Tool as spectre_search
+  participant Bin as ripwire
+  Entry->>Attach: yield* attachSearch(ctx)
+  Attach->>Host: ctx.session.hook("context", catalogue)
+  Attach->>Host: ctx.tool.hook("execute.before", guard)
+  Attach->>Host: ctx.tool.hook("execute.after", measure)
+  Host->>Guard: every tool call, Spectre agents only
+  Guard->>Guard: decide(ask, memory, health)
+  Guard-->>Host: Tool.Error on a refusal
+  Guard->>Host: rename event.tool to spectre_search on a reroute
+  Host->>Tool: run the renamed call
+  Tool->>Bin: spawn argv, 20 second timeout
+  Bin-->>Tool: stdout, exit code
+  Tool-->>Host: SearchOutput with a status
+  Host->>Host: execute.after writes usage and legend-seen
+  Host->>Host: scope closes, three registrations dispose
+```
+
+A call reaches the guard before its tool runs, and its answer reaches `execute.after` before the model sees the next request. The guard keeps no durable state. Its memory is one capped map entry per session, and the reroute set is capped at 256 call ids (`tools/definitions/search/state.ts:14-15`). The usage record is durable in `ctx.storage` under `usage:<projectID>`, capped at 64 rows, and written through a semaphore (`tools/definitions/search/measure.ts:193`). The host offers no compare-and-set, so the semaphore serialises the write. The legend-seen file is scratch under `TMPDIR`. Nothing retries a spawn, and the tool reports the first outcome.
+
+## 7. Failure modes
+
+| Failure | Surface | Recovery |
+| --- | --- | --- |
+| `ripwire` is not on `PATH` | every call answers `absent`, and every gate passes as `no-instrument` (`tools/definitions/search/index.ts:144`, `tools/definitions/search/policy.ts:1238`) | install the binary with the line the answer carries |
+| the binary is older than 0.7.1 | `probe` returns `stale`, and the note names the version and `--doctor` (`tools/definitions/search/probe.ts:30`) | upgrade the binary |
+| the path escapes the project | `status: "refused"`, `reason: "outside-root"`, no spawn (`tools/definitions/search/index.ts:282`) | pass a path inside the session root |
+| the binary prints nothing | `status: "empty"` with a note that a miss is not proof of absence (`tools/definitions/search/run.ts:128`) | re-run with a path or a wider pattern |
+| the spawn passes 20 seconds | `status: "refused"` with the timeout note (`tools/definitions/search/run.ts:102`) | retry, or narrow the search |
+| the graph left edges unresolved | `status: "partial"` when the header reports `unresolved` above zero (`tools/definitions/search/run.ts:153`) | read the gauges, treat counts as floors |
+| the same binary path changes version mid-process | `probe` keeps its `ready` cache and reports the old version (`tools/definitions/search/probe.ts:40`) | restart the session, or point `SPECTRE_RIPWIRE` at a new path |
+| a gate spent itself | the second call passes, by design (`tools/definitions/search/policy.ts:1187`) | none needed, the refusal was advisory |
+
+## 8. Evidence
+
+```sh
+cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs
+bun run /tmp/probe-search.ts
+# { "verb": "for", "status": "answered", "reason": "query",
+#   "command": "/Users/yriveiro/.local/bin/ripwire <root> --for=where is the routing guard attached",
+#   "answerHead": "<ctx task=\"where is the routing guard attached\" route=\"subtoken+body\" ... <sigs shown=\"40\" ...
+#   tools/definitions/routing/guard.ts:370-392 attachRoutingGuard cx=4 ccx=4 in=3 churn=2 amp=3 tested=1" }
+# { "verb": "grep", "status": "answered", "reason": "pattern",
+#   "command": "<root>/tools/index.ts --grep=attachSearch --limit=50 --legend-seen=<tmp>/ses_probe.txt" }
+# { "verb": "expand", "status": "answered", "reason": "expand",
+#   "answerHead": "<b t=\"fn\" l=\"269\" p=\"tools/definitions/search/index.ts\" n=\"search\" ..." }
+```
+
+```sh
+bun run /tmp/probe-ripwire.ts
+# empty-query: {"verb":"grep","status":"refused","reason":"empty-query",
+#   "note":"Neither query, pattern, nor expand was given, so nothing was asked."}
+# outside-root: {"verb":"grep","status":"refused","reason":"outside-root",
+#   "note":"../elsewhere is outside <root>, so no code index was read."}
+# report-empty: {"action":"report","status":"reported","project":"prj_probe","sessions":0,"findings":[],
+#   "summary":"No session in prj_probe has been recorded yet."}
+# check-no-edits, with the row and path arrays omitted:
+#   {"action":"check","status":"ok","sha":"4a42a8134+dirty","gating":0,"regressions":15,"newSymbols":8,
+#    "summary":"ripwire check (ok at=4a42a8134+dirty): gating=0 regressions=15 new-symbol=8 (baseline=git-HEAD, stale-acks=6); tests to run: none"}
+# check-bad-range: {"action":"check","status":"refused",
+#   "summary":"Invalid range \"-x\": pass a revision or two-dot range such as main..HEAD."}
+```
+
+The gate probes call `decide` and `decideShellRead` with a seeded memory and a ready health.
+
+```sh
+bun run /tmp/probe-decide.ts
+# text-reroute: {"kind":"reroute","origin":"grep","input":{"pattern":"attachSearch"}}
+# text-code-token: {"kind":"reroute","origin":"grep","input":{"pattern":"const search = ","query":"const search = "}}
+# text-plain: {"kind":"pass","why":"plain-text"}
+# text-absent: {"kind":"pass","why":"no-instrument"}
+# read-first: {"kind":"refuse","gate":"read","message":"`tools/index.ts` is a code file, and this session has not searched the code index yet. ..."}
+# read-second: {"kind":"pass","why":"gate-spent"}
+# read-after-search: {"kind":"pass","why":"already-used"}
+# land-unmeasured: {"kind":"refuse","gate":"land","message":"This change cannot land yet: ... `--affected=tools/index.ts`, then re-issue the command. ..."}
+# land-second: {"kind":"pass","why":"gate-spent"}
+# delete-refusal: {"kind":"refuse","gate":"spectre","message":"Refusing recursive deletion of `.spectre`: ..."}
+# shell-read-refusal: {"kind":"refuse","gate":"read","message":"`big.ts` is a large file; avoid dumping it whole through the shell. ..."}
+# shunt-summary: {"kind":"summarize"}
+```
+
+The scope probe registers the guard inside `Effect.scoped` and then asks the map what it holds.
+
+```sh
+bun run /tmp/probe-scope.ts
+# scoped registration closed, memories still holds the session: 1 true
+```
+
+The cache probe writes a 0.7.1 stub, rewrites the same path as 0.6.0, and probes twice.
+
+```sh
+bun run /tmp/probe-cache.ts
+# first: {"kind":"ready","binary":"/tmp/spectre-probe-cache/ripwire","version":"0.7.1"}
+# same path, now 0.6.0: {"kind":"ready","binary":"/tmp/spectre-probe-cache/ripwire","version":"0.7.1"}
+```
+
+The shell probe shows how the landing line reads as one ask.
+
+```sh
+bun run /tmp/probe-shell.ts
+# ripwire . --quality-delta && ripwire . --affected=tools/index.ts => {"kind":"ripwire","lookup":true,"delta":true,"affected":true,"fanout":false}
+# ripwire . --quality-delta => {"kind":"ripwire","lookup":true,"delta":true,"affected":false,"fanout":false}
+# git status => {"kind":"other"}
+# cat big.ts => {"kind":"read","binary":"cat","path":"big.ts"}
+# rm -rf .spectre => {"kind":"destructive"}
+```
+
+The schema probe decodes the payload a rerouted `ripgrep` sends, a task payload, and the `ripwire` input.
+
+```sh
+bun run /tmp/probe-schema.ts
+# rerouted grep payload: {"pattern":"attachSearch","path":"tools","include":"*.ts","literal":true,"caseSensitive":false,"limit":20}
+# task payload: {"query":"where is the guard attached","budget":5000}
+# ripwire payload: {"action":"check","paths":["tools/index.ts"],"range":"main..HEAD"}
+```
+
+```sh
+bun test test/search
+# 349 pass
+# 0 fail
+# 1115 expect() calls
+# Ran 349 tests across 18 files. [7.47s]
+
+bun test test/ripwire-first.test.ts
+# 11 pass
+# 0 fail
+# 75 expect() calls
+# Ran 11 tests across 1 file. [755.00ms]
+```
+
+```sh
+bun run docs.check -- docs/features/ripwire-search.md
+# docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
+```
+
+```sh
+git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
+  show v2.4.5:packages/plugin/src/effect/tool.ts | sed -n '25,45p'
+# export interface ToolHooks {
+#   readonly "execute.before": {
+#     tool: string
+#     ...
+#   readonly "execute.after": {
+```
+
+Two claims rest on source lines rather than a runtime probe. The first is the rename rule. The host keeps a renamed tool by object identity (`model-request.ts` at the pin), and no probe sends a rename through a live request. The second is the disposal of the three hook registrations, which follows from the `Scope.Scope` requirement and not from a teardown probe.
+
+## 9. Gaps and friction
+
+| Gap | Evidence | Issue |
+| --- | --- | --- |
+| Five module-level maps outlive the plugin scope, so a reload keeps the previous instance's session memories, reroute ids, legend hashes, end-of-work marks, and probe verdicts. The caps bound each map, but the scope does not own any of them | `tools/definitions/search/state.ts:17`, `tools/definitions/search/state.ts:19`, `tools/definitions/search/legend.ts:12`, `tools/definitions/search/apply.ts:201`, `tools/definitions/search/probe.ts:13`, and `bun run /tmp/probe-scope.ts` printing `1 true` after `Effect.scoped` closed | #195 |
+
+Checks 1 to 7 from the gap lens: check 1 passes, because each job uses the named host primitive. Check 2 passes, because both tools go through `ctx.tool.transform` and no id is shadowed. Check 3 is the gap above. Check 4 passes, because the refusals fail `execute.before` with `Tool.Error`. Check 5 passes, and the schema probe decodes the rerouted payload, the task payload, and the `ripwire` input. Check 6 passes, because `spectre_search` spawns a read-only binary and never mutates. Check 7 finds nothing, because every local claim matches source at `HEAD` and every host claim matches the pin.
+
+## 10. References
+
+- **Entry points:** `tools/definitions/search/index.ts:269`, `tools/definitions/search/index.ts:324`, `tools/definitions/search/ripwire.ts:575`, `tools/index.ts:79`, `skills/definitions/ripwire/SKILL.md:1`
+- **Internals:** `tools/definitions/search/apply.ts:714`, `tools/definitions/search/apply.ts:730`, `tools/definitions/search/measure.ts:423`, `tools/definitions/search/policy.ts:1030`, `tools/definitions/search/contract.ts:9`, `tools/definitions/search/probe.ts:33`, `tools/definitions/search/state.ts:45`, `tools/definitions/search/legend.ts:57`, `tools/definitions/search/run.ts:62`, `tools/definitions/search/root.ts:10`, `tools/definitions/search/signals.ts:62`, `tools/definitions/search/shunt.ts:687`
+- **Tests:** `test/search/guard.test.ts`, `test/search/land-gate.test.ts`, `test/search/read-gate.test.ts`, `test/search/tool.test.ts`, `test/search/measure.test.ts`, `test/search/report.test.ts`, `test/search/shunt.test.ts`, `test/search/legend.test.ts`, `test/ripwire-first.test.ts`
+- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/tool.ts:36`, `packages/plugin/src/effect/session.ts:211`, `packages/plugin/src/effect/permission.ts:32`, `packages/plugin/src/effect/storage.ts:5`, `packages/plugin/src/effect/registration.ts:12`, `packages/schema/src/tool.ts:75`, `packages/schema/src/location.ts:22`, `packages/core/src/session/model-request.ts:282`
+- **Related:** [Architecture](../ARCHITECTURE.md), [Tool registration](./tools-system.md), [The plugin entrypoint](./plugin-entrypoint.md), [Lifecycle hooks](./lifecycle-hooks.md)

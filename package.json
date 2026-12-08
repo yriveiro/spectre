@@ -30,7 +30,8 @@
     "eval:routing": "bun run eval/routing/run.ts",
     "eval:delegation": "bun run eval/delegation/run.ts",
     "eval:ablation": "bun run eval/ablation/run.ts",
-    "d3.check": "bun run scripts/check-d3.ts"
+    "d3.check": "bun run scripts/check-d3.ts",
+    "docs.check": "bun run scripts/check-docs.ts"
   },
   "dependencies": {
     "@opencode/ai": "2.4.5",

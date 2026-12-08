@@ -3,6 +3,12 @@
 Software Planning, Engineering, Coding, Testing, Reasoning & Execution, delivered
 as an OpenCode plugin.
 
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) states the host contract every feature extends.
+- [Feature catalog](docs/features/README.md) lists every capability and its status.
+- [Documentation contract](docs/TEMPLATE.md) is the shape every feature page follows.
+
 ## Requirements
 
 - OpenCode `>= 2.4.5`

@@ -1,0 +1,397 @@
+---
+feature: model-routing
+title: Model routing resolver and subagent guard
+description: Resolve a subagent model from spectre.json profiles, effort rungs, allowlist order, and an optional judge.
+status: built
+owner: tools/definitions/routing/resolve.ts, tools/definitions/routing/effort.ts, tools/definitions/routing/policy.ts, tools/definitions/routing/guard.ts, tools/definitions/routing/index.ts, tools/definitions/routing/judge.ts, tools/definitions/routing/jev.ts, tools/definitions/routing/order.ts, tools/definitions/routing/catalogue.ts, tools/definitions/routing/check.ts, tools/definitions/routing/types.ts, tools/definitions/routing/load.ts, tools/definitions/routing/locate.ts, tools/definitions/routing/host.ts, tools/definitions/routing/delegation.ts, skills/definitions/model-router/SKILL.md
+opencode: 2.4.5
+verified: 2026-12-08
+issues: 183, 196
+---
+
+# Model routing resolver and subagent guard
+
+> Pick the model a subagent runs on, and refuse a spawn that names a model outside the configured allowlist.
+
+**What you get**
+
+- One call that turns a profile name into an exact `provider/model#rung` ref, an agent id, a cost, and an optional second opinion.
+- A judge that names a profile for a task nobody classified, plus a policy that spends one rung higher when the judge is unsure.
+- A refusal at the `subagent` boundary when a spawn names a model the config does not allow.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Status | built, with no stated limit |
+| OpenCode surface | `ctx.location.directory`, `ctx.session.get`, `ctx.model.list`, `ctx.model.default`, `ctx.experimental.generate.decisions`, `ctx.session.hook("context")`, `ctx.session.hook("prompt")`, `ctx.tool.hook("execute.before")`, `ctx.tool.hook("execute.after")`, `ctx.session.instructions.entry.put/remove` |
+| Entry points | the `tools.spectre.routing` tool, the `model-router` skill, the guard on every `subagent` call |
+| Configuration | `spectre.json`: `models`, `priority`, `crosscheck`, `profiles`, `judge`, `setup`, `provider`. Defaults: seven profiles, judge timeout 2000 ms, threshold 0.7, agent `spectre` |
+| Tests | `test/routing/*.test.ts`, `test/skills/model-router.test.ts`, `test/tui/routing-blade.test.ts`, `test/tui/routing-history.test.ts` |
+
+## 1. Problem
+
+A hub agent must hand work to a subagent, and the `subagent` tool takes a model as a free string. A model id typed from memory can name a model the session cannot see. It can name a variant that model does not declare, or a family too weak for the task. The same task then costs a redo on the wrong model, or a wrong answer that nobody catches. A repository that wants a cheap model for a test run and an expensive one for a design call needs that choice written down. Without one place that decides, two agents on the same task pick two different models.
+
+## 2. Mental model
+
+| Term | Meaning | Source |
+| --- | --- | --- |
+| Profile | one kind of task, with a stated requirement | `tools/definitions/routing/types.ts:24` |
+| Effort | the thinking a task needs, as a name | `tools/definitions/routing/types.ts:25` |
+| Ladder | the rungs one model declares, sorted by the known effort order | `tools/definitions/routing/effort.ts:75` |
+| Rung | one declared variant id, which the host passes as `#<rung>` | `tools/definitions/routing/effort.ts:167` |
+| Allowlist | the aliases in `models`, each one a `provider/id` ref | `tools/definitions/routing/types.ts:85` |
+| Priority | the spend order, as a separate list | `tools/definitions/routing/order.ts:34` |
+| Pin | an alias a profile names, which wins over its effort | `tools/definitions/routing/resolve.ts:314` |
+| Crosscheck | the second opinion, from another catalogue family | `tools/definitions/routing/resolve.ts:255` |
+| Judge | a model that names a profile, never a model | `tools/definitions/routing/judge.ts:49` |
+| Guard | the `execute.before` refusal on a `subagent` spawn | `tools/definitions/routing/guard.ts:139` |
+
+```mermaid Architecture
+flowchart TD
+  hub["hub agent"] -->|"routing({ task? })"| tool["tools.spectre.routing"]
+  tool -->|"load(directory)"| config["spectre.json, then the global file"]
+  tool -->|"ctx.model.list"| catalogue["live catalogue"]
+  config -->|"models, priority, crosscheck, profiles"| resolve["resolve(profile)"]
+  catalogue -->|"rungs, family, cost"| resolve
+  resolve -->|"entry.model pin"| pin["spend the first allowed alias"]
+  resolve -->|"entry.effort"| rung["first allowed model at or above the rung"]
+  rung -->|"second opinion"| cross["crosscheck list, other family"]
+  pin -->|"second opinion"| cross
+  pin --> answer["resolved"]
+  cross --> answer
+  resolve -->|"no requirement, no reachable model"| problems["problems, one line per key"]
+  config -->|"setup: declined"| declined["declined"]
+  tool -->|"nothing configured, no session model"| setup["setup, starter set"]
+  answer -->|"subagent(model: ref)"| guard["ctx.tool.hook('execute.before')"]
+  guard -->|"outside the allowlist"| refuse["Tool.Error: not in spectre.json models allowlist"]
+  guard -->|"same family on a review"| refuse2["Tool.Error: cross-family review required"]
+  guard -->|"allowed"| child["child session on the ref"]
+```
+
+The tool is the only node that talks to both the config and the catalogue. `load` merges the global file and the project file, and `ctx.model.list` returns the rows a candidate must match. `resolve` holds the whole policy in one rule: the first candidate in allowlist order that meets the requirement is the one spent. A `model` pin skips the requirement, because the file named the model. Without a pin, the effort picks the lowest rung at or above the requirement. A ladder that stops short returns `short` instead of a rung. The crosscheck walks its own fallback list. It takes the first met requirement whose catalogue family differs from the one the primary holds. Every candidate that did not qualify lands in `excluded` with the highest rung it reaches, so one answer explains the whole order. The four exits on the left of the diagram are answer shapes, not errors, and the guard on the right is the only refusal. Nothing in the diagram rewrites the session model.
+
+## 3. How it integrates with OpenCode
+
+Every OpenCode source below sits at `v2.4.5` in the reference checkout, and every Spectre path is at `HEAD`.
+
+| OpenCode contract | What Spectre supplies | Source |
+| --- | --- | --- |
+| `ctx.location.directory` | the project directory a read and a write start from | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30` |
+| `ctx.session.get` | the session directory, its parent chain, and the model ref used as a fallback | `packages/plugin/src/effect/session.ts:226`, `packages/schema/src/session.ts:32` |
+| `ctx.model.list` | the catalogue every candidate is normalized against | `packages/plugin/src/effect/model.ts:25` |
+| `ctx.model.default` | the second fallback when no session model resolves | `packages/client/src/effect/api/api.ts:1517` |
+| `ctx.experimental.generate.decisions` | the judge's one choice question | `packages/client/src/effect/api/api.ts:1569` |
+| `ctx.session.hook("context")` | a rewritten `subagent.model` description and shaped escalation notes | `packages/plugin/src/effect/session.ts:211` |
+| `ctx.session.hook("prompt")` | a dropped accidental YubiKey OTP and a drift reset | `packages/plugin/src/effect/session.ts:210` |
+| `ctx.tool.hook("execute.before")` | the allowlist refusal and the cross-family review refusal | `packages/plugin/src/effect/tool.ts:26` |
+| `ctx.tool.hook("execute.after")` | turn drift, counted from the tools that ran | `packages/plugin/src/effect/tool.ts:36` |
+| `ctx.session.instructions.entry.put/remove` | one delegation nudge entry, keyed `spectre.delegation` | `packages/client/src/effect/api/api.ts:1467` |
+
+OpenCode owns the catalogue, the session record, the decision call, and the hook dispatch. Spectre owns the profile file, the selection rule, the judge's question, and the refusal. `tools.update` builds the tool and attaches the guard in the same effect (`tools/index.ts:31`, `tools/index.ts:80`). A tool registered without the guard cannot happen. Every hook registration needs a `Scope` and returns a `Registration` with `dispose` (`packages/plugin/src/effect/registration.ts:13`). The guard never rewrites a call. It fails one, and only `execute.before` may fail with a `Tool.Error` (`packages/plugin/src/effect/tool.ts:57`). Spectre never calls `ctx.model.transform` and never switches the session model, so a routed model reaches exactly one child session.
+
+## 4. Using it
+
+### Resolve the whole table
+
+Call `tools.spectre.routing({})`. The answer carries every profile, the allowlist in `priority` order, and the crosscheck order. Read `profiles[i].model.ref` and pass that string unchanged.
+
+### Ask the judge to choose
+
+```text
+routing({ task: "restructure the loader across three files without changing behaviour" })
+```
+
+`judge.status` reads `used` with a `profile` and a `confidence`, or `skipped` with a `reason`. A named profile skips the judge, because the choice is already made (`tools/definitions/routing/index.ts:298`).
+
+### Spend more when the judge is unsure
+
+A `confidence` below `judge.threshold` sets `judge.escalated` and `judge.effort`, and the row is resolved again at that effort. `judge.alternatives` carries the other readings, best first, so a caller can overrule the judge with evidence.
+
+### Answer the setup question once
+
+A project with no file and no usable session model answers `status: "setup"` with the starter set. Call `routing({ setup: "accepted" })` to write it, or `routing({ setup: "declined" })` to store the refusal. The tool writes the file itself, through a temporary name and a rename (`tools/definitions/routing/write.ts:61`).
+
+### Spawn on the ref
+
+```text
+subagent({ agent: "operator", description: "run the routing tests", model: "opencode-go/minimax-m3.1-flash-free#low" })
+```
+
+The guard checks a new spawn against `models`. A model outside that list fails the call with the allowlist in the message, so the caller can retry with a ref the tool returned.
+
+## 5. Contract
+
+### `tools.spectre.routing`
+
+- **Kind:** tool
+- **Signature:** `Tool.Info<typeof Input, typeof Output>` ([index.ts, line 621](tools/definitions/routing/index.ts:621))
+
+```ts
+const Input = Schema.Struct({
+  profile: Schema.optional(Schema.String),
+  task: Schema.optional(Schema.String),
+  setup: Schema.optional(Schema.Literals(["accepted", "declined"])),
+});
+const Output = Schema.Union([Resolved, Setup, Declined, Problems]);
+```
+
+- **Parameters / properties:**
+
+| Name | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `profile` | `string` | no | absent | Return one profile row, and name it in `asked` |
+| `task` | `string` | no | absent | The statement the judge classifies |
+| `setup` | `"accepted" \| "declined"` | no | absent | The stored answer to the setup question |
+
+- **Returns / effects:** one of four shapes, discriminated by `status` ([index.ts, lines 129 to 182](tools/definitions/routing/index.ts:129)).
+
+| `status` | Fields | When |
+| --- | --- | --- |
+| `resolved` | `profiles`, `models`, `crosscheck`, `sources`, `asked`, `judge`, optional `warnings` | every read and check passed |
+| `setup` | optional `provider`, `models`, `profiles`, `source` | no file, no session model, and nothing declined |
+| `declined` | `source` | a file stores `setup: "declined"` |
+| `problems` | `problems`, optional `models` and `crosscheck` | a read or a check found a fault |
+
+A profile row carries `name`, `agent`, a `Spent` model, and an `excluded` array. It also carries optional `match`, `effort`, `crosscheck`, and `crosscheckProblem` ([index.ts, line 79](tools/definitions/routing/index.ts:79)).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `ref` | `string` | `provider/id#rung`, the string for `subagent` |
+| `rung` | `string?` | the rung asked for, absent on a pin or a floor model |
+| `pinned` | `boolean` | the profile named this model |
+| `steppedUp` | `boolean` | the ladder had no rung at the requirement |
+| `below` | `string?` | the rung under the one used |
+| `family` | `string?` | the catalogue family |
+| `rungs` | `string[]` | every rung the model declares, in catalogue order |
+| `cost` | `{ input, output }` | money per million tokens |
+
+`judge` is `{ status: "used", profile, confidence?, escalated?, effort?, alternatives? }` or `{ status: "skipped", reason }` ([index.ts, line 97](tools/definitions/routing/index.ts:97)). An excluded row holds `name`, `ref`, `reason`, `rungs`, and the optional highest `reaches`.
+
+- **Errors:** a config fault never reaches the error channel. It arrives as `status: "problems"` with one line per fault (`tools/definitions/routing/index.ts:756`). A write that the filesystem refuses rejects as a defect, not as a problem line.
+
+### `spectre.json`
+
+- **Kind:** config
+- **Signature:** `Config`, decoded with `Schema.decodeUnknownSync(Config, { onExcessProperty: "error" })` (`tools/definitions/routing/load.ts:36`)
+
+| Key | Type | Default | Meaning for routing |
+| --- | --- | --- | --- |
+| `models` | `Record<string, string \| null>` | `{}` | alias to ref. `null` removes one an earlier file set |
+| `priority` | `string[]` | absent | spend order, highest first. An absent list is a problem |
+| `crosscheck` | `string[]` | absent | fallback order. Absent allows every model, empty allows none |
+| `profiles.<name>.effort` | `string` | absent | the requirement, compared by the known order |
+| `profiles.<name>.model` | `string \| string[]` | absent | a pin, or several in preference order |
+| `profiles.<name>.crosscheck` | `{ effort?, model? }` | absent | the second opinion, as requirement or pin |
+| `profiles.<name>.agent` | `string` | `spectre`, or `operator` for three profiles | the agent the child runs under |
+| `judge` | `{ kind?, model?, timeout?, threshold? } \| null` | absent | the classifier. `kind` accepts only `"jev"` |
+| `setup` | `"declined"` | absent | the stored refusal |
+
+`profiles` falls back to `DEFAULT_PROFILES` when a file decodes, states no profiles, and stores no marker (`tools/definitions/routing/load.ts:208`). `judge.timeout` defaults to 2000 ms (`tools/definitions/routing/jev.ts:13`), `judge.threshold` to 0.7 (`tools/definitions/routing/policy.ts:13`), and `profiles.*.agent` to `spectre` (`tools/definitions/routing/types.ts:228`). The tool reads neither `$schema` nor `dictionary`. Discovery and merge belong to [Configuration](./configuration.md).
+
+- **Errors:** a fault names its key, as `profiles.worker.effort: "low" is not an effort any model in the catalogue declares` (`tools/definitions/routing/check.ts:141`).
+
+### `resolve`
+
+- **Kind:** module function, exported as `resolveProfile` ([index.ts, line 852](tools/definitions/routing/index.ts:852))
+- **Signature:** ([resolve.ts, line 302](tools/definitions/routing/resolve.ts:302))
+
+```ts
+export const resolve = (
+  profile: string,
+  entry: ProfileEntry,
+  candidates: ReadonlyArray<Candidate>,
+  defaultAgent: string,
+  crosscheck?: ReadonlyArray<string>,
+): {
+  readonly resolution: Resolution | undefined;
+  readonly excluded: ReadonlyArray<Excluded>;
+  readonly problem: string | undefined;
+}
+```
+
+- **Parameters / properties:** `profile` is the report name. `entry` is one decoded profile. `candidates` are the allowlist entries that resolved against the catalogue. `defaultAgent` is `DEFAULT_AGENT`. `crosscheck` is the fallback order, and `undefined` means every candidate can serve.
+
+- **Returns / effects:** a `Resolution` with `profile`, `agent`, `primary`, optional `crosscheck`, optional `crosscheckProblem`, and `excluded` (`tools/definitions/routing/types.ts:205`). It is pure and reads no host state.
+
+- **Errors:** four problem strings, and no throw. `profiles.<p>.model: "<alias>" is not an allowed model in this session, so the pin cannot be resolved.` (`tools/definitions/routing/resolve.ts:328`). The same line for `crosscheck.model` (`tools/definitions/routing/resolve.ts:350`). `profiles.<p>: it states no effort and no model, so the resolver has no requirement.` (`tools/definitions/routing/resolve.ts:380`). `profiles.<p>.effort: no allowed model reaches "<effort>". Highest rungs: <alias> <rung>, ...` (`tools/definitions/routing/resolve.ts:406`).
+
+### `decide`
+
+- **Kind:** module function, the play-safe policy ([policy.ts, line 58](tools/definitions/routing/policy.ts:58))
+- **Signature:**
+
+```ts
+export const decide = (
+  input: { profile: string; confidence: number | undefined; alternatives?: ReadonlyArray<{ profile: string; probability: number }> },
+  profiles: Readonly<Record<string, Profile>>,
+  threshold: number = PLAY_SAFE,
+): Choice | undefined
+```
+
+- **Parameters / properties:** `input.profile` is the judge's name, `confidence` its probability, `alternatives` its other readings. `profiles` is the configured table. `threshold` is the doubt line.
+
+- **Returns / effects:** `{ profile, effort?, escalated, alternatives }`, or `undefined` when the profile is not in the table (`tools/definitions/routing/policy.ts:76`). A confidence under the threshold raises one step on the known order, and the ceiling stays put.
+
+- **Errors:** none. A missing confidence spends the profile at its own effort, because a number nobody reported is not a number to threshold on.
+
+### `attachRoutingGuard`
+
+- **Kind:** hook registration
+- **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` ([guard.ts, line 370](tools/definitions/routing/guard.ts:370))
+- **Parameters / properties:** `ctx` supplies `tool.hook`, `session.hook`, `session.get`, and `model.list`.
+
+| Hook | Job | Source |
+| --- | --- | --- |
+| `execute.before` | refuse a `subagent` model outside `models`, and a same-family review | `tools/definitions/routing/guard.ts:387` |
+| `execute.after` | count drift and write or clear the delegation entry | `tools/definitions/routing/guard.ts:388` |
+| `session.hook("context")` | rewrite the `subagent.model` description, shape escalation notes | `tools/definitions/routing/guard.ts:376` |
+| `session.hook("prompt")` | drop an accidental YubiKey OTP, reset drift | `tools/definitions/routing/guard.ts:380` |
+
+- **Returns / effects:** four scoped hooks and two in-memory maps, both capped at 256 sessions (`tools/definitions/routing/guard.ts:199`).
+
+- **Errors:** two `Tool.Error` messages, each naming the retry. `Model "<raw>" is not in spectre.json models allowlist (<list>). Call tools.spectre.routing in execute and pass profile.model.ref.` (`tools/definitions/routing/guard.ts:194`). `Cross-family review required: "<raw>" shares family "<family>" with the active session model. Use a different-family crosscheck model from spectre.json such as "<ref>" ...` (`tools/definitions/routing/guard.ts:122`).
+
+### `model-router`
+
+- **Kind:** skill
+- **Signature:** `SKILL.md` plus four references: `answer-shape.md`, `subagent-call.md`, `routing-flow.md`, `worked-example.md` (`skills/definitions/model-router/SKILL.md:161`)
+- **Parameters / properties:** the caller-facing procedure. Evaluate the task, ask the tool, choose from `judge` or the `match` lines, then spawn on `model.ref` (`skills/definitions/model-router/SKILL.md:7`).
+- **Returns / effects:** none. It instructs a session, and the tool does the work.
+- **Errors:** none at load.
+
+## 6. Lifecycle
+
+```mermaid Lifecycle
+sequenceDiagram
+  participant Hub as hub agent
+  participant Tool as tools.spectre.routing
+  participant Host as OpenCode
+  participant Load as load.ts
+  participant Resolve as resolve.ts
+  participant Judge as jev.ts
+  participant Guard as execute.before
+  Hub->>Tool: routing({ task })
+  Tool->>Host: ctx.session.get({ sessionID })
+  Host-->>Tool: location.directory and model
+  Tool->>Load: load(directory)
+  Load-->>Tool: tables, sources, problems
+  Tool->>Host: ctx.model.list()
+  Host-->>Tool: catalogue rows
+  Tool->>Resolve: resolve(profile, entry, candidates, crosscheck)
+  Resolve-->>Tool: primary, crosscheck, excluded
+  Tool->>Judge: decide({ model, input, questions })
+  Judge-->>Host: one choice question
+  Host-->>Judge: choice and probabilities
+  Judge-->>Tool: profile and confidence
+  Tool-->>Hub: resolved
+  Hub->>Host: subagent({ model: ref })
+  Host->>Guard: execute.before
+  Guard->>Load: load(directory)
+  Guard-->>Host: void, or Tool.Error
+  Host-->>Hub: child sessionID
+```
+
+The read is per call, not per plugin instance. `routing` runs `load` at least once, and `execute.before` runs it again on every new spawn, so an edit lands on the next call. `routing` has no failure channel, and a config fault never adds one. Durable state is the file alone, written only by the setup answer. The drift maps, the described `subagent` schema, and the instruction entry live for the session. The guard stands down for five reasons. The first three are a resumption, a call with no model, and a declined config. The last two are a config with problems and an empty spendable allowlist (`tools/definitions/routing/guard.ts:155`, `tools/definitions/routing/guard.ts:169`). A `ctx.model.list` that the host does not expose also stands it down (`tools/definitions/routing/guard.ts:131`).
+
+## 7. Failure modes
+
+| What breaks | How it surfaces | What recovers |
+| --- | --- | --- |
+| No file, and the session model is unusable | `status: "setup"` with the starter set | answer `setup`, or skip routing |
+| A file stores `setup: "declined"` | `status: "declined"` with `source` | remove the key to route again |
+| `priority` omits, repeats, or invents an alias | one `problems` line per disagreement (`tools/definitions/routing/order.ts:56`) | rewrite `priority` |
+| A pin names an alias outside `models` | `profiles.<p>.model: ... is not an allowed model in this session` | fix the alias, or drop the pin |
+| No allowed model reaches the effort | `problems`, with each alias and its highest rung | lower the effort, or allow a higher model |
+| A declared crosscheck finds no model | `crosscheckProblem` on the row, and the row still resolves | widen `crosscheck`, or accept one model |
+| The judge times out, throws, or answers a name outside the config | `judge.status: "skipped"` with the reason (`tools/definitions/routing/jev.ts:145`) | the caller picks the profile from `match` |
+| A spawn names a model outside `models` | the call fails with `Model "<raw>" is not in spectre.json models allowlist` | retry with `profile.model.ref` |
+| A review spawn shares the parent's family | the call fails with `Cross-family review required` | pass another family from the crosscheck order |
+| `judge.threshold` sits outside 0 to 1 | the answer still resolves, and every judged call escalates | no check catches it (see Gaps) |
+
+## 8. Evidence
+
+All commands ran on 2026-12-08 in the repository root.
+
+```sh
+bun test test/routing
+# 311 pass, 0 fail, 747 expect() calls, 12 files [823.00ms]
+bun test test/skills/model-router.test.ts test/tui/routing-blade.test.ts test/tui/routing-history.test.ts
+# 24 pass, 0 fail, 113 expect() calls, 3 files
+bun run typecheck
+# $ tsc --noEmit
+bun run docs.check -- docs/features/model-routing.md
+# docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
+```
+
+The next probe drives the real tool with two catalogue families and a config that pins nothing:
+
+```sh
+bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe.ts
+# RESOLVED {"status":"resolved","profiles":[{"name":"worker","effort":"high","agent":"operator",
+#  "model":{"ref":"acme/falcon#high","rung":"high","steppedUp":false,"below":"none","family":"falcon"},
+#  "crosscheck":{"ref":"acme/raptor#high","rung":"high","family":"raptor"}}],"judge":{"status":"skipped", ...}}
+# JUDGED {... "judge":{"status":"used","profile":"worker","confidence":0.42,
+#  "alternatives":[{"profile":"judge_test","probability":0.38}],"escalated":true,"effort":"xhigh"}}
+```
+
+A confidence of 0.42 sat under the default 0.7, so the row named `acme/falcon#xhigh` while the judge's own profile asked for `high`.
+
+```sh
+bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe2.ts
+# DECLINED {"status":"declined","source":"/var/.../project/spectre.json"}
+# PROBLEMS {"status":"problems","problems":"profiles.worker.effort: \"high\" is an effort no allowed model reaches. ..."}
+# ASKED {"status":"resolved","profiles":[{"name":"worker", ...}],"asked":["worker"]}
+# GUARD FAIL ... "Model \"acme/raptor\" is not in spectre.json models allowlist (acme/falcon). Call tools.spectre.routing ..."
+# GUARD_ALLOWED PASS
+```
+
+`GUARD_OTHER_AGENT` also failed, because the allowlist check covers all six Spectre agent ids. The cross-family check is narrower and only fires for `spectre` itself (`tools/definitions/routing/guard.ts:96`).
+
+```sh
+bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe3.ts
+# REVIEW_SAME_FAMILY FAIL ... "Cross-family review required: \"acme/falcon\" shares family \"falcon\" ... such as \"acme/raptor\""
+# REVIEW_OTHER_FAMILY PASS
+```
+
+A `setup` answer needs a live session whose model the catalogue cannot resolve:
+
+```sh
+bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe4.ts
+# {"status":"setup","provider":"opencode-go","source":"/var/.../project/spectre.json",
+#  "models":[{"name":"minimax","model":"opencode-go/minimax-m3.1-flash-free","priority":1}, ...],
+#  "profiles":[{"name":"mechanical","effort":"low"}, {"name":"search","effort":"medium"}, ...]}
+```
+
+```sh
+bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe5.ts
+# ORDER none minimal low medium high xhigh max
+# LADDER {"ranked":["low","high"],"unranked":["turbo"]}
+# FIT_MEDIUM {"kind":"rung","at":{"name":"high"},"want":{"name":"medium"},"below":{"name":"low"}}
+# FIT_MAX {"kind":"short","best":{"name":"high"}}
+# CLAMP_LOW low | CLAMP_NONE high
+# DECIDE_LOW {"profile":"worker","effort":"high","escalated":true}
+# PIN_MISSING "profiles.worker.model: \"ghost\" is not an allowed model in this session, so the pin cannot be resolved."
+```
+
+`ladderOf` sorts the variant ids by the known order, so `high, low` reads as `low, high`. An unranked name such as `turbo` keeps its own slot and never steps up (`tools/definitions/routing/effort.ts:131`).
+
+One claim lacks a runtime probe: the judge's live host call. The probes inject the decision effect, so the timeout and error paths rest on source and tests.
+
+## 9. Gaps and friction
+
+| Gap | Evidence | Issue |
+| --- | --- | --- |
+| `judge.threshold` and `judge.timeout` take any number, and `check` validates neither. A threshold of 2 escalates every judged call, and a timeout of -1 decodes and still answers `used` | `bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe6.ts` printed `THRESHOLD_BIG {... "escalated":true,"effort":"xhigh"}` with `confidence: 0.9`, and `TIMEOUT_NEG_DECODE {"judge":{"timeout":-1}}`. The schema at `tools/definitions/routing/types.ts:52` and `:57` sets no bounds | #196 |
+| OpenCode citations inside the routing source sit at `v2.1.1`, not at the `2.4.5` this repository pins. At the pin, the cited lines land on other code | `tools/definitions/routing/catalogue.ts:13` cites `packages/schema/src/model.ts:103-126`, which is `Cost` at the pin, and the `Model.Info` fields start at `packages/schema/src/model.ts:134`. `tools/definitions/routing/effort.ts:66` cites `packages/core/src/variant.ts:13-22`, which holds `supports` at the pin | #183 |
+
+Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers through `ctx.tool.transform`, and every hook lives inside the plugin scope. The refusal is a `Tool.Error` from `execute.before`, and the tool's only write is the setup answer. The seventh check produced the two rows above.
+
+## 10. References
+
+- **Entry points:** `tools/definitions/routing/index.ts:621`, `tools/definitions/routing/guard.ts:370`, `skills/definitions/model-router/SKILL.md:1`
+- **Internals:** `tools/definitions/routing/resolve.ts:302`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:47`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:135`, `tools/definitions/routing/locate.ts:102`, `tools/definitions/routing/host.ts:29`, `tools/definitions/routing/write.ts:61`, `tools/definitions/routing/delegation.ts:29`
+- **Tests:** `test/routing/resolve.test.ts`, `test/routing/effort.test.ts`, `test/routing/policy.test.ts`, `test/routing/judge.test.ts`, `test/routing/jev.test.ts`, `test/routing/guard.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/skills/model-router.test.ts`
+- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:208`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1569`, `packages/client/src/effect/api/api.ts:1467`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:106`, `packages/schema/src/model.ts:134`
+- **Related:** [Configuration](./configuration.md), [Delegation to subagents](./delegation.md), [Agent registry](./agent-registry.md), [Architecture](../ARCHITECTURE.md)
