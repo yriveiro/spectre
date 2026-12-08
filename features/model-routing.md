@@ -100,9 +100,15 @@ choice, with a reason attached**.
 
 ## Config surface
 
-Four keys. None of them builds an agent. This is spectre's own config and it is not
+Nine keys. None of them builds an agent. This is spectre's own config and it is not
 OpenCode's: `opencode.jsonc` only loads the plugin.
 
+- **`$schema`.** Accepted and ignored. There is no emitted JSON Schema artifact.
+- **`setup`.** The stored answer to the setup question. `declined` says this
+  repository routes on no model, so the question does not come again. An accepted
+  answer writes the starter set itself, so it needs no marker.
+- **`provider`.** The default provider the routing page opens with, and the
+  provider that supplies the starter set.
 - **`models` and `priority`.** The allowlist: an alias, and the ref to spend.
   `priority` names the order: the first entry that fits is the one that is
   spent. The order of the `models` object is a readable map, not the policy.
@@ -111,6 +117,13 @@ OpenCode's: `opencode.jsonc` only loads the plugin.
 - **`profiles`.** The router's vocabulary. A name, the effort it asks for, the
   moment it serves, and the reason, so a choice is legible rather than
   arbitrary.
+- **`judge`.** Optional. `kind` selects the only shipped arm, `jev`. `model`
+  pins the judge, `timeout` is its budget in milliseconds (default 2000), and
+  `threshold` is the probability below which the judge counts as unsure
+  (default 0.7). `null` removes a judge an earlier file set.
+- **`dictionary`.** Optional. A path to the reader's own ASD-STE100 dictionary,
+  or `null` to remove one an earlier file set. The prose tool reads the same
+  key, so the two do not disagree about the path.
 
 ```jsonc
 {
@@ -140,7 +153,7 @@ The ref is one string, not an object with `ref` and `variant` fields, because
 `Model.Ref` already carries the variant and the `subagent` tool takes the same
 string. Two fields to keep in step would be a field that can disagree with itself.
 
-Those two sections are the whole surface. Anything else is an error, and the
+Those nine keys are the whole surface. Anything else is an error, and the
 rejection does not special-case what it rejects: a typo and another feature's key
 land in the same bucket. Arena is built *on* these profiles, so it gets its own keys
 and its own feature file. Routing does not know it exists.
@@ -155,8 +168,14 @@ and its own feature file. Routing does not know it exists.
 | `profiles[*].match` | The routing surface: the moment, with the nouns a prompt would carry, and one exclusion. |
 | `profiles[*].crosscheck` | Optional. The second opinion. Its `effort` states the requirement; its optional `model` pins an allowlist model, and the pin wins over the crosscheck effort, the list and the family rule. |
 | `profiles[*].why` | One line saying when this choice fits, for the human. The resolver never reads it. |
-| `profiles[*].agent` | Optional. Must be a spectre agent. Defaults to `spectre`. |
+| `profiles[*].agent` | Optional. Must be one of the six registered agents. Defaults to `spectre`, and to `operator` for `mechanical`, `search`, and `worker`. |
 | `$schema` | Accepted and ignored. There is no emitted JSON Schema artifact. |
+| `setup` | `"declined"` stores the refusal. An accepted answer writes the starter set and needs no marker. |
+| `provider` | The default provider id for the starter set and the routing page. |
+| `judge.kind` | `"jev"`, the only shipped arm. |
+| `judge.timeout` | Non-negative budget for one question, in milliseconds. Default 2000. |
+| `judge.threshold` | A probability in 0..1. Below it the judge escalates one effort step. Default 0.7. |
+| `dictionary` | A path to an ASD-STE100 dictionary copy, or `null` to remove one an earlier file set. |
 
 An unrecognised key is an error, not a shrug. A typo in a key that decides what
 bills you must not pass silently.
@@ -174,10 +193,11 @@ permissions, which is not a model property and cannot sit on a line.
 no agent of its own. It needs a different string in the same call.
 
 **The power axis is not reachable from the config, and that is a choice.** It lives on
-the agent, and the only agents a profile may name are spectre's own. Today that is
-`spectre` and `sicko`, which differ in persona and in chat visibility, not in
-permissions — so a profile cannot buy a different write scope, and the escape hatch
-this section used to promise is closed.
+the agent, and a profile may name only the six agents Spectre registers:
+`spectre`, `spectre-lean`, `operator`, `sicko`, `mnemonic`, and `nocturna`. They
+differ in persona and duty, and `operator` is already the default for `mechanical`,
+`search`, and `worker`, so a profile can buy a different shape of run but not a wider
+write scope. The escape hatch this section used to promise is closed.
 
 It is closed on purpose: a routed subagent that is not a spectre agent is a run that
 is not in spectre mode, and spectre mode is the thing being bought. The cost is that
@@ -408,28 +428,28 @@ paragraph in a prompt.
 
 ## Appendix: sources
 
-Read at tag `v2.1.1`. A path that does not exist at that tag is not evidence for
+Read at tag `v2.4.5`. A path that does not exist at that tag is not evidence for
 anything in this file. The rule for reading the source is in `AGENTS.md`.
 
 | Claim | Where, at the tag |
 | ----- | ----------------- |
-| subagent tool arguments | `packages/core/src/tool/plugin/subagent.ts:31-45` |
-| model precedence: argument > agent > parent | `packages/core/src/tool/plugin/subagent.ts:170`, `:184` |
-| model goes to the session record, not the prompt | `packages/core/src/tool/plugin/subagent.ts:188`, `:206` |
-| the subagent tool validates the model ref itself | `packages/core/src/tool/plugin/subagent.ts:77-80` |
-| a bad model string fails loudly | `packages/core/src/tool/plugin/subagent.ts:86-95` |
-| subagent depth limit and its key | `packages/core/src/tool/plugin/subagent.ts:129` |
-| model re-read per step | `packages/core/src/session/runner/llm.ts:206`, `:215-216` |
-| `switchModel` writes the record | `packages/core/src/session/session.ts:97-110` |
-| `Model.Ref.parse` and its brands | `packages/schema/src/model.ts:19-44` |
-| `Model.Info.variants` | `packages/schema/src/model.ts:112` |
-| the catalogue reaches a plugin as `ctx.model` | `packages/plugin/src/effect/model.ts:25-27`, `packages/client/src/effect/api/api.ts:1385-1393` |
-| resolution failures and their wording | `packages/core/src/model-resolver.ts:24`, `packages/core/src/generate.ts:60` |
-| an agent's model is stored unresolved | `packages/core/src/config/plugin/agent.ts:105-109` |
-| `Config.Agent.Info` carries `model` and `description` | `packages/schema/src/config/agent.ts:12-16` |
-| `ConfigModel.Selection` decodes a ref string | `packages/schema/src/config/model.ts:12-31` |
+| subagent tool arguments | `packages/core/src/tool/plugin/subagent.ts:30-44` |
+| model precedence: argument > agent > parent | `packages/core/src/tool/plugin/subagent.ts:126-142` |
+| model goes to the session record, not the prompt | `packages/core/src/tool/plugin/subagent.ts:134`, `:147-151` |
+| the subagent tool validates the model ref itself | `packages/core/src/tool/plugin/subagent.ts:242-263` |
+| a bad model string fails loudly | `packages/core/src/tool/plugin/subagent.ts:247-252` |
+| subagent depth limit and its key | `packages/core/src/session/subagent-depth.ts:14` |
+| model re-read per step | `packages/core/src/session/runner/llm.ts:241-244`, `:278-290` |
+| `switchModel` writes the record | `packages/core/src/session/session.ts:117-129` |
+| `Model.Ref.parse` and its brands | `packages/schema/src/model.ts:20-45` |
+| `Model.Info.variants` | `packages/schema/src/model.ts:146` |
+| the catalogue reaches a plugin as `ctx.model` | `packages/plugin/src/effect/model.ts:25-27`, `packages/client/src/effect/api/api.ts:1517-1520` |
+| resolution failures and their wording | `packages/core/src/model-resolver.ts:25-34`, `packages/core/src/generate.ts:66-75` |
+| an agent's model is stored unresolved | `packages/core/src/config/plugin/agent.ts:85-90` |
+| `Config.Agent.Info` carries `model` and `description` | `packages/schema/src/config/agent.ts:11-16` |
+| `ConfigModel.Selection` decodes a ref string | `packages/schema/src/config/model.ts:23-39` |
 | global config dir precedence | `packages/util/src/global.ts:79`, `packages/util/src/global-roots.ts:7`, `:15` |
-| a duplicate plugin id is marked failed, not refused | `packages/core/src/plugin/supervisor.ts:105-110` |
+| a duplicate plugin id is marked failed, not refused | `packages/core/src/plugin/supervisor.ts:99-112` |
 
 A plugin has **no** `ctx.config`. The config plugins in `packages/core/src/config/plugin/`
 are built in and there is no surface for a third party to add config keys, which is
