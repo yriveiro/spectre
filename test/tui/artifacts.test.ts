@@ -150,8 +150,7 @@ describe("normalizeSubpath and path helpers", () => {
 });
 
 describe("startGalleryServer", () => {
-  test("serves artifacts, multi-project & filesystem APIs, sub-assets, safe markdown, and live context while blocking DNS rebinding and cross-site API reads", async () => {
-    let htmlBody = "<!doctype html><h1>v1</h1><script src='./vendor/d3.min.js'></script>";
+  test("serves the picker, multi-project & filesystem APIs, redirects artifact byte paths to the host view URL, and blocks DNS rebinding and cross-site API reads", async () => {
     let currentDirectory = "/repo/one";
     const seenGets: Array<{ readonly id: string; readonly directory: string | undefined }> = [];
 
@@ -196,15 +195,18 @@ describe("startGalleryServer", () => {
       }),
       get: async (artifactID, directory): Promise<ArtifactReadResult> => {
         seenGets.push({ id: artifactID, directory });
+        const guardedFiles = (): Readonly<Record<string, string>> => {
+          throw new Error("the gallery must not read artifact files");
+        };
         if (artifactID === "art_alpha") {
           return {
             status: "ok",
             id: "art_alpha",
             title: "Chart",
             entry: "index.html",
-            files: {
-              "index.html": htmlBody,
-              "vendor/d3.min.js": "window.D3_READY = true;",
+            url: "http://127.0.0.1:9999/api/experimental/artifacts/art_alpha/view/",
+            get files() {
+              return guardedFiles();
             },
           };
         }
@@ -214,7 +216,10 @@ describe("startGalleryServer", () => {
             id: "art_beta",
             title: "Billing",
             entry: "index.html",
-            files: { "index.html": "<p>billing</p>" },
+            url: "http://127.0.0.1:9999/api/experimental/artifacts/art_beta/view/",
+            get files() {
+              return guardedFiles();
+            },
           };
         }
         if (artifactID === "art_notes") {
@@ -223,8 +228,9 @@ describe("startGalleryServer", () => {
             id: "art_notes",
             title: "Release Notes",
             entry: "index.md",
-            files: {
-              "index.md": "# Shipped\n\n<script>window.pwn=1</script>\n\nAll checks green.",
+            url: "http://127.0.0.1:9999/api/experimental/artifacts/art_notes/view/",
+            get files() {
+              return guardedFiles();
             },
           };
         }
@@ -260,37 +266,49 @@ describe("startGalleryServer", () => {
     expect(encodedRedirect.status).toBe(308);
     expect(encodedRedirect.headers.get("location")).toBe("/art_alpha/vendor/d3.min.js");
 
-    const protoRes = await fetch(`${server.origin}/art_alpha/toString`);
-    expect(protoRes.status).toBe(404);
+    const protoRes = await fetch(`${server.origin}/art_alpha/toString`, { redirect: "manual" });
+    expect(protoRes.status).toBe(302);
+    expect(protoRes.headers.get("location")).toBe(
+      "http://127.0.0.1:9999/api/experimental/artifacts/art_alpha/view/toString",
+    );
 
-    const entryRes = await fetch(server.standaloneUrl("art_alpha"));
-    expect(entryRes.status).toBe(200);
-    expect(entryRes.headers.get("content-security-policy")).toBe("sandbox allow-scripts");
-    expect(await entryRes.text()).toBe(htmlBody);
+    const entryRes = await fetch(server.standaloneUrl("art_alpha"), { redirect: "manual" });
+    expect(entryRes.status).toBe(302);
+    expect(entryRes.headers.get("location")).toBe(
+      "http://127.0.0.1:9999/api/experimental/artifacts/art_alpha/view/",
+    );
+    expect(await entryRes.text()).toBe("");
 
     const subAssetRes = await fetch(`${server.origin}/art_alpha/vendor/d3.min.js`, {
+      redirect: "manual",
       headers: { "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors" },
     });
-    expect(subAssetRes.status).toBe(200);
-    expect(subAssetRes.headers.get("content-type")).toContain("javascript");
-    expect(await subAssetRes.text()).toBe("window.D3_READY = true;");
-
-    htmlBody = "<!doctype html><h1>v2</h1>";
-    const updatedRes = await fetch(server.standaloneUrl("art_alpha"));
-    expect(await updatedRes.text()).toBe("<!doctype html><h1>v2</h1>");
-
-    const mdRendered = await fetch(server.standaloneUrl("art_notes"));
-    expect(mdRendered.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    expect(mdRendered.headers.get("content-security-policy")).toBe(
-      "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    expect(subAssetRes.status).toBe(302);
+    expect(subAssetRes.headers.get("location")).toBe(
+      "http://127.0.0.1:9999/api/experimental/artifacts/art_alpha/view/vendor/d3.min.js",
     );
-    const mdHtml = await mdRendered.text();
-    expect(mdHtml).toContain("<h1>Shipped</h1>");
-    expect(mdHtml).not.toContain("<script>");
+    expect(await subAssetRes.text()).toBe("");
 
-    const mdRaw = await fetch(`${server.standaloneUrl("art_notes")}?raw=1`);
-    expect(mdRaw.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
-    expect(await mdRaw.text()).toContain("# Shipped");
+    const updatedRes = await fetch(server.standaloneUrl("art_alpha"), { redirect: "manual" });
+    expect(updatedRes.status).toBe(302);
+    expect(updatedRes.headers.get("location")).toBe(
+      "http://127.0.0.1:9999/api/experimental/artifacts/art_alpha/view/",
+    );
+
+    const mdEntry = await fetch(server.standaloneUrl("art_notes"), { redirect: "manual" });
+    expect(mdEntry.status).toBe(302);
+    expect(mdEntry.headers.get("location")).toBe(
+      "http://127.0.0.1:9999/api/experimental/artifacts/art_notes/view/",
+    );
+
+    const mdRaw = await fetch(`${server.standaloneUrl("art_notes")}?raw=1`, { redirect: "manual" });
+    expect(mdRaw.status).toBe(302);
+    expect(mdRaw.headers.get("location")).toBe(
+      "http://127.0.0.1:9999/api/experimental/artifacts/art_notes/view/",
+    );
+
+    const unknown = await fetch(`${server.origin}/art_missing/`, { redirect: "manual" });
+    expect(unknown.status).toBe(404);
 
     currentDirectory = "/repo/two";
     const sameOriginApi = await fetch(`${server.origin}/api/artifacts`, {
@@ -358,8 +376,12 @@ describe("startGalleryServer", () => {
 
     const crossProjectView = await fetch(
       `${server.origin}/art_beta/?directory=%2Fprojects%2Fbilling`,
+      { redirect: "manual" },
     );
-    expect(await crossProjectView.text()).toBe("<p>billing</p>");
+    expect(crossProjectView.status).toBe(302);
+    expect(crossProjectView.headers.get("location")).toBe(
+      "http://127.0.0.1:9999/api/experimental/artifacts/art_beta/view/",
+    );
     expect(seenGets.at(-1)).toEqual({ id: "art_beta", directory: "/projects/billing" });
 
     for (const protectedPath of ["/api/artifacts", "/api/projects", "/api/fs?path=/projects"]) {
@@ -382,6 +404,7 @@ describe("makeClientArtifactStore", () => {
     const store = makeClientArtifactStore({
       sessionTitle: (id) => (id === "ses_2" ? "Metrics audit" : undefined),
       client: {
+        baseUrl: "http://127.0.0.1:9999",
         experimental: {
           artifacts: {
             list: async () => {
@@ -427,6 +450,22 @@ describe("makeClientArtifactStore", () => {
               if (input.location?.directory === "/stale-worktree") {
                 throw Object.assign(new Error("Gone"), { _tag: "LocationNotFoundError" });
               }
+              if (input.artifactID === "art_absolute") {
+                return {
+                  location: { directory: "/repo" },
+                  data: {
+                    info: {
+                      id: "art_absolute" as never,
+                      provider: "local",
+                      title: "Absolute",
+                      entry: "index.html",
+                      url: "https://artifacts.example.test/view/art_absolute/",
+                      time: { created: 15, updated: 50 },
+                    },
+                    files: { "index.html": "<p>absolute</p>" },
+                  },
+                };
+              }
               return {
                 location: { directory: "/repo" },
                 data: {
@@ -465,7 +504,18 @@ describe("makeClientArtifactStore", () => {
 
     const cachedOwnerGet = await store.get("art_new", "/stale-worktree");
     expect(cachedOwnerGet.status).toBe("ok");
+    if (cachedOwnerGet.status === "ok") {
+      expect(cachedOwnerGet.url).toBe(
+        "http://127.0.0.1:9999/api/experimental/artifacts/art_new/view/",
+      );
+    }
     expect(seenGetInputs.at(-1)).toEqual({ artifactID: "art_new", directory: "/repo" });
+
+    const absoluteGet = await store.get("art_absolute", "/repo");
+    expect(absoluteGet.status).toBe("ok");
+    if (absoluteGet.status === "ok") {
+      expect(absoluteGet.url).toBe("https://artifacts.example.test/view/art_absolute/");
+    }
 
     const missing = await store.get("art_missing", "/repo");
     expect(missing.status).toBe("not-found");
@@ -497,6 +547,7 @@ describe("makeClientArtifactStore", () => {
         },
       ],
       client: {
+        baseUrl: "http://127.0.0.1:9999",
         project: {
           list: async () =>
             [
@@ -667,6 +718,9 @@ describe("makeClientArtifactStore", () => {
 
     const gotPay = await store.get("art_pay", "/Users/dev/spectre/wt-feature");
     expect(gotPay.status).toBe("ok");
+    if (gotPay.status === "ok") {
+      expect(gotPay.url).toBe("http://127.0.0.1:9999/api/experimental/artifacts/art_pay/view/");
+    }
     expect(seenGets).toEqual([
       { artifactID: "art_pay", directory: "/Users/dev/payments-worktree" },
     ]);
@@ -959,6 +1013,7 @@ describe("dialog options, search, and controller", () => {
           id: artifactID,
           title: "PR Diff Review",
           entry: "index.html",
+          url: `http://127.0.0.1:9999/api/experimental/artifacts/${artifactID}/view/`,
           files: { "index.html": `<h1>${artifactID}</h1>` },
         }),
       },
@@ -1021,8 +1076,13 @@ describe("dialog options, search, and controller", () => {
       if (defaultOpened === undefined) throw new Error("expected default opened url");
       expect(defaultOpened.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/\?select=art_1$/);
 
-      const liveFetch = await fetch(defaultOpened.url.replace("/?select=art_1", "/art_1/"));
-      expect(await liveFetch.text()).toBe("<h1>art_1</h1>");
+      const liveFetch = await fetch(defaultOpened.url.replace("/?select=art_1", "/art_1/"), {
+        redirect: "manual",
+      });
+      expect(liveFetch.status).toBe(302);
+      expect(liveFetch.headers.get("location")).toBe(
+        "http://127.0.0.1:9999/api/experimental/artifacts/art_1/view/",
+      );
 
       selectHandlers.push(
         (opts) => {

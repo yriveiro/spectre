@@ -106,7 +106,7 @@ await tools.spectre.canvas({
 });
 ```
 
-The result carries `status: "published"`, the `art_` id, the relative `url`, the provider, and the byte count. Report the id and the relative URL. The skill forbids claiming that a page opened.
+The result carries `status: "published"`, the `art_` id, the relative `url`, the provider, and the byte count. Report the id and the relative URL. The skill forbids claiming that a page opened. The host serves that URL: `/api/experimental/artifacts/<id>/view/` returns every file in the map with `content-security-policy: sandbox allow-scripts` (`packages/server/src/handlers/artifact.ts:200-233`). The TUI gallery redirects a byte request to that absolute view URL instead of re-serving the file map.
 
 ### Update the same artifact
 

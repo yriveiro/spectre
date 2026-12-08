@@ -6,7 +6,7 @@ status: built
 owner: tui/index.tsx, tui/blade.tsx, tui/blade-layout.ts, tui/render.ts, tui/sidebar.tsx, tui/routing/, tui/savings/, tui/subagents/, tui/tools/, tui/artifacts/
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 185, 219
+issues: 185, 219, 224
 ---
 
 # Spectre TUI plugin
@@ -17,7 +17,7 @@ issues: 185, 219
 
 - Four session panels beside the prompt, each one opened from a sidebar block or the panel list.
 - A routing editor that reads and writes the project's `spectre.json` without leaving the terminal.
-- An artifact picker and a loopback gallery that open a published artifact in Browse or a browser.
+- An artifact picker and a loopback gallery that hand a published artifact to the host view URL in Browse or a browser.
 
 ## At a glance
 
@@ -78,7 +78,7 @@ flowchart LR
   blocks -->|persist| storage
 ```
 
-The host resolves the package's `./tui` export to `tui/index.tsx` and calls `setup` once per load. `setup` registers the four panel controllers in a fixed order, then the artifact controller, then the opener layer. A block reads the host data domain and renders a compact summary. A click on the block's `⏱` row calls `context.ui.panel.open`, and the host then renders the matching panel into `session.panel`. The three usage blocks and their panels share one report function, so a total cannot differ between the two views. The blade builds the table from one declaration: columns, sections, a fold, and a detail region. The opener is a keymap layer rather than a component, because the command palette is itself an input mode. The routing editor takes the other path: it is a router page, drawn into a dialog, with its own layout and its own key handling. Every block writes one view key, so a collapse survives a restart. The gallery is the one surface with no slot claim, because a browser cannot render terminal cells.
+The host resolves the package's `./tui` export to `tui/index.tsx` and calls `setup` once per load. `setup` registers the four panel controllers in a fixed order, then the artifact controller, then the opener layer. A block reads the host data domain and renders a compact summary. A click on the block's `⏱` row calls `context.ui.panel.open`, and the host then renders the matching panel into `session.panel`. The three usage blocks and their panels share one report function, so a total cannot differ between the two views. The blade builds the table from one declaration: columns, sections, a fold, and a detail region. The opener is a keymap layer rather than a component, because the command palette is itself an input mode. The routing editor takes the other path: it is a router page, drawn into a dialog, with its own layout and its own key handling. Every block writes one view key, so a collapse survives a restart. The gallery is the one surface with no slot claim, because a browser cannot render terminal cells. Its loopback origin serves only the picker, the project and filesystem API, and the page shell. An artifact byte request answers `302` and redirects to the host `Artifact.Info.url`. The host serves each file with `content-security-policy: sandbox allow-scripts` (`packages/server/src/handlers/artifact.ts:200-233`).
 
 ## 3. How it integrates with OpenCode
 
@@ -97,10 +97,10 @@ The pin is `@opencode/plugin` `2.4.5` (`package.json:38`). Every OpenCode citati
 | `context.storage.store` | `view`, `savings.view`, `subagents.view`, `tools.view` | `packages/plugin/src/tui/context.ts:37` |
 | `context.data.session` | `get`, `list`, `root`, `family`, `status`, `message.list` | `packages/plugin/src/tui/context.ts:70` |
 | `context.data.location` | `default()` and `model.list` | `packages/plugin/src/tui/context.ts:125` and `:140` |
-| `context.client` | `model.list`, `experimental.artifacts` | `packages/plugin/src/tui/context.ts:557` |
+| `context.client` | `model.list`, `experimental.artifacts`, `server.info` | `packages/plugin/src/tui/context.ts:557` |
 | `context.renderer` | raw `keypress` for the modal and its pickers | `packages/plugin/src/tui/context.ts:556` |
 
-Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:47-103`). The host sees nine slot claims in that order, and `test/tui/page.test.ts:1748` pins the sequence. The plugin registers no server registry value and replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the four controllers and disposes the artifact server (`tui/index.tsx:105-111`). That order is not the reverse of registration, because routing registers first and stops fourth.
+Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:53-130`). The host sees nine slot claims in that order, and `test/tui/page.test.ts:1748` pins the sequence. The plugin registers no server registry value and replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the four controllers and disposes the gallery UI server (`tui/index.tsx:123-130`). That order is not the reverse of registration, because routing registers first and stops fourth.
 
 ## 4. Using it
 
@@ -118,7 +118,7 @@ Open the Routing block's `⏱ see routing statistics` row. The panel lists one r
 
 ### Find an artifact
 
-Pick `Artifact Search`, or type `/artifact-search`. The picker lists the current project's artifacts. `ctrl+d` opens the selection standalone, `ctrl+o` sends it to the system browser, and `ctrl+g` opens the gallery. `ctrl+a` switches between one project and all projects, and `ctrl+f` changes the project or path (`tui/artifacts/index.ts:258-308`). `Artifact Gallery` and `/artifact-gallery` open the gallery directly.
+Pick `Artifact Search`, or type `/artifact-search`. The picker lists the current project's artifacts. `ctrl+d` opens the selection standalone, `ctrl+o` sends it to the system browser, and `ctrl+g` opens the gallery. `ctrl+a` switches between one project and all projects, and `ctrl+f` changes the project or path (`tui/artifacts/index.ts:257-307`). `Artifact Gallery` and `/artifact-gallery` open the gallery directly.
 
 ## 5. Contract
 
@@ -284,7 +284,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `spectre.artifacts.gallery` | `KeymapCommand` | yes | none | palette `Artifact Gallery`, slash `artifact-gallery` |
 
 - **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:1510`), not from this layer.
-- **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/index.ts:239-246`).
+- **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/index.ts:234-245`).
 
 ## 6. Lifecycle
 
@@ -375,14 +375,12 @@ Test names behind the claims: `test/tui/page.test.ts:1592` boots the entrypoint 
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| The artifact gallery serves artifact bytes from its own loopback HTTP server, so it owns a lifecycle the host data domain does not see | `tui/artifacts/server.ts:749` binds `127.0.0.1:0`, and `tui/artifacts/index.ts:858` starts it lazily per controller | #185 |
+None measured.
 
 ## 10. References
 
-- **Entry points:** `tui/index.tsx:39`, `tui/index.tsx:19`, `tui/artifacts/index.ts:206`
-- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:743`
+- **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:205`
+- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
 - **Upstream:** `@opencode/plugin` v2.4.5 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2114`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)

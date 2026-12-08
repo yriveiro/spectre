@@ -44,7 +44,6 @@ export {
   type ArtifactStoreClient,
   type ArtifactSummary,
   classifyClientFailure,
-  contentTypeFor,
   createRequestHandler,
   type DirectoryEntry,
   type DirectoryListingResult,

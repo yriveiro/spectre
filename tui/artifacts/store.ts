@@ -46,6 +46,7 @@ export type ArtifactReadResult =
       readonly id: string;
       readonly title: string;
       readonly entry: string;
+      readonly url: string;
       readonly files: Readonly<Record<string, string>>;
     }
   | { readonly status: "not-found"; readonly message: string }
@@ -96,7 +97,9 @@ export type ArtifactStore = {
 export type ResolvedArtifactStore = Required<ArtifactStore>;
 
 export type ArtifactStoreClient = Pick<OpenCodeClient, "experimental"> &
-  Partial<Pick<OpenCodeClient, "project" | "worktree" | "file">>;
+  Partial<Pick<OpenCodeClient, "project" | "worktree" | "file">> & {
+    readonly baseUrl?: string | undefined;
+  };
 
 export type KnownProjectSeed = {
   readonly id?: string | undefined;
@@ -260,10 +263,20 @@ const uniqueCandidates = (
   return out;
 };
 
+const absoluteArtifactUrl = (url: string, baseUrl: string | undefined): string => {
+  if (baseUrl === undefined || baseUrl.length === 0) return url;
+  try {
+    return new URL(url, baseUrl).toString();
+  } catch {
+    return url;
+  }
+};
+
 const fetchArtifactChain = async (
   api: NonNullable<OpenCodeClient["experimental"]["artifacts"]>,
   artifactID: string,
   candidates: ReadonlyArray<string | undefined>,
+  baseUrl: string | undefined,
 ): Promise<ArtifactReadResult> => {
   let lastFailure: ReturnType<typeof classifyClientFailure> | undefined;
   for (let index = 0; index < candidates.length; index += 1) {
@@ -273,7 +286,14 @@ const fetchArtifactChain = async (
         directory === undefined ? { artifactID } : { artifactID, location: { directory } },
       );
       const { info, files } = response.data;
-      return { status: "ok", id: info.id, title: info.title, entry: info.entry, files };
+      return {
+        status: "ok",
+        id: info.id,
+        title: info.title,
+        entry: info.entry,
+        url: absoluteArtifactUrl(info.url, baseUrl),
+        files,
+      };
     } catch (cause) {
       lastFailure = classifyClientFailure(cause);
       const canRetry =
@@ -725,7 +745,12 @@ export const makeClientArtifactStore = (input: {
         return { status: "disabled", message: "Artifacts API is unavailable" };
       }
       const ownedBy = state.knownArtifactDirectories.get(artifactID);
-      return fetchArtifactChain(api, artifactID, uniqueCandidates(ownedBy, directory));
+      return fetchArtifactChain(
+        api,
+        artifactID,
+        uniqueCandidates(ownedBy, directory),
+        state.client.baseUrl,
+      );
     },
     listAll: async (activeDirectory, activeSessionID) => {
       const api = state.client.experimental?.artifacts;
