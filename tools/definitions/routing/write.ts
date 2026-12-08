@@ -1,5 +1,6 @@
 import { rename } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { decode } from "./load";
 import type { File, Known } from "./types";
@@ -58,7 +59,13 @@ const decodes = (path: string, text: string): string | undefined => decode(path,
  * filesystems is a copy, and a copy is the half-written file this exists to
  * prevent.
  */
-export const writeConfig = (path: string, config: File): Effect.Effect<void, string> =>
+const platform = (path: string, cause: unknown): Tool.Error =>
+  new Tool.Error({
+    message: `${path}: ${cause instanceof Error ? cause.message : String(cause)}`,
+    error: cause,
+  });
+
+export const writeConfig = (path: string, config: File): Effect.Effect<void, string | Tool.Error> =>
   Effect.gen(function* () {
     const target = Bun.file(path);
     if (yield* Effect.promise(() => target.exists())) {
@@ -66,8 +73,14 @@ export const writeConfig = (path: string, config: File): Effect.Effect<void, str
       if (problem !== undefined) return yield* Effect.fail(problem);
     }
     const temp = join(dirname(path), `.${basename(path)}.${Bun.randomUUIDv7()}.tmp`);
-    yield* Effect.promise(() => Bun.write(temp, serialise(config)));
-    yield* Effect.promise(() => rename(temp, path));
+    yield* Effect.tryPromise({
+      try: () => Bun.write(temp, serialise(config)),
+      catch: (cause) => platform(path, cause),
+    });
+    yield* Effect.tryPromise({
+      try: () => rename(temp, path),
+      catch: (cause) => platform(path, cause),
+    });
   });
 
 const slug = (value: string): string =>

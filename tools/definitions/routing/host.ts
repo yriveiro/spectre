@@ -1,6 +1,8 @@
 import type { Model, Plugin } from "@opencode/plugin/effect";
 import type { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
+import { load } from "./load";
+import { FILE_NAME, type HostFacts, LEGACY_NAME } from "./locate";
 
 const rootModelRef = (
   ctx: Plugin.Context,
@@ -49,6 +51,35 @@ export const sessionState = (
         return { directory, modelRef: `${out.data.providerID}/${out.data.id}` };
     }
     return { directory, modelRef: undefined };
+  });
+
+export const configFacts = (ctx: Plugin.Context, directory: string): Effect.Effect<HostFacts> =>
+  Effect.gen(function* () {
+    const canonical = ctx.location.project?.canonical;
+    const status =
+      typeof ctx.vcs?.status === "function"
+        ? yield* ctx.vcs
+            .status({ location: { directory } })
+            .pipe(Effect.catch(() => Effect.succeed(undefined)))
+        : undefined;
+    const dirtyConfig =
+      status === undefined
+        ? undefined
+        : status.data.some((one) => one.file === FILE_NAME || one.file === LEGACY_NAME);
+    return {
+      ...(canonical === undefined ? {} : { canonical }),
+      ...(dirtyConfig === undefined ? {} : { dirtyConfig }),
+    };
+  });
+
+export const dictionaryPath = (
+  ctx: Plugin.Context,
+  directory: string,
+): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    const facts = yield* configFacts(ctx, directory);
+    const configured = yield* load(directory, facts);
+    return configured.tables.dictionary?.path;
   });
 
 export const hostCatalogue = (ctx: Plugin.Context) =>

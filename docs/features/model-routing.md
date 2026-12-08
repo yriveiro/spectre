@@ -111,7 +111,7 @@ A `confidence` below `judge.threshold` sets `judge.escalated` and `judge.effort`
 
 ### Answer the setup question once
 
-A project with no file and no usable session model answers `status: "setup"` with the starter set. Call `routing({ setup: "accepted" })` to write it, or `routing({ setup: "declined" })` to store the refusal. The tool writes the file itself, through a temporary name and a rename (`tools/definitions/routing/write.ts:61`).
+A project with no file and no usable session model answers `status: "setup"` with the starter set. Call `routing({ setup: "accepted" })` to write it, or `routing({ setup: "declined" })` to store the refusal. The tool asserts `edit` permission for the target path before it writes. It then writes the file through a temporary name and a rename (`tools/definitions/routing/index.ts:646`, `tools/definitions/routing/write.ts:68`).
 
 ### Spawn on the ref
 
@@ -169,7 +169,7 @@ A profile row carries `name`, `agent`, a `Spent` model, and an `excluded` array.
 
 `judge` is `{ status: "used", profile, confidence?, escalated?, effort?, alternatives? }` or `{ status: "skipped", reason }` ([index.ts, line 97](tools/definitions/routing/index.ts:97)). An excluded row holds `name`, `ref`, `reason`, `rungs`, and the optional highest `reaches`.
 
-- **Errors:** a config fault never reaches the error channel. It arrives as `status: "problems"` with one line per fault (`tools/definitions/routing/index.ts:756`). A write that the filesystem refuses rejects as a defect, not as a problem line.
+- **Errors:** a config fault never reaches the error channel. It arrives as `status: "problems"` with one line per fault (`tools/definitions/routing/index.ts:182`). A write that the filesystem refuses fails with a `Tool.Error` naming the path, and a decode refusal stays a problem line.
 
 ### `spectre.json`
 
@@ -391,7 +391,7 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers throu
 ## 10. References
 
 - **Entry points:** `tools/definitions/routing/index.ts:621`, `tools/definitions/routing/guard.ts:370`, `skills/definitions/model-router/SKILL.md:1`
-- **Internals:** `tools/definitions/routing/resolve.ts:302`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:47`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:135`, `tools/definitions/routing/locate.ts:102`, `tools/definitions/routing/host.ts:29`, `tools/definitions/routing/write.ts:61`, `tools/definitions/routing/delegation.ts:29`
+- **Internals:** `tools/definitions/routing/resolve.ts:302`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:47`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:135`, `tools/definitions/routing/locate.ts:133`, `tools/definitions/routing/host.ts:29`, `tools/definitions/routing/write.ts:68`, `tools/definitions/routing/delegation.ts:29`
 - **Tests:** `test/routing/resolve.test.ts`, `test/routing/effort.test.ts`, `test/routing/policy.test.ts`, `test/routing/judge.test.ts`, `test/routing/jev.test.ts`, `test/routing/guard.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/skills/model-router.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:208`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1569`, `packages/client/src/effect/api/api.ts:1467`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:106`, `packages/schema/src/model.ts:134`
 - **Related:** [Configuration](./configuration.md), [Delegation to subagents](./delegation.md), [Agent registry](./agent-registry.md), [Architecture](../ARCHITECTURE.md)

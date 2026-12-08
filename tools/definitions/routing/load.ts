@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { Effect, Schema } from "effect";
-import { configPaths, inheritedConfigPath } from "./locate";
+import { configPaths, type HostFacts, inheritedConfigPath } from "./locate";
 import { Config, DEFAULT_PROFILES, type File, type ProfileEntry, type Tables } from "./types";
 
 /**
@@ -132,9 +132,9 @@ export const loadProject = (directory: string): Effect.Effect<Loaded> =>
   });
 
 /** Lowest precedence first. A later entry replaces the earlier one whole. */
-export const load = (directory: string): Effect.Effect<Loaded> =>
+export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded> =>
   Effect.gen(function* () {
-    const found = yield* Effect.forEach(yield* configPaths(directory), read);
+    const found = yield* Effect.forEach(yield* configPaths(directory, facts), read);
 
     // `null` is kept through the merge, because a removal is a value that
     // overwrites the key it removes. Dropping it first would leave the earlier

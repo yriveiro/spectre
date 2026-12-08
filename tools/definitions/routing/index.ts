@@ -1,10 +1,10 @@
-import { Model, type Plugin, type Tool } from "@opencode/plugin/effect";
+import { Model, type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
 import { agentIds } from "../../../agents";
 import { candidates, known, ladder } from "./catalogue";
 import { check } from "./check";
 import { clampEffort, effortOf } from "./effort";
-import { hostCatalogue, sessionState } from "./host";
+import { configFacts, hostCatalogue, sessionState } from "./host";
 import { jevJudge } from "./jev";
 import { type Judge, surface, type Verdict } from "./judge";
 import { decode, load } from "./load";
@@ -340,25 +340,31 @@ const starter: Effect.Effect<Starter> = Effect.gen(function* () {
 });
 
 /**
- * Write the answer to the setup question. The error channel of `writeConfig`
- * becomes a message the session can read, so a refusal is a problem line and
- * not a failed call.
+ * Write the answer to the setup question. A decode refusal is a problem line the
+ * session can read, and a platform failure is a `Tool.Error`, so a refused write
+ * fails the call instead of returning a page.
  */
-const answer = (mode: "accepted" | "declined", path: string): Effect.Effect<string | undefined> =>
+const written = (path: string, config: File): Effect.Effect<string | undefined, Tool.Error> =>
   Effect.gen(function* () {
-    if (mode === "declined")
-      return yield* Effect.match(writeConfig(path, { setup: "declined" }), {
-        onFailure: (problem) => problem,
-        onSuccess: () => undefined,
-      });
+    const refusal = yield* Effect.match(writeConfig(path, config), {
+      onFailure: (problem) => problem,
+      onSuccess: () => undefined,
+    });
+    if (refusal instanceof Tool.Error) return yield* Effect.fail(refusal);
+    return refusal;
+  });
+
+const answer = (
+  mode: "accepted" | "declined",
+  path: string,
+): Effect.Effect<string | undefined, Tool.Error> =>
+  Effect.gen(function* () {
+    if (mode === "declined") return yield* written(path, { setup: "declined" });
 
     const set = yield* starter;
     if (set.problem !== undefined) return set.problem;
     if (set.file === undefined) return `${path}: the starter set could not be read`;
-    return yield* Effect.match(writeConfig(path, set.file), {
-      onFailure: (problem) => problem,
-      onSuccess: () => undefined,
-    });
+    return yield* written(path, set.file);
   });
 
 const asRow = (one: Candidate, priority: number): typeof Row.Type => ({
@@ -626,7 +632,7 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
   options: {
     namespace: "spectre",
     codemode: true,
-    permission: "read",
+    permission: "edit",
   },
   execute: (input, context) =>
     Effect.gen(function* () {
@@ -636,10 +642,18 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
         return failed([
           `the session ${context.sessionID} could not be read, so the directory that holds its ${FILE_NAME} is unknown`,
         ]);
-      const path = yield* writePath(directory);
+      const facts = yield* configFacts(ctx, directory);
+      const path = yield* writePath(directory, facts);
 
       if (input.setup !== undefined) {
-        const before = yield* load(directory);
+        yield* ctx.permission.assert({
+          sessionID: context.sessionID,
+          agent: context.agent,
+          action: "edit",
+          resources: [path],
+          source: { type: "tool", messageID: context.messageID, id: context.id },
+        });
+        const before = yield* load(directory, facts);
         if (before.sources.length > 0)
           return failed([
             `${input.setup}: routing is already configured by ${before.sources.join(", ")}. Remove that file to set up again.`,
@@ -648,10 +662,10 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
         if (refused !== undefined) return failed([refused]);
       }
 
-      const found = yield* load(directory);
+      const found = yield* load(directory, facts);
 
       const unconfigured =
-        (yield* inheritedConfigPath(directory)) === undefined &&
+        (yield* inheritedConfigPath(directory, facts)) === undefined &&
         found.tables.setup === undefined &&
         Object.keys(found.tables.models).length === 0 &&
         !found.configuredProfiles;
@@ -830,7 +844,7 @@ export {
 } from "./delegation";
 export { clampEffort, effortOf, fit, KNOWN_ORDER, ladderOf, rungs } from "./effort";
 export { attachRoutingGuard, SUBAGENT_MODEL_DESCRIPTION } from "./guard";
-export { hostCatalogue, sessionState } from "./host";
+export { configFacts, dictionaryPath, hostCatalogue, sessionState } from "./host";
 export type { Decide, JevSettings } from "./jev";
 export {
   DEFAULT_TIMEOUT_MS,
@@ -844,7 +858,7 @@ export {
 export type { Description, Judge, Verdict } from "./judge";
 export { surface } from "./judge";
 export { load, loadProject } from "./load";
-export { FILE_NAME, inheritedConfigPath, LEGACY_NAME, writePath } from "./locate";
+export { FILE_NAME, type HostFacts, inheritedConfigPath, LEGACY_NAME, writePath } from "./locate";
 export type { CrosscheckOrder, Ordered, Ranked } from "./order";
 export { crosscheckOf, priorityOf } from "./order";
 export type { Choice } from "./policy";

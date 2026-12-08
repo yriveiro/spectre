@@ -9,8 +9,7 @@ import { attachSkillTelemetry, nocturnaTool } from "./definitions/nocturna";
 import { papercuts } from "./definitions/papercuts";
 import { pr } from "./definitions/pr";
 import { prose } from "./definitions/prose";
-import { attachRoutingGuard, routing } from "./definitions/routing";
-import { load } from "./definitions/routing/load";
+import { attachRoutingGuard, dictionaryPath, routing } from "./definitions/routing";
 import { attachSearch, ripwire, search } from "./definitions/search";
 import { skillsTool } from "./definitions/skills";
 import { solidjs } from "./definitions/solidjs";
@@ -23,11 +22,13 @@ export const NAMESPACE_DESCRIPTION =
 export const update = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
     // The dictionary path is config, and a config mistake must be reported to
-    // whoever asked for a word rather than stopping the session. The routing tool
+    // whoever asked for a word rather than stopping the session. The loader runs
+    // on `prose.execute`, so registration reads no config. The routing tool
     // reports the same problems, so the two do not disagree about what is wrong.
-    const configured = yield* load(ctx.location.directory);
     const listed = comments(ctx.location.directory);
-    const said = prose(ctx.location.directory, configured.tables.dictionary?.path);
+    const said = prose(ctx.location.directory, () =>
+      dictionaryPath(ctx, ctx.location.directory),
+    );
     const route = routing(ctx);
     const trees = worktrees(ctx);
     const prs = stack(ctx.location.directory);
