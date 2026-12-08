@@ -1,5 +1,5 @@
 import type { ModelRef } from "@opencode/client";
-import { boot } from "./boot";
+import { join } from "node:path";
 import { verify } from "./catalogue";
 import { blind, heldOut, type Row, rows } from "./fixture";
 import { complete, head, systemic } from "./guard";
@@ -11,15 +11,10 @@ import { deltas, deltaTable, flips, type Run, snapshot } from "./record";
 import { reporter } from "./reporter";
 import { hitRateOf, NONE, type Prediction, type Report, score, table } from "./score";
 import { readSlice } from "./slice";
+import { startHost } from "./subject";
 
-// One level up from this file, which lives in `eval/`. When the harness lived in
-// `test/skills/eval/` this needed three, and leaving it at three pointed the
-// plugin at the directory above the repository, so it failed to load and the
-// verification correctly refused. `boot` asserts the entrypoint is here so that
-// class of mistake cannot be silent again.
 const rawPlugin = Bun.env.SPECTRE_EVAL_PLUGIN ?? new URL("../", import.meta.url).pathname;
 const PLUGIN = rawPlugin.endsWith("/") ? rawPlugin : `${rawPlugin}/`;
-const PORT = Number(Bun.env.SPECTRE_EVAL_PORT ?? 4489);
 const FAST = Bun.argv.includes("--fast");
 const ROWS = Number(
   Bun.argv.find((a) => a.startsWith("--rows="))?.slice("--rows=".length) ?? (FAST ? 12 : 0),
@@ -131,9 +126,9 @@ const corpus: ReadonlyArray<Row> =
 // never says none, so counting it would put a floor under every arm.
 const judged = corpus.filter((row) => row.label !== NONE).length;
 
-const scratch = `${Bun.env.TMPDIR ?? "/tmp"}spectre-skill-eval-${process.pid}`;
+const scratch = join(Bun.env.TMPDIR ?? "/tmp", `spectre-skill-eval-${process.pid}`);
 const booting = log.bar("starting opencode", 1);
-const { client, registered, stop } = await boot({ plugin: PLUGIN, directory: scratch, port: PORT });
+const { client, registered, stop } = await startHost({ plugin: PLUGIN, directory: scratch });
 booting.advance();
 booting.finish("listening");
 
@@ -303,7 +298,7 @@ try {
     log.say("\n  set SPECTRE_EVAL_BASELINE=<path> to keep a run and diff the next one");
   }
 } finally {
-  stop();
+  await stop();
   log.close(false);
   await Bun.$`rm -rf ${scratch}`.quiet();
 }

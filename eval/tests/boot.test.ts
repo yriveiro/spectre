@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseRegistered } from "../boot";
+import { parseRegistered, REGISTERED } from "../catalogue";
 
 const REAL =
   'timestamp=2026-09-28T16:25:49.096Z level=INFO run=363fd257 message="Registered skills" ' +
@@ -35,7 +35,6 @@ describe("parseRegistered", () => {
     // The caller polls this before the plugin has registered. `String.match`
     // answers null here, and treating that as a present-but-empty list threw
     // instead of letting the poll retry.
-    const REGISTERED = /message="Registered skills" skills="\[(.*?)\]"/;
     const seen = "server listening on http://127.0.0.1:4489";
     if (REGISTERED.test(seen) === true) throw new Error("a log without the line must not match");
     expect(parseRegistered(seen)).toEqual([]);

@@ -32,7 +32,7 @@ changed. A leaf that gains four rows and loses four is not progress, and the
 aggregate hides that, which is why `flips` is separate from the score.
 
 `SPECTRE_EVAL_CONCURRENCY` sets the in-flight requests per model, default 6.
-`SPECTRE_EVAL_PORT` sets the server port, default 4489.
+`SPECTRE_EVAL_LIVE_PORT` sets the live server port, default 0 (an ephemeral port).
 `SPECTRE_EVAL_DELAY` sets the gap between requests in milliseconds, default 0,
 and `SPECTRE_EVAL_ABORT_AFTER` sets how many identical failures halt a model,
 default 3.

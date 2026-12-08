@@ -1,10 +1,10 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parseRegistered } from "../boot";
+import { parseRegistered } from "../catalogue";
 import { defaultLiveModel } from "../delegation/ab";
 import { systemic } from "../guard";
 import type { Opencode, Transcript } from "../opencode";
-import { REPO } from "../resume/docker";
+import { REPO } from "../container";
 import { type Live, startLive } from "../resume/live";
 import {
   artifactFromVerification,
@@ -111,6 +111,32 @@ export const trialServerEnv = (
     OPENCODE_DB: resolve(trialDir, "opencode.db"),
     ...(extra ?? {}),
   });
+
+const databasePath = (dir: string): string => join(dir, "opencode.db");
+
+const removeDatabase = async (dir: string): Promise<void> => {
+  const db = databasePath(dir);
+  for (const suffix of ["", "-shm", "-wal"]) {
+    try {
+      await rm(`${db}${suffix}`, { force: true });
+    } catch (cause) {
+      console.log(
+        `  warning the ${db}${suffix} was not removed: ${cause instanceof Error ? cause.message : String(cause)}`,
+      );
+    }
+  }
+};
+
+const noteKeptDatabase = (label: string, dir: string): void => {
+  console.log(
+    `  kept   the ${label} DB ${databasePath(dir)}; it holds credentials imported from the host`,
+  );
+};
+
+const settleDatabase = async (label: string, dir: string, keep: boolean): Promise<void> => {
+  if (keep) noteKeptDatabase(label, dir);
+  else await removeDatabase(dir);
+};
 
 const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -412,6 +438,29 @@ const driveActorTurns = async (input: {
   return { status: "completed", parent, children };
 };
 
+const stopServer = async (input: {
+  readonly server: Live;
+  readonly activeServers: Set<Live>;
+  readonly status: TrialCompletionStatus;
+  readonly reason: string | undefined;
+}): Promise<{
+  readonly status: TrialCompletionStatus;
+  readonly reason: string | undefined;
+}> => {
+  try {
+    await input.server.stop();
+    return { status: input.status, reason: input.reason };
+  } catch (cause) {
+    const why = `the server did not stop cleanly: ${cause instanceof Error ? cause.message : String(cause)}`;
+    return {
+      status: input.status === "completed" ? "host_error" : input.status,
+      reason: input.reason === undefined ? why : `${input.reason}; ${why}`,
+    };
+  } finally {
+    input.activeServers.delete(input.server);
+  }
+};
+
 const executeSingleTrial = async (input: {
   readonly scheduled: ScheduledTrial;
   readonly stage: StagedPluginArm;
@@ -430,7 +479,6 @@ const executeSingleTrial = async (input: {
   const startedAt = performance.now();
   const trialRoot = join(input.scratchRoot, `run-${crypto.randomUUID().slice(0, 8)}`);
   const workspaceDir = join(trialRoot, "app");
-  const configDir = join(trialRoot, "cfg");
   const artifactDir = join(
     input.runsDir,
     "trials",
@@ -441,7 +489,6 @@ const executeSingleTrial = async (input: {
   input.forbiddenLeakTokens.add(workspaceDir);
 
   await mkdir(workspaceDir, { recursive: true });
-  await mkdir(configDir, { recursive: true });
   await mkdir(artifactDir, { recursive: true });
   await writeWorkspaceFiles(workspaceDir, input.scenario.setup);
 
@@ -454,13 +501,14 @@ const executeSingleTrial = async (input: {
 
   try {
     server = await startLive({
-      directory: workspaceDir,
-      configDir,
+      workspace: workspaceDir,
       pluginDir: input.stage.pluginDir,
       model: input.actorModel,
       env: trialServerEnv(trialRoot),
     });
     input.activeServers.add(server);
+    input.forbiddenLeakTokens.add(server.root);
+    input.forbiddenLeakTokens.add(server.workspace);
     input.onCatalogue(await server.client.models());
 
     const session = await withTimeout(
@@ -468,7 +516,7 @@ const executeSingleTrial = async (input: {
         title: input.scenario.sessionTitle,
         agent: "spectre",
         model: parseModelRefString(input.actorModel),
-        location: { directory: workspaceDir },
+        location: { directory: server.workspace },
       }),
       30_000,
       "actor session.create",
@@ -478,7 +526,7 @@ const executeSingleTrial = async (input: {
       server,
       expectedIds: input.stage.expectedIds,
       strippedIds: input.stage.strippedIds,
-      directory: workspaceDir,
+      directory: server.workspace,
     });
     registrationOk = regProof.ok;
     await Bun.write(join(artifactDir, "registration.json"), `${JSON.stringify(regProof, null, 2)}\n`);
@@ -491,7 +539,7 @@ const executeSingleTrial = async (input: {
         client: server.client,
         sessionID: session.id,
         scenario: input.scenario,
-        workspaceDir,
+        workspaceDir: server.workspace,
         actorTimeoutMs: input.actorTimeoutMs,
         childTimeoutMs: input.childTimeoutMs,
       });
@@ -506,8 +554,14 @@ const executeSingleTrial = async (input: {
     completionReason = cause instanceof Error ? cause.message : String(cause);
   } finally {
     if (server !== undefined) {
-      await server.stop().catch(() => {});
-      input.activeServers.delete(server);
+      const stopped = await stopServer({
+        server,
+        activeServers: input.activeServers,
+        status: completionStatus,
+        reason: completionReason,
+      });
+      completionStatus = stopped.status;
+      completionReason = stopped.reason;
     }
   }
 
@@ -552,6 +606,7 @@ const executeSingleTrial = async (input: {
   };
 
   await Bun.write(join(artifactDir, "trial.json"), `${JSON.stringify(record, null, 2)}\n`);
+  await settleDatabase("trial", trialRoot, input.keep);
   if (!input.keep) {
     await rm(trialRoot, { recursive: true, force: true }).catch(() => {});
   }
@@ -572,6 +627,7 @@ const runJudgeComparisonPhase = async (input: {
   readonly judgeTimeoutMs: number;
   readonly forbiddenTokens: ReadonlyArray<string>;
   readonly activeServers: Set<Live>;
+  readonly keep: boolean;
 }): Promise<{
   readonly resolvedJudge: ResolvedJudgeModel;
   readonly judgeAB: ReadonlyArray<JudgePairResult>;
@@ -591,24 +647,26 @@ const runJudgeComparisonPhase = async (input: {
 
   const judgeRoot = join(input.scratchRoot, `review-${crypto.randomUUID().slice(0, 8)}`);
   const judgeDir = join(judgeRoot, "app");
-  const judgeCfg = join(judgeRoot, "cfg");
   await mkdir(judgeDir, { recursive: true });
-  await mkdir(judgeCfg, { recursive: true });
 
   let judgeServer: Live | undefined;
   try {
     judgeServer = await startLive({
-      directory: judgeDir,
-      configDir: judgeCfg,
+      workspace: judgeDir,
       pluginDir: undefined,
       model: resolvedJudge.judgeRef,
       env: trialServerEnv(judgeRoot),
     });
     input.activeServers.add(judgeServer);
+    const forbiddenTokens = [
+      ...input.forbiddenTokens,
+      judgeServer.root,
+      judgeServer.workspace,
+    ];
 
     const judgeProof = await verifyPluginlessJudgeServer({
       client: judgeServer.client,
-      directory: judgeDir,
+      directory: judgeServer.workspace,
     });
     if (!judgeProof.ok) {
       throw new Error(`judge server isolation failed: ${judgeProof.findings.join("; ")}`);
@@ -639,7 +697,7 @@ const runJudgeComparisonPhase = async (input: {
             left: artifactFromVerification(presentTrial.workspace),
             right: artifactFromVerification(strippedTrial.workspace),
             transport,
-            forbiddenTokens: input.forbiddenTokens,
+            forbiddenTokens,
           }),
         );
       }
@@ -650,7 +708,7 @@ const runJudgeComparisonPhase = async (input: {
             left: artifactFromVerification(presentTrial.workspace),
             right: artifactFromVerification(replicateTrial.workspace),
             transport,
-            forbiddenTokens: input.forbiddenTokens,
+            forbiddenTokens,
           }),
         );
       }
@@ -659,9 +717,17 @@ const runJudgeComparisonPhase = async (input: {
     return { resolvedJudge, judgeAB, judgeAA };
   } finally {
     if (judgeServer !== undefined) {
-      await judgeServer.stop().catch(() => {});
-      input.activeServers.delete(judgeServer);
+      try {
+        await judgeServer.stop();
+      } catch (cause) {
+        throw new Error(
+          `the judge server did not stop cleanly: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      } finally {
+        input.activeServers.delete(judgeServer);
+      }
     }
+    await settleDatabase("judge", judgeRoot, input.keep);
   }
 };
 
@@ -788,6 +854,7 @@ export const runLiveAblation = async (
         judgeTimeoutMs,
         forbiddenTokens: [...forbiddenLeakTokens],
         activeServers,
+        keep: options.keep === true,
       });
       resolvedJudge = judged.resolvedJudge;
       judgeAB = judged.judgeAB;

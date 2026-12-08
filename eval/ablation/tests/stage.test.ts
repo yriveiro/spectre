@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { REPO } from "../../resume/docker";
+import { REPO } from "../../container";
 import {
   assertExactSkillSet,
   auditStagedPlugin,

@@ -13,6 +13,7 @@
  */
 import { Model } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
+import { join } from "node:path";
 import {
   candidates,
   DEFAULT_AGENT,
@@ -23,24 +24,19 @@ import {
   load,
   resolveProfile,
 } from "../../tools/definitions/routing";
-import { boot } from "../boot";
 import { head, systemic } from "../guard";
 import { progress } from "../progress";
+import { startHost } from "../subject";
 import { ask, type Description, jev, lexical } from "./arms";
 import { blind, tuned } from "./fixture";
 import { prices } from "./prices";
 import { blendedRate, type Report, score } from "./score";
 
-// The root sits two levels up from here, one more than `eval/run.ts` reports
-// for its own home. `boot` joins `index.ts` onto the path it is given, so the
-// string has to end with a separator.
 const PLUGIN = new URL("../../", import.meta.url).pathname;
 // The project the config is read from. The checkout's own file is the default,
 // and the override points a run at a scratch directory, which is how the
 // refusal paths are proved without touching the checkout's config.
 const PROJECT = Bun.env.SPECTRE_ROUTING_PROJECT ?? PLUGIN;
-// 4490, not the skill harness's 4489, so the two evals can run at once.
-const PORT = Number(Bun.env.SPECTRE_ROUTING_PORT ?? 4490);
 const BLIND = Bun.argv.includes("--blind");
 const TUNED = Bun.argv.includes("--tuned");
 const NO_MODEL = Bun.argv.includes("--no-model");
@@ -126,7 +122,7 @@ const found = await Effect.runPromise(load(PROJECT));
 if (found.problems.length > 0) refuse(found.problems.join("\n            "));
 if (found.sources.length === 0)
   refuse(
-    `no routing config anywhere the tool reads, so there is nothing to price. Write ${PROJECT}spectre.json.`,
+    `no routing config anywhere the tool reads, so there is nothing to price. Write ${join(PROJECT, "spectre.json")}.`,
   );
 const tables = found.tables;
 
@@ -135,7 +131,8 @@ const allowed = Object.entries(tables.models).map(([alias, ref]) => ({
   ref,
   pinned: undefined,
 }));
-if (allowed.length === 0) refuse(`${PROJECT}spectre.json: models is empty, so no model routes`);
+if (allowed.length === 0)
+  refuse(`${join(PROJECT, "spectre.json")}: models is empty, so no model routes`);
 
 // The judge's settings, from the same config the tool reads.
 const judgeSettings = tables.judge;
@@ -146,9 +143,9 @@ say(
     `allowlist ${allowed.length} model${allowed.length === 1 ? "" : "s"}`,
 );
 
-const scratch = `${Bun.env.TMPDIR ?? "/tmp"}spectre-routing-eval-${process.pid}`;
+const scratch = join(Bun.env.TMPDIR ?? "/tmp", `spectre-routing-eval-${process.pid}`);
 const booting = progress({ label: "starting opencode", total: 1 });
-const { client, stop } = await boot({ directory: scratch, port: PORT });
+const { client, stop } = await startHost({ directory: scratch });
 booting.advance();
 booting.finish("listening");
 
@@ -369,6 +366,6 @@ try {
   if (!(cause instanceof Refused)) throw cause;
   process.exitCode = 1;
 } finally {
-  stop();
+  await stop();
   await Bun.$`rm -rf ${scratch}`.quiet();
 }

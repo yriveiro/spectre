@@ -1,7 +1,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Definition, definitions } from "../../skills/definitions";
-import { preparePlugin } from "../resume/plugin";
+import { preparePlugin } from "../container";
 
 export type AblationArm = "present" | "stripped" | "replicate";
 

@@ -25,6 +25,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "eval": "bun run eval/run.ts",
+    "eval:contract": "bun run eval/contract.ts",
     "eval:resume": "bun run eval/resume/run.ts",
     "eval:routing": "bun run eval/routing/run.ts",
     "eval:delegation": "bun run eval/delegation/run.ts",
