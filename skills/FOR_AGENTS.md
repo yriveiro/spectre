@@ -1,6 +1,6 @@
 # Working on `skills/`
 
-Read this before adding or changing a skill definition.
+Read this before adding or changing a skill definition. The gates named below run under `bun run check`. CI runs the same command on every push and pull request.
 
 ## Skill tiers and counts
 

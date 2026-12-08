@@ -25,7 +25,9 @@ export const useScratch = () => {
   const projectDir = () => `${root}/project`;
 
   beforeEach(async () => {
-    root = (await Bun.$`mktemp -d -t spectre-routing`.text()).trim();
+    const temp = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
+    const template = `${temp}/spectre-routing.XXXXXX`;
+    root = (await Bun.$`mktemp -d ${template}`.text()).trim();
     await Bun.write(`${globalDir()}/.keep`, "");
     Bun.env.OPENCODE_CONFIG_DIR = globalDir();
   });

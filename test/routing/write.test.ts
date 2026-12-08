@@ -142,10 +142,14 @@ describe("writeConfig", () => {
   });
 
   test("a directory that refuses the write fails as a Tool.Error", async () => {
-    const directory = (await Bun.$`mktemp -d -t spectre-ro`.text()).trim();
+    const temp = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
+    const template = `${temp}/spectre-ro.XXXXXX`;
+    const directory = (await Bun.$`mktemp -d ${template}`.text()).trim();
     await Bun.$`chmod 500 ${directory}`;
     try {
-      const failure = await run(`${directory}/spectre.json`, config).catch((error: unknown) => error);
+      const failure = await run(`${directory}/spectre.json`, config).catch(
+        (error: unknown) => error,
+      );
 
       expect(failure).toBeInstanceOf(Tool.Error);
       expect(await Bun.file(`${directory}/spectre.json`).exists()).toBe(false);

@@ -258,7 +258,7 @@ export interface ValidityGates {
 }
 ```
 
-`blindingVerified` is measured from the same-arm `judgeAA` pairs: every present-vs-replicate pair must tie, and a pair the judge separates or cannot parse fails the gate. `allPassed` requires the staged audit, host registration, blinding, cross-family judge, and zero systemic failures (`eval/ablation/runner.ts:865-871`). The three arms are `present`, `stripped`, and `replicate`, scheduled in rotated blocks (`eval/ablation/score.ts:158-179`).
+`blindingVerified` is measured from the same-arm `judgeAA` pairs: every present-vs-replicate pair must tie, and a pair the judge separates or cannot parse fails the gate. `allPassed` requires the staged audit, host registration, blinding, cross-family judge, and zero systemic failures (`eval/ablation/score.ts:107-125`). The three arms are `present`, `stripped`, and `replicate`, scheduled in rotated blocks (`eval/ablation/score.ts:158-179`).
 
 ### Corpora
 
@@ -312,7 +312,7 @@ sequenceDiagram
   R->>D: remove scratch dir
 ```
 
-A run owns one child server and one scratch directory. The `finally` block stops the server, closes the reporter, and removes the scratch directory (`eval/run.ts:300-303`). The reporter writes each line synchronously, so a killed run keeps its tail. The durable state is the log, the status JSON, and the baseline file. A baseline run rewrites that file, so keep a copy before a comparison you need to repeat. The ablation runner installs `SIGINT` and `SIGTERM` handlers that stop every active server (`eval/ablation/runner.ts:765-769`). No other runner retries a row. A retry lives in the routing chat arm only, at three attempts (`eval/routing/run.ts:311-328`).
+A run owns one child server and one scratch directory. The `finally` block stops the server, closes the reporter, and removes the scratch directory (`eval/run.ts:300-303`). The reporter writes each line synchronously, so a killed run keeps its tail. The durable state is the log, the status JSON, and the baseline file. A baseline run rewrites that file, so keep a copy before a comparison you need to repeat. The ablation runner installs `SIGINT` and `SIGTERM` handlers that stop every active server (`eval/ablation/runner.ts:788-792`). No other runner retries a row. A retry lives in the routing chat arm only, at three attempts (`eval/routing/run.ts:311-328`).
 
 ## 7. Failure modes
 
@@ -390,7 +390,7 @@ Checks 1 to 6 from the gap lens pass or do not apply. The harness adds no regist
 ## 10. References
 
 - **Entry points:** `package.json:27`, `eval/run.ts:131`, `eval/routing/run.ts:156`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`
-- **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:908`, `eval/fixture.ts:1049`, `eval/fixture.ts:1255`, `eval/score.ts:56`, `eval/observe.ts:38`, `eval/reporter.ts:30`, `eval/subject.ts:11`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/runner.ts:865`, `eval/ablation/report.ts:101`
+- **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:908`, `eval/fixture.ts:1049`, `eval/fixture.ts:1255`, `eval/score.ts:56`, `eval/observe.ts:38`, `eval/reporter.ts:30`, `eval/subject.ts:11`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/score.ts:107`, `eval/ablation/report.ts:101`
 - **Tests:** `eval/tests/score.test.ts`, `eval/tests/guard.test.ts`, `eval/tests/fixture.test.ts`, `eval/routing/tests/fixture.test.ts`, `eval/delegation/tests/score.test.ts`, `eval/ablation/tests/self-test.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts` line 59 and `packages/plugin/src/effect/skill.ts` line 14, `@opencode/protocol` `v2.4.5` `packages/protocol/src/groups/session.ts` line 382 and line 530, `packages/protocol/src/groups/generate.ts` line 39, `packages/protocol/src/groups/skill.ts` line 10, `@opencode/cli` `v2.4.5` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616, `@opencode/core` `v2.4.5` `packages/core/src/config/normalize.ts` line 206
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [eval README](../../eval/README.md), [TEMPLATE.md](../TEMPLATE.md)

@@ -316,7 +316,7 @@ describe("parsing real git output", () => {
         stderr: "pipe",
       }).exited;
 
-    await git(["init", "-q", "--bare", `${base}/spectre`]);
+    await git(["init", "-q", "--bare", "--initial-branch=main", `${base}/spectre`]);
     // Seeded from a throwaway clone so the only worktrees in the set are the two
     // this test creates; a lingering seed repo would be a third.
     await git(["clone", "-q", `${base}/spectre`, `${base}/seed`]);

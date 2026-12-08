@@ -8,6 +8,8 @@ import {
   lookup,
 } from "../../tools/definitions/prose/dictionary";
 
+const TMP = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
+
 /**
  * The dictionary is the reader's own copy, so this file never carries one. These
  * tests use three invented entries and assert the rulings the export shape implies.
@@ -45,7 +47,7 @@ const COME_ON: Entry = {
 };
 
 const one = async (entries: ReadonlyArray<Entry>) => {
-  const path = `/private/tmp/spectre-dict-${process.pid}-${entries.length}-${Math.floor(performance.now())}.json`;
+  const path = `${TMP}/spectre-dict-${process.pid}-${entries.length}-${Math.floor(performance.now())}.json`;
   await Bun.write(
     path,
     JSON.stringify({
@@ -188,13 +190,13 @@ describe("a ruling", () => {
 
 describe("a bad file", () => {
   test("a missing file is a problem string, not a throw", async () => {
-    const loaded = await loadDictionary("/private/tmp/spectre-no-such-dictionary.json");
+    const loaded = await loadDictionary(`${TMP}/spectre-no-such-dictionary.json`);
     expect(loaded.problem).toContain("no such file");
     expect(loaded.count).toBe(0);
   });
 
   test("a file that is not JSON names itself as not JSON", async () => {
-    const path = "/private/tmp/spectre-bad-dictionary.json";
+    const path = `${TMP}/spectre-bad-dictionary.json`;
     await Bun.write(path, "this is not json");
     const loaded = await loadDictionary(path);
     await Bun.$`rm -f ${path}`.quiet();
@@ -204,7 +206,7 @@ describe("a bad file", () => {
   test("JSON without an entries array is rejected rather than read as empty", async () => {
     // An empty dictionary and a file that is not one look identical otherwise,
     // and silently reporting every word unknown would be worse than failing.
-    const path = "/private/tmp/spectre-empty-dictionary.json";
+    const path = `${TMP}/spectre-empty-dictionary.json`;
     await Bun.write(path, JSON.stringify({ meta: { issue: "9" } }));
     const loaded = await loadDictionary(path);
     await Bun.$`rm -f ${path}`.quiet();

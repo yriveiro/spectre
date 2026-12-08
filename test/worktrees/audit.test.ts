@@ -80,7 +80,7 @@ const bareLayout = async () => {
   const feature = `${base}/spectre-worktrees/feature`;
 
   await Bun.write(`${base}/.keep`, "");
-  await git(base, ["init", "-q", "--bare", bare]);
+  await git(base, ["init", "-q", "--bare", "--initial-branch=main", bare]);
   await git(base, ["clone", "-q", bare, `${base}/seed`]);
   await Bun.write(`${base}/seed/a.txt`, "one\n");
   await git(`${base}/seed`, ["add", "."]);
@@ -241,7 +241,7 @@ describe("a bare repository with linked worktrees", () => {
     const second = `${base}/spectre-worktrees/second`;
 
     await Bun.write(`${base}/.keep`, "");
-    await git(base, ["init", "-q", "--bare", bare]);
+    await git(base, ["init", "-q", "--bare", "--initial-branch=main", bare]);
     await git(base, ["init", "-q", "-b", "main", `${base}/seed`]);
     await Bun.write(`${base}/seed/a.txt`, "one\n");
     await git(`${base}/seed`, ["add", "."]);
@@ -358,9 +358,7 @@ describe("list through the durable start and wait phases", () => {
     };
     const durable = { ...context, sessionID: "test" as never } as Tool.Context;
 
-    const data = await Effect.runPromise(
-      phases.start({ action: "list", repo: root }, durable),
-    );
+    const data = await Effect.runPromise(phases.start({ action: "list", repo: root }, durable));
     const done = await Effect.runPromise(phases.wait(data, durable));
 
     expect(done.output.counts.safe).toBe(1);

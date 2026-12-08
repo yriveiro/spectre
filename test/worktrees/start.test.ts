@@ -39,7 +39,7 @@ const bareLayout = async () => {
   const main = `${base}/spectre-worktrees/main`;
 
   await Bun.write(`${base}/.keep`, "");
-  await git(base, ["init", "-q", "--bare", bare]);
+  await git(base, ["init", "-q", "--bare", "--initial-branch=main", bare]);
   await git(base, ["clone", "-q", bare, `${base}/seed`]);
   await Bun.write(`${base}/seed/a.txt`, "one\n");
   await git(`${base}/seed`, ["add", "."]);

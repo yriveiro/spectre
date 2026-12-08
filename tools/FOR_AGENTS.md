@@ -9,7 +9,7 @@ OpenCode 2.4.5 runs two separate steps on every tool schema (`packages/core/src/
 1. `Schema.toJsonSchemaDocument` emits the JSON Schema shown to the model (`runtime.ts:235`). For `Schema.Int`, the host strips Effect's safe-integer `minimum` and `maximum` bounds (`runtime.ts:261-266`).
 2. `Schema.decodeUnknownEffect` validates the incoming JSON payload at call time (`runtime.ts:127`).
 
-Because JSON Schema only describes the tool while Effect's decoder enforces the runtime type, **never use a schema whose TypeScript type is a class instance**. A JSON payload cannot carry an instance, even when JSON Schema advertises `{"type":"string"}`.
+Because JSON Schema only describes the tool while Effect's decoder enforces the runtime type, **never use a schema whose TypeScript type is a class instance**. A JSON payload cannot carry an instance, even when JSON Schema advertises `{"type":"string"}`. `test/tools/schema-boundary.test.ts` walks every registered tool's `input` and `output` and fails on `Schema.URL`, `Schema.Date`, `Schema.BigInt`, `Schema.Uint8Array`, `Schema.URLSearchParams`, and `Schema.FormData`.
 
 | Schema | JSON Schema shown to model | JSON input at call time |
 | ------ | -------------------------- | ----------------------- |
@@ -56,7 +56,7 @@ Tools registered through `ctx.tool.transform` join the same registry as builtins
 
 ## Verify schema and reachability
 
-`bun run typecheck` does not catch runtime decode refusals. Check Effect's decoder and JSON Schema output locally on the pinned `effect@4.1.0`:
+`bun run check` runs every gate in this file. `bun run typecheck` alone does not catch runtime decode refusals. Check Effect's decoder and JSON Schema output locally on the pinned `effect@4.1.0`:
 
 ```js
 import { Schema } from "effect";

@@ -77,8 +77,11 @@ const makeSkill = (
       category: "stack",
       summary: `Summary for ${overrides.id}`,
     },
-    path: overrides.path ?? AbsolutePath.make(`/spectre/skills/definitions/${overrides.id}/SKILL.md`),
-    content: overrides.content ?? `# ${overrides.id}\n\nRead <skill_preload skill="${overrides.id}"> when present.`,
+    path:
+      overrides.path ?? AbsolutePath.make(`/spectre/skills/definitions/${overrides.id}/SKILL.md`),
+    content:
+      overrides.content ??
+      `# ${overrides.id}\n\nRead <skill_preload skill="${overrides.id}"> when present.`,
     preload: overrides.preload,
   };
 };
@@ -131,7 +134,9 @@ const makeAgentAndPermissionDomain = (options: FakeContextOptions, hooks: Captur
     : {
         assert: (input: { readonly action: string; readonly resources: ReadonlyArray<string> }) => {
           hooks.permissionAsserts.push({ action: input.action, resources: input.resources });
-          return options.permissionAssert !== undefined ? options.permissionAssert(input) : Effect.void;
+          return options.permissionAssert !== undefined
+            ? options.permissionAssert(input)
+            : Effect.void;
         },
       },
 });
@@ -283,9 +288,15 @@ describe("executePreload failure isolation, timeout, and external interruption",
       },
     });
 
-    const r1 = await Effect.runPromise(executePreload(failing, { directory: dir, sessionID: SESSION_ID }));
-    const r2 = await Effect.runPromise(executePreload(dying, { directory: dir, sessionID: SESSION_ID }));
-    const r3 = await Effect.runPromise(executePreload(skipping, { directory: dir, sessionID: SESSION_ID }));
+    const r1 = await Effect.runPromise(
+      executePreload(failing, { directory: dir, sessionID: SESSION_ID }),
+    );
+    const r2 = await Effect.runPromise(
+      executePreload(dying, { directory: dir, sessionID: SESSION_ID }),
+    );
+    const r3 = await Effect.runPromise(
+      executePreload(skipping, { directory: dir, sessionID: SESSION_ID }),
+    );
 
     expect(r1.kind).toBe("omitted");
     expect(r1.status).toBe("error");
@@ -518,9 +529,17 @@ describe("tool.execute.after hook mutation and real SKILL.md non-self-suppressio
     await Effect.runPromise(Effect.scoped(attachSkillPreload(ctx, [skill])));
 
     const originalResult: Tool.Result = Object.freeze({
-      content: [{ type: "text" as const, text: "<skill_content name=\"solidjs-best-practices\">\noverride\n</skill_content>" }],
+      content: [
+        {
+          type: "text" as const,
+          text: '<skill_content name="solidjs-best-practices">\noverride\n</skill_content>',
+        },
+      ],
       output: { directory: "/user/.opencode/skills/solidjs-best-practices", content: "override" },
-      metadata: { name: "solidjs-best-practices", directory: "/user/.opencode/skills/solidjs-best-practices" },
+      metadata: {
+        name: "solidjs-best-practices",
+        directory: "/user/.opencode/skills/solidjs-best-practices",
+      },
     });
     const event = {
       tool: "skill",
@@ -553,7 +572,10 @@ describe("tool.execute.after hook mutation and real SKILL.md non-self-suppressio
 describe("directory resolution and read-permission boundary", () => {
   test("never falls back to plugin root when session worktree directory was deleted", async () => {
     const pluginRoot = temp("plugin-root-valid");
-    await Bun.write(join(pluginRoot, "package.json"), JSON.stringify({ dependencies: { effect: "4.1.0" } }));
+    await Bun.write(
+      join(pluginRoot, "package.json"),
+      JSON.stringify({ dependencies: { effect: "4.1.0" } }),
+    );
     const deletedWorktree = temp("deleted-worktree-never-created");
 
     let runs = 0;
@@ -787,7 +809,10 @@ describe("prompt-attached skills (/skills admission + pure context/compaction pr
       messageID: "msg_2",
       prompt: { text: "plain message" },
       metadata: {
-        [PRELOAD_METADATA_KEY]: { version: 1, entries: [{ skill: skill.id, cwd: dir, body: "SPOOFED" }] },
+        [PRELOAD_METADATA_KEY]: {
+          version: 1,
+          entries: [{ skill: skill.id, cwd: dir, body: "SPOOFED" }],
+        },
       } as Record<string, unknown> | undefined,
       delivery: "steer",
     };
@@ -854,9 +879,15 @@ describe("prompt-attached skills (/skills admission + pure context/compaction pr
 
     expect(runs).toBe(1);
 
-    const parts1 = (ctx1.messages[0] as unknown as { content: Array<{ type: string; text: string }> }).content;
-    const parts2 = (ctx2.messages[0] as unknown as { content: Array<{ type: string; text: string }> }).content;
-    const partsComp = (comp.messages[0] as unknown as { content: Array<{ type: string; text: string }> }).content;
+    const parts1 = (
+      ctx1.messages[0] as unknown as { content: Array<{ type: string; text: string }> }
+    ).content;
+    const parts2 = (
+      ctx2.messages[0] as unknown as { content: Array<{ type: string; text: string }> }
+    ).content;
+    const partsComp = (
+      comp.messages[0] as unknown as { content: Array<{ type: string; text: string }> }
+    ).content;
 
     expect(parts1).toHaveLength(3);
     expect(parts1[0]?.text).toBe(skillPartText);
@@ -865,7 +896,9 @@ describe("prompt-attached skills (/skills admission + pure context/compaction pr
     expect(parts1[2]?.text).toBe("Review this file");
     expect(parts1).toEqual(parts2);
     expect(parts1).toEqual(partsComp);
-    expect((ctx1.messages[0] as unknown as { metadata?: unknown }).metadata).toBe(promptEvent.metadata);
+    expect((ctx1.messages[0] as unknown as { metadata?: unknown }).metadata).toBe(
+      promptEvent.metadata,
+    );
   });
 
   test("enforces max 4 skills and 8 KiB aggregate admission cap, and projector omits unmatched or tampered metadata", async () => {
@@ -923,7 +956,8 @@ describe("prompt-attached skills (/skills admission + pure context/compaction pr
       } as unknown as SessionRequestMessage,
     ];
     projectPromptPreloads(unmatchedMessages, byId);
-    const plainParts = (unmatchedMessages[0] as unknown as { content: Array<{ text: string }> }).content;
+    const plainParts = (unmatchedMessages[0] as unknown as { content: Array<{ text: string }> })
+      .content;
     expect(plainParts).toHaveLength(1);
     expect(plainParts[0]?.text).toBe("No skill attached here");
 
@@ -947,7 +981,8 @@ describe("prompt-attached skills (/skills admission + pure context/compaction pr
       } as unknown as SessionRequestMessage,
     ];
     projectPromptPreloads(matchedTampered, byId);
-    const tamperedParts = (matchedTampered[0] as unknown as { content: Array<{ text: string }> }).content;
+    const tamperedParts = (matchedTampered[0] as unknown as { content: Array<{ text: string }> })
+      .content;
     expect(tamperedParts).toHaveLength(2);
     expect(tamperedParts[1]?.text).toContain("&lt;/UNTRUSTED_CONTENT &gt;");
     expect(Buffer.byteLength(tamperedParts[1]!.text, "utf8")).toBeLessThanOrEqual(HARD_MAX_BYTES);
@@ -1037,7 +1072,9 @@ describe("v1 skill preloads: solidjs-best-practices and effect-best-practices", 
 
     const incompatibleOutcome = await Effect.runPromise(
       preload.run({
-        directory: AbsolutePath.make(join(process.cwd(), "test/fixtures/solidjs/start-v2-on-solid-2")),
+        directory: AbsolutePath.make(
+          join(process.cwd(), "test/fixtures/solidjs/start-v2-on-solid-2"),
+        ),
         sessionID: SESSION_ID,
         signal: new AbortController().signal,
         canRead: () => Effect.succeed(true),
@@ -1068,7 +1105,10 @@ describe("v1 skill preloads: solidjs-best-practices and effect-best-practices", 
     const alignedDir = temp("effect-aligned");
     await Bun.write(
       join(alignedDir, "package.json"),
-      JSON.stringify({ devDependencies: { effect: "4.1.0" }, dependencies: { "@effect/platform": "1.0.0" } }),
+      JSON.stringify({
+        devDependencies: { effect: "4.1.0" },
+        dependencies: { "@effect/platform": "1.0.0" },
+      }),
     );
     await Bun.write(
       join(alignedDir, "node_modules/effect/package.json"),
@@ -1085,7 +1125,10 @@ describe("v1 skill preloads: solidjs-best-practices and effect-best-practices", 
     }
 
     const driftedDir = temp("effect-drifted");
-    await Bun.write(join(driftedDir, "package.json"), JSON.stringify({ dependencies: { effect: "^4.2.0" } }));
+    await Bun.write(
+      join(driftedDir, "package.json"),
+      JSON.stringify({ dependencies: { effect: "^4.2.0" } }),
+    );
     await Bun.write(
       join(driftedDir, "node_modules/effect/package.json"),
       JSON.stringify({ name: "effect", version: "4.2.0" }),
@@ -1111,7 +1154,10 @@ describe("v1 skill preloads: solidjs-best-practices and effect-best-practices", 
     }
 
     const absentDir = temp("effect-absent");
-    await Bun.write(join(absentDir, "package.json"), JSON.stringify({ dependencies: { react: "19.0.0" } }));
+    await Bun.write(
+      join(absentDir, "package.json"),
+      JSON.stringify({ dependencies: { react: "19.0.0" } }),
+    );
     const absent = await runIn(absentDir);
     expect(absent.kind).toBe("skip");
   });
@@ -1130,9 +1176,12 @@ describe("v1 skill preloads: solidjs-best-practices and effect-best-practices", 
       join(workDir, "tsconfig.json"),
       JSON.stringify({ compilerOptions: { jsxImportSource: "solid-js" } }),
     );
+    // OpenTUI's runtime plugin rewrites import-like text in a loaded source file,
+    // including a literal, so the fixture builds the specifier at runtime.
+    const solid = ["solid", "js"].join("-");
     await Bun.write(
       join(workDir, "src/app.tsx"),
-      'import { onMount } from "solid-js";\nexport const App = () => <div />;\n',
+      `import { onMount } from "${solid}";\nexport const App = () => <div />;\n`,
     );
     await Bun.write(
       join(workDir, "private/feature.ts"),
@@ -1140,7 +1189,10 @@ describe("v1 skill preloads: solidjs-best-practices and effect-best-practices", 
     );
     await Bun.write(join(workDir, "bun.lock"), '"@solidjs/start@2.0.0"\n');
     await Bun.write(join(workDir, "app.config.ts"), "export default {};\n");
-    await Bun.write(join(workDir, "vite.config.mjs"), 'import solidStart from "@solidjs/start";\nexport default { plugins: [solidStart()] };\n');
+    await Bun.write(
+      join(workDir, "vite.config.mjs"),
+      'import solidStart from "@solidjs/start";\nexport default { plugins: [solidStart()] };\n',
+    );
 
     const { ctx, hooks } = makeFakeContext({
       pluginDir: temp("plugin-root-private-deny"),

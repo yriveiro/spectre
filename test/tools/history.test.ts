@@ -10,7 +10,7 @@ import { historyTool } from "../../tools/definitions/history";
  */
 
 const scratch = async (): Promise<string> => {
-  const base = `${process.env.TMPDIR ?? "/tmp"}opencode`;
+  const base = `${(process.env.TMPDIR ?? "/tmp").replace(/\/+$/, "")}/opencode`;
   const dir = `${base}/history-test-${Math.random().toString(36).slice(2)}`;
   await Bun.$`mkdir -p ${dir}`.quiet();
   await Bun.$`git init -q -b main`.cwd(dir);
