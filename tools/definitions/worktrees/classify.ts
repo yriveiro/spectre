@@ -132,6 +132,7 @@ export type Evidence = {
  */
 export const bucket = (evidence: Evidence): Bucket => {
   if (evidence.dirty.kind === "wip") return "hold-wip";
+  if (evidence.dirty.kind === "unknown") return "review";
   if (evidence.merged === true || evidence.patches === "landed") {
     if (evidence.dirty.kind === "scratch" && evidence.dirty.ledgerOnly !== true) return "review";
     return "safe";

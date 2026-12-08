@@ -385,3 +385,85 @@ describe("what it cannot read", () => {
     );
   });
 });
+
+describe("a failed read is not an empty history", () => {
+  const REAL_GIT = Bun.which("git") ?? "git";
+  const READ = Bun.fileURLToPath(new URL("../../tools/definitions/history/read.ts", import.meta.url));
+
+  // Bun gives a `Bun.spawn` child the environment it started with unless `env` is
+  // passed, so a PATH shim set here never reaches the reader. The read runs in a
+  // fresh Bun process, where the shim sits on PATH from startup.
+  const shim = async (script: string): Promise<string> => {
+    const dir = `${TMP}/spectre-history-shim-${process.pid}-${seq++}`;
+    roots.push(dir);
+    await Bun.write(`${dir}/git`, script);
+    await Bun.spawn(["chmod", "+x", `${dir}/git`]).exited;
+    return dir;
+  };
+
+  const readIn = async (
+    dir: string,
+    root: string,
+    input: Record<string, unknown>,
+  ): Promise<{ found: boolean; commits: number; problems: ReadonlyArray<string> }> => {
+    const script = `const { history } = await import(${JSON.stringify(READ)});
+const report = await history(${JSON.stringify(root)}, ${JSON.stringify(input)});
+console.log(JSON.stringify({ found: report.found, commits: report.commits.length, problems: report.problems }));`;
+    const proc = Bun.spawn([process.execPath, "-e", script], {
+      cwd: root,
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}` },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (code !== 0) throw new Error(`shimmed read exited ${code}: ${err}`);
+    return JSON.parse(out) as { found: boolean; commits: number; problems: ReadonlyArray<string> };
+  };
+
+  test("a failed git log is a problem while the path stays found", async () => {
+    const root = await repo();
+    const dir = await shim(`#!/bin/sh
+if [ "$1" = "log" ]; then
+  echo "fatal: shimmed log failure" >&2
+  exit 1
+fi
+exec "${REAL_GIT}" "$@"
+`);
+
+    const report = await readIn(dir, root, { path: "a.txt" });
+    expect(report.found).toBe(true);
+    expect(report.commits).toBe(0);
+    expect(report.problems.join("\n")).toContain("the commit log could not be read");
+    expect(report.problems.join("\n")).toContain("fatal: shimmed log failure");
+  });
+
+  test("a successful read with no commits stays an empty list and no problem", async () => {
+    const report = await call(await repo(), { path: "a.txt", contains: "zzz-no-such-text" });
+
+    expect(report.found).toBe(true);
+    expect(report.commits).toEqual([]);
+    expect(report.problems).toBeUndefined();
+  });
+
+  test("a fractional limit is refused before git sees it", async () => {
+    const root = await repo();
+    const calls = `${root}/git-calls.txt`;
+    await Bun.write(calls, "");
+    const dir = await shim(`#!/bin/sh
+if [ "$1" = "log" ]; then
+  printf '%s\\n' "$*" >> "${calls}"
+fi
+exec "${REAL_GIT}" "$@"
+`);
+
+    const report = await readIn(dir, root, { path: "a.txt", limit: 2.7 });
+    expect(report.found).toBe(true);
+    expect(report.commits).toBe(0);
+    expect(report.problems.join("\n")).toContain("limit must be a positive integer");
+    expect(await Bun.file(calls).text()).toBe("");
+  });
+});

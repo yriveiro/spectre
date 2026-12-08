@@ -384,8 +384,8 @@ const guardBefore = (
   read?: AskReader,
 ): Effect.Effect<void, Tool.Error> =>
   Effect.gen(function* () {
-    repairToolInput(event);
     if (!isSpectre(event.agent)) return;
+    repairToolInput(event);
     const sessionScope = yield* sessionScopeOf(ctx, event.sessionID);
     const ask = resolveAsk(sessionScope.directory, event, read);
     if (ask === undefined) return;

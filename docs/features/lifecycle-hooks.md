@@ -6,7 +6,7 @@ status: built
 owner: tools/index.ts, skills/index.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/routing/guard.ts, tools/definitions/search/apply.ts, tools/definitions/search/measure.ts, tools/definitions/brain/inject.ts, tools/definitions/nocturna/telemetry.ts, skills/preload.ts, skills/catalog.ts, skills/definitions/effect-best-practices/watch.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 195, 198
+issues: 195
 ---
 
 # Lifecycle hooks
@@ -381,9 +381,8 @@ bun run docs.check -- docs/features/lifecycle-hooks.md
 | Gap | Evidence | Issue |
 | --- | --- | --- |
 | Seven module-level maps and sets hold session state outside the plugin scope, so two plugin instances in one process share them. | `tools/definitions/search/state.ts:17-19` (`memories`, `rerouted`), `tools/definitions/search/apply.ts:201` (`endOfWorkSynced`), `tools/definitions/search/probe.ts:13` (health cache), `tools/definitions/brain/inject.ts:199` (`seen`), `skills/definitions/effect-best-practices/watch.ts:62-63` (`drifted`, `told`). The host removes each callback at scope end (`packages/core/src/plugin/hooks.ts:79-87`), the state stays. | #195 |
-| The search guard repairs tool input before its identity gate, so it edits a call in a session Spectre does not own. | `tools/definitions/search/apply.ts:387` runs `repairToolInput` and line 388 runs `isSpectre`. The catalog summary says every hook is gated on identity. | #198 |
 
-The other five checks in the gap lens pass. The feature uses the host primitive for each job and reaches the host only through `ctx.session.hook`, `ctx.tool.hook`, and `ctx.event.subscribe`. Refusals live in `execute.before`, and the feature declares no tool schema.
+The other six checks in the gap lens pass. The feature uses the host primitive for each job and reaches the host only through `ctx.session.hook`, `ctx.tool.hook`, and `ctx.event.subscribe`. Refusals live in `execute.before`, and the feature declares no tool schema.
 
 ## 10. References
 

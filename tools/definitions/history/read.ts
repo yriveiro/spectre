@@ -63,13 +63,31 @@ const run = async (
   return { out, err: err.trim(), code };
 };
 
+const emptyReport = (path: string, found: boolean, problems: ReadonlyArray<string>): Report => ({
+  path,
+  found,
+  introducedBy: null,
+  commits: [],
+  blame: null,
+  ownership: null,
+  reverts: 0,
+  authors: [],
+  first: null,
+  last: null,
+  bodies: 0,
+  problems,
+});
+
 const log = async (
   cwd: string,
   file: string,
   args: ReadonlyArray<string>,
+  problems?: Array<string>,
 ): Promise<ReadonlyArray<Commit>> => {
   const found = await run(cwd, ["log", `--format=${FORMAT}`, ...args, "--", file]);
-  return found.code === 0 ? parse(found.out) : [];
+  if (found.code === 0) return parse(found.out);
+  problems?.push(`the commit log could not be read: ${found.err || `git exited ${found.code}`}`);
+  return [];
 };
 
 export const DEFAULT_LIMIT = 20;
@@ -131,25 +149,15 @@ export const history = async (
     const onDisk = await Bun.file(
       input.path.startsWith("/") ? input.path : `${directory}/${input.path}`,
     ).exists();
-    return {
-      path: input.path,
-      found: false,
-      introducedBy: null,
-      commits: [],
-      blame: null,
-      ownership: null,
-      reverts: 0,
-      authors: [],
-      first: null,
-      last: null,
-      bodies: 0,
-      problems: [
-        onDisk
-          ? `${input.path} exists but git does not track it, so it has no history`
-          : `${input.path} is not in the repository`,
-      ],
-    };
+    return emptyReport(input.path, false, [
+      onDisk
+        ? `${input.path} exists but git does not track it, so it has no history`
+        : `${input.path} is not in the repository`,
+    ]);
   }
+
+  if (!Number.isInteger(limit) || limit <= 0)
+    return emptyReport(input.path, true, [`limit must be a positive integer: ${limit}`]);
 
   // `contains` asks the message. `matches` asks the diff, which is the
   // pickaxe: the commits that added or removed this exact text. The second is
@@ -157,7 +165,7 @@ export const history = async (
   const filter: Array<string> = [];
   if (input.contains !== undefined) filter.push(`--grep=${input.contains}`, "--fixed-strings");
   if (input.matches !== undefined) filter.push(`-S${input.matches}`);
-  const rawCommits = await log(directory, input.path, [`--max-count=${limit}`, ...filter]);
+  const rawCommits = await log(directory, input.path, [`--max-count=${limit}`, ...filter], problems);
   const commits = rawCommits.map((one) => withBoundedBody(one, maxBodyChars));
 
   const added = await log(directory, input.path, ["--diff-filter=A", "--max-count=1"]);

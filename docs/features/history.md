@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/history/read.ts, tools/definitions/history/parse.ts, tools/definitions/history/index.ts, test/history/history.test.ts, test/tools/history.test.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 196, 214
+issues: 196
 ---
 
 # File commit history, blame, pickaxe, and ownership
@@ -26,7 +26,7 @@ issues: 196, 214
 | Status | built. Read-only, with no config, no cache, and no state |
 | OpenCode surface | `ctx.location.directory` supplies the working tree, and `ctx.tool.transform` registers the tool. The host exposes no commit log, blame, or pickaxe query, so the reader spawns `git` itself |
 | Entry points | `tools.spectre.history` |
-| Configuration | none. Defaults `DEFAULT_LIMIT = 20` and `DEFAULT_MAX_BODY_CHARS = 2000` (tools/definitions/history/read.ts:75-76) |
+| Configuration | none. Defaults `DEFAULT_LIMIT = 20` and `DEFAULT_MAX_BODY_CHARS = 2000` (tools/definitions/history/read.ts:93-94) |
 | Tests | test/history/history.test.ts, test/tools/history.test.ts |
 
 ## 1. Problem
@@ -124,11 +124,11 @@ tools.spectre.history({ path: "tools/definitions/history/read.ts", matches: "wit
 | `line` | number | no | none | also blame this line |
 | `contains` | string | no | none | keep commits whose message contains this text |
 | `matches` | string | no | none | keep commits whose diff added or removed this text |
-| `limit` | number | no | 20 | commits to return, newest first |
+| `limit` | number | no | 20 | commits to return, newest first; a positive integer |
 | `maxBodyChars` | number | no | 2000 | characters per body before truncation, floored to at least 0 |
 
 - **Returns / effects:** one object, shaped as `Output` below. `found` is false only when git does not track the path. `introducedBy`, `blame`, `ownership`, `first`, `last`, and `problems` are absent when their value is empty, and the adapter omits them rather than sending `null` (tools/definitions/history/index.ts:88-96). `problems` arrives as one newline-joined string, while the reader returns an array (tools/definitions/history/index.ts:95). The filters narrow `commits` and `authors` only, and leave `introducedBy` and `ownership` unfiltered.
-- **Errors:** nothing throws for a normal miss. An untracked path, a missing path, an unreadable blame line, and recent churn each become a `found: false` or a `problems` entry.
+- **Errors:** nothing throws for a normal miss. An untracked path, a missing path, an unreadable blame line, a failed commit log, a `limit` that is not a positive integer, and recent churn each become a `found: false` or a `problems` entry.
 
 ```ts
 const Input = Schema.Struct({
@@ -199,7 +199,7 @@ const Output = Schema.Struct({
 });
 ```
 
-The reader also exports `history(directory: string, input): Promise<Report>` from tools/definitions/history/read.ts:111. `Report` keeps `problems` as a string array and every optional field as `null` (tools/definitions/history/read.ts:37-51). A direct caller handles nulls that the tool adapter already removed, and reads each git failure from the `problems` array.
+The reader also exports `history(directory: string, input): Promise<Report>` from tools/definitions/history/read.ts:129. `Report` keeps `problems` as a string array and every optional field as `null` (tools/definitions/history/read.ts:37-51). A direct caller handles nulls that the tool adapter already removed, and reads each git failure from the `problems` array.
 
 ## 6. Lifecycle
 
@@ -225,24 +225,25 @@ sequenceDiagram
   Tool-->>Model: output
 ```
 
-A call runs five subprocesses at most, and each one finishes inside the call. The feature writes no file, opens no cache, and holds no state between calls, so `codemode.idempotent` is safe at a Code Mode suspend. The same input over the same repository returns the same output. Order matters inside the reader: the tracked check gates the rest, and a failed tracked check returns before any log read. The tool captures the directory once at registration (tools/index.ts:35), so every subprocess runs in the directory that the plugin instance was created for.
+A call runs five subprocesses at most, and each one finishes inside the call. The feature writes no file, opens no cache, and holds no state between calls, so `codemode.idempotent` is safe at a Code Mode suspend. The same input over the same repository returns the same output. Order matters inside the reader: the tracked check gates the rest, and a failed tracked check returns before any log read. The `limit` check follows the tracked check, and a refused `limit` also returns before any log read. The tool captures the directory once at registration (tools/index.ts:35), so every subprocess runs in the directory that the plugin instance was created for.
 
 ## 7. Failure modes
 
 | Condition | Surface | Recovery |
 | --- | --- | --- |
-| The path is not in the repository | `found: false`, `commits: []`, problem `"<path> is not in the repository"` (tools/definitions/history/read.ts:149) | fix the path |
-| The path exists on disk but git does not track it | `found: false`, problem `"<path> exists but git does not track it, so it has no history"` (tools/definitions/history/read.ts:148) | add the file to git |
-| `line` is out of range or negative | `blame` absent, problem with git's own message (tools/definitions/history/read.ts:185) | pick a line inside the file |
-| A `limit` that git cannot parse, such as `2.7` | `found: true`, `commits: []`, no problem (tools/definitions/history/read.ts:72) | pass an integer |
+| The path is not in the repository | `found: false`, `commits: []`, problem `"<path> is not in the repository"` (tools/definitions/history/read.ts:155) | fix the path |
+| The path exists on disk but git does not track it | `found: false`, problem `"<path> exists but git does not track it, so it has no history"` (tools/definitions/history/read.ts:154) | add the file to git |
+| `line` is out of range or negative | `blame` absent, problem with git's own message (tools/definitions/history/read.ts:193) | pick a line inside the file |
+| The main `git log` exits non-zero | `found: true`, `commits: []`, problem `"the commit log could not be read: <git's message>"` (tools/definitions/history/read.ts:89) | read the problem; the history is unread, not empty |
+| `limit` is not a positive integer, such as `2.7` or `-1` | `found: true`, `commits: []`, problem `"limit must be a positive integer: 2.7"`, and no log runs (tools/definitions/history/read.ts:159-160) | pass a positive integer |
 | The filters match no commit | `found: true`, `commits: []`, no problem | widen the filter |
-| More than 90 days of churn covers part of the history | problem `"N of the last M commits to this file are under 90 days old, so its shape is still moving"` (tools/definitions/history/read.ts:194) | treat the newest commits as unstable |
+| More than 90 days of churn covers part of the history | problem `"N of the last M commits to this file are under 90 days old, so its shape is still moving"` (tools/definitions/history/read.ts:202) | treat the newest commits as unstable |
 
 ## 8. Evidence
 
 ```sh
 bun test test/history/ ./test/tools/history.test.ts
-# 26 pass, 0 fail, 55 expect() calls, Ran 26 tests across 2 files
+# 29 pass, 0 fail, 66 expect() calls, Ran 29 tests across 2 files
 ```
 
 ```sh
@@ -250,10 +251,11 @@ bun -e 'const { history } = await import("./tools/definitions/history/read.ts");
 const r = await history(process.cwd(), { path: "tools/definitions/history/read.ts", line: 111 });
 console.log(JSON.stringify({ found: r.found, commits: r.commits.length, blame: r.blame,
   ownership: r.ownership, bodies: r.bodies, problems: r.problems }))'
-# {"found":true,"commits":5,"blame":{"line":111,"sha":"57935b15beaa91011aff981892ad106e1770bb36",
-# "author":"Yago Riveiro","date":"2026-09-29","summary":"feat(tools): history, the git archaeology
-# pstack's why had and we lacked"},"ownership":{"commits":5,"authors":1,"major":{"author":"Yago
-# Riveiro","commits":5,"share":1},"minor":0},"bodies":5,"problems":[]}
+# {"found":true,"commits":6,"blame":{"line":111,"sha":"206c189ffd31e564a425ff37cc459da21b8930e3",
+# "author":"Yago Riveiro","date":"2026-11-19","summary":"feat(search,history): fix non-empty search
+# content, budgeted widening, and lightweight history scan (#143)"},"ownership":{"commits":6,
+# "authors":1,"major":{"author":"Yago Riveiro","commits":6,"share":1},"minor":0},"bodies":6,
+# "problems":[]}
 ```
 
 ```sh
@@ -266,7 +268,7 @@ git log --format=%H --max-count=2.7 -- tools/definitions/history/read.ts; echo $
 bun -e 'const { history } = await import("./tools/definitions/history/read.ts");
 const r = await history(process.cwd(), { path: "tools/definitions/history/read.ts", limit: 2.7 });
 console.log(r.found, r.commits.length, r.problems)'
-# true 0 []
+# true 0 [ "limit must be a positive integer: 2.7" ]
 ```
 
 ```sh
@@ -274,25 +276,24 @@ bun -e 'const { history } = await import("./tools/definitions/history/read.ts");
 const r = await history(process.cwd(), { path: "tools/definitions/history/read.ts",
   matches: "zzz-no-such-text-anywhere" });
 console.log(r.found, r.commits.length, r.introducedBy?.subject, r.ownership?.commits, r.problems)'
-# true 0 feat(tools): history, the git archaeology pstack's why had and we lacked 5 []
+# true 0 feat(tools): history, the git archaeology pstack's why had and we lacked 6 []
 ```
 
 The last probe shows the filter boundary. A pickaxe with no hit empties `commits` and leaves `introducedBy` and `ownership` at their unfiltered values.
 
-The tests in `test/history/history.test.ts` cover field separation, blame porcelain, reverts, both filters, body truncation, and the 90-day warning. The tests in `test/tools/history.test.ts` pin ownership over the whole history at test/tools/history.test.ts:53-68 and the window difference at test/tools/history.test.ts:70-81.
+The tests in `test/history/history.test.ts` cover field separation, blame porcelain, reverts, both filters, body truncation, and the 90-day warning. The tests in `test/tools/history.test.ts` pin ownership over the whole history at test/tools/history.test.ts:53-68 and the window difference at test/tools/history.test.ts:70-81. Two cases run the reader in a child Bun process, with a path `git` shim that exits 1 for `log`. The first case asserts `found: true` and a `problems` entry. The second passes `limit: 2.7`, and asserts the refusal plus an empty log-call record.
 
 ## 9. Gaps and friction
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `limit` uses `Schema.Number`, so the schema admits fractions and negatives that git either rejects or reads as another value | tools/definitions/history/index.ts:20-22. `limit: -1` returns all 5 commits, and `limit: 2.7` returns none | #196 |
-| A non-zero exit from the main `git log` becomes `[]`, so a real failure reports as a successful empty history | tools/definitions/history/read.ts:72. Probe in section 8 shows `found: true`, `commits: []`, no problem | #214 |
+| `limit` uses `Schema.Number`, so the schema still admits fractions and negatives. The reader refuses them with a problem instead of passing them to git | tools/definitions/history/index.ts:20-22, tools/definitions/history/read.ts:159-160. The probe in section 8 prints `true 0 [ "limit must be a positive integer: 2.7" ]` | #196 |
 
 The seven gap-lens checks return pass for registration, scope, permission, suspend, and docs. Check 1 names raw git and finds no host query for log, blame, or pickaxe at the pin. Check 5 measures the `limit` type above.
 
 ## 10. References
 
-- **Entry points:** tools/definitions/history/index.ts:75, tools/definitions/history/read.ts:111
+- **Entry points:** tools/definitions/history/index.ts:75, tools/definitions/history/read.ts:129
 - **Internals:** tools/definitions/history/parse.ts:26, tools/definitions/history/parse.ts:94, tools/definitions/history/read.ts:21, tools/definitions/history/read.ts:53
 - **Registration:** tools/index.ts:35, tools/index.ts:55
 - **Tests:** test/history/history.test.ts, test/tools/history.test.ts

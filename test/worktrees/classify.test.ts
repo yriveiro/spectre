@@ -81,6 +81,12 @@ describe("a read that failed is not the reassuring answer", () => {
       bucket({ dirty: { kind: "clean" }, merged: "unknown", patches: "unknown", pushed: true }),
     ).toBe("review");
   });
+
+  test("an unknown dirty stays review even when the branch merged and landed", () => {
+    expect(
+      bucket({ dirty: { kind: "unknown" }, merged: true, patches: "landed", pushed: true }),
+    ).toBe("review");
+  });
 });
 
 describe("count", () => {
