@@ -13,11 +13,9 @@
  *
  * Phase comments point at the body section each block came from.
  */
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { HttpClientResponse } from "effect/http";
-import { Command } from "effect/cli";
+
 import {
-  Brand,
+  type Brand,
   Config,
   ConfigProvider,
   Context,
@@ -29,18 +27,25 @@ import {
   Schema,
   Scope,
 } from "effect";
+import { Command } from "effect/cli";
+import { HttpClientResponse } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 /**
  * Phase A: read the installed Effect. The body tells a reader to open a `.d.ts`, so the
  * probe holds the paths it points at. If a module moves between versions, these fail.
  */
 const declarationFor = (module: string, symbol: string) =>
-  Bun.file(`node_modules/effect/dist/${module}.d.ts`).text().then((text) => {
-    if (!text.includes(symbol)) {
-      throw new Error(`effect/${module} no longer declares ${symbol}: the body's Phase A path is stale`);
-    }
-    return symbol;
-  });
+  Bun.file(`node_modules/effect/dist/${module}.d.ts`)
+    .text()
+    .then((text) => {
+      if (!text.includes(symbol)) {
+        throw new Error(
+          `effect/${module} no longer declares ${symbol}: the body's Phase A path is stale`,
+        );
+      }
+      return symbol;
+    });
 
 const declarations = [
   declarationFor("Schema", "TaggedError"),
@@ -100,9 +105,9 @@ class UserNotFound extends Schema.TaggedError<UserNotFound>()("UserNotFound", {
 declare const lookup: (id: UserId) => Effect.Effect<{ name: string } | undefined>;
 
 const getUser = Effect.fn("getUser")(function* (id: UserId) {
-  const user = yield* lookup(id)
-  if (!user) yield* new UserNotFound({ userId: id })
-  return user
+  const user = yield* lookup(id);
+  if (!user) yield* new UserNotFound({ userId: id });
+  return user;
 });
 
 declare const id: UserId;
@@ -114,9 +119,7 @@ const recoveredMany = getUser(id).pipe(
   Effect.catchTags({ UserNotFound: () => Effect.succeed("absent") }),
 );
 const died = Effect.orDie(recovered);
-const caught = getUser(id).pipe(
-  Effect.catch(() => Effect.succeed({ name: "anonymous" })),
-);
+const caught = getUser(id).pipe(Effect.catch(() => Effect.succeed({ name: "anonymous" })));
 const failed = Effect.fail(new UserNotFound({ userId: id }));
 
 /**
@@ -128,15 +131,15 @@ class Users extends Context.Service<
 >()("Users") {
   static readonly layer = Layer.effect(
     Users,
-    Effect.gen(function* () {
+    Effect.sync(() => {
       const findById = Effect.fn("Users.findById")(function* (uid: UserId) {
-        const user = yield* lookup(uid)
-        if (!user) return yield* new UserNotFound({ userId: uid })
-        return user
-      })
-      return { findById }
+        const user = yield* lookup(uid);
+        if (!user) return yield* new UserNotFound({ userId: uid });
+        return user;
+      });
+      return { findById };
     }),
-  )
+  );
 }
 
 declare const DatabaseLayer: Layer.Layer<never, never, never>;
@@ -151,13 +154,13 @@ const providedLayer = Layer.succeed(Users)({ findById: () => Effect.succeed({ na
  * Phase F: compose the effect.
  */
 const program = Effect.gen(function* () {
-  const users = yield* Users
-  const found = yield* users.findById(id)
-  return found.name
+  const users = yield* Users;
+  const found = yield* users.findById(id);
+  return found.name;
 });
 
 const buildUser = Effect.fn("buildUser")(function* () {
-  return yield* program
+  return yield* program;
 });
 const timed = Effect.timeout("5 seconds")(buildUser());
 
@@ -167,33 +170,33 @@ const timed = Effect.timeout("5 seconds")(buildUser());
 declare const work: Effect.Effect<void>;
 
 const forked = Effect.gen(function* () {
-  const fiber = yield* Effect.forkDetach(work)
-  yield* Effect.addFinalizer(() => Fiber.interrupt(fiber))
+  const fiber = yield* Effect.forkDetach(work);
+  yield* Effect.addFinalizer(() => Fiber.interrupt(fiber));
 });
 
 const forkedScoped = Effect.gen(function* () {
-  yield* Effect.forkScoped(work)
+  yield* Effect.forkScoped(work);
 });
 
 const forkedChild = Effect.gen(function* () {
-  yield* Effect.forkChild(work)
+  yield* Effect.forkChild(work);
 });
 
 const forkedIn = Effect.gen(function* () {
-  const scope = yield* Scope.make()
-  yield* Effect.forkIn(work, scope)
+  const scope = yield* Scope.make();
+  yield* Effect.forkIn(work, scope);
 });
 
 const scopedExplicitly = Effect.scoped(work);
 
 const scoped = Effect.gen(function* () {
-  const scope = yield* Scope.make()
-  return yield* Scope.provide(scope)(Effect.succeed(1))
+  const scope = yield* Scope.make();
+  return yield* Scope.provide(scope)(Effect.succeed(1));
 });
 
 const scopedUsed = Effect.gen(function* () {
-  const scope = yield* Scope.make()
-  return yield* Scope.use(scope)(Effect.succeed(1))
+  const scope = yield* Scope.make();
+  return yield* Scope.use(scope)(Effect.succeed(1));
 });
 
 const pipeline = ChildProcess.make`cat file.txt`.pipe(
@@ -233,49 +236,49 @@ const file = Bun.file(path);
 const written = Bun.write(path, "");
 const spawned2 = Bun.spawn(["true"]);
 
+export type { NonEmptyName, Shape, UserId };
 /**
  * The whole surface, exported so nothing here is read as dead and dropped by a future edit.
  */
 export {
-  declarations,
-  Circle,
-  Square,
-  record,
-  names,
-  tags,
-  Boxed,
-  area,
-  branded,
-  UserNotFound,
-  getUser,
-  died,
-  caught,
-  failed,
-  Users,
   allLayers,
-  provided,
-  providedLayer,
-  program,
-  timed,
+  area,
+  Boxed,
+  branded,
+  Circle,
+  caught,
+  declarations,
+  decodedBody,
+  died,
+  env,
+  failed,
+  file,
   forked,
-  forkedScoped,
   forkedChild,
   forkedIn,
-  scopedExplicitly,
-  scoped,
-  scopedUsed,
-  spawned,
-  pipeline,
-  Port,
+  forkedScoped,
   fromSchema,
+  getUser,
+  names,
+  Port,
+  pipeline,
+  program,
+  provided,
+  providedLayer,
   provider,
-  unwrapped,
+  record,
+  Square,
+  scoped,
+  scopedExplicitly,
+  scopedUsed,
   secret,
-  decodedBody,
-  versionCommand,
-  env,
-  file,
-  written,
+  spawned,
   spawned2,
+  tags,
+  timed,
+  UserNotFound,
+  Users,
+  unwrapped,
+  versionCommand,
+  written,
 };
-export type { Shape, UserId, NonEmptyName };

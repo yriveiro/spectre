@@ -2,6 +2,7 @@ node_modules/
 *.log
 .DS_Store
 .playwright-mcp/
+eval/**/.runs/
 eval/last-run.json
 eval/baseline.json
 eval/outcome-last.json

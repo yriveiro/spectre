@@ -32,7 +32,8 @@ const once = async () => {
     stdout: "pipe",
     stderr: "pipe",
   });
-  return (result = { mirrored, output: `${proc.stdout.toString()}${proc.stderr.toString()}` });
+  result = { mirrored, output: `${proc.stdout.toString()}${proc.stderr.toString()}` };
+  return result;
 };
 
 const auc = (output: string, arm: string) => {

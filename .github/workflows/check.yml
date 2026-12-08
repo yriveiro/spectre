@@ -1,0 +1,25 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Fetch the pinned OpenCode source
+        run: git clone --depth 1 --branch v2.4.5 https://github.com/anomalyco/opencode.git "$RUNNER_TEMP/opencode"
+      - run: bun install --frozen-lockfile
+      - name: Check
+        run: bun run check
+        env:
+          SPECTRE_OPENCODE_REPO: ${{ runner.temp }}/opencode

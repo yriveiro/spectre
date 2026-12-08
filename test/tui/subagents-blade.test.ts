@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import type { SessionInfo, SessionMessageInfo } from "@opencode/client";
 import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
-import { join } from "node:path";
 import { subagentsBlade } from "../../tui/subagents/blade.tsx";
 import { profileRouting } from "../../tui/subagents/routing.ts";
 import { profileLabel, sessionUsage, tokenBar } from "../../tui/subagents/usage.ts";
@@ -38,7 +38,10 @@ const assistant = (
   time: { created: seq, completed: seq },
   type: "assistant",
   agent,
-  model: variant === undefined ? { providerID: "opencode-go", id } : { providerID: "opencode-go", id, variant },
+  model:
+    variant === undefined
+      ? { providerID: "opencode-go", id }
+      : { providerID: "opencode-go", id, variant },
   content: [{ type: "text", text: "ok" }],
   tokens,
   cost,
@@ -280,7 +283,10 @@ describe("subagents blade layout", () => {
   });
 
   test("profileRouting emits crosscheck profiles and sessionUsage attributes them with a glyph", async () => {
-    const dir = join(Bun.env.TMPDIR ?? "/tmp", `spectre-subagents-crosscheck-${crypto.randomUUID()}`);
+    const dir = join(
+      Bun.env.TMPDIR ?? "/tmp",
+      `spectre-subagents-crosscheck-${crypto.randomUUID()}`,
+    );
     await Bun.write(
       join(dir, "spectre.json"),
       JSON.stringify({
@@ -333,25 +339,51 @@ describe("subagents blade layout", () => {
     ];
     const prevConfigDir = Bun.env.OPENCODE_CONFIG_DIR;
     Bun.env.OPENCODE_CONFIG_DIR = dir;
-    let resolved;
+    let resolved: Awaited<ReturnType<typeof profileRouting>>;
     try {
       resolved = await profileRouting(dir, models);
     } finally {
       if (prevConfigDir === undefined) delete Bun.env.OPENCODE_CONFIG_DIR;
       else Bun.env.OPENCODE_CONFIG_DIR = prevConfigDir;
     }
-    expect(resolved.map((one) => ({ name: one.name, ref: one.ref, crosscheck: one.crosscheck ?? false }))).toEqual([
+    expect(
+      resolved.map((one) => ({
+        name: one.name,
+        ref: one.ref,
+        crosscheck: one.crosscheck ?? false,
+      })),
+    ).toEqual([
       { name: "deep", ref: "opencode-go/muse-spark-1.3-contributor#high", crosscheck: false },
       { name: "deep", ref: "opencode-go/glm-5.3#high", crosscheck: true },
     ]);
 
     const crossSessions = new Map<string, SessionInfo>([
       ["ses_root", { id: "ses_root", title: "root", agent: "spectre" } as unknown as SessionInfo],
-      ["ses_primary", { id: "ses_primary", parentID: "ses_root", title: "primary", agent: "spectre" } as unknown as SessionInfo],
-      ["ses_cross", { id: "ses_cross", parentID: "ses_root", title: "cross", agent: "spectre" } as unknown as SessionInfo],
+      [
+        "ses_primary",
+        {
+          id: "ses_primary",
+          parentID: "ses_root",
+          title: "primary",
+          agent: "spectre",
+        } as unknown as SessionInfo,
+      ],
+      [
+        "ses_cross",
+        {
+          id: "ses_cross",
+          parentID: "ses_root",
+          title: "cross",
+          agent: "spectre",
+        } as unknown as SessionInfo,
+      ],
     ]);
     const crossMessages: Record<string, ReadonlyArray<SessionMessageInfo>> = {
-      ses_root: [user("go"), assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01), idle()],
+      ses_root: [
+        user("go"),
+        assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+        idle(),
+      ],
       ses_primary: [
         user("You are a subagent spawned by another session. Primary."),
         assistant("spectre", "muse-spark-1.3-contributor", usage(200, 20, 0, 0, 0), 0.02, "high"),
@@ -386,11 +418,15 @@ describe("subagents blade layout", () => {
     const mainRow = report.rows.find((row) => row.kind === "main");
     expect(profileLabel(mainRow!)).toBe("spectre");
 
-    expect(tokenBar({ input: 500, output: 200, reasoning: 100, cacheRead: 200, cacheWrite: 0 }, 1000, 10)).toBe(
-      "█████▓▓░░▪",
-    );
-    expect(tokenBar({ input: 7, output: 26, reasoning: 0, cacheRead: 17, cacheWrite: 0 }, 50, 10)).toBe(
-      "██▓▓▓░░░░░",
-    );
+    expect(
+      tokenBar(
+        { input: 500, output: 200, reasoning: 100, cacheRead: 200, cacheWrite: 0 },
+        1000,
+        10,
+      ),
+    ).toBe("█████▓▓░░▪");
+    expect(
+      tokenBar({ input: 7, output: 26, reasoning: 0, cacheRead: 17, cacheWrite: 0 }, 50, 10),
+    ).toBe("██▓▓▓░░░░░");
   });
 });

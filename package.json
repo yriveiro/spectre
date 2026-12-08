@@ -25,6 +25,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test",
+    "lint": "biome lint .",
+    "format": "biome check --write .",
+    "format:check": "bun run scripts/check-changed.ts",
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run docs.check && bun run d3.check && bun test",
     "eval": "bun run eval/run.ts",
     "eval:contract": "bun run eval/contract.ts",
     "eval:resume": "bun run eval/resume/run.ts",
@@ -43,6 +47,7 @@
     "pele": "1.13.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.5.15",
     "@opencode/client": "2.4.5",
     "@opencode/codemode": "2.4.5",
     "@opencode/theme": "2.4.5",
