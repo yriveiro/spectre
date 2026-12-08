@@ -437,3 +437,28 @@ export type Composed =
   | { readonly ok: false; readonly problem: string };
 
 export const refused = (problem: string): Refused => ({ status: "refused", problem });
+
+const blank = (value: string): boolean => value.trim() === "";
+
+/** Refuse a blank title, or a blank report body, before a composer builds a shell. */
+export const emptyContentProblem = (content: RenderableContent): string | undefined => {
+  switch (content.kind) {
+    case "page":
+      return blank(content.title) ? "the page title must not be empty" : undefined;
+    case "report":
+      if (blank(content.title)) return "the report title must not be empty";
+      return blank(content.markdown) ? "the report body must not be empty" : undefined;
+    case "diagram":
+      return blank(content.title) ? "the diagram title must not be empty" : undefined;
+    case "board":
+      return blank(content.title) ? "the board title must not be empty" : undefined;
+    case "pr":
+    case "brain":
+    case "session":
+      return undefined;
+    default: {
+      const _exhaustive: never = content;
+      return _exhaustive;
+    }
+  }
+};

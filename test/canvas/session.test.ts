@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Plugin, Tool } from "@opencode/plugin/effect";
+import type { Plugin } from "@opencode/plugin/effect";
 import { DateTime, Effect, Schema } from "effect";
 import { canvases } from "../../tools/definitions/canvas";
 import { composeSession } from "../../tools/definitions/canvas/session";
@@ -9,6 +9,7 @@ import {
   type SessionDagPayload,
   type SessionTree,
 } from "../../tools/definitions/canvas/session-graph";
+import { hostContext } from "../tool-context";
 
 const rootId = "ses_root";
 const epoch = Date.UTC(2026, 10, 30);
@@ -535,7 +536,7 @@ describe("canvas session dispatch", () => {
           Effect.succeed({ data: parentID === rootId ? [info("ses_child")] : [] }),
       },
     } as unknown as Plugin.Context;
-    const context = { sessionID: rootId } as Tool.Context;
+    const context = hostContext(ctx, rootId);
     const tool = canvases(ctx, clock);
     const decode = Schema.decodeUnknownSync(tool.input);
     const publish = await Effect.runPromise(
@@ -594,7 +595,7 @@ describe("canvas session dispatch", () => {
     const result = await Effect.runPromise(
       canvases(ctx, clock).execute(
         { action: "update", id: "art_remote", content: { kind: "session" } },
-        { sessionID: rootId } as Tool.Context,
+        hostContext(ctx, rootId),
       ),
     );
     expect(result.output).toEqual({

@@ -5,6 +5,7 @@ import { Effect, Schema } from "effect";
  * The only module that reaches the host's artifact tools. It resolves them from
  * the live registry at call time, so a flag change is respected without a
  * restart, and it maps every outcome to a value the canvas tool can report.
+ * Every call goes through `context.tool.call`, so the host applies its tool checks and permission rules.
  *
  * `unavailable` is the flag-off path and `failed` is a host or provider error.
  * They stay separate because the fix differs: one is configuration, the other
@@ -86,17 +87,13 @@ type RunOutcome =
   | { readonly ok: true; readonly value: Publication }
   | { readonly ok: false; readonly problem: string };
 
-/**
- * Run one artifact tool call. The in-process `execute` skips the artifact
- * tool's own `execute.before/after` hooks; the canvas tool's own permission is
- * the gate. A `Tool.Error` from the host keeps its message in `failed`.
- */
+/** A host `Tool.Error` keeps its message in `failed`. */
 const run = Effect.fn("Canvas.artifact.run")(function* (
-  tool: RegistryTool,
+  name: string,
   input: Record<string, unknown>,
   context: Tool.Context,
 ) {
-  const outcome: RunOutcome = yield* tool.execute(input, context).pipe(
+  const outcome: RunOutcome = yield* context.tool.call(name, input).pipe(
     Effect.map((result): RunOutcome => ({ ok: true, value: toPublished(result.output) })),
     Effect.catch(
       (error): Effect.Effect<RunOutcome> =>
@@ -133,7 +130,7 @@ export const create = Effect.fn("Canvas.artifact.create")(function* (input: Crea
   if (tool === undefined)
     return { status: "unavailable", problem: unavailableProblem } satisfies Publication;
   return yield* run(
-    tool,
+    tool.name,
     { title: input.title, files: input.files, entry: "index.html", provider: "local" },
     input.context,
   );
@@ -144,7 +141,7 @@ export const update = Effect.fn("Canvas.artifact.update")(function* (input: Upda
   if (tool === undefined)
     return { status: "unavailable", problem: unavailableProblem } satisfies Publication;
   return yield* run(
-    tool,
+    tool.name,
     { id: input.id, title: input.title, files: input.files, entry: "index.html" },
     input.context,
   );
@@ -175,7 +172,7 @@ export const readArtifact = Effect.fn("Canvas.artifact.read")(function* (input: 
   const tool = yield* findArtifactTool(input.ctx, "artifact_read");
   if (tool === undefined)
     return { status: "unavailable", problem: unavailableProblem } satisfies ReadArtifact;
-  const outcome = yield* tool.execute({ id: input.id }, input.context).pipe(
+  const outcome = yield* input.context.tool.call(tool.name, { id: input.id }).pipe(
     Effect.map((result): { readonly ok: true; readonly value: ReadArtifact } => ({
       ok: true,
       value: toReadArtifact(result.output),
