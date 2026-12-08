@@ -1,5 +1,4 @@
-import type { Plugin } from "@opencode/plugin/effect";
-import { promptCommand } from "../../definition";
+import { promptCommand, type CommandContext } from "../../definition";
 
 /**
  * `/effect-align` is the routine that re-aligns `effect-best-practices/SKILL.md` with the
@@ -10,7 +9,7 @@ import { promptCommand } from "../../definition";
  * the order. The forcing half is mechanical and lives in `test/skills/effect-version.test.ts`
  * and `probe.ts`, neither of which this command can reach.
  */
-export const effectAlign = (ctx: Pick<Plugin.Context, "session">) =>
+export const effectAlign = (ctx: CommandContext) =>
   promptCommand(ctx, import.meta.dir, {
     name: "effect-align",
     description: "re-align effect-best-practices with the installed Effect version",

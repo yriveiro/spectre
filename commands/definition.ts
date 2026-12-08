@@ -7,6 +7,8 @@ import { Effect } from "effect";
 
 const PROMPT = "prompt.md";
 
+export type CommandContext = Pick<Plugin.Context, "session" | "vcs" | "worktree" | "location">;
+
 const mergeSkills = (
   existing: ReadonlyArray<{ readonly id: Skill.ID }> | undefined,
   extra: ReadonlyArray<Skill.ID> | undefined,
@@ -19,13 +21,16 @@ const mergeSkills = (
 };
 
 export const promptCommand = (
-  ctx: Pick<Plugin.Context, "session">,
+  ctx: CommandContext,
   directory: string,
   spec: {
     readonly name: string;
     readonly description: string;
     readonly skills?: ReadonlyArray<Skill.ID>;
-    readonly context?: (sessionDirectory: string) => Promise<string | undefined>;
+    readonly context?: (
+      sessionDirectory: string,
+      ctx: CommandContext,
+    ) => Promise<string | undefined>;
   },
 ): CommandDefinition => ({
   name: spec.name,
@@ -43,7 +48,7 @@ export const promptCommand = (
         const info = yield* Effect.result(ctx.session.get({ sessionID: input.sessionID }));
         const sessionDir = info._tag === "Success" ? info.success.location.directory : "";
         if (sessionDir !== "") {
-          extra = yield* Effect.promise(() => contextFn(sessionDir));
+          extra = yield* Effect.promise(() => contextFn(sessionDir, ctx));
         }
       }
 

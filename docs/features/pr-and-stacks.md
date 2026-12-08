@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/pr/index.ts, tools/definitions/pr/read.ts, tools/definitions/pr/render.ts, tools/definitions/pr/lint.ts, tools/definitions/pr/fields.ts, tools/definitions/stack/index.ts, tools/definitions/stack/classify.ts, tools/definitions/stack/read.ts, commands/definitions/pr/index.ts, skills/definitions/playbook-opening-a-pr/SKILL.md
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 182, 194
+issues: 194
 ---
 
 # Pull request composition and stack merge order
@@ -199,10 +199,10 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 ### `/pr`
 
 - **Kind:** command at `commands/definitions/pr/index.ts:5`
-- **Signature:** `promptCommand(ctx, import.meta.dir, { name: "pr", description: "open a pull request for this branch", skills: [Skill.ID.make("playbook-opening-a-pr")], context: collectPreflight })`
-- **Parameters / properties:** typed text is optional and lands behind the marker line. `collectPreflight` reads the directory, branch, base, forge, signing flag, `ripwire` presence, status, commits ahead and two diff stats.
-- **Returns / effects:** one prompt that carries the playbook, the `<pr-preflight>` block when `git` answers, and the typed text.
-- **Errors:** the preflight returns `undefined` when `git rev-parse` fails, and the prompt still arrives without the block. Each git call has a 2.5 s cap at `commands/definitions/pr/preflight.ts:1`.
+- **Signature:** `promptCommand(ctx, import.meta.dir, { name: "pr", description: "open a pull request for this branch", skills: [Skill.ID.make("playbook-opening-a-pr")], context: collectPreflight })`, with `ctx: CommandContext`
+- **Parameters / properties:** typed text is optional and lands behind the marker line. `collectPreflight` reads the directory, branch, base, forge, signing flag, `ripwire` presence, status, commits ahead and two diff stats. Branch, base, status, worktree inventory and both diffs come from `ctx.vcs` and `ctx.worktree`; forge, signing and the commit log come from git.
+- **Returns / effects:** one prompt that carries the playbook, the `<pr-preflight>` block when the host answers, and the typed text.
+- **Errors:** the preflight returns `undefined` when the host branch read fails, and the prompt still arrives without the block. Each host read and each remaining git call has a 2.5 s cap at `commands/definitions/pr/preflight.ts:1`.
 
 ### `playbook-opening-a-pr`
 

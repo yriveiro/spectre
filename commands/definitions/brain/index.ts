@@ -1,7 +1,7 @@
-import { type Plugin, Skill } from "@opencode/plugin/effect";
+import { Skill } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { snapshot } from "../../../tools/definitions/brain";
-import { promptCommand } from "../../definition";
+import { promptCommand, type CommandContext } from "../../definition";
 
 const summarizeBrain = async (directory: string): Promise<string | undefined> => {
   const snap = await Effect.runPromise(
@@ -11,7 +11,7 @@ const summarizeBrain = async (directory: string): Promise<string | undefined> =>
   return `Live .spectre/brain summary: ${snap.totals.active}/${snap.totals.total} active neurons, ${snap.totals.edges} synapses, ${snap.anomalies.length} curation alerts.`;
 };
 
-export const brain = (ctx: Pick<Plugin.Context, "session">) =>
+export const brain = (ctx: CommandContext) =>
   promptCommand(ctx, import.meta.dir, {
     name: "brain",
     description: "publish or update the canonical Brain connectome canvas for .spectre/brain",
