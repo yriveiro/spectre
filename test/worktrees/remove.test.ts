@@ -3,8 +3,8 @@ import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
 import { worktrees } from "#tools/definitions/worktrees";
-import { allowPermission } from "../permission";
 import { isDirectory } from "#tools/definitions/worktrees/return/standing";
+import { allowPermission } from "../permission";
 
 const TMP = Bun.env.TMPDIR ?? "/tmp";
 const roots: Array<string> = [];
@@ -39,7 +39,7 @@ const layout = async () => {
   const other = `${base}/spectre-worktrees/other`;
 
   await Bun.write(`${base}/.keep`, "");
-  await git(base, ["init", "-q", "--bare", bare]);
+  await git(base, ["init", "-q", "--bare", "--initial-branch=main", bare]);
   await git(base, ["clone", "-q", bare, `${base}/seed`]);
   await Bun.write(`${base}/seed/a.txt`, "one\n");
   await git(`${base}/seed`, ["add", "."]);
