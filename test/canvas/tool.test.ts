@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Cause, DateTime, Effect, Exit, Schema } from "effect";
 import { canvases } from "#tools/definitions/canvas";
-import { allowPermission } from "../permission";
 import {
   type Input as CanvasInput,
   Input as CanvasInputSchema,
@@ -14,6 +13,7 @@ import {
 import { CACHE_ROOT, write } from "#tools/definitions/canvas/evidence";
 import { decodeCanvasState } from "#tools/definitions/canvas/patch";
 import type { Read } from "#tools/definitions/canvas/read";
+import { allowPermission } from "../permission";
 import { artifactTool, hostContext } from "../tool-context";
 
 const PROJECT = join(Bun.env.TMPDIR ?? "/tmp", `canvas-tool-${process.pid}`);
@@ -75,6 +75,8 @@ const fakeReadTool = (calls: Array<Recorded>): Tool.Info & { readonly id: string
         output: {
           info: info(last?.input.title ?? "Untitled", requested),
           files: last?.input.files ?? {},
+          omitted: {},
+          source: "live",
         },
       });
     },
@@ -814,6 +816,8 @@ describe("publish and update through the host artifact tools", () => {
               output: {
                 info: info(stored.title === "" ? "Untitled" : stored.title, stored.id),
                 files: stored.files,
+                omitted: {},
+                source: "live",
               },
             });
           stored.id = recorded.id ?? stored.id;
@@ -827,7 +831,10 @@ describe("publish and update through the host artifact tools", () => {
     published(
       await run(
         ctx,
-        { action: "publish", content: { kind: "report", title: "First", markdown: "## A\n\nBody." } },
+        {
+          action: "publish",
+          content: { kind: "report", title: "First", markdown: "## A\n\nBody." },
+        },
         undefined,
         context,
       ),
@@ -895,7 +902,12 @@ describe("empty authored content", () => {
     });
     const diagram = await run(ctx, {
       action: "publish",
-      content: { kind: "diagram", title: "", takeaway: "One fact.", mermaid: "flowchart LR\n  A --> B" },
+      content: {
+        kind: "diagram",
+        title: "",
+        takeaway: "One fact.",
+        mermaid: "flowchart LR\n  A --> B",
+      },
     });
     const board = await run(ctx, {
       action: "publish",

@@ -4,7 +4,7 @@ title: File commit history, blame, pickaxe, and ownership
 description: Read a file's commits, line blame, pickaxe origin, and ownership without writing state
 status: built
 owner: tools/definitions/history/read.ts, tools/definitions/history/parse.ts, tools/definitions/history/index.ts, test/history/history.test.ts, test/tools/history.test.ts
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: 196
 ---
@@ -79,10 +79,10 @@ Two asymmetries follow from the diagram. Ownership comes from the whole history,
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.location.directory` | the project directory every git subprocess runs in | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/plugin.ts:30` and `packages/schema/src/location.ts:20` |
-| `ctx.tool.transform` | one `history` tool and the shared `spectre` namespace | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/tool.ts:64` |
-| `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.4.5`: `packages/schema/src/tool.ts:142` |
-| `Tool.Options` | `permission: "read"` and `codemode.idempotent` | `@opencode/plugin` `v2.4.5`: `packages/schema/src/tool.ts:69` |
+| `ctx.location.directory` | the project directory every git subprocess runs in | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/plugin.ts:30` and `packages/schema/src/location.ts:20` |
+| `ctx.tool.transform` | one `history` tool and the shared `spectre` namespace | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/tool.ts:64` |
+| `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:147` |
+| `Tool.Options` | `permission: "read"` and `codemode.idempotent` | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:74` |
 
 The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (index.ts:34-37). The transform returns a `Registration` bound to the plugin scope (packages/plugin/src/effect/registration.ts:27), so the tool lives and dies with the project instance. The reader uses `ctx.location.directory` rather than the process working directory, so the subprocess runs in the project directory.
 
@@ -302,5 +302,5 @@ The seven gap-lens checks return pass for registration, scope, permission, suspe
 - **Internals:** tools/definitions/history/parse.ts:26, tools/definitions/history/parse.ts:94, tools/definitions/history/read.ts:21, tools/definitions/history/read.ts:53
 - **Registration:** tools/index.ts:32, tools/index.ts:52
 - **Tests:** test/history/history.test.ts, test/tools/history.test.ts
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/registration.ts:27`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:142`, `packages/plugin/src/effect/vcs.ts:27`
+- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/registration.ts:27`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:147`, `packages/plugin/src/effect/vcs.ts:27`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Tool registration and Code Mode](./tools-system.md), [Comment and suppression inventory](./comments.md)

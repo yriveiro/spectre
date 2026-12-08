@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+
 /**
  * Validates the documentation set against `docs/TEMPLATE.md`.
  *
@@ -15,15 +16,25 @@
  * The script exits 1 on any failure. A page that cannot pass is not published.
  */
 
-import { Glob } from "bun";
 import { dirname, resolve } from "node:path";
+import { Glob } from "bun";
 import { render } from "pele";
 import { lint } from "../tools/definitions/prose/rules";
+import { HOST_VERSION } from "./host-version";
 
 const ROOT = `${import.meta.dir}/..`;
 const DIRECTORY = `${ROOT}/docs/features`;
 
-const REQUIRED_FIELDS = ["feature", "title", "description", "status", "owner", "opencode", "verified", "issues"] as const;
+const REQUIRED_FIELDS = [
+  "feature",
+  "title",
+  "description",
+  "status",
+  "owner",
+  "opencode",
+  "verified",
+  "issues",
+] as const;
 const STATUSES = new Set(["built", "partial", "reserved"]);
 
 const HEADINGS = [
@@ -46,7 +57,9 @@ const GAP_COLUMNS = "| Gap | Evidence | Issue |";
 
 type Problem = { readonly page: string; readonly line: number; readonly message: string };
 
-const frontmatter = (source: string): { readonly values: Map<string, string>; readonly body: string } | undefined => {
+const frontmatter = (
+  source: string,
+): { readonly values: Map<string, string>; readonly body: string } | undefined => {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(source);
   if (match === null) return undefined;
   const values = new Map<string, string>();
@@ -58,7 +71,9 @@ const frontmatter = (source: string): { readonly values: Map<string, string>; re
   return { values, body: source.slice(match[0].length) };
 };
 
-const headingsOf = (body: string): ReadonlyArray<{ readonly text: string; readonly line: number }> => {
+const headingsOf = (
+  body: string,
+): ReadonlyArray<{ readonly text: string; readonly line: number }> => {
   const out: Array<{ text: string; line: number }> = [];
   body.split("\n").forEach((line, index) => {
     if (line.startsWith("## ")) out.push({ text: line.trim(), line: index + 1 });
@@ -86,7 +101,8 @@ const fencesOf = (source: string): Fences => {
     let close = index + 1;
     while (close < lines.length && !(lines[close] ?? "").startsWith(marker)) close += 1;
     if (close >= lines.length) return { list, unclosed: index + 2 };
-    if (language === "mermaid") list.push({ source: lines.slice(index + 1, close).join("\n"), line: index + 2 });
+    if (language === "mermaid")
+      list.push({ source: lines.slice(index + 1, close).join("\n"), line: index + 2 });
     index = close + 1;
   }
   return { list };
@@ -96,7 +112,9 @@ const REFERENCES = /\b(?:[\w./@-]+\/)*[\w./@-]+\.(?:ts|tsx|md|mdx|json|jsonc)\b:
 const L_REFERENCES = /`([^`\n]+?\.(?:ts|tsx|md|mdx|json|jsonc))`\s+L(\d+)(?:-(\d+))?/g;
 const LINE_REFERENCE = /^(.+?):(\d+)(?:-(\d+))?$/;
 
-const referencesOf = (source: string): ReadonlyArray<{ readonly text: string; readonly line: number }> => {
+const referencesOf = (
+  source: string,
+): ReadonlyArray<{ readonly text: string; readonly line: number }> => {
   const out: Array<{ text: string; line: number }> = [];
   source.split("\n").forEach((line, index) => {
     for (const match of line.matchAll(REFERENCES)) {
@@ -111,8 +129,9 @@ const referencesOf = (source: string): ReadonlyArray<{ readonly text: string; re
 };
 
 const OPENCODE =
-  Bun.env.SPECTRE_OPENCODE_REPO ?? "/Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev";
-const OPENCODE_TAG = Bun.env.SPECTRE_OPENCODE_TAG ?? "v2.4.5";
+  Bun.env.SPECTRE_OPENCODE_REPO ??
+  "/Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev";
+const OPENCODE_TAG = Bun.env.SPECTRE_OPENCODE_TAG ?? `v${HOST_VERSION}`;
 
 /** A trailing newline ends the last line, it does not start a new one. */
 const countLines = (text: string): number => {
@@ -131,7 +150,8 @@ const lineCount = async (path: string): Promise<number | undefined> => {
 /**
  * An OpenCode source citation is written `packages/...:line`, relative to the
  * host repository, because that is the path a reader follows at the pin. Count
- * it through `git show v2.4.5:<path>` so a moved line fails the check.
+ * it through `git show <OPENCODE_TAG>:<path>` so a moved line fails the check.
+ * The tag defaults to the `@opencode/plugin` pin in `package.json`.
  */
 const upstreamCount = (path: string): number | undefined => {
   const result = Bun.spawnSync(["git", "-C", OPENCODE, "show", `${OPENCODE_TAG}:${path}`], {
@@ -142,22 +162,38 @@ const upstreamCount = (path: string): number | undefined => {
   return countLines(result.stdout.toString());
 };
 
-const checkIdentity = (values: ReadonlyMap<string, string>, name: string): ReadonlyArray<Problem> => {
+const checkIdentity = (
+  values: ReadonlyMap<string, string>,
+  name: string,
+): ReadonlyArray<Problem> => {
   const problems: Problem[] = [];
   for (const field of REQUIRED_FIELDS) {
-    if (!values.has(field)) problems.push({ page: name, line: 1, message: `frontmatter missing ${field}` });
+    if (!values.has(field))
+      problems.push({ page: name, line: 1, message: `frontmatter missing ${field}` });
   }
   const feature = values.get("feature") ?? "";
   if (feature !== name.replace(/\.md$/, "")) {
-    problems.push({ page: name, line: 1, message: `feature "${feature}" does not match the filename` });
+    problems.push({
+      page: name,
+      line: 1,
+      message: `feature "${feature}" does not match the filename`,
+    });
   }
   const opencode = values.get("opencode") ?? "";
   if (opencode !== OPENCODE_TAG.replace(/^v/, "")) {
-    problems.push({ page: name, line: 1, message: `opencode "${opencode}" is not ${OPENCODE_TAG}` });
+    problems.push({
+      page: name,
+      line: 1,
+      message: `opencode "${opencode}" is not ${OPENCODE_TAG}`,
+    });
   }
   const issues = values.get("issues") ?? "";
   if (!/^(none|\d+(?:,\s*\d+)*)$/.test(issues)) {
-    problems.push({ page: name, line: 1, message: `issues "${issues}" is not none or a number list` });
+    problems.push({
+      page: name,
+      line: 1,
+      message: `issues "${issues}" is not none or a number list`,
+    });
   }
   for (const field of ["title", "owner"] as const) {
     if ((values.get(field) ?? "").trim() === "") {
@@ -171,16 +207,27 @@ const checkStatus = (values: ReadonlyMap<string, string>, name: string): Readonl
   const problems: Problem[] = [];
   const status = values.get("status") ?? "";
   if (!STATUSES.has(status)) {
-    problems.push({ page: name, line: 1, message: `status "${status}" is not built|partial|reserved` });
+    problems.push({
+      page: name,
+      line: 1,
+      message: `status "${status}" is not built|partial|reserved`,
+    });
   }
   const description = values.get("description") ?? "";
   if (description.length > MAX_DESCRIPTION) {
-    problems.push({ page: name, line: 1, message: `description is ${description.length} chars, max ${MAX_DESCRIPTION}` });
+    problems.push({
+      page: name,
+      line: 1,
+      message: `description is ${description.length} chars, max ${MAX_DESCRIPTION}`,
+    });
   }
   return problems;
 };
 
-const checkVerified = (values: ReadonlyMap<string, string>, name: string): ReadonlyArray<Problem> => {
+const checkVerified = (
+  values: ReadonlyMap<string, string>,
+  name: string,
+): ReadonlyArray<Problem> => {
   const verified = values.get("verified") ?? "";
   const date = new Date(`${verified}T00:00:00Z`);
   const real = /^\d{4}-\d{2}-\d{2}$/.test(verified) && !Number.isNaN(date.getTime());
@@ -195,13 +242,17 @@ const checkHeadings = (body: string, name: string): ReadonlyArray<Problem> => {
   const headings = headingsOf(body);
   let cursor = 0;
   for (const required of HEADINGS) {
-    const found = headings.findIndex((heading, index) => index >= cursor && heading.text === required);
+    const found = headings.findIndex(
+      (heading, index) => index >= cursor && heading.text === required,
+    );
     if (found === -1) {
       const duplicate = headings.some((heading) => heading.text === required);
       problems.push({
         page: name,
         line: 1,
-        message: duplicate ? `heading "${required}" is out of order` : `missing heading "${required}"`,
+        message: duplicate
+          ? `heading "${required}" is out of order`
+          : `missing heading "${required}"`,
       });
       continue;
     }
@@ -209,7 +260,11 @@ const checkHeadings = (body: string, name: string): ReadonlyArray<Problem> => {
   }
   for (const heading of HEADINGS) {
     if (headings.filter((candidate) => candidate.text === heading).length > 1) {
-      problems.push({ page: name, line: 1, message: `heading "${heading}" appears more than once` });
+      problems.push({
+        page: name,
+        line: 1,
+        message: `heading "${heading}" appears more than once`,
+      });
     }
   }
   return problems;
@@ -217,7 +272,8 @@ const checkHeadings = (body: string, name: string): ReadonlyArray<Problem> => {
 
 const checkGapTable = (body: string, name: string): ReadonlyArray<Problem> => {
   const section = /^## 9\. Gaps and friction\s*$([\s\S]*?)^## 10\./m.exec(body)?.[1];
-  if (section === undefined || section.includes(GAP_COLUMNS) || section.includes("None measured")) return [];
+  if (section === undefined || section.includes(GAP_COLUMNS) || section.includes("None measured"))
+    return [];
   return [{ page: name, line: 1, message: `section 9 is missing the ${GAP_COLUMNS} table` }];
 };
 
@@ -232,13 +288,21 @@ const checkFences = (body: string, name: string): ReadonlyArray<Problem> => {
       render(fence.source);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
-      problems.push({ page: name, line: fence.line, message: `mermaid does not render through pele: ${message}` });
+      problems.push({
+        page: name,
+        line: fence.line,
+        message: `mermaid does not render through pele: ${message}`,
+      });
     }
   }
   return problems;
 };
 
-const resolveRelativePageLinks = async (path: string, body: string, name: string): Promise<ReadonlyArray<Problem>> => {
+const resolveRelativePageLinks = async (
+  path: string,
+  body: string,
+  name: string,
+): Promise<ReadonlyArray<Problem>> => {
   // A relative page link is a promise that the target exists. A renamed page
   // must not leave a dead link behind.
   const problems: Problem[] = [];
@@ -264,25 +328,39 @@ const checkReference = async (
   const upstream = local === undefined && isUpstream ? upstreamCount(match[1] ?? "") : undefined;
   const total = local ?? upstream;
   if (total === undefined) {
-    const hint = isUpstream ? ` at ${OPENCODE_TAG} (set SPECTRE_OPENCODE_REPO to the host checkout)` : "";
-    return { page: name, line: reference.line, message: `reference does not resolve${hint}: ${reference.text}` };
+    const hint = isUpstream
+      ? ` at ${OPENCODE_TAG} (set SPECTRE_OPENCODE_REPO to the host checkout)`
+      : "";
+    return {
+      page: name,
+      line: reference.line,
+      message: `reference does not resolve${hint}: ${reference.text}`,
+    };
   }
   const first = Number(match[2]);
   const last = match[3] === undefined ? first : Number(match[3]);
   if (first < 1 || last > total) {
-    return { page: name, line: reference.line, message: `reference is past EOF (${total} lines): ${reference.text}` };
+    return {
+      page: name,
+      line: reference.line,
+      message: `reference is past EOF (${total} lines): ${reference.text}`,
+    };
   }
   return undefined;
 };
 
 const checkReferences = async (body: string, name: string): Promise<ReadonlyArray<Problem>> => {
-  const checked = await Promise.all(referencesOf(body).map((reference) => checkReference(reference, name)));
+  const checked = await Promise.all(
+    referencesOf(body).map((reference) => checkReference(reference, name)),
+  );
   return checked.filter((problem): problem is Problem => problem !== undefined);
 };
 
 const checkLength = (source: string, name: string): ReadonlyArray<Problem> => {
   const lines = countLines(source);
-  return lines > MAX_LINES ? [{ page: name, line: 1, message: `${lines} lines, max ${MAX_LINES}` }] : [];
+  return lines > MAX_LINES
+    ? [{ page: name, line: 1, message: `${lines} lines, max ${MAX_LINES}` }]
+    : [];
 };
 
 const failsPage = (finding: { readonly level: string; readonly rule: string }): boolean =>
@@ -291,7 +369,11 @@ const failsPage = (finding: { readonly level: string; readonly rule: string }): 
 const checkProse = (source: string, name: string): ReadonlyArray<Problem> =>
   lint(source)
     .filter(failsPage)
-    .map((finding) => ({ page: name, line: finding.line, message: `${finding.rule}: ${finding.why}` }));
+    .map((finding) => ({
+      page: name,
+      line: finding.line,
+      message: `${finding.rule}: ${finding.why}`,
+    }));
 
 const checkPage = async (path: string, name: string): Promise<ReadonlyArray<Problem>> => {
   const source = await Bun.file(path).text();
@@ -316,7 +398,11 @@ const checkSections = (body: string, name: string): ReadonlyArray<Problem> => {
   const problems: Problem[] = [];
   const section3 = /^## 3\. How it integrates with OpenCode\s*$([\s\S]*?)^## 4\./m.exec(body)?.[1];
   if (section3 !== undefined && !section3.includes("ctx.") && !section3.includes("context.")) {
-    problems.push({ page: name, line: 1, message: "section 3 names no ctx.* or context.* contract" });
+    problems.push({
+      page: name,
+      line: 1,
+      message: "section 3 names no ctx.* or context.* contract",
+    });
   }
   const section8 = /^## 8\. Evidence\s*$([\s\S]*?)^## 9\./m.exec(body)?.[1];
   if (section8 !== undefined && !section8.includes("```")) {
@@ -355,7 +441,9 @@ const main = async (): Promise<void> => {
   const all: Problem[] = [];
   for (const path of [...paths].sort()) {
     const name = path.slice(path.lastIndexOf("/") + 1);
-    const problems = name.endsWith(".references.md") ? await checkSupportPage(path, name) : await checkPage(path, name);
+    const problems = name.endsWith(".references.md")
+      ? await checkSupportPage(path, name)
+      : await checkPage(path, name);
     all.push(...problems);
   }
   if (all.length === 0) {

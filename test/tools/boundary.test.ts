@@ -3,9 +3,9 @@ import { Schema } from "effect";
 
 /**
  * `tools/FOR_AGENTS.md` documents the boundary the host applies to a declared schema,
- * and the JSON Schema the model is shown is not it. `packages/core/src/tool/runtime.ts:127`
- * at v2.4.5 calls `Schema.decodeUnknownEffect` on the declared schema;
- * `packages/core/src/tool/runtime.ts:235` builds the JSON Schema separately and only
+ * and the JSON Schema the model is shown is not it. `packages/core/src/tool/runtime.ts:148`
+ * at v2.4.6 calls `Schema.decodeUnknownEffect` on the declared schema;
+ * `packages/core/src/tool/runtime.ts:256` builds the JSON Schema separately and only
  * describes the tool.
  *
  * So these assert the two disagree, on the same `effect@4.1.0` the plugin pins.

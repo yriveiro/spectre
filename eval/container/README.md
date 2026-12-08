@@ -4,7 +4,7 @@ The shared Docker runner for the evals that boot OpenCode in a container.
 
 | File | What it holds |
 | ---- | ------------- |
-| `image.ts` | `REPO`, `IMAGE`, `ensureImage(build)` — the image is `spectre-eval:2.4.5`, built from `docker/Dockerfile` |
+| `image.ts` | `REPO`, `IMAGE`, `ensureImage(build)` — the image is `spectre-eval:2.4.6`, built from `docker/Dockerfile` |
 | `start.ts` | `start({ workspace, configDir, pluginDir, mockBaseURL })` returns `Running` with the client, container name, host port, logs and `stop()` |
 | `plugin.ts` | `preparePlugin(directory, mode, root = REPO)` copies the publish set into `<directory>/plugin` |
 | `index.ts` | re-exports `REPO`, `IMAGE`, `ensureImage`, `Running`, `start`, `preparePlugin` |

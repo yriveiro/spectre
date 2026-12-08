@@ -43,14 +43,14 @@ const dataPermissions = ["external_directory", "read", "edit"].map((action) => (
  * the mechanism is order, not a separate field. The deny is pushed onto every
  * agent and the allow is pushed after it for `mnemonic` alone, because the
  * matcher is `findLast` over the flattened ruleset (`packages/core/src/
- * permission/policy.ts:100`, `evaluate` at `:124`, at `v2.4.5`): the last
+ * permission/policy.ts:100`, `evaluate` at `:124`, at `v2.4.6`): the last
  * matching rule wins, so a deny written after the allow would silence the one
  * writer the brain has.
  *
  * The resource is the relative glob `.spectre/brain/*`, for the same reason a
  * rule here never spells `~`. `FileAccess.resolve` sends
  * `path.relative(location.directory, absolute)` as the resource for a file
- * inside the project (`packages/core/src/file-access.ts:283`, at `v2.4.5`), so an
+ * inside the project (`packages/core/src/file-access.ts:274`, at `v2.4.6`), so an
  * absolute-path rule matches nothing. `read` is denied to nobody: a brain the
  * reader cannot read is not a memory.
  *

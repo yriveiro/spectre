@@ -1,14 +1,17 @@
 DOCKERFILE := docker/Dockerfile
 
 BUN_VERSION ?= 1.4.4
-OPENCODE_VERSION ?= 2.4.5
+OPENCODE_VERSION ?= $(shell sed -n 's/.*"@opencode\/plugin": *"\([^"]*\)".*/\1/p' package.json | head -n 1)
 IMAGE ?= spectre:$(OPENCODE_VERSION)
 
 CONTAINER ?= opencode-test
 PORT ?= 14096
 SERVER_PASSWORD ?= opencode-test
 
-.PHONY: image run
+.PHONY: image run print-opencode-version
+print-opencode-version:
+	@echo $(OPENCODE_VERSION)
+
 image:
 	docker build \
 	  --build-arg BUN_VERSION=$(BUN_VERSION) \

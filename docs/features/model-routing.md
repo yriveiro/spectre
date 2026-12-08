@@ -4,7 +4,7 @@ title: Model routing resolver and subagent guard
 description: Resolve a subagent model from spectre.json profiles, effort rungs, allowlist order, and an optional judge.
 status: built
 owner: tools/definitions/routing/resolve.ts, tools/definitions/routing/effort.ts, tools/definitions/routing/policy.ts, tools/definitions/routing/guard.ts, tools/definitions/routing/index.ts, tools/definitions/routing/judge.ts, tools/definitions/routing/jev.ts, tools/definitions/routing/order.ts, tools/definitions/routing/catalogue.ts, tools/definitions/routing/check.ts, tools/definitions/routing/types.ts, tools/definitions/routing/load.ts, tools/definitions/routing/locate.ts, tools/definitions/routing/host.ts, tools/definitions/routing/delegation.ts, skills/definitions/model-router/SKILL.md
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: 183, 196
 ---
@@ -74,20 +74,20 @@ The tool is the only node that talks to both the config and the catalogue. `load
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below sits at `v2.4.5` in the reference checkout, and every Spectre path is at `HEAD`.
+Every OpenCode source below sits at `v2.4.6` in the reference checkout, and every Spectre path is at `HEAD`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.location.directory` | the project directory a read and a write start from | `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30` |
-| `ctx.session.get` | the session directory, its parent chain, and the model ref used as a fallback | `packages/plugin/src/effect/session.ts:226`, `packages/schema/src/session.ts:32` |
+| `ctx.location.directory` | the project directory a read and a write start from | `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/plugin.ts:30` |
+| `ctx.session.get` | the session directory, its parent chain, and the model ref used as a fallback | `packages/plugin/src/effect/session.ts:227`, `packages/schema/src/session.ts:32` |
 | `ctx.model.list` | the catalogue every candidate is normalized against | `packages/plugin/src/effect/model.ts:25` |
-| `ctx.model.default` | the second fallback when no session model resolves | `packages/client/src/effect/api/api.ts:1517` |
-| `ctx.experimental.generate.decisions` | the judge's one choice question | `packages/client/src/effect/api/api.ts:1569` |
-| `ctx.session.hook("context")` | a rewritten `subagent.model` description and shaped escalation notes | `packages/plugin/src/effect/session.ts:211` |
-| `ctx.session.hook("prompt")` | a dropped accidental YubiKey OTP and a drift reset | `packages/plugin/src/effect/session.ts:210` |
+| `ctx.model.default` | the second fallback when no session model resolves | `packages/client/src/effect/api/api.ts:1539` |
+| `ctx.experimental.generate.decisions` | the judge's one choice question | `packages/client/src/effect/api/api.ts:1591` |
+| `ctx.session.hook("context")` | a rewritten `subagent.model` description and shaped escalation notes | `packages/plugin/src/effect/session.ts:212` |
+| `ctx.session.hook("prompt")` | a dropped accidental YubiKey OTP and a drift reset | `packages/plugin/src/effect/session.ts:211` |
 | `ctx.tool.hook("execute.before")` | the allowlist refusal and the cross-family review refusal | `packages/plugin/src/effect/tool.ts:26` |
 | `ctx.tool.hook("execute.after")` | turn drift, counted from the tools that ran | `packages/plugin/src/effect/tool.ts:36` |
-| `ctx.session.instructions.entry.put/remove` | one delegation nudge entry, keyed `spectre.delegation` | `packages/client/src/effect/api/api.ts:1467` |
+| `ctx.session.instructions.entry.put/remove` | one delegation nudge entry, keyed `spectre.delegation` | `packages/client/src/effect/api/api.ts:1489` |
 
 OpenCode owns the catalogue, the session record, the decision call, and the hook dispatch. Spectre owns the profile file, the selection rule, the judge's question, and the refusal. `tools.update` builds the tool and attaches the guard in the same effect (`tools/index.ts:28`, `tools/index.ts:77`). A tool registered without the guard cannot happen. Every hook registration needs a `Scope` and returns a `Registration` with `dispose` (`packages/plugin/src/effect/registration.ts:13`). The guard never rewrites a call. It fails one, and only `execute.before` may fail with a `Tool.Error` (`packages/plugin/src/effect/tool.ts:57`). Spectre never calls `ctx.model.transform` and never switches the session model, so a routed model reaches exactly one child session.
 
@@ -384,7 +384,7 @@ One claim lacks a runtime probe: the judge's live host call. The probes inject t
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| OpenCode citations inside the routing source sit at `v2.1.1`, not at the `2.4.5` this repository pins. At the pin, the cited lines land on other code | `tools/definitions/routing/catalogue.ts:13` cites `packages/schema/src/model.ts:103-126`, which is `Cost` at the pin, and the `Model.Info` fields start at `packages/schema/src/model.ts:134`. `tools/definitions/routing/effort.ts:66` cites `packages/core/src/variant.ts:13-22`, which holds `supports` at the pin | #183 |
+| OpenCode citations inside the routing source once sat at `v2.1.1` and landed on other code at the pin. They now cite `v2.4.6` at the lines that hold the construct | `tools/definitions/routing/catalogue.ts:13` cites `packages/schema/src/model.ts:120-161` for `Model.Info`. `tools/definitions/routing/effort.ts:66` cites `packages/core/src/variant.ts:14-23` for `supports` | #183 |
 
 Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers through `ctx.tool.transform`, and every hook lives inside the plugin scope. The refusal is a `Tool.Error` from `execute.before`, and the tool's only write is the setup answer. The seventh check produced the row above.
 
@@ -393,5 +393,5 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers throu
 - **Entry points:** `tools/definitions/routing/index.ts:622`, `tools/definitions/routing/guard.ts:370`, `skills/definitions/model-router/SKILL.md:1`
 - **Internals:** `tools/definitions/routing/resolve.ts:302`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:47`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:135`, `tools/definitions/routing/locate.ts:133`, `tools/definitions/routing/host.ts:29`, `tools/definitions/routing/write.ts:68`, `tools/definitions/routing/delegation.ts:29`
 - **Tests:** `test/routing/resolve.test.ts`, `test/routing/effort.test.ts`, `test/routing/policy.test.ts`, `test/routing/judge.test.ts`, `test/routing/jev.test.ts`, `test/routing/guard.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/skills/model-router.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:208`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1569`, `packages/client/src/effect/api/api.ts:1467`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:106`, `packages/schema/src/model.ts:134`
+- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1591`, `packages/client/src/effect/api/api.ts:1489`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:103`, `packages/schema/src/model.ts:120`
 - **Related:** [Configuration](./configuration.md), [Delegation to subagents](./delegation.md), [Agent registry](./agent-registry.md), [Architecture](../ARCHITECTURE.md)

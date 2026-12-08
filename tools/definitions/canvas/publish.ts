@@ -147,8 +147,17 @@ export const update = Effect.fn("Canvas.artifact.update")(function* (input: Upda
   );
 });
 
+const ReadContent = Schema.Struct({
+  info: Schema.Struct({
+    id: Schema.String,
+    title: Schema.String,
+    provider: Schema.String,
+  }),
+  files: Schema.Record(Schema.String, Schema.String),
+});
+
 const toReadArtifact = (output: unknown): ReadArtifact => {
-  const decoded = Schema.decodeUnknownOption(Artifact.Content)(output);
+  const decoded = Schema.decodeUnknownOption(ReadContent)(output);
   if (decoded._tag === "None") {
     return {
       status: "failed",

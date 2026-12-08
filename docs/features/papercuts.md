@@ -4,7 +4,7 @@ title: Papercuts
 description: Log, deduplicate, query, and resolve cross-project Spectre friction groups in host storage
 status: built
 owner: tools/definitions/papercuts/index.ts, tools/definitions/papercuts/store.ts, tools/definitions/papercuts/fold.ts, tools/definitions/papercuts/normalize.ts, tools/definitions/papercuts/redact.ts, test/tools/papercuts.test.ts
-opencode: 2.4.5
+opencode: 2.4.6
 verified: 2026-12-08
 issues: 196
 ---
@@ -74,12 +74,12 @@ The store holds two record types and no group record. Each occurrence carries a 
 | `ctx.location.project.id` | `projectId` on every record, and the `projects` count | `packages/schema/src/location.ts:23` |
 | `ctx.location.project.canonical` | the `repo` basename on every record | `packages/schema/src/location.ts:25` |
 | `ctx.app.version` | `opencodeVersion` on every occurrence | `packages/plugin/src/app.ts:3` |
-| `Tool.Context.sessionID` | `sessionID`, the `sessions` count, and same-session suppression | `packages/schema/src/tool.ts:35` |
-| `Tool.Context.agent` | `agent` on every record | `packages/schema/src/tool.ts:36` |
+| `Tool.Context.sessionID` | `sessionID`, the `sessions` count, and same-session suppression | `packages/schema/src/tool.ts:40` |
+| `Tool.Context.agent` | `agent` on every record | `packages/schema/src/tool.ts:41` |
 | `ctx.tool.transform` | one `Tool.Info`, registered as `spectre_papercuts` | `packages/plugin/src/effect/tool.ts:64` |
-| `Tool.Info.options.permission` | the `papercuts` permission action | `packages/schema/src/tool.ts:74` |
+| `Tool.Info.options.permission` | the `papercuts` permission action | `packages/schema/src/tool.ts:79` |
 
-The host namespaces plugin storage by plugin id, not by project. It prefixes every key with `plugin:<hex id>:` (`packages/core/src/plugin/host.ts:771`). The key-value table itself is install-wide and global (`packages/core/src/kv.ts:104`), so every project reads one store. Every source citation above resolves at tag `v2.4.5` of the host repository.
+The host namespaces plugin storage by plugin id, not by project. It prefixes every key with `plugin:<hex id>:` (`packages/core/src/plugin/host.ts:767`). The key-value table itself is install-wide and global (`packages/core/src/kv.ts:104`), so every project reads one store. Every source citation above resolves at tag `v2.4.6` of the host repository.
 
 Spectre supplies the two prefixes, the fold, the group identity, the redaction, and the retention rule. It registers through `ctx.tool.transform` in `tools/index.ts:41` and adds the tool at `tools/index.ts:61`. The tool declares `codemode: true` and `permission: "papercuts"` (`tools/definitions/papercuts/index.ts:1105`). Nocturna reads the same store in process through `summarizeOpenPapercuts`, and gates that read with `ctx.permission.assert` on the same action (`tools/definitions/nocturna/index.ts:319`, `tools/definitions/nocturna/index.ts:343`). Nothing writes a file, opens a socket, or polls a session.
 
@@ -274,14 +274,14 @@ console.log(Schema.decodeUnknownOption(PapercutsInput)({ limit: -5 })._tag,
 
 ```sh
 cd /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev
-git show v2.4.5:packages/core/src/plugin/host.ts | sed -n '771,774p'
+git show v2.4.6:packages/core/src/plugin/host.ts | sed -n '771,774p'
 # export function storage(kv: KV.Interface, pluginID: string): Plugin.Context["storage"] {
 #   const namespace = `plugin:${pluginID
-git show v2.4.5:packages/core/src/kv.ts | sed -n '72,76p;104p'
+git show v2.4.6:packages/core/src/kv.ts | sed -n '72,76p;104p'
 # scan: Effect.fn("KV.scan")(function* (options) {
 #   const limit = Number.isNaN(options.limit) ? 100 : Math.min(Math.max(Math.floor(options.limit ?? 100), 1), 1000)
 # export const node = makeGlobalNode({ service: Service, layer, deps: [Database.node] })
-git show v2.4.5:packages/core/src/permission/policy.ts | sed -n '124,126p'
+git show v2.4.6:packages/core/src/permission/policy.ts | sed -n '124,126p'
 # export function evaluate(policy: Policy, action: string, resource: string, options?: EvaluateOptions): Permission.Rule {
 #   return evaluateRule(policy, action, resource, options) ?? { action, resource: "*", effect: "ask" }
 ```
@@ -291,7 +291,7 @@ rg -c papercuts spectre.default.json
 # no match, exit 1: no rule in the shipped default config names the action
 ```
 
-Mermaid rendering for both diagrams comes from the page check: `bun run docs.check -- docs/features/papercuts.md` renders every fence through `pele`. The same check resolves every `packages/...:line` citation through `git show v2.4.5:<path>`. These tests and source lines back the rest of the page. The deterministic fold, the same-millisecond tie-break, and the regression reopen are at `test/tools/papercuts.test.ts:736` and `test/tools/papercuts.test.ts:787`. The BM25 ranking and the concurrency serialization are at `test/tools/papercuts.test.ts:900`. The 1,000-row pagination is at `test/tools/papercuts.test.ts:1008`. The retention order and the truncation guard are at `test/tools/papercuts.test.ts:1124`. The storage-defect isolation is at `test/tools/papercuts.test.ts:1376`. The Code Mode call path at `tools.spectre.papercuts` is at `test/tools/papercuts.test.ts:1512`.
+Mermaid rendering for both diagrams comes from the page check: `bun run docs.check -- docs/features/papercuts.md` renders every fence through `pele`. The same check resolves every `packages/...:line` citation through `git show v2.4.6:<path>`. These tests and source lines back the rest of the page. The deterministic fold, the same-millisecond tie-break, and the regression reopen are at `test/tools/papercuts.test.ts:736` and `test/tools/papercuts.test.ts:787`. The BM25 ranking and the concurrency serialization are at `test/tools/papercuts.test.ts:900`. The 1,000-row pagination is at `test/tools/papercuts.test.ts:1008`. The retention order and the truncation guard are at `test/tools/papercuts.test.ts:1124`. The storage-defect isolation is at `test/tools/papercuts.test.ts:1376`. The Code Mode call path at `tools.spectre.papercuts` is at `test/tools/papercuts.test.ts:1512`.
 
 ## 9. Gaps and friction
 
@@ -306,5 +306,5 @@ None measured. The process-wide `Semaphore` is the `#226` exception, not a leak.
 - **Internals:** `tools/definitions/papercuts/store.ts:15`, `tools/definitions/papercuts/store.ts:149`, `tools/definitions/papercuts/fold.ts:267`, `tools/definitions/papercuts/normalize.ts:130`, `tools/definitions/papercuts/redact.ts:93`
 - **Read path:** `tools/definitions/nocturna/index.ts:826`, `skills/definitions/spectre-mode/SKILL.md:96`
 - **Tests:** `test/tools/papercuts.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/storage.ts`, `packages/core/src/plugin/host.ts`, `packages/core/src/kv.ts`, `packages/core/src/permission/policy.ts`
+- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/storage.ts`, `packages/core/src/plugin/host.ts`, `packages/core/src/kv.ts`, `packages/core/src/permission/policy.ts`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Nocturna](./nocturna.md)
