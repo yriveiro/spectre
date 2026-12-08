@@ -16,7 +16,7 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["index.ts", "tui", "agents", "eval", "scripts", "skills", "test", "tools"],
+  "include": ["index.ts", "version.ts", "tui", "agents", "eval", "scripts", "skills", "test", "tools"],
   "exclude": [
     "skills/definitions/elysia-best-practices/examples",
     "skills/definitions/solidjs-best-practices/examples",

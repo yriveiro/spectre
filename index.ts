@@ -1,9 +1,18 @@
+import { join } from "node:path";
 import { Plugin } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import * as agents from "./agents";
 import * as commands from "./commands";
 import * as skills from "./skills";
 import * as tools from "./tools";
+import { belowFloor } from "./version";
+
+const readFloor = Effect.tryPromise(async () => {
+  const manifest = (await Bun.file(join(import.meta.dir, "package.json")).json()) as {
+    engines?: { opencode?: string };
+  };
+  return manifest.engines?.opencode;
+}).pipe(Effect.catch(() => Effect.succeed(undefined)));
 
 /**
  * Spectre's OpenCode plugin entrypoint.
@@ -28,9 +37,16 @@ export default Plugin.define({
   id: "yriveiro.spectre",
   effect: (ctx) =>
     Effect.gen(function* () {
+      const floor = yield* readFloor;
       yield* Effect.logInfo("Effect plugin loaded", {
         version: ctx.app.version,
       });
+      if (floor !== undefined && belowFloor(ctx.app.version, floor)) {
+        yield* Effect.logWarning("OpenCode is below engines.opencode", {
+          host: ctx.app.version,
+          floor,
+        });
+      }
       yield* agents.update(ctx);
       yield* skills.update(ctx);
       yield* tools.update(ctx);

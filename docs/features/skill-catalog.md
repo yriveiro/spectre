@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/skills/index.ts, tools/definitions/skills/rank.ts, tools/index.ts, skills/catalog.ts
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 196, 211
+issues: 196, 227
 ---
 
 # Skill catalog lookup
@@ -87,7 +87,7 @@ flowchart LR
 | host `skill` tool | the exact-id loader that `loadWith` names | `@opencode/core` `v2.4.5` `packages/core/src/tool/plugin/skill.ts:10` |
 | `Skill.prepare` | samples at most 10 sibling files when the host loads a skill | `@opencode/core` `v2.4.5` `packages/core/src/skill.ts:148` |
 
-The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:42`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:78-85`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query.
+The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:42`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:78-85`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
 
 The registration adds one tool named `skills`, so it does not shadow the built-in `skill` tool. The `permission: "read"` action ties the tool to the read policy: a policy that denies `read` removes it from the snapshot (`packages/core/src/tool.ts:669`). In Code Mode the qualified name is `tools.spectre.skills`. The host offers the built-in `skill` tool only as a direct call, because that tool sets `codemode: false` (`packages/core/src/tool/plugin/skill.ts:41`).
 
@@ -266,7 +266,7 @@ Checks 2 to 4 and 6 to 7 of the gap lens pass. The feature registers through `ct
 | Gap | Evidence | Issue |
 | --- | --- | --- |
 | `limit` and `previewLines` use plain `Schema.Int`, so a negative value decodes and the ranker clamps it with no diagnostic | `Schema.decodeUnknownOption(SkillsInput)({ query: "bug", limit: -5 })` returns `Some`, and `{ id: "tdd", previewLines: -5 }` returns an empty preview instead of a refusal (`tools/definitions/skills/index.ts:36-38`, `tools/definitions/skills/index.ts:59-61`) | #196 |
-| The tool ranks its own definitions array and never reads the host registry, so its rows cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/index.ts:241-247`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`) | #211 |
+| A tool `execute` has no live skill registry at the pin, so the tool reports the package's definitions and cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/index.ts:241-247`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`). The tool description states this scope, and [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap | #227 |
 
 ## 10. References
 

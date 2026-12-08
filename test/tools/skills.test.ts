@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Effect, Schema } from "effect";
-import { SkillsInput, SkillsOutput, skillsTool } from "../../tools/definitions/skills";
+import { DESCRIPTION, SkillsInput, SkillsOutput, skillsTool } from "../../tools/definitions/skills";
 import { toolContext } from "../tool-context";
 
 const context = toolContext("ses_test");
@@ -26,6 +26,14 @@ describe("tools.spectre.skills schema boundary", () => {
 
     expect(Schema.toJsonSchemaDocument(SkillsInput).schema).toBeDefined();
     expect(Schema.toJsonSchemaDocument(SkillsOutput).schema).toBeDefined();
+  });
+});
+
+describe("tools.spectre.skills description states its scope", () => {
+  test("names the package skill definitions and disclaims the host live registry", () => {
+    expect(DESCRIPTION).toContain(
+      "This tool reports the package's skill definitions, not the host's live registry.",
+    );
   });
 });
 
