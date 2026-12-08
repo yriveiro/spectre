@@ -24,10 +24,10 @@ const Input = Schema.Struct({
     description:
       "A dictionary export to use instead of the one spectre.json names. Omit to use the configured path, which is the normal case.",
   }),
-  limit: Schema.optional(Schema.Number).annotate({
+  limit: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: "Maximum findings to return. Default 400.",
   }),
-  offset: Schema.optional(Schema.Number).annotate({
+  offset: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: "Findings to skip before the returned page starts. Default 0.",
   }),
 });

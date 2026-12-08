@@ -185,7 +185,7 @@ A profile row carries `name`, `agent`, a `Spent` model, and an `excluded` array.
 | `profiles.<name>.model` | `string \| string[]` | absent | a pin, or several in preference order |
 | `profiles.<name>.crosscheck` | `{ effort?, model? }` | absent | the second opinion, as requirement or pin |
 | `profiles.<name>.agent` | `string` | `spectre`, or `operator` for three profiles | the agent the child runs under |
-| `judge` | `{ kind?, model?, timeout?, threshold? } \| null` | absent | the classifier. `kind` accepts only `"jev"` |
+| `judge` | `{ kind?, model?, timeout?, threshold? } \| null` | absent | the classifier. `kind` accepts only `"jev"`, `timeout` is a non-negative integer, and `threshold` is in 0..1 |
 | `setup` | `"declined"` | absent | the stored refusal |
 
 `profiles` falls back to `DEFAULT_PROFILES` when a file decodes, states no profiles, and stores no marker (`tools/definitions/routing/load.ts:208`). `judge.timeout` defaults to 2000 ms (`tools/definitions/routing/jev.ts:13`), `judge.threshold` to 0.7 (`tools/definitions/routing/policy.ts:13`), and `profiles.*.agent` to `spectre` (`tools/definitions/routing/types.ts:228`). The tool reads neither `$schema` nor `dictionary`. Discovery and merge belong to [Configuration](./configuration.md).
@@ -308,7 +308,8 @@ The read is per call, not per plugin instance. `routing` runs `load` at least on
 | The judge times out, throws, or answers a name outside the config | `judge.status: "skipped"` with the reason (`tools/definitions/routing/jev.ts:145`) | the caller picks the profile from `match` |
 | A spawn names a model outside `models` | the call fails with `Model "<raw>" is not in spectre.json models allowlist` | retry with `profile.model.ref` |
 | A review spawn shares the parent's family | the call fails with `Cross-family review required` | pass another family from the crosscheck order |
-| `judge.threshold` sits outside 0 to 1 | the answer still resolves, and every judged call escalates | no check catches it (see Gaps) |
+| `judge.threshold` sits outside 0 to 1 | the config fails to decode with a `judge.threshold` problem | keep the threshold in 0..1 |
+| `judge.timeout` is negative or fractional | the config fails to decode with a `judge.timeout` problem | pass a non-negative integer of milliseconds |
 
 ## 8. Evidence
 
@@ -383,10 +384,9 @@ One claim lacks a runtime probe: the judge's live host call. The probes inject t
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `judge.threshold` and `judge.timeout` take any number, and `check` validates neither. A threshold of 2 escalates every judged call, and a timeout of -1 decodes and still answers `used` | `bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe6.ts` printed `THRESHOLD_BIG {... "escalated":true,"effort":"xhigh"}` with `confidence: 0.9`, and `TIMEOUT_NEG_DECODE {"judge":{"timeout":-1}}`. The schema at `tools/definitions/routing/types.ts:52` and `:57` sets no bounds | #196 |
 | OpenCode citations inside the routing source sit at `v2.1.1`, not at the `2.4.5` this repository pins. At the pin, the cited lines land on other code | `tools/definitions/routing/catalogue.ts:13` cites `packages/schema/src/model.ts:103-126`, which is `Cost` at the pin, and the `Model.Info` fields start at `packages/schema/src/model.ts:134`. `tools/definitions/routing/effort.ts:66` cites `packages/core/src/variant.ts:13-22`, which holds `supports` at the pin | #183 |
 
-Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers through `ctx.tool.transform`, and every hook lives inside the plugin scope. The refusal is a `Tool.Error` from `execute.before`, and the tool's only write is the setup answer. The seventh check produced the two rows above.
+Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers through `ctx.tool.transform`, and every hook lives inside the plugin scope. The refusal is a `Tool.Error` from `execute.before`, and the tool's only write is the setup answer. The seventh check produced the row above.
 
 ## 10. References
 

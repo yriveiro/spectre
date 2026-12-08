@@ -160,8 +160,8 @@ A relative path resolves against the config file that names it. A value of `null
 | `disable` | `string[]` | no | none | Rule names to skip. An unknown name refuses the call. |
 | `words` | `string[]` | no | none | Words to rule on against the dictionary. |
 | `dictionary` | `string` | no | configured path | A one-call override of the config path. |
-| `limit` | `number` | no | `400` | Maximum findings returned. |
-| `offset` | `number` | no | `0` | Findings skipped before the page starts. |
+| `limit` | `integer` | no | `400` | Maximum findings returned, refused below 0. |
+| `offset` | `integer` | no | `0` | Findings skipped before the page starts, refused below 0. |
 
 - **Returns / effects:**
 
@@ -246,7 +246,7 @@ The tool registers once per plugin instance, in the third load step after agents
 | The dictionary file is missing or is not JSON | `dictionary.problem` names the file, and every ruling is `unknown` | fix the path and call again |
 | No dictionary is configured and `words` is asked | `rulings: []` with no `dictionary` block | nothing to fix, the question was not answerable |
 | A file vanishes between the walk and the read | the call rejects, because `Bun.file(path).text()` throws inside the loop (`tools/definitions/prose/index.ts:142`) | call again. Read at source, not probed as a race. |
-| `limit` or `offset` is negative | a wrong page, and `truncated` still reports `true` | pass a non-negative number. Probed in section 8. |
+| `limit` or `offset` is negative | a decode refusal (`None`) | pass a non-negative integer |
 
 The structural half never throws on content. A bad sentence is a finding, and a bad file name is an error row.
 
@@ -269,11 +269,16 @@ bun run .probe/live-prose.ts
 # DICTIONARY {"path":"/Users/yriveiro/Dump/asd-ste100-dictionary.json","issue":"Issue 9, 2025-01-15","entries":2198}
 # RULINGS [{"word":"check","verdict":"approved","pos":"n","headword":"CHECK","approvedFor":["n"],"alternatives":[],"meaning":"The procedure you do to make sure that something operates correctly or has no defects","page":"2-1-C6","alsoNotApprovedFor":["v"]}, ...]
 # SCAN {"hard":0,"advisory":4,"total":4,"scanned":1,"truncated":false,"errors":[]}
-# NEG-LIMIT {"total":3,"findings":2,"truncated":true}
-# NEG-OFFSET {"total":3,"findings":["marketing-adjective"],"truncated":true}
 ```
 
-The first three lines probe the configured dictionary, the three verdicts, and a clean hard run over the grammar skill. The last two probe the negative paging gap: a negative `limit` drops the last finding, and a negative `offset` returns the final finding only.
+The first three lines probe the configured dictionary, the three verdicts, and a clean hard run over the grammar skill.
+
+```sh
+bun -e 'import { Schema } from "effect"; import { prose } from "./tools/definitions/prose/index.ts";
+const d = Schema.decodeUnknownOption(prose("/tmp").input);
+console.log(d({ limit: -1 })._tag, d({ offset: -1 })._tag, d({ limit: 1.5 })._tag)'
+# None None None
+```
 
 ```sh
 bun run .probe/edges.ts
@@ -319,7 +324,6 @@ Two claims rest on a source line alone. The first is the position of tools in th
 | Gap | Evidence | Issue |
 | --- | --- | --- |
 | The configured dictionary path is read at registration and held in a closure, so a change to `spectre.json` needs a restart. `docs/ARCHITECTURE.md:69` says config is read on the call that needs a value. | `tools/index.ts:28-30` reads the config and passes the path, `tools/definitions/prose/index.ts:269-272` takes it as a constructor argument, and `tools/definitions/prose/index.ts:246` reads only the per-call override or that frozen value. | #181 |
-| `limit` and `offset` accept a negative number, and `slice` then returns a wrong page while `truncated` reports `true`. A negative value cannot mean anything here. | Probe in section 8 (`NEG-LIMIT`, `NEG-OFFSET`), with `tools/definitions/prose/index.ts:242-244` and `tools/definitions/prose/index.ts:256`. | #196 |
 
 The other checks pass. The tool reaches the host only through `ctx.tool.transform`, and it declares no hook or subscription. The refusal is a typed `Tool.Error` from `execute`. The schemas hold no rejected constructor. The tool marks itself idempotent, which a read-only tool may do.
 

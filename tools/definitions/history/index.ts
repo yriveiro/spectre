@@ -17,10 +17,10 @@ const Input = Schema.Struct({
     description:
       "Only commits whose DIFF added or removed this exact text. This is the pickaxe, and it is how you find the commit that introduced a line nobody wrote a message about.",
   }),
-  limit: Schema.optional(Schema.Number).annotate({
+  limit: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
     description: `Commits to return, newest first. Default ${DEFAULT_LIMIT}.`,
   }),
-  maxBodyChars: Schema.optional(Schema.Number).annotate({
+  maxBodyChars: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: `Maximum characters per commit body before truncation. Default ${DEFAULT_MAX_BODY_CHARS}.`,
   }),
 });

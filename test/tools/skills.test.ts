@@ -27,6 +27,23 @@ describe("tools.spectre.skills schema boundary", () => {
     expect(Schema.toJsonSchemaDocument(SkillsInput).schema).toBeDefined();
     expect(Schema.toJsonSchemaDocument(SkillsOutput).schema).toBeDefined();
   });
+
+  test("refuses previewLines and limit outside the documented range", () => {
+    const decode = (payload: unknown) => Schema.decodeUnknownOption(SkillsInput)(payload)._tag;
+
+    expect(decode({ id: "tdd", previewLines: -1 })).toBe("None");
+    expect(decode({ id: "tdd", previewLines: 81 })).toBe("None");
+    expect(decode({ id: "tdd", previewLines: 24 })).toBe("Some");
+    expect(decode({ id: "tdd", previewLines: 0 })).toBe("Some");
+    expect(decode({ id: "tdd", previewLines: 80 })).toBe("Some");
+
+    expect(decode({ query: "bug", limit: 0 })).toBe("None");
+    expect(decode({ query: "bug", limit: 26 })).toBe("None");
+    expect(decode({ query: "bug", limit: 1.5 })).toBe("None");
+    expect(decode({ query: "bug", limit: 1 })).toBe("Some");
+    expect(decode({ query: "bug", limit: 25 })).toBe("Some");
+    expect(decode({ query: "bug" })).toBe("Some");
+  });
 });
 
 describe("tools.spectre.skills description states its scope", () => {

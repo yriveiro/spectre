@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { comments } from "../../tools/definitions/comments";
 
 type Hit = { file: string; line: number; kind: string; text: string };
@@ -19,6 +19,20 @@ const roots: Array<string> = [];
 let seq = 0;
 
 const context = { progress: () => Effect.void } as unknown as Tool.Context;
+
+describe("comments input schema", () => {
+  const decode = (payload: unknown) =>
+    Schema.decodeUnknownOption(comments("/" as never).input)(payload)._tag;
+
+  test("refuses a negative or fractional limit and offset", () => {
+    expect(decode({ targets: ["a.ts"] })).toBe("Some");
+    expect(decode({ targets: ["a.ts"], limit: 0, offset: 0 })).toBe("Some");
+    expect(decode({ targets: ["a.ts"], limit: -1 })).toBe("None");
+    expect(decode({ targets: ["a.ts"], limit: 1.5 })).toBe("None");
+    expect(decode({ targets: ["a.ts"], offset: -1 })).toBe("None");
+    expect(decode({ targets: ["a.ts"], offset: 1.5 })).toBe("None");
+  });
+});
 
 const run = async (
   files: Record<string, string>,

@@ -296,6 +296,22 @@ describe("papercuts schema & tool metadata boundary", () => {
     expect(tool.options?.pinned).toBeUndefined();
     expect(tool.options?.permission).toBe("papercuts");
   });
+
+  test("refuses limit and sinceDays outside the documented range", () => {
+    const decode = (payload: unknown) => Schema.decodeUnknownOption(PapercutsInput)(payload)._tag;
+
+    expect(decode({})).toBe("Some");
+    expect(decode({ action: "query", limit: 1 })).toBe("Some");
+    expect(decode({ action: "query", limit: 50 })).toBe("Some");
+    expect(decode({ action: "query", limit: 0 })).toBe("None");
+    expect(decode({ action: "query", limit: 51 })).toBe("None");
+    expect(decode({ action: "query", limit: 1.5 })).toBe("None");
+    expect(decode({ action: "query", sinceDays: 1 })).toBe("Some");
+    expect(decode({ action: "query", sinceDays: 365 })).toBe("Some");
+    expect(decode({ action: "query", sinceDays: 0 })).toBe("None");
+    expect(decode({ action: "query", sinceDays: 366 })).toBe("None");
+    expect(decode({ action: "query", sinceDays: 30.5 })).toBe("None");
+  });
 });
 
 describe("fail-closed secret & PII redaction and untrusted read fencing", () => {

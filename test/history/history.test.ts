@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { historyTool } from "../../tools/definitions/history";
 import { parse, parsePorcelain, parseShort } from "../../tools/definitions/history/parse";
 
@@ -33,6 +33,22 @@ const roots: Array<string> = [];
 let seq = 0;
 
 const context = { progress: () => Effect.void } as unknown as Tool.Context;
+
+describe("history input schema", () => {
+  const decode = (payload: unknown) =>
+    Schema.decodeUnknownOption(historyTool(".").input)(payload)._tag;
+
+  test("refuses a negative or fractional limit and maxBodyChars", () => {
+    expect(decode({ path: "a.ts" })).toBe("Some");
+    expect(decode({ path: "a.ts", limit: 1 })).toBe("Some");
+    expect(decode({ path: "a.ts", limit: 0 })).toBe("None");
+    expect(decode({ path: "a.ts", limit: -1 })).toBe("None");
+    expect(decode({ path: "a.ts", limit: 2.7 })).toBe("None");
+    expect(decode({ path: "a.ts", maxBodyChars: 0 })).toBe("Some");
+    expect(decode({ path: "a.ts", maxBodyChars: -1 })).toBe("None");
+    expect(decode({ path: "a.ts", maxBodyChars: 1.5 })).toBe("None");
+  });
+});
 
 const git = async (cwd: string, args: ReadonlyArray<string>) => {
   const proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });

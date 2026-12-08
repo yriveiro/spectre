@@ -139,10 +139,12 @@ export const QueryInput = Schema.Struct({
   project: Schema.optional(ProjectScopeSchema).annotate({
     description: "Scope to `all` repositories (default) or `current` project only.",
   }),
-  sinceDays: Schema.optional(Schema.Int).annotate({
+  sinceDays: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })),
+  ).annotate({
     description: "Optional lookback window in days (1..365) on `lastSeenAt`.",
   }),
-  limit: Schema.optional(Schema.Int).annotate({
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))).annotate({
     description: "Maximum grouped papercuts to return (1..50). Default 10.",
   }),
   includeOccurrences: Schema.optional(Schema.Boolean).annotate({

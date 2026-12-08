@@ -124,8 +124,8 @@ tools.spectre.history({ path: "tools/definitions/history/read.ts", matches: "wit
 | `line` | number | no | none | also blame this line |
 | `contains` | string | no | none | keep commits whose message contains this text |
 | `matches` | string | no | none | keep commits whose diff added or removed this text |
-| `limit` | number | no | 20 | commits to return, newest first; a positive integer |
-| `maxBodyChars` | number | no | 2000 | characters per body before truncation, floored to at least 0 |
+| `limit` | integer | no | 20 | commits to return, newest first, refused below 1 |
+| `maxBodyChars` | integer | no | 2000 | characters per body before truncation, refused below 0 |
 
 - **Returns / effects:** one object, shaped as `Output` below. `found` is false only when git does not track the path. `introducedBy`, `blame`, `ownership`, `first`, `last`, and `problems` are absent when their value is empty, and the adapter omits them rather than sending `null` (tools/definitions/history/index.ts:88-96). `problems` arrives as one newline-joined string, while the reader returns an array (tools/definitions/history/index.ts:95). The filters narrow `commits` and `authors` only, and leave `introducedBy` and `ownership` unfiltered.
 - **Errors:** nothing throws for a normal miss. An untracked path, a missing path, an unreadable blame line, a failed commit log, a `limit` that is not a positive integer, and recent churn each become a `found: false` or a `problems` entry.
@@ -146,10 +146,10 @@ const Input = Schema.Struct({
     description:
       "Only commits whose DIFF added or removed this exact text. This is the pickaxe, and it is how you find the commit that introduced a line nobody wrote a message about.",
   }),
-  limit: Schema.optional(Schema.Number).annotate({
+  limit: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
     description: `Commits to return, newest first. Default ${DEFAULT_LIMIT}.`,
   }),
-  maxBodyChars: Schema.optional(Schema.Number).annotate({
+  maxBodyChars: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: `Maximum characters per commit body before truncation. Default ${DEFAULT_MAX_BODY_CHARS}.`,
   }),
 });
@@ -235,7 +235,7 @@ A call runs five subprocesses at most, and each one finishes inside the call. Th
 | The path exists on disk but git does not track it | `found: false`, problem `"<path> exists but git does not track it, so it has no history"` (tools/definitions/history/read.ts:154) | add the file to git |
 | `line` is out of range or negative | `blame` absent, problem with git's own message (tools/definitions/history/read.ts:193) | pick a line inside the file |
 | The main `git log` exits non-zero | `found: true`, `commits: []`, problem `"the commit log could not be read: <git's message>"` (tools/definitions/history/read.ts:89) | read the problem; the history is unread, not empty |
-| `limit` is not a positive integer, such as `2.7` or `-1` | `found: true`, `commits: []`, problem `"limit must be a positive integer: 2.7"`, and no log runs (tools/definitions/history/read.ts:159-160) | pass a positive integer |
+| A `limit` below 1, or a `maxBodyChars` below 0, or either one fractional | a decode refusal (`None`); the reader also refuses a non-positive integer with a problem (`tools/definitions/history/read.ts:159-160`) | pass `limit` at least 1 and `maxBodyChars` at least 0 |
 | The filters match no commit | `found: true`, `commits: []`, no problem | widen the filter |
 | More than 90 days of churn covers part of the history | problem `"N of the last M commits to this file are under 90 days old, so its shape is still moving"` (tools/definitions/history/read.ts:202) | treat the newest commits as unstable |
 
@@ -272,6 +272,13 @@ console.log(r.found, r.commits.length, r.problems)'
 ```
 
 ```sh
+bun -e 'import { Schema } from "effect"; const { historyTool } = await import("./tools/definitions/history/index.ts");
+const d = Schema.decodeUnknownOption(historyTool(".").input);
+console.log(d({ path: "x", limit: 0 })._tag, d({ path: "x", limit: 2.7 })._tag, d({ path: "x", limit: -1 })._tag)'
+# None None None
+```
+
+```sh
 bun -e 'const { history } = await import("./tools/definitions/history/read.ts");
 const r = await history(process.cwd(), { path: "tools/definitions/history/read.ts",
   matches: "zzz-no-such-text-anywhere" });
@@ -285,11 +292,9 @@ The tests in `test/history/history.test.ts` cover field separation, blame porcel
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| `limit` uses `Schema.Number`, so the schema still admits fractions and negatives. The reader refuses them with a problem instead of passing them to git | tools/definitions/history/index.ts:20-22, tools/definitions/history/read.ts:159-160. The probe in section 8 prints `true 0 [ "limit must be a positive integer: 2.7" ]` | #196 |
+None measured.
 
-The seven gap-lens checks return pass for registration, scope, permission, suspend, and docs. Check 1 names raw git and finds no host query for log, blame, or pickaxe at the pin. Check 5 measures the `limit` type above.
+The seven gap-lens checks return pass for registration, scope, permission, suspend, schema, and docs. Check 1 names raw git and finds no host query for log, blame, or pickaxe at the pin. Check 5 passes on the `limit` and `maxBodyChars` types.
 
 ## 10. References
 

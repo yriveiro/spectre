@@ -4,7 +4,7 @@ import { DateTime, Effect, Schema } from "effect";
 import { renderCatalog } from "../../skills/catalog";
 import { definitions } from "../../skills/definitions";
 import { NAMESPACE_DESCRIPTION } from "../../tools";
-import { NocturnaOutput, nocturnaTool } from "../../tools/definitions/nocturna";
+import { NocturnaInput, NocturnaOutput, nocturnaTool } from "../../tools/definitions/nocturna";
 import { telemetryStorageKey } from "../../tools/definitions/nocturna/telemetry-store";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -212,6 +212,31 @@ const callContext = (sessionID = "ses_caller"): Tool.Context =>
     id: "call_1",
     progress: () => Effect.void,
   }) as unknown as Tool.Context;
+
+describe("nocturna input schema", () => {
+  const decode = (payload: unknown) => Schema.decodeUnknownOption(NocturnaInput)(payload)._tag;
+
+  test("refuses out-of-range days, limit, offset, and maxChars", () => {
+    expect(decode({})).toBe("Some");
+    expect(decode({ action: "collect", days: 7, limit: 25, offset: 0 })).toBe("Some");
+    expect(decode({ action: "collect", days: 1.5 })).toBe("None");
+    expect(decode({ action: "collect", days: 1 })).toBe("Some");
+    expect(decode({ action: "collect", days: 90 })).toBe("Some");
+    expect(decode({ action: "collect", days: 0 })).toBe("None");
+    expect(decode({ action: "collect", days: 91 })).toBe("None");
+    expect(decode({ action: "collect", limit: 0 })).toBe("None");
+    expect(decode({ action: "collect", limit: 101 })).toBe("None");
+    expect(decode({ action: "collect", limit: 1.5 })).toBe("None");
+    expect(decode({ action: "collect", limit: 100 })).toBe("Some");
+    expect(decode({ action: "collect", offset: -1 })).toBe("None");
+    expect(decode({ action: "collect", offset: 1.5 })).toBe("None");
+    expect(decode({ action: "inspect", sessions: ["ses_a"], maxChars: 80 })).toBe("Some");
+    expect(decode({ action: "inspect", sessions: ["ses_a"], maxChars: 2_000 })).toBe("Some");
+    expect(decode({ action: "inspect", sessions: ["ses_a"], maxChars: 79 })).toBe("None");
+    expect(decode({ action: "inspect", sessions: ["ses_a"], maxChars: 2_001 })).toBe("None");
+    expect(decode({ action: "inspect", sessions: ["ses_a"], maxChars: 300.5 })).toBe("None");
+  });
+});
 
 describe("tools.spectre.nocturna", () => {
   test("collect defaults to 7d, paginates cursors, marks compacted sessions, and isolates unreadable transcripts", async () => {
