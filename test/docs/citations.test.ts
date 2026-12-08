@@ -1,0 +1,202 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdir, rm } from "node:fs/promises";
+
+const ROOT = `${import.meta.dir}/../..`;
+const SCRIPT = `${ROOT}/scripts/citations.ts`;
+const BASE = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-citations-${Bun.randomUUIDv7()}`;
+const REPO = `${BASE}/repo`;
+
+const git = (cwd: string, ...args: Array<string>): string => {
+  const result = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
+  if (result.exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${result.stderr.toString()}`);
+  }
+  return result.stdout.toString().trim();
+};
+
+const file = (count: number, marks: Record<number, string> = {}): string =>
+  `${Array.from({ length: count }, (_, index) => marks[index + 1] ?? `export const line${index + 1} = ${index + 1};`).join("\n")}\n`;
+
+const write = (path: string, body: string): Promise<number> => Bun.write(`${REPO}/${path}`, body);
+
+const run = (args: Array<string>) =>
+  Bun.spawnSync(["bun", "run", SCRIPT, ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+
+const page = (directory: string, name: string, body: string): Promise<number> =>
+  Bun.write(`${BASE}/${directory}/${name}`, `# Probe\n\n${body}\n`);
+
+const writeLock = (directory: string, tag: string): string => {
+  const lock = `${BASE}/${directory}/${directory}.lock.json`;
+  const result = run([
+    "--write",
+    "--accept",
+    "--dir",
+    `${BASE}/${directory}`,
+    "--lock",
+    lock,
+    "--repo",
+    REPO,
+    "--tag",
+    tag,
+  ]);
+  expect(result.exitCode).toBe(0);
+  return lock;
+};
+
+const verify = (directory: string, lock: string, tag: string) =>
+  run(["--dir", `${BASE}/${directory}`, "--lock", lock, "--repo", REPO, "--tag", tag]);
+
+const relabel = async (lock: string, tag: string): Promise<void> => {
+  const parsed = (await Bun.file(lock).json()) as {
+    entries: Record<string, string>;
+  };
+  await Bun.write(lock, `${JSON.stringify({ tag, entries: parsed.entries }, null, 2)}\n`);
+};
+
+beforeAll(async () => {
+  await mkdir(REPO, { recursive: true });
+  git(REPO, "init", "-b", "main");
+  git(REPO, "config", "user.name", "Citations Probe");
+  git(REPO, "config", "user.email", "probe@example.com");
+  git(REPO, "config", "commit.gpgsign", "false");
+  git(REPO, "config", "tag.gpgsign", "false");
+
+  await write(
+    "packages/core/src/a.ts",
+    file(60, { 20: 'export const alpha = "cited";', 21: 'export const omega = "cited";' }),
+  );
+  await write(
+    "packages/core/src/b.ts",
+    file(30, { 10: 'export const beta = "old";', 11: 'export const gamma = "old";' }),
+  );
+  await write("packages/core/src/codemode/tool.ts", file(1302));
+  git(REPO, "add", "-A");
+  git(REPO, "commit", "-m", "v1");
+  git(REPO, "tag", "v1");
+
+  await write(
+    "packages/core/src/a.ts",
+    file(63, { 23: 'export const alpha = "cited";', 24: 'export const omega = "cited";' }),
+  );
+  await write(
+    "packages/core/src/b.ts",
+    file(30, { 10: 'export const beta = "new";', 11: 'export const gamma = "new";' }),
+  );
+  await write("packages/core/src/d.ts", file(20));
+  await write(
+    "packages/core/src/codemode/tool.ts",
+    file(1400, { 1392: "export function qualifiedName(registration: Info) {" }),
+  );
+  git(REPO, "add", "-A");
+  git(REPO, "commit", "-m", "v2");
+  git(REPO, "tag", "v2");
+});
+
+afterAll(async () => {
+  await rm(BASE, { recursive: true, force: true });
+});
+
+describe("docs.citations", () => {
+  test("a same-bytes citation passes", async () => {
+    await mkdir(`${BASE}/same`, { recursive: true });
+    await page("same", "same.md", "See `packages/core/src/a.ts:20-21`.");
+    const lock = writeLock("same", "v1");
+    const result = verify("same", lock, "v1");
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("a moved citation fails with moved to <path>:<line>", async () => {
+    await mkdir(`${BASE}/moved`, { recursive: true });
+    await page("moved", "moved.md", "See `packages/core/src/a.ts:20-21`.");
+    const lock = writeLock("moved", "v1");
+    await relabel(lock, "v2");
+    const result = verify("moved", lock, "v2");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("moved to packages/core/src/a.ts:23");
+  });
+
+  test("a changed citation fails", async () => {
+    await mkdir(`${BASE}/changed`, { recursive: true });
+    await page("changed", "changed.md", "See `packages/core/src/b.ts:10-11`.");
+    const lock = writeLock("changed", "v1");
+    await relabel(lock, "v2");
+    const result = verify("changed", lock, "v2");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("changed");
+  });
+
+  test("an unrecorded citation fails", async () => {
+    await mkdir(`${BASE}/unrecorded`, { recursive: true });
+    await page("unrecorded", "unrecorded.md", "See `packages/core/src/b.ts:20-21`.");
+    const lock = `${BASE}/unrecorded/unrecorded.lock.json`;
+    await Bun.write(lock, `${JSON.stringify({ tag: "v1", entries: {} }, null, 2)}\n`);
+    const result = verify("unrecorded", lock, "v1");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("unrecorded");
+  });
+
+  test("a missing citation fails", async () => {
+    await mkdir(`${BASE}/missing`, { recursive: true });
+    await page("missing", "missing.md", "See `packages/core/src/d.ts:5`.");
+    const lock = `${BASE}/missing/missing.lock.json`;
+    await Bun.write(
+      lock,
+      `${JSON.stringify({ tag: "v1", entries: { "missing.md|packages/core/src/d.ts:5": "0".repeat(64) } }, null, 2)}\n`,
+    );
+    const result = verify("missing", lock, "v1");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("missing");
+  });
+
+  test("a stale lock tag fails", async () => {
+    await mkdir(`${BASE}/stale`, { recursive: true });
+    await page("stale", "stale.md", "See `packages/core/src/a.ts:20-21`.");
+    const lock = writeLock("stale", "v1");
+    const result = verify("stale", lock, "v2");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("stale");
+  });
+
+  test("--write without --accept exits non-zero and leaves the lock byte-identical", async () => {
+    await mkdir(`${BASE}/write`, { recursive: true });
+    await page("write", "write.md", "See `packages/core/src/a.ts:20-21`.");
+    const lock = writeLock("write", "v1");
+    const before = await Bun.file(lock).text();
+    const result = run([
+      "--write",
+      "--dir",
+      `${BASE}/write`,
+      "--lock",
+      lock,
+      "--repo",
+      REPO,
+      "--tag",
+      "v2",
+    ]);
+    expect(result.exitCode).not.toBe(0);
+    expect(await Bun.file(lock).text()).toBe(before);
+  });
+
+  test("a citation past EOF at the old tag passes once the lock records the pin", async () => {
+    await mkdir(`${BASE}/probe`, { recursive: true });
+    await page("probe", "probe.md", "See `packages/core/src/codemode/tool.ts:1392`.");
+    const lock = writeLock("probe", "v2");
+    const result = verify("probe", lock, "v2");
+    expect(result.exitCode).toBe(0);
+
+    const refused = run([
+      "--write",
+      "--accept",
+      "--dir",
+      `${BASE}/probe`,
+      "--lock",
+      `${BASE}/probe/v1.json`,
+      "--repo",
+      REPO,
+      "--tag",
+      "v1",
+    ]);
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr.toString()).toContain("missing");
+  });
+});

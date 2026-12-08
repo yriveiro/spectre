@@ -42,9 +42,12 @@ describe("opencode version is in sync across the repo", () => {
     expect(/--build-arg OPENCODE_VERSION=\$\{HOST_VERSION\}/.test(text)).toBe(true);
   });
 
-  test("scripts/check-docs.ts derives its tag", async () => {
-    const text = await read("scripts/check-docs.ts");
-    expect(/v\$\{HOST_VERSION\}/.test(text)).toBe(true);
+  test("scripts/citations.ts derives its tag and check-docs reuses it", async () => {
+    const citations = await read("scripts/citations.ts");
+    expect(/v\$\{HOST_VERSION\}/.test(citations)).toBe(true);
+    const checkDocs = await read("scripts/check-docs.ts");
+    expect(checkDocs.includes('from "./citations"')).toBe(true);
+    expect(checkDocs.includes("OPENCODE_TAG")).toBe(true);
   });
 
   test(".github/workflows/check.yml clones the pinned branch", async () => {
