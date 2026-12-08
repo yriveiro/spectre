@@ -110,7 +110,7 @@ Type `/routing`, or pick `Routing` from the command palette. `spectre.routing.op
 
 ### Read a session panel
 
-Each block sits in the sidebar with its own fold. Click the `⏱` row to open the panel, then use `up` and `down` to move and `escape` to close. `enter` folds the selected tool row in the Tools panel only, because that blade declares an expand line.
+Each block sits in the sidebar with its own fold. Click the `⏱` row to open the panel, then use `up` and `down` to move and `escape` to close. In the Savings and Subagents panels, where the selected row carries a nested table, `right` and `left` move the nested selection. `enter` folds the selected tool row in the Tools panel only, because that blade declares an expand line.
 
 ### Read the routing history
 
@@ -173,7 +173,7 @@ type BladeSpec<Row, Picked> = {
 | `rowKey` | `(row: Row) => string` | no | row position | keys the fold set, so a reorder keeps a row open |
 | `detail` | `Detail<Row, Picked>` | no | unset | `table`, `bands`, `cap`, `labelColumn`, `indent` |
 
-- **Returns / effects:** a full-panel element. It binds `escape` to `panel.close()`, `up` and `down` to the clamped selection, and `enter` to the fold when `expand` is set (`tui/blade.tsx:235-259`). It creates its own keymap layer, so the keys vanish when the host unmounts the panel. Column widths, the section fold, and the band cap come from `tui/blade-layout.ts`, which holds no Solid code and is tested as pure data.
+- **Returns / effects:** a full-panel element. It binds `escape` to `panel.close()`, `up` and `down` to the clamped selection, and `enter` to the fold when `expand` is set (`tui/blade.tsx:279-297`). When the spec declares a detail table, `left` and `right` move the nested selection, clamped to its first and last row (`tui/blade.tsx:197-225`). It creates its own keymap layer, so the keys vanish when the host unmounts the panel. Column widths, the section fold, and the band cap come from `tui/blade-layout.ts`, which holds no Solid code and is tested as pure data.
 - **Errors:** `resolveColumns` throws `a blade declares exactly one flexible column, got ${flexible.length}` when a spec declares zero or two (`tui/blade-layout.ts:84`).
 
 ### `registerSidebarPanel` and `registerTranscriptSidebarPanel`
@@ -234,7 +234,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `name` | `"spectre.savings"` | yes | none | the panel id, declared at `tui/savings/index.tsx:7` |
 | `viewKey` | `"savings.view"` | yes | `{ open: true }` | the block's fold state |
 | `report` | `(messages, boundary) => SavingsReport` | yes | none | `savingsUsage`, seeded with `read-shunt`, `spectre_search`, `biome`, `python` |
-| `keys` | blade layer | yes | none | `escape`, `up`, `down` |
+| `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `left`/`right` for the nested selection |
 
 - **Returns / effects:** one row per tool bucket, and a nested table of that tool's hits with `target`, `raw`, `served`, `saved`, `%`. The block hides when `totals.hits === 0` (`tui/savings/sidebar.tsx:19`).
 - **Errors:** none. A message without readable savings metadata contributes no hit.
@@ -250,7 +250,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `name` | `"spectre.subagents"` | yes | none | the panel id, declared at `tui/subagents/index.tsx:9` |
 | `viewKey` | `"subagents.view"` | yes | `{ open: true }` | the block's fold state |
 | `report` | `{ rootID, family, get, status, messages, profiles }` | yes | none | the family walk (`sessionUsage`), grouped by routing profile |
-| `keys` | blade layer | yes | none | `escape`, `up`, `down` |
+| `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `left`/`right` for the nested selection |
 
 - **Returns / effects:** two sections, the main agent first and then profiles, unrouted runs, and compaction. The model column is a measured range with `min: 12`. The model sync fires when `model.list` is empty (`tui/subagents/index.tsx:25`).
 - **Errors:** a config the routing tool would refuse returns `[]` (`tui/subagents/routing.ts:59-60`), so its runs land in unrouted rows instead of under a ref the tool would never spend.
@@ -304,7 +304,7 @@ sequenceDiagram
   P->>H: keymap.layer(opener)
   P->>P: createArtifactsController(...)
   H->>B: render(panel)
-  B->>H: keymap.layer(escape, up, down)
+  B->>H: keymap.layer(escape, up, down, left, right)
   H->>P: cleanup()
   P->>R: stop()
 ```
@@ -366,24 +366,23 @@ grep -rn "const VIEW" tui/
 # tui/routing/controller.tsx:50:const VIEW = "view";
 
 grep -n "setPickedAt" tui/blade.tsx
-# 218:  const [pickedAtRaw, setPickedAt] = createSignal(0);
-# 378:                          setPickedAt(0);
-# 511:                                onMouseUp: () => setPickedAt(position),
+# 262:  const [pickedAtRaw, setPickedAt] = createSignal(0);
+# 416:                          setPickedAt(0);
+# 549:                                onMouseUp: () => setPickedAt(position),
 ```
 
-Test names behind the claims: `test/tui/page.test.ts:1592` boots the entrypoint through the host's runtime plugin loader and asserts the nine slot targets at `:1748`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:92` asserts the full skeleton frame. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
+Test names behind the claims: `test/tui/page.test.ts:1592` boots the entrypoint through the host's runtime plugin loader and asserts the nine slot targets at `:1748`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:120` asserts the full skeleton frame, and `test/tui/blade.test.ts:180` asserts the nested arrows move and clamp. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
 
 ## 9. Gaps and friction
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
 | The artifact gallery serves artifact bytes from its own loopback HTTP server, so it owns a lifecycle the host data domain does not see | `tui/artifacts/server.ts:749` binds `127.0.0.1:0`, and `tui/artifacts/index.ts:858` starts it lazily per controller | #185 |
-| In the savings and subagents blades, the nested detail selection moves only on a mouse click, so a keyboard-only user cannot read past the first nested row | `setPickedAt` is reachable from `onMouseUp` at `tui/blade.tsx:511`, and the keymap layer binds only `escape`, `up`, `down`, and `enter` at `tui/blade.tsx:235-259` | #219 |
 
 ## 10. References
 
 - **Entry points:** `tui/index.tsx:39`, `tui/index.tsx:19`, `tui/artifacts/index.ts:206`
-- **Internals:** `tui/blade.tsx:194`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:743`
+- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:743`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
 - **Upstream:** `@opencode/plugin` v2.4.5 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2114`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)
