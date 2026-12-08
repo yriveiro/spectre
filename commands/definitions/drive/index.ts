@@ -1,5 +1,4 @@
-import type { Plugin } from "@opencode/plugin/effect";
-import { promptCommand } from "../../definition";
+import { promptCommand, type CommandContext } from "../../definition";
 
 /**
  * `/drive` is the generic on-ramp to the built-in `/goal` loop.
@@ -10,7 +9,7 @@ import { promptCommand } from "../../definition";
  * reads the goal back. A command cannot call a tool, so this stays a prompt, the
  * same split as `/pr` → `tools.spectre.pr` and `/wt` → `tools.spectre.worktrees`.
  */
-export const drive = (ctx: Pick<Plugin.Context, "session">) =>
+export const drive = (ctx: CommandContext) =>
   promptCommand(ctx, import.meta.dir, {
     name: "drive",
     description: "drive one task to its exit predicate under the built-in goal loop",

@@ -6,7 +6,7 @@ status: built
 owner: tools/definitions/goal/index.ts, tools/definitions/goal/contract.ts, tools/definitions/goal/ledger.ts, tools/definitions/goal/read.ts, commands/definitions/drive/, commands/definitions/babysit/, skills/definitions/playbook-autonomous-run/, skills/definitions/playbook-babysit/, test/goal/
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 220
+issues: none
 ---
 
 # Goal loop contract
@@ -24,7 +24,7 @@ issues: 220
 | | |
 | --- | --- |
 | Status | built |
-| OpenCode surface | `ctx.rpc(Goal.Definition).get`, `ctx.session.get`, `ctx.session.command`, `ctx.tool.transform`, `Tool.Context.sessionID`; the host's `experimental.idle` hook drives the loop |
+| OpenCode surface | `ctx.rpc(Goal.Definition).get`, `ctx.session.get`, `ctx.session.command`, `ctx.location.project.canonical`, `ctx.vcs.get`, `ctx.tool.transform`, `Tool.Context.sessionID`; the host's `experimental.idle` hook drives the loop |
 | Entry points | tool `tools.spectre.goal`, commands `/drive` and `/babysit`, skills `playbook-autonomous-run` and `playbook-babysit` |
 | Configuration | none; fixed bounds `MAX_OBJECTIVE` and `FORBIDDEN` at `tools/definitions/goal/contract.ts:14` and `tools/definitions/goal/contract.ts:22` |
 | Tests | `test/goal/arm.test.ts`, `test/goal/contract.test.ts`, `test/goal/read.test.ts`, `test/goal/schema.test.ts` |
@@ -66,7 +66,7 @@ flowchart LR
   end
   drive -->|"names playbook-autonomous-run"| tool
   babysit -->|"names playbook-babysit"| tool
-  tool -->|"measure(directory)"| place
+  tool -->|"measure(ctx, directory)"| place
   tool -->|"validate(fields)"| contract
   tool -->|"ctx.session.command(name goal)"| command
   command -->|"write(session:ID)"| state
@@ -79,7 +79,7 @@ flowchart LR
   state -->|"send(continuation)"| turn
 ```
 
-The Spectre side holds three surfaces and one file. `/drive` and `/babysit` are prompt commands, so they give the model a procedure and the model calls `tools.spectre.goal`. The tool measures the worktree with git, refuses an unsafe place, and composes the objective from the fields. It arms the loop with `ctx.session.command`, which runs the host's built-in `goal` command. The host writes `Goal.State` under the key `session:ID` and sends a kickoff message into the session. Every time the session would go idle, the host's `experimental.idle` hook calls the reviewer. A `continue` verdict increments the round and sends a continuation. A `done` verdict settles the goal as complete. A `wait` verdict leaves it active for the shell that wakes the session, and every other verdict pauses it. The tool reads `Goal.State` with `ctx.rpc(Goal.Definition).get` and writes the ledger header once per goal id. The host state holds the loop and the budget, and the file holds the history a later session reads.
+The Spectre side holds three surfaces and one file. `/drive` and `/babysit` are prompt commands, so they give the model a procedure and the model calls `tools.spectre.goal`. The tool measures the worktree from the host's canonical directory and branch, then falls back to git when the host cannot answer. It refuses an unsafe place and composes the objective from the fields. It arms the loop with `ctx.session.command`, which runs the host's built-in `goal` command. The host writes `Goal.State` under the key `session:ID` and sends a kickoff message into the session. Every time the session would go idle, the host's `experimental.idle` hook calls the reviewer. A `continue` verdict increments the round and sends a continuation. A `done` verdict settles the goal as complete. A `wait` verdict leaves it active for the shell that wakes the session, and every other verdict pauses it. The tool reads `Goal.State` with `ctx.rpc(Goal.Definition).get` and writes the ledger header once per goal id. The host state holds the loop and the budget, and the file holds the history a later session reads.
 
 ## 3. How it integrates with OpenCode
 
@@ -88,6 +88,8 @@ The Spectre side holds three surfaces and one file. `/drive` and `/babysit` are 
 | `ctx.rpc(Goal.Definition).get` | reads the live `Goal.State`, or null | `@opencode/schema` `v2.4.5`: `packages/schema/src/goal.ts:33` |
 | `ctx.session.get` | `parentID` and `location.directory` | `@opencode/plugin` `v2.4.5`: `packages/client/src/effect/api/api.ts:171` |
 | `ctx.session.command` | runs the built-in `goal` command with the composed objective | `@opencode/plugin` `v2.4.5`: `packages/client/src/effect/api/api.ts:227` |
+| `ctx.location.project.canonical` | the main checkout, compared with the session directory to refuse `main-worktree` | `@opencode/schema` `v2.4.5`: `packages/schema/src/location.ts:25` |
+| `ctx.vcs.get` | the current branch and the trunk, the two facts the linked-worktree refusals need | `@opencode/plugin` `v2.4.5`: `packages/client/src/effect/api/api.ts:3049` |
 | `Tool.Context.sessionID` | the session to arm or read | `@opencode/schema` `v2.4.5`: `packages/schema/src/tool.ts:34` |
 | `ctx.tool.transform` | registers `goal` in the `spectre` namespace | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/tool.ts:64` |
 | `ctx.command.transform` | registers `/drive` and `/babysit` | `@opencode/plugin` `v2.4.5`: `packages/plugin/src/effect/command.ts:25` |
@@ -192,7 +194,7 @@ export const Input = Schema.Union([Arm, Status]);
 
 - **Errors:** the tool returns `rejected` or `failed` values instead of failing its effect. An interrupt passes through (`tools/definitions/goal/index.ts:282`). The refusals are:
   - A child session, an active goal with a different objective, or a paused goal (`tools/definitions/goal/index.ts:154`, `tools/definitions/goal/index.ts:171`, `tools/definitions/goal/index.ts:188`).
-  - `main-worktree`, `main-branch`, `detached`, or `not-a-repository` from `place` (`tools/definitions/goal/read.ts:62`), each with the `/wt` instruction from `tools/definitions/goal/contract.ts:177`.
+  - `main-worktree`, `main-branch`, `detached`, or `not-a-repository` from `place` (`tools/definitions/goal/read.ts:149`), each with the `/wt` instruction from `tools/definitions/goal/contract.ts:177`.
   - A field that is empty, padded with whitespace, multi-line, or contains `&`, `<`, or `>` (`tools/definitions/goal/contract.ts:102`).
   - A composed objective over 4,000 characters (`tools/definitions/goal/contract.ts:165`).
   - A call with no `sessionID` returns `failed` (`tools/definitions/goal/index.ts:276`).
@@ -236,7 +238,8 @@ sequenceDiagram
   actor User
   participant Drive as /drive
   participant Tool as tools.spectre.goal
-  participant Git as git
+  participant Vcs as host ctx.vcs
+  participant Git as git fallback
   participant Session as host session
   participant Goal as host goal plugin
   participant Reviewer as judge() reviewer
@@ -246,7 +249,9 @@ sequenceDiagram
   Drive->>Tool: arm(objective, predicate, check)
   Tool->>Session: ctx.session.get
   Session-->>Tool: parentID, location.directory
-  Tool->>Git: rev-parse the root, the git dir, the common dir, and the branch, then read the trunk
+  Tool->>Vcs: ctx.vcs.get, plus ctx.location.project.canonical
+  Vcs-->>Tool: branch current and default, or a failure
+  Tool->>Git: on a host failure, rev-parse the root, the git dir, the common dir, and the branch
   Git-->>Tool: place, or the reason it is not a feature worktree
   Tool->>Tool: parseContract, compose
   Tool->>Goal: ctx.session.command(name goal)
@@ -344,14 +349,14 @@ grep -n -E "subscribe|setInterval|setTimeout" tools/definitions/goal/*.ts
 | A shadowed command reports `failed` instead of `armed` | `test/goal/arm.test.ts`, "the read-back is the gate: a command that does not change state is a failure" |
 | A failed host write still reports the live goal | `test/goal/arm.test.ts`, "a command that fails after writing still reports the live goal" |
 | A failed ledger write still returns `armed` with `problems` | `test/goal/arm.test.ts`, "a failed ledger header still returns armed with problems" |
-| `place` accepts one linked feature worktree and refuses the other four kinds | `test/goal/read.test.ts`, six tests under "the place a goal may arm" |
+| `place` answers `main-worktree`, `main-branch`, `feature` and `detached` from `ctx.location.project.canonical` and `ctx.vcs.get` and, when that read fails, from git | `test/goal/read.test.ts`, "the place a goal may arm" |
 | The composed text carries the worktree, branch, predicate, check, ledger, and playbook | `test/goal/contract.test.ts`, "the composed objective carries the measured place, the predicate, the check and the ledger" |
 
-The probe for the raw `git` reads: the host's VCS view carries `provider` and `branch` only (`packages/schema/src/vcs.ts:12`). `ctx.worktree.list` returns directories without the root-or-linked tag (`packages/schema/src/worktree.ts:52`). Neither answers the `--git-dir` against `--git-common-dir` question, so `tools/definitions/goal/read.ts:72` runs it with git.
+The host answers first. `ctx.location.project.canonical` is the main checkout (`packages/schema/src/location.ts:25`), and `ctx.vcs.get` carries `current` and `default` (`packages/schema/src/vcs.ts:6-8`). Git remains the fallback for a failed `ctx.vcs.get`. It is also the only path that can name why a directory is not a working tree. `tools/definitions/goal/read.ts:72` runs the `rev-parse` and `symbolic-ref` calls the refusal message quotes.
 
 The seven gap-lens checks, with the result each one returned:
 
-1. **Primitive.** Pass. The host RPC publishes `get` alone (`packages/schema/src/goal.ts:33`), so `ctx.session.command` is the only arm path. The VCS and worktree views do not answer the place question (probe above).
+1. **Primitive.** Pass. The host RPC publishes `get` alone (`packages/schema/src/goal.ts:33`), so `ctx.session.command` is the only arm path. The canonical directory and the VCS branch answer the place question, and git answers it only when the host read fails (probe above).
 2. **Registration.** Pass. Both surfaces register through `ctx.tool.transform` (`tools/index.ts:45`) and `ctx.command.transform` (`commands/index.ts:17`). Neither shadows a built-in id.
 3. **Scope.** Pass. The goal module starts no timer and subscribes to nothing (probe above).
 4. **Permission.** Pass. The place refusal lives in `execute` at `tools/definitions/goal/index.ts:158`, and the tool declares `permission: "goal"` at `tools/definitions/goal/index.ts:271`.
@@ -363,13 +368,10 @@ The seven gap-lens checks, with the result each one returned:
 
 None measured. The seven gap-lens checks ran against the source and the pin, and section 8 records each result.
 
-
-| `place()` shells to `git rev-parse` and `git symbolic-ref` for the main worktree, linked worktree, branch, and trunk, although `ctx.location.project.canonical` and `ctx.vcs.get()` carry those facts | `tools/definitions/goal/read.ts:53-77` against `v2.4.5` `packages/core/src/project.ts:381-387` and `packages/schema/src/vcs.ts:6-8` | #220 |
-
 ## 10. References
 
 - **Entry points:** `tools/definitions/goal/index.ts:266`, `commands/definitions/drive/index.ts:13`, `commands/definitions/babysit/index.ts:12`, `skills/definitions/playbook-autonomous-run/index.ts:4`, `skills/definitions/playbook-babysit/index.ts:4`
-- **Internals:** `tools/definitions/goal/contract.ts:121`, `tools/definitions/goal/contract.ts:144`, `tools/definitions/goal/contract.ts:177`, `tools/definitions/goal/ledger.ts:40`, `tools/definitions/goal/read.ts:62`
+- **Internals:** `tools/definitions/goal/contract.ts:121`, `tools/definitions/goal/contract.ts:144`, `tools/definitions/goal/contract.ts:177`, `tools/definitions/goal/ledger.ts:40`, `tools/definitions/goal/read.ts:149`
 - **Tests:** `test/goal/arm.test.ts`, `test/goal/contract.test.ts`, `test/goal/read.test.ts`, `test/goal/schema.test.ts`
 - **Upstream:** `@opencode/schema` `v2.4.5` `packages/schema/src/goal.ts:11`, `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/tool.ts:64`, `packages/core/src/plugin/goal.ts:16`, `packages/core/src/plugin/goal.ts:213`, `packages/core/src/plugin/goal.ts:353`, `packages/core/src/command.ts:66`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

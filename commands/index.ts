@@ -7,10 +7,11 @@ import { effectAlign } from "./definitions/effect-align";
 import { pr } from "./definitions/pr";
 import { sessionDag } from "./definitions/session-dag";
 import { wt } from "./definitions/wt";
+import type { CommandContext } from "./definition";
 
 const definitions = [pr, effectAlign, wt, drive, babysit, brain, sessionDag];
 
-export const update = (ctx: Pick<Plugin.Context, "command" | "session">) =>
+export const update = (ctx: Pick<Plugin.Context, "command"> & CommandContext) =>
   Effect.gen(function* () {
     const commands = definitions.map((definition) => definition(ctx));
 

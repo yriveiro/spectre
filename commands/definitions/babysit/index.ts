@@ -1,5 +1,4 @@
-import type { Plugin } from "@opencode/plugin/effect";
-import { promptCommand } from "../../definition";
+import { promptCommand, type CommandContext } from "../../definition";
 
 /**
  * `/babysit` is `/drive` for a pull-request stack.
@@ -9,7 +8,7 @@ import { promptCommand } from "../../definition";
  * verdict and the check is that one call, so the loop is the host's loop and the
  * review procedure stays `playbook-babysit`.
  */
-export const babysit = (ctx: Pick<Plugin.Context, "session">) =>
+export const babysit = (ctx: CommandContext) =>
   promptCommand(ctx, import.meta.dir, {
     name: "babysit",
     description: "drive a pull-request stack to merge-ready under the built-in goal loop",

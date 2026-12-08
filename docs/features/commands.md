@@ -6,7 +6,7 @@ status: built
 owner: commands/index.ts, commands/definition.ts, commands/definitions/*/index.ts, commands/definitions/*/prompt.md
 opencode: 2.4.5
 verified: 2026-12-08
-issues: 182
+issues: none
 ---
 
 # Command registry and promptCommand
@@ -24,7 +24,7 @@ issues: 182
 | | |
 | --- | --- |
 | Status | built, seven commands registered, four with dedicated tests |
-| OpenCode surface | `ctx.command.transform`, `ctx.session.prompt`, `ctx.session.get` |
+| OpenCode surface | `ctx.command.transform`, `ctx.session.prompt`, `ctx.session.get`, and, for `/pr`, `ctx.vcs.get`, `ctx.vcs.base`, `ctx.vcs.status`, `ctx.vcs.diff`, `ctx.worktree.list` and `ctx.location.project.canonical` |
 | Entry points | `/pr`, `/effect-align`, `/wt`, `/drive`, `/babysit`, `/brain`, `/session-dag` |
 | Configuration | none, the prompt file name is fixed to `prompt.md` at `commands/definition.ts:8` |
 | Tests | `test/commands/pr.test.ts`, `test/commands/wt.test.ts`, `test/commands/drive.test.ts`, `test/commands/brain.test.ts` |
@@ -116,20 +116,20 @@ The one variation that matters is the bare command. Type `/pr` alone and the mar
 ### `promptCommand`
 
 - **Kind:** factory, returns a `CommandDefinition` the host stores
-- **Signature:** `(ctx: Pick<Plugin.Context, "session">, directory: string, spec: { name: string; description: string; skills?: ReadonlyArray<Skill.ID>; context?: (sessionDirectory: string) => Promise<string | undefined> }) => CommandDefinition`
+- **Signature:** `(ctx: CommandContext, directory: string, spec: { name: string; description: string; skills?: ReadonlyArray<Skill.ID>; context?: (sessionDirectory: string, ctx: CommandContext) => Promise<string | undefined> }) => CommandDefinition`, where `CommandContext` is `Pick<Plugin.Context, "session" | "vcs" | "worktree" | "location">` at `commands/definition.ts:10`
 - **Parameters / properties:**
 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `ctx` | `Pick<Plugin.Context, "session">` | yes | none | the plugin context, used only for `session.get` and `session.prompt` |
+| `ctx` | `CommandContext` | yes | none | the plugin context, used for `session.get`, `session.prompt`, and the host reads a context function asks for |
 | `directory` | `string` | yes | none | the folder holding `prompt.md`, passed as `import.meta.dir` |
 | `spec.name` | `string` | yes | none | the command name the palette resolves |
 | `spec.description` | `string` | yes | none | the palette subtitle |
 | `spec.skills` | `ReadonlyArray<Skill.ID>` | no | `undefined` | skill ids to admit beside the user's own |
-| `spec.context` | `(sessionDirectory: string) => Promise<string \| undefined>` | no | `undefined` | measures the directory, returns a block or `undefined` |
+| `spec.context` | `(sessionDirectory: string, ctx: CommandContext) => Promise<string \| undefined>` | no | `undefined` | measures the directory with the host reads on `ctx`, returns a block or `undefined` |
 
 - **Returns / effects:** a `CommandDefinition` whose `execute` reads the body, appends the context block, appends `The user added: <text>` when the text is not blank, merges the skills, and calls `ctx.session.prompt` once with the host `delivery`. It returns `Effect<void>`, so the command delivers a message and produces no value.
-- **Errors:** the body read uses `Effect.orDie` at `commands/definition.ts:38`, so a missing `prompt.md` dies with `Cannot read the /<name> prompt at prompt.md: ...` and the defect leaves the typed error channel. A context function that rejects also becomes a defect at `commands/definition.ts:46`.
+- **Errors:** the body read uses `Effect.orDie` at `commands/definition.ts:43`, so a missing `prompt.md` dies with `Cannot read the /<name> prompt at prompt.md: ...` and the defect leaves the typed error channel. A context function that rejects also becomes a defect at `commands/definition.ts:51`.
 
 ### `mergeSkills`
 
@@ -142,10 +142,10 @@ The one variation that matters is the bare command. Type `/pr` alone and the mar
 ### `/pr`
 
 - **Kind:** command
-- **Signature:** `export const pr = (ctx: Pick<Plugin.Context, "session">) => promptCommand(ctx, import.meta.dir, { name: "pr", description: "open a pull request for this branch", skills: [Skill.ID.make("playbook-opening-a-pr")], context: collectPreflight })` at `commands/definitions/pr/index.ts:5`
+- **Signature:** `export const pr = (ctx: CommandContext) => promptCommand(ctx, import.meta.dir, { name: "pr", description: "open a pull request for this branch", skills: [Skill.ID.make("playbook-opening-a-pr")], context: collectPreflight })` at `commands/definitions/pr/index.ts:5`
 - **Parameters / properties:** `name: "pr"`, `skills: ["playbook-opening-a-pr"]`, `context: collectPreflight`, and no other spec field. Typed text is optional and lands behind the marker.
 - **Returns / effects:** one `ctx.session.prompt` call. When the session directory resolves, the text carries a `<pr-preflight>` block between body and marker. The block names directory, branch, main-worktree, base, forge, gpgsign, ripwire, status, commits ahead, and both diff stats.
-- **Errors:** the preflight returns `undefined` when `git rev-parse` fails at `commands/definitions/pr/preflight.ts:73`, and the command still delivers the body. Each git call has a 2.5 s cap at `commands/definitions/pr/preflight.ts:1`.
+- **Errors:** the preflight returns `undefined` when the host branch read fails at `commands/definitions/pr/preflight.ts:103`, and the command still delivers the body. Each host read and each git call has a 2.5 s cap at `commands/definitions/pr/preflight.ts:1`.
 
 ### `/effect-align`
 
@@ -230,11 +230,11 @@ The context function runs once per invocation, before any model call, and its re
 | What breaks | How it surfaces | What recovers |
 | --- | --- | --- |
 | `prompt.md` is missing | the read dies with `Cannot read the /<name> prompt at prompt.md: ENOENT`, and no prompt reaches the session | ship the file, the next use works |
-| the context function rejects | the effect dies at `commands/definition.ts:46` with the rejection reason and no prompt reaches the session | fix the function, or return `undefined` |
-| `ctx.session.get` fails | `Effect.result` at `commands/definition.ts:43` yields a failure, the directory stays `""`, and the block is skipped | the prompt delivers without the block |
-| the session directory is empty | the `sessionDir !== ""` guard at `commands/definition.ts:45` skips the block | the prompt delivers without the block |
-| the typed text is whitespace | `said === ""` at `commands/definition.ts:50` leaves the marker out | nothing, this is the bare-command path |
-| the preflight git call fails | `collectPreflight` returns `undefined` before building the block at `commands/definitions/pr/preflight.ts:73` | the prompt delivers without `<pr-preflight>` |
+| the context function rejects | the effect dies at `commands/definition.ts:51` with the rejection reason and no prompt reaches the session | fix the function, or return `undefined` |
+| `ctx.session.get` fails | `Effect.result` at `commands/definition.ts:48` yields a failure, the directory stays `""`, and the block is skipped | the prompt delivers without the block |
+| the session directory is empty | the `sessionDir !== ""` guard at `commands/definition.ts:50` skips the block | the prompt delivers without the block |
+| the typed text is whitespace | `said === ""` at `commands/definition.ts:55` leaves the marker out | nothing, this is the bare-command path |
+| the host branch read fails | `collectPreflight` returns `undefined` before building the block at `commands/definitions/pr/preflight.ts:103` | the prompt delivers without `<pr-preflight>` |
 | two definitions share a name | `editor.set` at `packages/core/src/command.ts` line 66 replaces the earlier value with no error | remove one, the last registration wins |
 
 ## 8. Evidence
@@ -242,7 +242,7 @@ The context function runs once per invocation, before any model call, and its re
 ```sh
 cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs
 bun test test/commands
-# 27 pass, 0 fail, 65 expect() calls
+# 29 pass, 0 fail, 79 expect() calls
 # INFO: Registered commands { commands: [ "/pr", "/effect-align", "/wt", "/drive", "/babysit", "/brain", "/session-dag" ] }
 
 bun run ~/.local/share/spectre/feature-docs/swarms/docs/commands/probe.ts
@@ -255,7 +255,7 @@ bun run ~/.local/share/spectre/feature-docs/swarms/docs/commands/probe.ts
 # F throwing context: threw kaboom
 # G brain no session.get: delivered=1 skills=canvas delivery=queue block=false marker=true
 # H resolvable directory: delivered=1 skills=playbook-opening-a-pr delivery=queue block=true marker=false
-# H resolvable directory: tail="2 insertions(+), 1 deletion(-)\n</pr-preflight>"
+# H resolvable directory: tail="commands/definition.ts | +1 -0\n</pr-preflight>"
 
 bun run ~/.local/share/spectre/feature-docs/swarms/docs/commands/merge-probe.ts
 # none in prompt: [{"id":"canvas"}]
@@ -302,19 +302,14 @@ One claim is unprobed. The palette rendering of these seven entries depends on t
 
 ## 9. Gaps and friction
 
-| Gap | Evidence | Issue |
-| --- | --- | --- |
-| `/pr` reads the branch, base, status and worktree list with `Bun.spawn git`, although `ctx.vcs.get`, `ctx.vcs.base`, `ctx.vcs.status` and `ctx.worktree.list` expose those facts at the pin | `commands/definitions/pr/preflight.ts:70-79` against `packages/plugin/src/effect/vcs.ts` line 38 and `packages/plugin/src/effect/worktree.ts` line 18 | #182 |
-| the context hook is typed `(directory: string) => Promise<string \| undefined>`, so a context function reaches a host service only by closing over `ctx` in the factory | `commands/definition.ts:28` and the single argument at `commands/definitions/pr/index.ts:10` | #182 |
-
-Both rows come from the primitive check. A host query exists for the job, and the Spectre type that would reach it carries only a path. Two facts in the same block stay outside the host contract. The git adapter reports no remote URL and no `commit.gpgsign`, so those two lines need their own source at the pin.
+None measured. The branch, base, status, worktree inventory, and both diffs come from `ctx.vcs` and `ctx.worktree` at the pin. The remote URL, `commit.gpgsign`, and the commit log stay on git. No host primitive carries them at `v2.4.5`: `packages/plugin/src/effect/vcs.ts:27-36` lists `info`, `base`, `branches`, `status` and `diff` only.
 
 Registration and permission pass. A command registers through the host transform, and it refuses nothing of its own, so the refusal lives in the tool each prompt names. The schema and suspend checks do not apply: a command decodes no input and runs no durable mutation.
 
 ## 10. References
 
 - **Entry points:** `commands/index.ts:13`, `commands/definition.ts:21`
-- **Internals:** `commands/definition.ts:10`, `commands/definition.ts:33`, `commands/definitions/pr/preflight.ts:68`, `commands/definitions/brain/index.ts:6`
+- **Internals:** `commands/definition.ts:10`, `commands/definition.ts:35`, `commands/definitions/pr/preflight.ts:88`, `commands/definitions/brain/index.ts:6`
 - **Tests:** `test/commands/pr.test.ts`, `test/commands/wt.test.ts`, `test/commands/drive.test.ts`, `test/commands/brain.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.4.5` `packages/plugin/src/effect/command.ts` line 8 and line 24, `packages/core/src/session/command.ts` line 11, `packages/core/src/command.ts` line 62, `packages/schema/src/prompt-input.ts` line 28, `packages/schema/src/session-inbox.ts` line 11
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [TEMPLATE.md](../TEMPLATE.md)

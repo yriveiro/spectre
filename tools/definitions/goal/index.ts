@@ -154,7 +154,7 @@ const arm = (ctx: Plugin.Context, sessionID: Session.ID, input: typeof Arm.Type)
     if (session.session.parentID !== undefined)
       return rejected("A child session cannot arm a goal. Arm it from the root session.");
 
-    const place = yield* Effect.promise(() => readPlace(session.session.location.directory));
+    const place = yield* readPlace(ctx, session.session.location.directory);
     if (place.kind !== "feature") return rejected(refusal(place));
 
     const parsed = parseContract(input);
@@ -248,7 +248,7 @@ const status = (ctx: Plugin.Context, sessionID: Session.ID) =>
     if (current.kind === "failed")
       return failed(`The goal state could not be read: ${current.why}`);
 
-    const place = yield* Effect.promise(() => readPlace(session.session.location.directory));
+    const place = yield* readPlace(ctx, session.session.location.directory);
     const ledger = ledgerPath(
       place.kind === "feature" ? place.directory : session.session.location.directory,
     );

@@ -1,5 +1,4 @@
-import type { Plugin } from "@opencode/plugin/effect";
-import { promptCommand } from "../../definition";
+import { promptCommand, type CommandContext } from "../../definition";
 
 /**
  * `/wt` opens a worktree for a named unit of work, through `tools.spectre.worktrees`.
@@ -13,7 +12,7 @@ import { promptCommand } from "../../definition";
  * name out of the `The user added:` line rather than out of a parameter, and `CommandDefinition`
  * carries no argument of its own to pass one through.
  */
-export const wt = (ctx: Pick<Plugin.Context, "session">) =>
+export const wt = (ctx: CommandContext) =>
   promptCommand(ctx, import.meta.dir, {
     name: "wt",
     description: "open a worktree for a named unit of work, and move this session into it",
