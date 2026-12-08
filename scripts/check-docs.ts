@@ -320,7 +320,14 @@ const checkReference = async (
   }
   const first = Number(match[2]);
   const last = match[3] === undefined ? first : Number(match[3]);
-  if (first < 1 || last > total) {
+  if (first < 1 || last < first) {
+    return {
+      page: name,
+      line: reference.line,
+      message: `reference has an invalid range: ${reference.text}`,
+    };
+  }
+  if (last > total) {
     return {
       page: name,
       line: reference.line,

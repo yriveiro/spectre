@@ -187,6 +187,15 @@ const movedTo = (
   return undefined;
 };
 
+const invalidRange = (citation: Citation): boolean =>
+  citation.first < 1 || citation.last < citation.first;
+
+const invalidRangeVerdict = (citation: Citation): Verdict => ({
+  kind: "missing",
+  citation,
+  detail: `invalid range ${citation.first}-${citation.last}`,
+});
+
 const missingVerdict = (
   citation: Citation,
   lines: ReadonlyArray<string> | undefined,
@@ -205,10 +214,11 @@ export const verifyCitation = (
   if (lock !== undefined && lock.tag !== tag) {
     return { kind: "stale", citation, lockTag: lock.tag, tag };
   }
+  if (invalidRange(citation)) return invalidRangeVerdict(citation);
   const expected = lock?.entries[citation.key];
   if (expected === undefined) return { kind: "unrecorded", citation };
   const lines = upstreamLines(repo, tag, citation.path);
-  if (lines === undefined || citation.first < 1 || citation.last > lines.length) {
+  if (lines === undefined || citation.last > lines.length) {
     return missingVerdict(citation, lines, tag);
   }
   if (hashBlock(lines, citation.first, citation.last) === expected) {
@@ -325,8 +335,12 @@ const writeLock = async (options: Options, pages: ReadonlyArray<PageSource>): Pr
   const missing: Array<Verdict> = [];
   for (const page of pages) {
     for (const citation of citationsOf(page.page, page.body)) {
+      if (invalidRange(citation)) {
+        missing.push(invalidRangeVerdict(citation));
+        continue;
+      }
       const lines = upstreamLines(options.repo, options.tag, citation.path);
-      if (lines === undefined || citation.first < 1 || citation.last > lines.length) {
+      if (lines === undefined || citation.last > lines.length) {
         missing.push(missingVerdict(citation, lines, options.tag));
         continue;
       }

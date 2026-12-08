@@ -199,4 +199,41 @@ describe("docs.citations", () => {
     expect(refused.exitCode).toBe(1);
     expect(refused.stderr.toString()).toContain("missing");
   });
+
+  test("a reversed range is refused, not recorded or passed", async () => {
+    await mkdir(`${BASE}/reversed`, { recursive: true });
+    await page("reversed", "reversed.md", "See `packages/core/src/a.ts:21-20`.");
+    const lock = `${BASE}/reversed/reversed.lock.json`;
+    const write = run([
+      "--write",
+      "--accept",
+      "--dir",
+      `${BASE}/reversed`,
+      "--lock",
+      lock,
+      "--repo",
+      REPO,
+      "--tag",
+      "v2",
+    ]);
+    expect(write.exitCode).toBe(1);
+    expect(write.stderr.toString()).toContain("invalid range");
+    expect(await Bun.file(lock).exists()).toBe(false);
+
+    const empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    await Bun.write(
+      lock,
+      `${JSON.stringify(
+        {
+          tag: "v2",
+          entries: { "reversed.md|packages/core/src/a.ts:21-20": empty },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    const result = verify("reversed", lock, "v2");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("invalid range");
+  });
 });
