@@ -1,11 +1,5 @@
 #!/usr/bin/env bun
 
-/**
- * Verifies the OpenCode line citations in `docs/features` against
- * `docs/citations.lock.json`. `--write` rewrites the lock and refuses unless
- * `--accept` says the drift is intended.
- */
-
 import { Glob } from "bun";
 import { HOST_VERSION } from "./host-version";
 
@@ -127,17 +121,18 @@ export type Verdict =
   | { readonly kind: "moved"; readonly citation: Citation; readonly to: string }
   | { readonly kind: "changed"; readonly citation: Citation }
   | { readonly kind: "missing"; readonly citation: Citation; readonly detail: string }
-  | { readonly kind: "unrecorded"; readonly citation: Citation }
-  | {
-      readonly kind: "stale";
-      readonly citation: Citation;
-      readonly lockTag: string;
-      readonly tag: string;
-    };
+  | { readonly kind: "unrecorded"; readonly citation: Citation };
+
+export const staleMessage = (lock: Lock, tag: string): string =>
+  `stale: the lock records ${lock.tag}, the pin is ${tag}`;
+
+const rangeOf = (citation: Citation): string =>
+  citation.first === citation.last
+    ? `${citation.path}:${citation.first}`
+    : `${citation.path}:${citation.first}-${citation.last}`;
 
 export const describeVerdict = (verdict: Verdict): string => {
-  const { path, first, last } = verdict.citation;
-  const citation = `${path}:${first}-${last}`;
+  const citation = rangeOf(verdict.citation);
   switch (verdict.kind) {
     case "same":
       return `same: ${citation}`;
@@ -149,8 +144,6 @@ export const describeVerdict = (verdict: Verdict): string => {
       return `missing: ${citation} (${verdict.detail})`;
     case "unrecorded":
       return `unrecorded: ${citation}`;
-    case "stale":
-      return `stale: the lock records ${verdict.lockTag}, the pin is ${verdict.tag}`;
   }
 };
 
@@ -196,9 +189,6 @@ export const verifyCitation = (
   repo: string,
   tag: string,
 ): Verdict => {
-  if (lock !== undefined && lock.tag !== tag) {
-    return { kind: "stale", citation, lockTag: lock.tag, tag };
-  }
   if (invalidRange(citation)) return invalidRangeVerdict(citation);
   const expected = lock?.entries[citation.key];
   if (expected === undefined) return { kind: "unrecorded", citation };
@@ -302,20 +292,16 @@ const optionsOf = (args: ReadonlyArray<string>): Options => {
 };
 
 const summarize = (verdicts: ReadonlyArray<Verdict>): Record<Verdict["kind"], number> => {
-  const counts = { same: 0, moved: 0, changed: 0, missing: 0, unrecorded: 0, stale: 0 };
+  const counts = { same: 0, moved: 0, changed: 0, missing: 0, unrecorded: 0 };
   for (const verdict of verdicts) counts[verdict.kind] += 1;
   return counts;
 };
 
-const writeLock = async (options: Options, pages: ReadonlyArray<PageSource>): Promise<void> => {
-  const existing = await readLock(options.lock);
-  const comparable =
-    existing === undefined ? undefined : { tag: options.tag, entries: existing.entries };
-  const before = summarize(verifyCitations(pages, comparable, options.repo, options.tag));
-  console.log(
-    `docs citations: ${pages.length} page(s): ${before.same} same, ${before.moved} moved, ${before.changed} changed, ${before.missing} missing, ${before.unrecorded} unrecorded, ${before.stale} stale`,
-  );
-
+const recordEntries = (
+  pages: ReadonlyArray<PageSource>,
+  repo: string,
+  tag: string,
+): { entries: Record<string, string>; missing: ReadonlyArray<Verdict> } => {
   const entries: Record<string, string> = {};
   const missing: Array<Verdict> = [];
   for (const page of pages) {
@@ -324,14 +310,30 @@ const writeLock = async (options: Options, pages: ReadonlyArray<PageSource>): Pr
         missing.push(invalidRangeVerdict(citation));
         continue;
       }
-      const lines = upstreamLines(options.repo, options.tag, citation.path);
+      const lines = upstreamLines(repo, tag, citation.path);
       if (lines === undefined || citation.last > lines.length) {
-        missing.push(missingVerdict(citation, lines, options.tag));
+        missing.push(missingVerdict(citation, lines, tag));
         continue;
       }
       entries[citation.key] = hashBlock(lines, citation.first, citation.last);
     }
   }
+  return { entries, missing };
+};
+
+const writeLock = async (options: Options, pages: ReadonlyArray<PageSource>): Promise<void> => {
+  const existing = await readLock(options.lock);
+  const comparable =
+    existing === undefined ? undefined : { tag: options.tag, entries: existing.entries };
+  const before = summarize(verifyCitations(pages, comparable, options.repo, options.tag));
+  if (existing !== undefined && existing.tag !== options.tag) {
+    console.log(`docs citations: ${staleMessage(existing, options.tag)}, rewriting the lock`);
+  }
+  console.log(
+    `docs citations: ${pages.length} page(s): ${before.same} same, ${before.moved} moved, ${before.changed} changed, ${before.missing} missing, ${before.unrecorded} unrecorded`,
+  );
+
+  const { entries, missing } = recordEntries(pages, options.repo, options.tag);
   if (missing.length > 0) {
     for (const verdict of missing) {
       console.error(
@@ -375,9 +377,11 @@ const main = async (): Promise<void> => {
   }
 
   const lock = await readLock(options.lock);
+  const stale = lock !== undefined && lock.tag !== options.tag;
+  if (stale) console.error(`docs citations: ${staleMessage(lock, options.tag)}`);
   const verdicts = verifyCitations(pages, lock, options.repo, options.tag);
   const drift = verdicts.filter((verdict) => verdict.kind !== "same");
-  if (drift.length === 0) {
+  if (drift.length === 0 && !stale) {
     console.log(`docs citations: ${verdicts.length} citation(s) pass at ${options.tag}`);
     return;
   }

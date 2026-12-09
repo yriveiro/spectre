@@ -155,6 +155,7 @@ describe("docs.citations", () => {
     const result = verify("stale", lock, "v2");
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain("stale");
+    expect(result.stderr.toString()).toContain("moved to packages/core/src/a.ts:23");
   });
 
   test("--write without --accept exits non-zero and leaves the lock byte-identical", async () => {

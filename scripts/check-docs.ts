@@ -1,22 +1,5 @@
 #!/usr/bin/env bun
 
-/**
- * Validates the documentation set against `docs/TEMPLATE.md`.
- *
- * Nine checks, each one a claim the docs make about themselves:
- * 1. Frontmatter carries every required field with a legal value.
- * 2. Headings appear once and in template order.
- * 3. Section 9 holds the fixed gap table or states `None measured`.
- * 4. Every fence closes, and every Mermaid fence renders through `pele`.
- * 5. Every relative page link resolves.
- * 6. Every `path:line` and `path` L line reference resolves at HEAD or at the pin.
- * 7. Every OpenCode citation matches its recorded bytes at the pin.
- * 8. A feature page stays at or under 400 lines.
- * 9. The repository prose rules hold.
- *
- * The script exits 1 on any failure. A page that cannot pass is not published.
- */
-
 import { dirname, resolve } from "node:path";
 import { Glob } from "bun";
 import { render } from "pele";
@@ -30,6 +13,7 @@ import {
   OPENCODE_TAG,
   readLock,
   referencesOf,
+  staleMessage,
   upstreamLines,
   verifyCitations,
 } from "./citations";
@@ -345,22 +329,27 @@ const checkReferences = async (body: string, name: string): Promise<ReadonlyArra
 };
 
 let citationLock: Promise<Lock | undefined> | undefined;
+let staleReported = false;
 
 const checkCitations = async (body: string, name: string): Promise<ReadonlyArray<Problem>> => {
   citationLock ??= readLock(`${ROOT}/docs/citations.lock.json`);
-  const verdicts = verifyCitations(
-    [{ page: name, body }],
-    await citationLock,
-    OPENCODE,
-    OPENCODE_TAG,
+  const lock = await citationLock;
+  const problems: Array<Problem> = [];
+  if (lock !== undefined && lock.tag !== OPENCODE_TAG && !staleReported) {
+    staleReported = true;
+    problems.push({ page: name, line: 1, message: staleMessage(lock, OPENCODE_TAG) });
+  }
+  const verdicts = verifyCitations([{ page: name, body }], lock, OPENCODE, OPENCODE_TAG);
+  problems.push(
+    ...verdicts
+      .filter((verdict) => verdict.kind !== "same")
+      .map((verdict) => ({
+        page: name,
+        line: verdict.citation.line,
+        message: describeVerdict(verdict),
+      })),
   );
-  return verdicts
-    .filter((verdict) => verdict.kind !== "same")
-    .map((verdict) => ({
-      page: name,
-      line: verdict.citation.line,
-      message: describeVerdict(verdict),
-    }));
+  return problems;
 };
 
 const checkLength = (source: string, name: string): ReadonlyArray<Problem> => {
