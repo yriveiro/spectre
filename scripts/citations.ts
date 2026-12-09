@@ -59,15 +59,12 @@ const citationOf = (page: string, reference: Reference): Citation | undefined =>
 };
 
 export const citationsOf = (page: string, body: string): ReadonlyArray<Citation> => {
-  const seen = new Set<string>();
-  const out: Array<Citation> = [];
+  const byKey = new Map<string, Citation>();
   for (const reference of referencesOf(body)) {
     const citation = citationOf(page, reference);
-    if (citation === undefined || seen.has(citation.key)) continue;
-    seen.add(citation.key);
-    out.push(citation);
+    if (citation !== undefined) byKey.set(citation.key, citation);
   }
-  return out;
+  return [...byKey.values()];
 };
 
 const splitLines = (text: string): Array<string> => {
