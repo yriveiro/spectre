@@ -35,6 +35,13 @@ describe("highlightLine, highlightLines, and highlightBlock via @pierre/highligh
     expect(html).toContain('<span class="hl-c">// note</span>');
   });
 
+  test("highlights private methods as functions and private fields as properties", () => {
+    const method = highlightLine("class A { #secret() { return 1; } }", "ts");
+    expect(method).toContain('<span class="hl-f">#secret</span>');
+    const field = highlightLine("class A { #count = 1; }", "ts");
+    expect(field).toContain('<span class="hl-p">#count</span>');
+  });
+
   test("escapes raw HTML inside code tokens so no tag can break out", () => {
     const html = highlightLine('const x = "<script>alert(1)</script>";', "ts");
     expect(html).not.toContain("<script>");
@@ -42,7 +49,10 @@ describe("highlightLine, highlightLines, and highlightBlock via @pierre/highligh
   });
 
   test("preserves multi-line comment and template state across lines", () => {
-    const lines = highlightLines(["/* start comment", "still inside comment */", "const x = 1;"], "ts");
+    const lines = highlightLines(
+      ["/* start comment", "still inside comment */", "const x = 1;"],
+      "ts",
+    );
     expect(lines[0]).toContain('class="hl-c"');
     expect(lines[1]).toContain('class="hl-c"');
     expect(lines[2]).toContain('<span class="hl-k">const</span>');
