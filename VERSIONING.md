@@ -92,3 +92,23 @@ OPENCODE_CONFIG_DIR=/tmp/empty-cfg opencode run --standalone --log-level info --
 ```
 
 5. For tool changes, prove the tool runs inside Code Mode using the steps in `tools/FOR_AGENTS.md`.
+
+## Verifying Code Mode suspend and resume
+
+`bun run check` typechecks the tool schemas, but it never runs a script in the host sandbox. A syntax, thrown-error, or suspend change in `@opencode/codemode` passes the gate. Run this check after a bump moves the engine.
+
+1. Enable full Code Mode in the scratch project's `opencode.json`. Without the flag a handoff saves no scripts, so a passing run proves nothing:
+
+```json
+"experimental": { "full_codemode": true }
+```
+
+2. Start the checkout as a managed service, not with `--standalone`. Read the service URL and password from `${XDG_STATE_HOME}/opencode/service.json`. The password is the Basic-auth password (`opencode:<password>`). `OPENCODE_SERVER_PASSWORD` does not replace it for a managed service.
+
+3. Run a plain call and a background call through `execute`. `background: true` returns a `jobID` at once, so the session is idle while the script runs. Its calls must be idempotent or durable for the script to survive the handoff.
+
+4. Trigger the handoff with `POST /api/experimental/persistent-pty/handoff` and a `{}` body. `{"handoff":null}` is a success: no persistent PTY daemon is running, and Code Mode still writes `${XDG_CACHE_HOME}/opencode/codemode/<runID>.snapshot`. `opencode service restart` does not do this, because it calls `Service.stop` without `pty: "handoff"`.
+
+5. Stop the service, then start it again on the same `XDG_DATA_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME`. The boot resumes the orphaned session and job, spends the snapshot, and delivers the result as a synthetic `<background-result kind="codemode" ...>` message. A reader that keeps only assistant messages misses it. Read `/api/session/:id/message` or listen for that block.
+
+Pass evidence has three parts. The snapshot header names the run and the session. Its `state.durable` holds the JSON `data` that each durable call passes to `wait`. After the restart, the same job reports `state="completed"` with the result.

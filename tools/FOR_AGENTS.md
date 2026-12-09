@@ -66,4 +66,6 @@ Schema.decodeUnknownOption(MyInput)(samplePayload)._tag; // "Some"
 
 Local decoding proves the schema accepts JSON payloads. To prove live registration and reachability, follow `VERSIONING.md`. Remove `"github:yriveiro/spectre"` from `~/.config/opencode/opencode.jsonc` first so the cached copy does not shadow your checkout.
 
+To prove a Code Mode suspend or resume, follow `VERSIONING.md`, "Verifying Code Mode suspend and resume". A `codemode.idempotent` call re-runs after a suspend. A `Tool.durable` call reconnects through its JSON `data`. Only a host started with `experimental.full_codemode` saves the script at a handoff.
+
 For `tools.spectre.prose` dictionary export format, see `tools/definitions/prose/DICTIONARY.md`.
