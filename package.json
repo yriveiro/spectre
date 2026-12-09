@@ -43,7 +43,7 @@
     "@opencode/ai": "2.5.0",
     "@opencode/plugin": "2.5.0",
     "@opencode/schema": "2.5.0",
-    "@pierre/highlights": "0.2.0",
+    "@pierre/highlights": "0.7.0",
     "d3": "^7.9.2",
     "pele": "1.13.0"
   },
