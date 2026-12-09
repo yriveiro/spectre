@@ -428,7 +428,7 @@ paragraph in a prompt.
 
 ## Appendix: sources
 
-Read at tag `v2.4.6`. A path that does not exist at that tag is not evidence for
+Read at tag `v2.5.0`. A path that does not exist at that tag is not evidence for
 anything in this file. The rule for reading the source is in `AGENTS.md`.
 
 | Claim | Where, at the tag |
@@ -444,7 +444,7 @@ anything in this file. The rule for reading the source is in `AGENTS.md`.
 | `Model.Ref.parse` and its brands | `packages/schema/src/model.ts:20-45` |
 | `Model.Info.variants` | `packages/schema/src/model.ts:132` |
 | the catalogue reaches a plugin as `ctx.model` | `packages/plugin/src/effect/model.ts:25-27`, `packages/client/src/effect/api/api.ts:1539-1542` |
-| resolution failures and their wording | `packages/core/src/model-resolver.ts:23-32`, `packages/core/src/generate.ts:66-75` |
+| resolution failures and their wording | `packages/core/src/model-resolver.ts:22-31`, `packages/core/src/generate.ts:66-75` |
 | an agent's model is stored unresolved | `packages/core/src/config/plugin/agent.ts:85-90` |
 | `Config.Agent.Info` carries `model` and `description` | `packages/schema/src/config/agent.ts:11-16` |
 | `ConfigModel.Selection` decodes a ref string | `packages/schema/src/config/model.ts:23-39` |

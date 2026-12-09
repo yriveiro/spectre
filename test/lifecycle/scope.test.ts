@@ -137,7 +137,7 @@ describe("the storage semaphores stay process-wide", () => {
     ]) {
       const source = await Bun.file(path).text();
       expect(source).toContain("packages/plugin/src/effect/storage.ts");
-      expect(source).toContain("v2.4.6");
+      expect(source).toContain("v2.5.0");
       expect(source).toContain("no compare-and-set");
       expect(source).toContain("#226");
     }

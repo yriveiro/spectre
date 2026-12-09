@@ -42,7 +42,7 @@ const SUBAGENT_TOOL_RE = /The subagent is working in the background \(sessionID:
 const SUBAGENT_RESULT_RE = /<background-result(?=[^>]*\bkind="subagent")[^>]*\bsessionID="([^"]+)"/;
 
 /**
- * The first child id the parent has seen. At v2.4.6 the subagent tool returns
+ * The first child id the parent has seen. At v2.5.0 the subagent tool returns
  * `(sessionID: ses_...)` in its tool result and delivers completions as
  * `<background-result kind="subagent" sessionID="ses_...">` user messages.
  */

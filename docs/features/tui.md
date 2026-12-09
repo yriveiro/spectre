@@ -4,7 +4,7 @@ title: Spectre TUI plugin
 description: Register Spectre's session panels, routing editor, and artifact gallery inside the OpenCode terminal UI.
 status: built
 owner: tui/index.tsx, tui/blade.tsx, tui/blade-layout.ts, tui/render.ts, tui/sidebar.tsx, tui/routing/, tui/savings/, tui/subagents/, tui/tools/, tui/artifacts/
-opencode: 2.4.6
+opencode: 2.5.0
 verified: 2026-12-08
 issues: 185, 219, 224
 ---
@@ -82,11 +82,11 @@ The host resolves the package's `./tui` export to `tui/index.tsx` and calls `set
 
 ## 3. How it integrates with OpenCode
 
-The pin is `@opencode/plugin` `2.4.6` (`package.json:38`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.4.6:<path>`.
+The pin is `@opencode/plugin` `2.5.0` (`package.json:38`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.5.0:<path>`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.4.6 `packages/plugin/src/tui/plugin.ts:12` |
+| `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.5.0 `packages/plugin/src/tui/plugin.ts:12` |
 | the TUI entry specifier `<name>/tui` | `"./tui": "./tui/index.tsx"` | `package.json:9`, resolved at `packages/plugin/src/host.ts:58` |
 | `context.keymap.layer` | five layers: one opener, four blade layers | `packages/plugin/src/tui/context.ts:475` |
 | `context.ui.slot` | nine claims across `sidebar.content`, `session.composer.top`, `session.panel` | `packages/plugin/src/tui/context.ts:546`, slot map at `:196` |
@@ -338,11 +338,11 @@ grep -rn "context.options" tui/
 # no match: the plugin reads no option
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.6:packages/plugin/src/host.ts | sed -n '58p'
+  show v2.5.0:packages/plugin/src/host.ts | sed -n '58p'
 #    tui: entry(["tui"]),
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.6:packages/plugin/src/tui/plugin.ts | sed -n '5,14p'
+  show v2.5.0:packages/plugin/src/tui/plugin.ts | sed -n '5,14p'
 # export type Cleanup = () => Promise<void> | void
 # export interface Definition {
 #   readonly id: string
@@ -353,7 +353,7 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 # }
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.6:packages/client/src/solid/data.ts | sed -n '2113,2116p'
+  show v2.5.0:packages/client/src/solid/data.ts | sed -n '2113,2116p'
 #       message: {
 #         list(sessionID: string) {
 #           return store.session.message[sessionID] ?? []
@@ -382,5 +382,5 @@ None measured.
 - **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:205`
 - **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
-- **Upstream:** `@opencode/plugin` v2.4.6 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2114`
+- **Upstream:** `@opencode/plugin` v2.5.0 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2114`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)

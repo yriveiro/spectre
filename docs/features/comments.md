@@ -4,7 +4,7 @@ title: Comment and suppression inventory
 description: Inventory code comments, docblocks, and lint or type suppressions in files and directories
 status: built
 owner: tools/definitions/comments/index.ts, skills/definitions/code-hygiene/SKILL.md, skills/definitions/playbook-refactoring/SKILL.md, test/comments/inventory.test.ts
-opencode: 2.4.6
+opencode: 2.5.0
 verified: 2026-12-08
 issues: 196
 ---
@@ -79,17 +79,17 @@ The tool registers once and then waits. `ctx.tool.transform` receives the `comme
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.location.directory` | the project root, captured once at registration | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20` |
-| `ctx.tool.transform` | one `comments` tool and the shared `spectre` namespace | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27` |
-| `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:147` |
-| `Tool.Options.codemode` | `{ idempotent: true }`, so the host keeps the tool inside Code Mode and may re-run it after a suspend | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:80`, `packages/schema/src/tool.ts:91` |
-| `Tool.Options.permission` | `"read"`, the permission action the host evaluates instead of the tool id | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:79`, `packages/core/src/tool.ts:659` |
-| Code Mode tool path | `spectre.comments`, built from the namespace and the tool name | `@opencode/plugin` `v2.4.6`: `packages/core/src/codemode/tool.ts:1392` |
-| `Tool.Context` | the second `execute` argument, which this tool ignores | `@opencode/plugin` `v2.4.6`: `packages/schema/src/tool.ts:39` |
+| `ctx.location.directory` | the project root, captured once at registration | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20` |
+| `ctx.tool.transform` | one `comments` tool and the shared `spectre` namespace | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27` |
+| `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.5.0`: `packages/schema/src/tool.ts:147` |
+| `Tool.Options.codemode` | `{ idempotent: true }`, so the host keeps the tool inside Code Mode and may re-run it after a suspend | `@opencode/plugin` `v2.5.0`: `packages/schema/src/tool.ts:80`, `packages/schema/src/tool.ts:91` |
+| `Tool.Options.permission` | `"read"`, the permission action the host evaluates instead of the tool id | `@opencode/plugin` `v2.5.0`: `packages/schema/src/tool.ts:79`, `packages/core/src/tool.ts:636` |
+| Code Mode tool path | `spectre.comments`, built from the namespace and the tool name | `@opencode/plugin` `v2.5.0`: `packages/core/src/codemode/tool.ts:1410` |
+| `Tool.Context` | the second `execute` argument, which this tool ignores | `@opencode/plugin` `v2.5.0`: `packages/schema/src/tool.ts:39` |
 
 The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (index.ts:34-37). Spectre constructs `comments` from the project directory before the transform runs (tools/index.ts:24). The transform returns a `Registration` bound to the plugin scope, so the tool lives and dies with the project instance (packages/plugin/src/effect/registration.ts:27).
 
-At the pin, the plugin `Context` exposes no file-read or content-search domain (packages/plugin/src/effect/plugin.ts:28-70). The scanner therefore reads with `Bun.file`, and it adds a value to the host registry rather than replacing a built-in. Code Mode is the only surface. With Code Mode on, the host keeps out of the direct list every tool whose `codemode` is not `false` (packages/core/src/tool/runtime.ts:375, packages/core/src/tool.ts:660). The path inside the sandbox joins the namespace and the name with a dot (packages/core/src/codemode/tool.ts:1392). The sandbox treats a dot as a namespace separator (packages/codemode/src/codemode/tool-runtime.ts:126).
+At the pin, the plugin `Context` exposes no file-read or content-search domain (packages/plugin/src/effect/plugin.ts:28-70). The scanner therefore reads with `Bun.file`, and it adds a value to the host registry rather than replacing a built-in. Code Mode is the only surface. With Code Mode on, the host keeps out of the direct list every tool whose `codemode` is not `false` (packages/core/src/tool/runtime.ts:384, packages/core/src/tool.ts:637). The path inside the sandbox joins the namespace and the name with a dot (packages/core/src/codemode/tool.ts:1410). The sandbox treats a dot as a namespace separator (packages/codemode/src/codemode/tool-runtime.ts:126).
 
 ## 4. Using it
 
@@ -267,5 +267,5 @@ The seven gap-lens checks return pass for primitive, registration, scope, permis
 - **Internals:** tools/definitions/comments/index.ts:70, tools/definitions/comments/index.ts:60, tools/definitions/comments/index.ts:110, tools/definitions/comments/index.ts:14, tools/definitions/comments/index.ts:16, tools/definitions/comments/index.ts:29
 - **Registration:** tools/index.ts:24, tools/index.ts:46, tools/index.ts:62
 - **Tests:** test/comments/inventory.test.ts
-- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/plugin.ts:28`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:80`, `packages/schema/src/tool.ts:147`, `packages/schema/src/location.ts:20`, `packages/core/src/tool.ts:660`, `packages/core/src/tool/runtime.ts:375`, `packages/core/src/codemode/tool.ts:1392`, `packages/codemode/src/codemode/tool-runtime.ts:126`
+- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/plugin.ts:28`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:80`, `packages/schema/src/tool.ts:147`, `packages/schema/src/location.ts:20`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/runtime.ts:384`, `packages/core/src/codemode/tool.ts:1410`, `packages/codemode/src/codemode/tool-runtime.ts:126`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Tool registration and Code Mode](./tools-system.md), [Skills system](./skills-system.md), [Agents](./agent-registry.md)

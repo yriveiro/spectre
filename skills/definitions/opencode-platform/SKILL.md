@@ -2,7 +2,7 @@
 
 ## What this is
 
-The host contract that Spectre code targets, at OpenCode 2.4.6. Read it before you write a plugin `effect`. Read it before any `ctx.*` call, hook, tool, command, agent, skill, MCP transform, session prompt, or RPC method. Every fact below comes from the tag `v2.4.6` of `anomalyco/opencode`, not from the `dev` checkout. A doc path is relative to `services/site/src/docs/content/build/`. A source path keeps its `packages/` prefix. Where a doc page and the tag disagree, this skill follows the tag and names the stale page.
+The host contract that Spectre code targets, at OpenCode 2.5.0. Read it before you write a plugin `effect`. Read it before any `ctx.*` call, hook, tool, command, agent, skill, MCP transform, session prompt, or RPC method. Every fact below comes from the tag `v2.5.0` of `anomalyco/opencode`, not from the `dev` checkout. A doc path is relative to `services/site/src/docs/content/build/`. A source path keeps its `packages/` prefix. Where a doc page and the tag disagree, this skill follows the tag and names the stale page.
 
 ## The plugin shape
 
@@ -21,7 +21,7 @@ export default Plugin.define({
 });
 ```
 
-`effect` is a peer dependency plus a dev pin. `@opencode/plugin` is a runtime dependency (`plugins/effect.mdx`, Publish). OpenCode redirects `effect`, every public `effect/*` subpath, and `@opencode/plugin` plus every public `@opencode/plugin/*` subpath to the host's runtime instances. The redirect covers imports from the plugin's own `node_modules` too, so fibers, loggers, and `Schema` parsers share one copy (`plugins/effect.mdx`, Publish). The doc page prints `effect@4.0.1`. The tag's catalog pins `4.1.0`, and that is the build the host ships (`package.json` at `v2.4.6` → `workspaces.catalog.effect`).
+`effect` is a peer dependency plus a dev pin. `@opencode/plugin` is a runtime dependency (`plugins/effect.mdx`, Publish). OpenCode redirects `effect`, every public `effect/*` subpath, and `@opencode/plugin` plus every public `@opencode/plugin/*` subpath to the host's runtime instances. The redirect covers imports from the plugin's own `node_modules` too, so fibers, loggers, and `Schema` parsers share one copy (`plugins/effect.mdx`, Publish). The doc page prints `effect@4.0.1`. The tag's catalog pins `4.1.0`, and that is the build the host ships (`package.json` at `v2.5.0` → `workspaces.catalog.effect`).
 
 Resolution has two paths. `.opencode/plugins/<name>/` loads automatically (`plugins/index.mdx`, Load). A configured local path must name a directory. OpenCode skips a configured `./plugin/local.ts` file with a warning (`plugins/migrate-v1.mdx`). A local directory with `package.json` `name` and `exports` resolves through them. Without them it uses file names at its root: `server` (else `index`), `tui`, and `rpc`. Each carries a `.ts`, `.tsx`, or `.js` extension (`plugins/index.mdx`, Load). The exports map at the tag has two groups. The core entries are `.`, `./effect`, `./host`, `./runtime`, and `./tui`. The GUI entries are `./gui`, `./gui/main`, `./gui/host`, `./gui/builtin`, `./gui/file`, `./gui/review`, `./gui/browser`, `./gui/updater`, and `./gui/vite`. Any other `./gui/*` path is null. It carries no explicit `./rpc` entry, so that name resolves only through the `./*` fallback to `src/*.ts` (`packages/plugin/package.json`). A local directory without `name` and `exports` probes `server` else `index`, then `tui`, then `rpc`. It also probes `gui-experimental.cjs` or `.js` for the GUI part (`packages/plugin/src/host.ts`). A plugin's GUI part is `./gui-experimental` in its own package: one prebuilt CommonJS file (`plugins/gui/index.mdx`, Package). Local discovery is `.opencode/plugins/` (plural). Since 2.4.5 the global config directory is also a discovery root, so `~/.config/opencode/.opencode/plugins/<name>/` loads (`packages/core/src/config/discovery.ts`, `packages/core/src/config/plugin/source.ts`, #68342). A TUI-only package belongs in `cli.json`, and the desktop app loads GUI parts from the global config (`plugins/index.mdx`, Load).
 
@@ -75,7 +75,7 @@ The artifact provider interface changed at 2.4.6. `ArtifactProviderCreateInput`,
 
 A TUI plugin is a separate entry: `Plugin.define({ id, setup })` from `@opencode/plugin/tui`, where `setup(context)` returns a cleanup or nothing (`packages/plugin/src/tui/plugin.ts`). The context type is `@opencode/plugin/tui/context`. `usePlugin` and `PluginContextProvider` come from `@opencode/plugin/tui` (`packages/plugin/src/tui/solid.ts`). Its `data`, `ui.router`, `ui.dialog`, `ui.toast`, `ui.slot`, `keymap`, and `storage.store` are the surfaces Spectre's TUI uses.
 
-`@opencode/plugin` 2.4.6 declares `@opentui/core` and `@opentui/solid` at `>=0.8.0`. `@opencode/theme` 2.4.6 depends on `@opentui/core` 0.9.13, and Spectre pins 0.9.13. `context.markdown.registerCodeBlockRenderer(language, render)` draws fenced code. Since 2.4.5 `context.markdown.registerInlineMathRenderer(render)` draws `$…$` and `\(…\)`. `$$…$$` and `\[…\]` still reach the `math` code-block renderer. The last registration wins, and the returned function unregisters it (`packages/plugin/src/tui/context.ts`, #68341). The theme gained `text.selection` and `background.selection` in 2.4.3. It also gained `find.text.current`, `find.background.match`, and `find.background.current` at that tag (`@opencode/theme` `ResolvedTheme`).
+`@opencode/plugin` 2.5.0 declares `@opentui/core` and `@opentui/solid` at `>=0.8.0`. `@opencode/theme` 2.5.0 depends on `@opentui/core` 0.9.13, and Spectre pins 0.9.13. `context.markdown.registerCodeBlockRenderer(language, render)` draws fenced code. Since 2.4.5 `context.markdown.registerInlineMathRenderer(render)` draws `$…$` and `\(…\)`. `$$…$$` and `\[…\]` still reach the `math` code-block renderer. The last registration wins, and the returned function unregisters it (`packages/plugin/src/tui/context.ts`, #68341). The theme gained `text.selection` and `background.selection` in 2.4.3. It also gained `find.text.current`, `find.background.match`, and `find.background.current` at that tag (`@opencode/theme` `ResolvedTheme`).
 
 ## Hooks
 
@@ -194,7 +194,7 @@ The MCP editor uses `set` to add or replace a server, `update` to edit one, and 
 
 ## The API and SDK
 
-The HTTP surface is one group file per family under `packages/protocol/src/groups/`. The reference is 207 operations over 168 paths and 598 schemas at `v2.4.6` (205 over 166 and 579 at `v2.4.5`).
+The HTTP surface is one group file per family under `packages/protocol/src/groups/`. The reference is 209 operations over 170 paths and 601 schemas at `v2.5.0` (207 over 168 and 598 at `v2.4.6`).
 
 Server is `/api/info` and `/api/pair`, plus `GET /auth/connect/:code` for pairing. Location, agent, plugin, session, model, provider, integration, and credential own a first path segment. So do project, permission, command, skill, rpc, event, pty, shell, worktree, vcs, reference, form, and config.
 
@@ -219,7 +219,7 @@ A plugin uses `ctx`. That context is the Effect client for the connected server,
 - **`execute.after` sees a normalized error.** Since 2.4.4 a hook that replaces `event.error` with a plain object is normalized to `Tool.Error`, and a permission denial keeps its reason (`packages/core/src/tool.ts`; #67223, #67098).
 - **`ctx.location` is where the plugin loaded.** It is not where every session or event lives, so read the session data when that distinction matters (`plugins/migrate-v1.mdx`).
 
-`node_modules/@opencode/*` ships compiled `dist/` files only, and fresh worktrees hold no `node_modules` before `bun install`. Read every `packages/*` source path from the `opencode-gh` reference repository via `git -C <ref-path> show v2.4.6:<path>`.
+`node_modules/@opencode/*` ships compiled `dist/` files only, and fresh worktrees hold no `node_modules` before `bun install`. Read every `packages/*` source path from the `opencode-gh` reference repository via `git -C <ref-path> show v2.5.0:<path>`.
 
 ## Lookup table
 

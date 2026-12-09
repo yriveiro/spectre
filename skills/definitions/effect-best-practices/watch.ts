@@ -22,7 +22,7 @@ import { VERIFIED } from "./verified";
  *
  * `installation.updated` carries a version and looks like the better trigger, and it is
  * subscribable: `InstallationEvent.Updated` is in the event manifest. But the function that
- * publishes it — `updated` at `packages/server/src/process.ts:159`, read at `v2.4.6` — has no
+ * publishes it — `updated` at `packages/server/src/process.ts:159`, read at `v2.5.0` — has no
  * production caller, and the only call to its sibling `updateAvailable` is a test. So the event
  * never fires, and a subscription to it is a check that cannot run. `filesystem.changed`
  * carries the path that changed and is what this uses.

@@ -11,7 +11,7 @@ as an OpenCode plugin.
 
 ## Requirements
 
-- OpenCode `>= 2.4.6`. OpenCode does not read `engines.opencode`, so the plugin
+- OpenCode `>= 2.5.0`. OpenCode does not read `engines.opencode`, so the plugin
   compares `ctx.app.version` with that floor at load and logs a warning when the
   host is older. Registration continues, and an older host can still fail later
   at an import that the package needs.
@@ -238,7 +238,7 @@ and the command that proves a tool actually runs.
 
 No Spectre agent definition carries an `execute` rule. OpenCode's
 `Agent.Info.default` seeds every agent with `{ action: "*", resource: "*", effect:
-"allow" }` (`packages/schema/src/agent.ts:55-57` at v2.4.6), and the plugin
+"allow" }` (`packages/schema/src/agent.ts:55-57` at v2.5.0), and the plugin
 relies on that default.
 
 A tool registered with `codemode: true` is invisible to the model unless the

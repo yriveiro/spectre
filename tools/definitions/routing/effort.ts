@@ -65,10 +65,10 @@ export const effortOf = (name: string): Effort => {
  * The variant ids are the effort names, because the host builds the variants
  * from the provider's own effort list. `packages/core/src/variant.ts:14-23`
  * reads that list, `:52-55` maps each declared value through unchanged, and
- * `:30-41` resolves the protocol, all at `v2.4.6`. The array order is that
+ * `:30-41` resolves the protocol, all at `v2.5.0`. The array order is that
  * provider's taste and not a ladder order, because
  * `packages/core/src/models-dev.ts:274-283` stores the result with no sort at
- * `v2.4.6`. A provider that declared `["high", "low"]` would make a resolver
+ * `v2.5.0`. A provider that declared `["high", "low"]` would make a resolver
  * that trusted the array order step down, so the order here is the known
  * order.
  */
@@ -79,7 +79,7 @@ export const ladderOf = (variants: ReadonlyArray<{ readonly id: string }>): Ladd
 
   for (const one of variants) {
     // One id twice is one rung. The host removes the duplicate as well
-    // (`packages/core/src/variant.ts:40` at `v2.4.6`), and a ladder that
+    // (`packages/core/src/variant.ts:40` at `v2.5.0`), and a ladder that
     // counted it twice would misreport its own capacity.
     if (seen.has(one.id)) continue;
     seen.add(one.id);
@@ -125,7 +125,7 @@ export const fit = (one: Ladder, want: Effort): Fit => {
   // A model with no rungs at all has no thinking control. It is spent at its
   // own default whatever the requirement says, so the requirement is not read.
   // A toggle model is not this case: it declares `none` and `thinking`, so it
-  // holds a rung (`packages/core/src/variant.ts:39` and `:55` at `v2.4.6`).
+  // holds a rung (`packages/core/src/variant.ts:39` and `:55` at `v2.5.0`).
   if (one.ranked.length === 0 && one.unranked.length === 0) return { kind: "floor" };
 
   if (want.kind === "unknown") {

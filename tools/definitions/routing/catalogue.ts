@@ -10,9 +10,9 @@ import { type Allowed, type Candidate, formatRef, type Known } from "./types";
  * here and nowhere else.
  *
  * The row is the host's. `Model.Info` declares every field this file reads
- * (`packages/schema/src/model.ts:120-161` at `v2.4.6`), and `Model.Info.default`
+ * (`packages/schema/src/model.ts:120-161` at `v2.5.0`), and `Model.Info.default`
  * is the platform's own answer for a row that states nothing
- * (`packages/schema/src/model.ts:148-161` at `v2.4.6`). A thin row takes that
+ * (`packages/schema/src/model.ts:148-161` at `v2.5.0`). A thin row takes that
  * answer, so a caller that carries only part of the shape cannot crash a
  * routing decision.
  */
@@ -29,8 +29,8 @@ export const known = (info: Model.Info): Known => {
 
   // The base cost is the entry with no context tier. The catalogue builds that
   // entry first and always, because `cost()` returns `[base, ...tiers]`
-  // (`packages/core/src/models-dev.ts:413-449` at `v2.4.6`) and the tier is
-  // optional on the entry (`packages/schema/src/model.ts:98-110` at `v2.4.6`).
+  // (`packages/core/src/models-dev.ts:413-449` at `v2.5.0`) and the tier is
+  // optional on the entry (`packages/schema/src/model.ts:98-110` at `v2.5.0`).
   // A row with no cost entry costs nothing, and this reader states zero rather
   // than inventing a price from a tier it was not asked about.
   const base = row.cost.find((one) => one.tier === undefined);
