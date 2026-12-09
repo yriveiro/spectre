@@ -1,0 +1,14 @@
+import type { Row, StackContext } from "../detect";
+import { effectStack } from "./effect";
+import { elysiaStack } from "./elysia";
+import { opencodeStack } from "./opencode";
+import { solidjsStack } from "./solidjs";
+import { typescriptStack } from "./typescript";
+
+export const DETECTORS: ReadonlyArray<(context: StackContext) => Promise<Row | undefined>> = [
+  typescriptStack,
+  effectStack,
+  solidjsStack,
+  elysiaStack,
+  opencodeStack,
+];

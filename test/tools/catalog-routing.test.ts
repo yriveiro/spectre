@@ -19,6 +19,7 @@ import { ripwire } from "../../tools/definitions/search";
 import { skillsTool } from "../../tools/definitions/skills";
 import { solidjs } from "../../tools/definitions/solidjs";
 import { stack } from "../../tools/definitions/stack";
+import { stackProfile } from "../../tools/definitions/stack-profile";
 import { worktrees } from "../../tools/definitions/worktrees";
 
 type SearchResponse = {
@@ -64,6 +65,7 @@ const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   skillsTool(),
   solidjs(directory),
   stack(directory),
+  stackProfile(directory),
   worktrees(ctx),
 ];
 
@@ -300,6 +302,8 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
   ["audit solidjs jsx reactivity", "tools.spectre.solidjs"],
   ["stacked pull requests merge order", "tools.spectre.stack"],
   ["pr stack blocker merge conflicts", "tools.spectre.stack"],
+  ["resolve workspace stack skills principles oracle", "tools.spectre.stackProfile"],
+  ["workspace stack profile skills principles oracle", "tools.spectre.stackProfile"],
   ["open branch worktree move session", "tools.spectre.worktrees"],
   ["cleanup git worktrees hold-wip safe", "tools.spectre.worktrees"],
   ["search list inspect spectre skill catalog", "tools.spectre.skills"],
@@ -312,9 +316,9 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
 ];
 
 describe("Code Mode catalog routing surface", () => {
-  test("mounts a 44-tool catalog (16 spectre tools + 28 MCP distractors)", () => {
-    expect(SPECTRE_TOOLS).toHaveLength(16);
-    expect(runtime.catalog).toHaveLength(44);
+  test("mounts a 45-tool catalog (17 spectre tools + 28 MCP distractors)", () => {
+    expect(SPECTRE_TOOLS).toHaveLength(17);
+    expect(runtime.catalog).toHaveLength(45);
   });
 
   test("zero tools.spectre.* tools pin the catalog, at either location", () => {
@@ -348,7 +352,7 @@ describe("Code Mode catalog routing surface", () => {
     expect(NAMESPACE_DESCRIPTION).toContain("spectre_search");
   });
 
-  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 16 tools", async () => {
+  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 17 tools", async () => {
     for (const tool of SPECTRE_TOOLS) {
       const path = `tools.spectre.${tool.name}`;
       const res = await runSearch(path);

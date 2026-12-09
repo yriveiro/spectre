@@ -903,6 +903,11 @@ export const tuned: ReadonlyArray<Row> = [
     label: "worktree-cleanup",
     provenance: "judged",
   },
+  {
+    prompt: "resolve this issue and prove the fix",
+    label: "playbook-resolve-issue",
+    provenance: "judged",
+  },
 ];
 
 export const heldOut: ReadonlyArray<Row> = [

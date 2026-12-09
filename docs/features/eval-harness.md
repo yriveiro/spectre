@@ -71,7 +71,7 @@ The worktree owns the corpus, the scoring, and the report. The runner stages the
 
 ## 3. How it integrates with OpenCode
 
-The harness adds no `ctx.*` call of its own. It measures the call Spectre already makes inside a child server. The child loads the package entrypoint, so the whole effect runs. It registers 17 tools and 19 hooks, and the search, brain, and preload paths mutate the prompt the scored model sees. `ctx.skill.transform` is one of them, not the only one.
+The harness adds no `ctx.*` call of its own. It measures the call Spectre already makes inside a child server. The child loads the package entrypoint, so the whole effect runs. It registers 18 tools and 19 hooks, and the search, brain, and preload paths mutate the prompt the scored model sees. `ctx.skill.transform` is one of them, not the only one.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |

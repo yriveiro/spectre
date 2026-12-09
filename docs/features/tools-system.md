@@ -1,7 +1,7 @@
 ---
 feature: tools-system
 title: Tool registration and the Code Mode option matrix
-description: Register seventeen tools in one `spectre` namespace and route each through Code Mode or a direct call.
+description: Register eighteen tools in one `spectre` namespace and route each through Code Mode or a direct call.
 status: built
 owner: tools/index.ts, tools/FOR_AGENTS.md, tools/definitions/*/index.ts
 opencode: 2.5.0
@@ -15,7 +15,7 @@ issues: none
 
 **What you get**
 
-- Fifteen callable tools under `tools.spectre.*`, plus `spectre_search` as a normal tool call.
+- Seventeen callable tools under `tools.spectre.*`, plus `spectre_search` as a normal tool call.
 - One namespace line that names every tool, because no Spectre tool spends catalog tokens on a pinned listing.
 - One idempotency rule, so a resume repeats a read tool and never repeats a writer.
 
@@ -23,15 +23,15 @@ issues: none
 
 | | |
 | --- | --- |
-| Status | built, all 17 tools register and pass the reachability and catalog tests |
+| Status | built, all 18 tools register and pass the reachability and catalog tests |
 | OpenCode surface | `ctx.tool.transform` with `ToolEditor.add` and `ToolEditor.namespace`, plus `ctx.tool.hook("execute.before")` and `ctx.tool.hook("execute.after")` |
-| Entry points | `tools.spectre.brain` through `tools.spectre.worktrees` (16 Code Mode tools), `spectre_search` (1 direct tool) |
+| Entry points | `tools.spectre.brain` through `tools.spectre.worktrees` (17 Code Mode tools), `spectre_search` (1 direct tool) |
 | Configuration | none for the registry, `spectre.json` reaches two tools at call time |
 | Tests | `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts` |
 
 ## 1. Problem
 
-OpenCode gives a plugin one tool registry and one catalog that the model reads. A plugin with many tools needs a grouping rule. Without one, seventeen top-level names sit beside the built-ins, and every request pays for descriptions the model will not call. A plugin that hides the tools inside Code Mode must still say what exists, or the model guesses a name. A plugin that marks nothing idempotent cannot survive a Code Mode suspend, because the host may run a call again. This page serves the maintainer who adds or audits a tool. It also answers why the search tool is `spectre_search` and not `search`.
+OpenCode gives a plugin one tool registry and one catalog that the model reads. A plugin with many tools needs a grouping rule. Without one, eighteen top-level names sit beside the built-ins, and every request pays for descriptions the model will not call. A plugin that hides the tools inside Code Mode must still say what exists, or the model guesses a name. A plugin that marks nothing idempotent cannot survive a Code Mode suspend, because the host may run a call again. This page serves the maintainer who adds or audits a tool. It also answers why the search tool is `spectre_search` and not `search`.
 
 ## 2. Mental model
 
@@ -57,7 +57,7 @@ flowchart LR
   end
   subgraph Spectre["Spectre plugin"]
     update["tools.update(ctx)"]
-    add["editor.add x17"]
+    add["editor.add x18"]
     ns["editor.namespace({name: spectre})"]
   end
   update -->|"build(factory)"| add
@@ -70,18 +70,18 @@ flowchart LR
   registry -->|"call(codemode false)"| direct
 ```
 
-`tools.update` builds seventeen factories, and each factory returns a `Tool.Info`. It passes every value to `editor.add`, and it passes one `{ name, description }` to `editor.namespace`. The transform commits each tool under its effective name, so `brain` with namespace `spectre` becomes `spectre_brain` on the direct list and `spectre.brain` in Code Mode. The registry feeds two model surfaces. The catalog shows the `spectre` namespace and its description, and leaves the sixteen Code Mode tools to the `search` global. A direct tool is called by name without `execute`. The `spectre_search` tool takes the direct path, because its `codemode` is `false`. The diagram stops at the catalog, which is the boundary the next pages own.
+`tools.update` builds eighteen factories, and each factory returns a `Tool.Info`. It passes every value to `editor.add`, and it passes one `{ name, description }` to `editor.namespace`. The transform commits each tool under its effective name, so `brain` with namespace `spectre` becomes `spectre_brain` on the direct list and `spectre.brain` in Code Mode. The registry feeds two model surfaces. The catalog shows the `spectre` namespace and its description, and leaves the seventeen Code Mode tools to the `search` global. A direct tool is called by name without `execute`. The `spectre_search` tool takes the direct path, because its `codemode` is `false`. The diagram stops at the catalog, which is the boundary the next pages own.
 
 ## 3. How it integrates with OpenCode
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | one transform that adds 17 tools and one namespace | `@opencode/plugin` `v2.5.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53` |
-| `ToolEditor.add` | 17 `Tool.Info` values, one per definition folder | `@opencode/plugin` `v2.5.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:15` |
+| `ctx.tool.transform` | one transform that adds 18 tools and one namespace | `@opencode/plugin` `v2.5.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53` |
+| `ToolEditor.add` | 18 `Tool.Info` values, one per definition folder | `@opencode/plugin` `v2.5.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:15` |
 | `ToolEditor.namespace` | `{ name: "spectre", description: NAMESPACE_DESCRIPTION }` | `@opencode/plugin` `v2.5.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:14` |
 | `Tool.Options` | `namespace`, `permission`, `codemode`, and no `pinned` | `@opencode/schema` `v2.5.0` `node_modules/@opencode/schema/dist/tool.d.ts:65` |
 | `effectiveName` | the `spectre_<name>` direct name for every tool | OpenCode `v2.5.0` `packages/core/src/tool/runtime.ts:379` |
-| `defaultCodeMode` | `codemode !== false`, so 16 tools enter Code Mode | OpenCode `v2.5.0` `packages/core/src/tool/runtime.ts:384` |
+| `defaultCodeMode` | `codemode !== false`, so 17 tools enter Code Mode | OpenCode `v2.5.0` `packages/core/src/tool/runtime.ts:384` |
 | `codeModeIdempotent` | the `idempotent: true` flag on six read tools | OpenCode `v2.5.0` `packages/core/src/codemode/tool.ts:1280` |
 | `isPinned` | nothing, so the catalog lists no Spectre signature inline | OpenCode `v2.5.0` `packages/core/src/codemode/tool.ts:1172` |
 | `ctx.tool.hook` | `execute.before` and `execute.after` handlers owned by other features | `@opencode/plugin` `v2.5.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:21` |
@@ -138,7 +138,7 @@ return { history, comments }
 - **Kind:** registration function
 - **Signature:** `export const update = (ctx: Plugin.Context) => register(ctx)` (`tools/index.ts:96`)
 - **Parameters / properties:** `ctx` is required and supplies `location.directory`, `tool`, `storage`, `session`, and `permission`.
-- **Returns / effects:** one `ctx.tool.transform` call that adds 17 tools and one namespace, then four hook attachments. It logs `Registered tools` with the 17 effective names (`tools/index.ts:67`).
+- **Returns / effects:** one `ctx.tool.transform` call that adds 18 tools and one namespace, then four hook attachments. It logs `Registered tools` with the 18 effective names (`tools/index.ts:67`).
 - **Errors:** none declared. Registration reads no config. A malformed file surfaces on the prose or routing call that reads it (`tools/index.ts:25`).
 
 ### `NAMESPACE_DESCRIPTION`
@@ -187,9 +187,10 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:240` |
 | `solidjs` | `{ idempotent: true }` | `read` | Detect Solid 1 or 2 and audit JSX reactivity. | `tools/definitions/solidjs/index.ts:148` |
 | `stack` | `{ idempotent: true }` | `read` | Evaluate stacked pull requests for merge order. | `tools/definitions/stack/index.ts:63` |
+| `stackProfile` | `{ idempotent: true }` | `read` | Resolve the workspace stack to skills, principles, and oracles. | `tools/definitions/stack-profile/index.ts:169` |
 | `worktrees` | `true` | `worktree` | List, open, remove, and enter git worktrees. | `tools/definitions/worktrees/index.ts:555` |
 
-Measured totals: 17 registered, 16 Code Mode tools, 1 direct tool, 6 idempotent, 0 pinned. `ripwire` carries no `permission`, so the host filters it under the effective name (`packages/core/src/tool.ts:636`).
+Measured totals: 18 registered, 17 Code Mode tools, 1 direct tool, 7 idempotent, 0 pinned. `ripwire` carries no `permission`, so the host filters it under the effective name (`packages/core/src/tool.ts:636`).
 
 ### `spectre_search`
 
@@ -253,18 +254,19 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 ## 8. Evidence
 
 ```sh
-cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e 'const d=process.cwd();const ctx={location:{directory:d,project:{id:"p",directory:d,canonical:d}}};const f={brain:"brain",canvas:"canvases",comments:"comments",goal:"goal",history:"historyTool",nocturna:"nocturnaTool",papercuts:"papercuts",pr:"pr",prose:"prose",routing:"routing",search:"ripwire",skills:"skillsTool",solidjs:"solidjs",stack:"stack",worktrees:"worktrees"};const ks=Object.keys(f);const mods=await Promise.all(ks.map(k=>import(`./tools/definitions/${k}/index.ts`)));const tools=mods.map((m,i)=>m[f[ks[i]]](ctx));tools.push((await import("./tools/definitions/search/index.ts")).search(ctx));for(const t of tools){const l=(t.description??"").split("\n")[0];console.log(`${t.name} | ${JSON.stringify(t.options)} | first-line ${l.length} | words ${t.description.trim().split(/\s+/).length}`)}console.log("count",tools.length);const {NAMESPACE_DESCRIPTION}=await import("./tools/index.ts");console.log(`namespace chars ${NAMESPACE_DESCRIPTION.length} words ${NAMESPACE_DESCRIPTION.trim().split(/\s+/).length}`)'
+cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e 'const d=process.cwd();const ctx={location:{directory:d,project:{id:"p",directory:d,canonical:d}}};const f={brain:"brain",canvas:"canvases",comments:"comments",goal:"goal",history:"historyTool",issues:"issues",nocturna:"nocturnaTool",papercuts:"papercuts",pr:"pr",prose:"prose",routing:"routing",search:"ripwire",skills:"skillsTool",solidjs:"solidjs",stack:"stack","stack-profile":"stackProfile",worktrees:"worktrees"};const ks=Object.keys(f);const mods=await Promise.all(ks.map(k=>import(`./tools/definitions/${k}/index.ts`)));const tools=mods.map((m,i)=>m[f[ks[i]]](ctx));tools.push((await import("./tools/definitions/search/index.ts")).search(ctx));for(const t of tools){const l=(t.description??"").split("\n")[0];console.log(`${t.name} | ${JSON.stringify(t.options)} | first-line ${l.length} | words ${t.description.trim().split(/\s+/).length}`)}console.log("count",tools.length);const {NAMESPACE_DESCRIPTION}=await import("./tools/index.ts");console.log(`namespace chars ${NAMESPACE_DESCRIPTION.length} words ${NAMESPACE_DESCRIPTION.trim().split(/\s+/).length}`)'
 # brain | {"namespace":"spectre","codemode":true,"permission":"read"} | first-line 115 | words 66
 # comments | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 103 | words 51
 # ripwire | {"namespace":"spectre","codemode":true} | first-line 95 | words 57
 # search | {"namespace":"spectre","codemode":false,"permission":"read"} | first-line 69 | words 52
-# count 17
-# namespace chars 798 words 94
+# stackProfile | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 79 | words 67
+# count 18
+# namespace chars 951 words 113
 ```
 
 ```sh
 bun test test/tools/boundary.test.ts test/tools/reachable.test.ts test/tools/catalog-routing.test.ts test/search/tool.test.ts
-# 64 pass, 0 fail, 273 expect() calls across 4 files
+# 68 pass, 0 fail across 4 files
 ```
 
 ```sh

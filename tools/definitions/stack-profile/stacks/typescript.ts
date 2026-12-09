@@ -1,0 +1,47 @@
+import { join } from "node:path";
+import {
+  confidenceOf,
+  dependencyVersion,
+  fileExists,
+  MAX_EVIDENCE,
+  mappedId,
+  mappedIds,
+  type Row,
+  type StackContext,
+} from "../detect";
+
+export const typescriptStack = async (context: StackContext): Promise<Row | undefined> => {
+  const hasConfig = await fileExists(
+    join(context.workspace, "tsconfig.json"),
+    "tsconfig.json",
+    context.problems,
+  );
+  const hasPath = context.tsPaths.length > 0;
+  if (!hasConfig && !hasPath) return undefined;
+
+  const declared = dependencyVersion(context.manifest, "typescript", context.problems);
+  const evidence: Row["evidence"] = [];
+  if (hasConfig)
+    evidence.push({ file: "tsconfig.json", detail: "TypeScript project configuration" });
+  if (declared !== undefined)
+    evidence.push({ file: "package.json", detail: `typescript ${declared}` });
+  const firstPath = context.tsPaths[0];
+  if (!hasConfig && firstPath !== undefined) {
+    evidence.push({ file: firstPath, detail: "TypeScript source path" });
+  }
+
+  const skill = mappedId("typescript-best-practices", context.registered, context.problems);
+  return {
+    language: "TypeScript",
+    version: declared === undefined ? {} : { declared },
+    confidence: confidenceOf(context, hasConfig),
+    ...(skill === undefined ? {} : { skill }),
+    principles: mappedIds(
+      ["principle-type-system-discipline", "principle-boundary-discipline"],
+      context.registered,
+      context.problems,
+    ),
+    oracle: "tsconfig.json + bun run typecheck",
+    evidence: evidence.slice(0, MAX_EVIDENCE),
+  };
+};

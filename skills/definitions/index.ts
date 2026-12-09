@@ -48,6 +48,7 @@ import { playbookPauseSafely } from "./playbook-pause-safely";
 import { playbookPerfIssue } from "./playbook-perf-issue";
 import { playbookPrototype } from "./playbook-prototype";
 import { playbookRefactoring } from "./playbook-refactoring";
+import { playbookResolveIssue } from "./playbook-resolve-issue";
 import { playbookRuntimeForensics } from "./playbook-runtime-forensics";
 import { playbookSessionPickup } from "./playbook-session-pickup";
 import { playbookShipping } from "./playbook-shipping";
@@ -136,6 +137,7 @@ export const definitions: ReadonlyArray<Definition> = [
   playbookPerfIssue,
   playbookPrototype,
   playbookRefactoring,
+  playbookResolveIssue,
   playbookRuntimeForensics,
   playbookSessionPickup,
   playbookShipping,

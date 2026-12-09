@@ -92,6 +92,7 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
       (await import("../../tools/definitions/skills")).skillsTool(),
       (await import("../../tools/definitions/solidjs")).solidjs(ctx),
       (await import("../../tools/definitions/stack")).stack(ctx),
+      (await import("../../tools/definitions/stack-profile")).stackProfile(ctx),
       (await import("../../tools/definitions/worktrees")).worktrees(ctx),
     ];
 
