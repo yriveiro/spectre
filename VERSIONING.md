@@ -41,7 +41,9 @@ grep -rn '<old-version>' --include='*.json' --include='*.md' --include='*.ts' . 
   | grep -v node_modules
 ```
 
-`test/opencode-version.test.ts` holds every default the build cannot derive to the pin. `scripts/check-docs.ts` and `eval/container/image.ts` read the version through `scripts/host-version.ts`, and the `Makefile` extracts it with `sed` at parse time. The `Dockerfile` `ARG` default and the CI clone branch stay literal, and the test compares them to the manifest and to `make print-opencode-version`. A partial bump fails on the file that was missed.
+`test/opencode-version.test.ts` holds every default the build cannot derive to the pin. `scripts/citations.ts` and `eval/container/image.ts` read the version through `scripts/host-version.ts`, and the `Makefile` extracts it with `sed` at parse time. The `Dockerfile` `ARG` default and the CI clone branch stay literal, and the test compares them to the manifest and to `make print-opencode-version`. A partial bump fails on the file that was missed.
+
+The lock records the bytes of every OpenCode line citation at the pin. After the bump, `bun run docs.citations` reports each citation as `moved to <path>:<line>`, `changed`, `missing`, or `stale`. Re-anchor the pages from those verdicts, then run `bun run docs.citations --write --accept` to record the new tag and hashes in `docs/citations.lock.json`. Commit the lock with the pages. CI never writes it.
 
 ## Aligning `effect-best-practices`
 
