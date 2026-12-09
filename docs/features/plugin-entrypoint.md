@@ -152,7 +152,7 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 - **Signature:** `update(ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`skills/index.ts:12`)
 - **Parameters / properties:** the full context. The step reads skill bodies from disk before it registers anything (`skills/index.ts:14`).
 - **Returns / effects:** registers the skill transform (`skills/index.ts:16-22`), the skill tool contract (`skills/index.ts:24`), the effect version watcher (`skills/index.ts:25`), and the preload hooks (`skills/index.ts:26`). It logs the registered ids (`skills/index.ts:28`).
-- **Errors:** the loader dies when a `SKILL.md` on disk is absent from the index, with `Add these to skills/definitions/index.ts: ...` (`skills/definitions/index.ts:225-226`). A die stops the whole effect, so no domain registers.
+- **Errors:** the loader dies when a `SKILL.md` on disk is absent from the index, with `Add these to skills/definitions/index.ts: ...` (`skills/definitions/index.ts:231-232`). A die stops the whole effect, so no domain registers.
 
 ### `tools.update(ctx)`
 
@@ -193,7 +193,7 @@ sequenceDiagram
 
 Activation runs once per instance, and again after a config change, a module change, or a plugin update (`packages/core/src/plugin/supervisor.ts` L233-272). Each activation forks a fresh scope (`packages/core/src/plugin.ts` L63). The host closes the scopes of the replaced tail before it activates the new generation (`packages/core/src/plugin.ts` L140-157).
 
-Registrations are durable only for that scope. A reload removes every callback, rebuilds each domain, and lets the new effect add its own. The effect writes no file and holds no durable state. Two module-level caches outlive an activation: the skill body list (`skills/definitions/index.ts:216`) and the effect-version drift maps (`skills/definitions/effect-best-practices/watch.ts` L62-63). A reload reuses the cached skill bodies.
+Registrations are durable only for that scope. A reload removes every callback, rebuilds each domain, and lets the new effect add its own. The effect writes no file and holds no durable state. Two module-level caches outlive an activation: the skill body list (`skills/definitions/index.ts:222`) and the effect-version drift maps (`skills/definitions/effect-best-practices/watch.ts` L62-63). A reload reuses the cached skill bodies.
 
 ## 7. Failure modes
 
@@ -201,7 +201,7 @@ Registrations are durable only for that scope. A reload removes every callback, 
 | --- | --- | --- |
 | A transform callback throws | `Plugin disabled after <domain>.transform failed. Check server logs for details.` Every registration of the plugin is removed (`packages/core/src/state.ts` L63-75 and L198-203, `packages/core/src/plugin.ts` L65-69) | the next activation with a changed revision |
 | The effect dies before it finishes | `failed to load plugin` warning, and the slot records the error string (`packages/core/src/plugin.ts` L96-101) | the next activation |
-| A `SKILL.md` exists on disk but not in the index | the effect dies inside `skills.update`, so no domain registers (`skills/definitions/index.ts:225-226`) | an edited `skills/definitions/index.ts` |
+| A `SKILL.md` exists on disk but not in the index | the effect dies inside `skills.update`, so no domain registers (`skills/definitions/index.ts:231-232`) | an edited `skills/definitions/index.ts` |
 | A second copy carries the same id | the later copy is not activated, and the inventory holds `Duplicate plugin ID: yriveiro.spectre` (`packages/core/src/plugin/supervisor.ts` L106-113) | removing one copy |
 | The module exports the wrong shape | `Plugin must export a default definition with an id and an effect or setup function.` (`packages/core/src/plugin/module.ts` L176-186) | a corrected export |
 | `spectre.json` is malformed | no load failure. The routing tool returns the problem to its caller (`tools/definitions/routing/load.ts` L98-105) | a corrected file, on the next call |
@@ -238,7 +238,7 @@ console.log("tools:", (tools.match(/editor\.add\(/g) ?? []).length);
 console.log("commands:", count(commands, /const definitions = \[([^\]]+)\]/));
 '
 # agents: 6
-# skills: 86
+# skills: 87
 # tools: 17
 # commands: 7
 ```
@@ -304,7 +304,7 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
-- **Internals:** `agents/index.ts:59`, `skills/index.ts:12`, `tools/index.ts:96`, `commands/index.ts:13`, `skills/definitions/index.ts:218`
+- **Internals:** `agents/index.ts:59`, `skills/index.ts:12`, `tools/index.ts:96`, `commands/index.ts:13`, `skills/definitions/index.ts:224`
 - **Tests:** `test/barrel-imports.test.ts:26`
 - **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/plugin.ts` L67, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L168, `packages/plugin/src/host.ts` L56
 - **Related:** [Architecture](../ARCHITECTURE.md)
