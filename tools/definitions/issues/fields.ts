@@ -39,20 +39,35 @@ export const Finding = Schema.Struct({
   ),
 });
 
+export type Finding = typeof Finding.Type;
+
 export const Input = Schema.Struct({
-  action: Schema.optional(Schema.Literals(["file", "dry-run"])).annotate({
+  action: Schema.optional(Schema.Literals(["file", "dry-run", "search", "labels"])).annotate({
     description:
-      'Defaults to "file". "dry-run" renders the selected issues and writes the audit artifact without calling gh issue create.',
+      'Defaults to "file". "dry-run" renders without creating. "search" finds tracker issues. "labels" lists the labels that exist.',
   }),
   repo: Schema.optional(Schema.String).annotate({
-    description: "GitHub repository as owner/name. Defaults to the repository at cwd.",
+    description:
+      "For search or labels: GitHub owner/name or GitLab group/namespace/project. For file or dry-run: GitHub owner/name. Defaults to the origin remote.",
   }),
   cwd: Schema.optional(Schema.String).annotate({
     description: "Repository directory. Defaults to the calling session's directory.",
   }),
-  issues: Schema.Array(Finding).annotate({
+  query: Schema.optional(Schema.String.check(Schema.isMaxLength(500))).annotate({
+    description: 'Search text for action "search": a package, symbol, or error phrase.',
+  }),
+  state: Schema.optional(Schema.Literals(["open", "closed", "all"])).annotate({
+    description: 'Issue state for action "search". Defaults to "all".',
+  }),
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))).annotate(
+    {
+      description:
+        'Rows to return for "search" or "labels". Defaults to 30 for search and 100 for labels.',
+    },
+  ),
+  issues: Schema.optional(Schema.Array(Finding)).annotate({
     description:
-      "Findings to file. The tool drops duplicate keys, files at most five issues per call, and skips a key already present in an open or closed nocturna issue.",
+      'Findings to file for "file" or "dry-run". The tool drops duplicate keys, files at most five issues per call, and skips a key already present in an open or closed nocturna issue.',
   }),
 });
 
@@ -76,7 +91,7 @@ const Rendered = Schema.Struct({
   body: Schema.String,
 });
 
-export const Output = Schema.Struct({
+export const FileOutput = Schema.Struct({
   status: Schema.Literals(["filed", "dry-run"]),
   repo: Schema.String,
   created: Schema.Array(Created),
@@ -86,9 +101,44 @@ export const Output = Schema.Struct({
   problems: Schema.optional(Schema.String),
 });
 
+export const SearchRow = Schema.Struct({
+  number: Schema.Int,
+  title: Schema.String,
+  state: Schema.String,
+  labels: Schema.Array(Schema.String),
+  url: Schema.String,
+});
+
+export const SearchOutput = Schema.Struct({
+  status: Schema.Literal("searched"),
+  repo: Schema.String,
+  rows: Schema.Array(SearchRow),
+  problems: Schema.optional(Schema.String),
+});
+
+export const LabelRow = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  color: Schema.String.annotate({ description: "Hex color without the leading #." }),
+});
+
+export const LabelOutput = Schema.Struct({
+  status: Schema.Literal("listed"),
+  repo: Schema.String,
+  labels: Schema.Array(LabelRow),
+  problems: Schema.optional(Schema.String),
+});
+
+export const Output = Schema.Union([FileOutput, SearchOutput, LabelOutput]);
+
+export type FileOutput = typeof FileOutput.Type;
+export type SearchRow = typeof SearchRow.Type;
+export type SearchOutput = typeof SearchOutput.Type;
+export type LabelRow = typeof LabelRow.Type;
+export type LabelOutput = typeof LabelOutput.Type;
 export type Output = typeof Output.Type;
 
 export type Info = Tool.Info<typeof Input, typeof Output>;
 
-export const DESCRIPTION = `File deduplicated GitHub issues from Nocturna audit findings, with labels, a cap, and an audit artifact.
-Each finding carries a stable key, severity, category, symptom, root cause, and fix. The tool ensures the nocturna and severity labels, skips any issue whose body carries the same nocturna-key marker (open or closed), caps a run at five issues, and writes the full findings array under ~/.local/share/spectre/nocturna/findings. Action "dry-run" renders the selected issues without creating them. Session IDs and absolute home paths are redacted before anything reaches GitHub.`;
+export const DESCRIPTION = `File deduplicated Nocturna audit findings as GitHub issues, or search issues and list labels across GitHub and GitLab.
+Action "file" renders and creates up to five findings, ensures the nocturna and severity labels, and skips any key already present. Action "dry-run" renders without creating. Action "search" queries the origin tracker and returns number, title, state, labels, and URL. Action "labels" lists the labels so callers pick a type and a topic without inventing one. Search and labels read the forge from the origin remote.`;
