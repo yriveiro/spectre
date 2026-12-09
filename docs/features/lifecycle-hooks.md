@@ -4,7 +4,7 @@ title: Lifecycle hooks
 description: Attach Spectre's session, tool, and event hooks for routing, search, memory, preloads, telemetry, and drift, each gated and scoped.
 status: built
 owner: tools/index.ts, skills/index.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/routing/guard.ts, tools/definitions/search/apply.ts, tools/definitions/search/measure.ts, tools/definitions/brain/inject.ts, tools/definitions/nocturna/telemetry.ts, skills/preload.ts, skills/catalog.ts, skills/definitions/effect-best-practices/watch.ts
-opencode: 2.4.6
+opencode: 2.5.0
 verified: 2026-12-08
 issues: none
 ---
@@ -93,11 +93,11 @@ Read the diagram left to right. Every arrow starts at a Spectre attach function 
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below is at `v2.4.6`, the pin in `package.json`.
+Every OpenCode source below is at `v2.5.0`, the pin in `package.json`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.session.hook("prompt", callback)` | six callbacks: effect drift, skill preload, session return, brain index, routing reset, skill telemetry | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/session.ts:209-225` |
+| `ctx.session.hook("prompt", callback)` | six callbacks: effect drift, skill preload, session return, brain index, routing reset, skill telemetry | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/session.ts:209-225` |
 | `ctx.session.hook("context", callback)` | five callbacks: skill tool contract, preload replay, search catalogue, routing shape, telemetry snapshot | same |
 | `ctx.session.hook("compaction", callback)` | one callback: preload replay | same |
 | `ctx.tool.hook("execute.before", callback)` | three callbacks: session return, search guard, routing model check | `packages/plugin/src/effect/tool.ts:25-35` |
@@ -335,7 +335,7 @@ grep -rn 'hook("' tools/index.ts skills/index.ts \
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.6:packages/core/src/plugin/hooks.ts | sed -n '78p;86p;92,96p'
+  show v2.5.0:packages/core/src/plugin/hooks.ts | sed -n '78p;86p;92,96p'
 #         callbacks.set(id, [...(callbacks.get(id) ?? []), entry])
 #         yield* Scope.addFinalizer(scope, dispose)
 #       for (const entry of callbacks.get(key(domain, name)) ?? []) {
@@ -391,5 +391,5 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:324`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:75`
+- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:75`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

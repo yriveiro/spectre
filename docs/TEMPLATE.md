@@ -33,7 +33,7 @@ title: <Human title>
 description: <One sentence, <= 140 characters, starts with a verb>
 status: built | partial | reserved
 owner: <comma-separated source paths, most specific first>
-opencode: <OpenCode version the page was verified against, e.g. 2.4.6>
+opencode: <OpenCode version the page was verified against, e.g. 2.5.0>
 verified: <YYYY-MM-DD of the last evidence run>
 issues: <comma-separated GitHub issue numbers, or none>
 ---

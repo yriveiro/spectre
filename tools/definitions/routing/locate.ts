@@ -17,7 +17,7 @@ export const LEGACY_NAME = "spectre.jsonc";
  * cannot name one. Never guesses a path it was not given.
  *
  * No plugin context domain names this directory, so the host's precedence is
- * repeated here, read at `v2.4.6`:
+ * repeated here, read at `v2.5.0`:
  *   - `packages/util/src/global.ts:79` — `OPENCODE_CONFIG_DIR ?? Path.config`
  *   - `packages/util/src/global-roots.ts:7` — `XDG_CONFIG_HOME || home/.config`, and
  *     `roots(app)` joins that with `"opencode"` at line 15

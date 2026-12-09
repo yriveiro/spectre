@@ -113,7 +113,7 @@ the model reads.
 ## Platform facts
 
 Every fact here comes from the tag `v2.1.1`, the version floor at the time. The
-floor is now 2.4.6. The ladder table below was re-read at 2.2.7, and each tag
+floor is now 2.5.0. The ladder table below was re-read at 2.2.7, and each tag
 ships its own models.dev snapshot, so a ladder gate reads the live
 catalogue rather than a recorded snapshot. Each row cites the tag it comes from,
 so read a row as a claim about that tag, not about the current floor.
@@ -484,7 +484,7 @@ The Jev arm asks the host through `ctx.experimental.generate.decisions`: the
 task statement is the input, and one `choice` question offers the profiles'
 `match` lines as its choices. The host resolves the decision model from its
 catalogue and finds the endpoint and the credential through the model's
-provider (`packages/core/src/generate.ts` at `v2.4.6`), so the plugin sends no
+provider (`packages/core/src/generate.ts` at `v2.5.0`), so the plugin sends no
 request of its own. The answer carries the choice and the probability for every
 choice, so one call returns the profile and the confidence.
 
@@ -625,7 +625,7 @@ the Console API key in the background service's environment
 
 The credential OpenCode holds for the Console integration is in its own store,
 and the plugin can reach it through the host's integration API
-(`packages/core/src/model-resolver.ts:373-376` at `v2.1.1` resolves every
+(`packages/core/src/model-resolver.ts:371-374` at `v2.1.1` resolves every
 provider's credential that way, and a provider without its own integration id
 uses its provider id as the integration id). So the tool asks for the Console
 credential when the config names no key variable, and the arm carries it.

@@ -4,7 +4,7 @@ title: Goal loop contract
 description: Arm the host /goal loop with an exit predicate, one check, and a durable run ledger.
 status: built
 owner: tools/definitions/goal/index.ts, tools/definitions/goal/contract.ts, tools/definitions/goal/ledger.ts, tools/definitions/goal/read.ts, commands/definitions/drive/, commands/definitions/babysit/, skills/definitions/playbook-autonomous-run/, skills/definitions/playbook-babysit/, test/goal/
-opencode: 2.4.6
+opencode: 2.5.0
 verified: 2026-12-08
 issues: none
 ---
@@ -85,14 +85,14 @@ The Spectre side holds three surfaces and one file. `/drive` and `/babysit` are 
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.rpc(Goal.Definition).get` | reads the live `Goal.State`, or null | `@opencode/schema` `v2.4.6`: `packages/schema/src/goal.ts:33` |
-| `ctx.session.get` | `parentID` and `location.directory` | `@opencode/plugin` `v2.4.6`: `packages/client/src/effect/api/api.ts:172` |
-| `ctx.session.command` | runs the built-in `goal` command with the composed objective | `@opencode/plugin` `v2.4.6`: `packages/client/src/effect/api/api.ts:228` |
-| `ctx.location.project.canonical` | the main checkout, compared with the session directory to refuse `main-worktree` | `@opencode/schema` `v2.4.6`: `packages/schema/src/location.ts:25` |
-| `ctx.vcs.get` | the current branch and the trunk, the two facts the linked-worktree refusals need | `@opencode/plugin` `v2.4.6`: `packages/client/src/effect/api/api.ts:3074` |
-| `Tool.Context.sessionID` | the session to arm or read | `@opencode/schema` `v2.4.6`: `packages/schema/src/tool.ts:39` |
-| `ctx.tool.transform` | registers `goal` in the `spectre` namespace | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/tool.ts:64` |
-| `ctx.command.transform` | registers `/drive` and `/babysit` | `@opencode/plugin` `v2.4.6`: `packages/plugin/src/effect/command.ts:25` |
+| `ctx.rpc(Goal.Definition).get` | reads the live `Goal.State`, or null | `@opencode/schema` `v2.5.0`: `packages/schema/src/goal.ts:33` |
+| `ctx.session.get` | `parentID` and `location.directory` | `@opencode/plugin` `v2.5.0`: `packages/client/src/effect/api/api.ts:172` |
+| `ctx.session.command` | runs the built-in `goal` command with the composed objective | `@opencode/plugin` `v2.5.0`: `packages/client/src/effect/api/api.ts:228` |
+| `ctx.location.project.canonical` | the main checkout, compared with the session directory to refuse `main-worktree` | `@opencode/schema` `v2.5.0`: `packages/schema/src/location.ts:25` |
+| `ctx.vcs.get` | the current branch and the trunk, the two facts the linked-worktree refusals need | `@opencode/plugin` `v2.5.0`: `packages/client/src/effect/api/api.ts:3104` |
+| `Tool.Context.sessionID` | the session to arm or read | `@opencode/schema` `v2.5.0`: `packages/schema/src/tool.ts:39` |
+| `ctx.tool.transform` | registers `goal` in the `spectre` namespace | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/tool.ts:64` |
+| `ctx.command.transform` | registers `/drive` and `/babysit` | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/command.ts:25` |
 
 The host owns the loop, the reviewer, and the round budget. The goal plugin publishes one RPC method, `get` (`packages/schema/src/goal.ts:33`), so a plugin can read a goal but cannot arm one through RPC. The only arm path is the user-facing `goal` command, which Spectre runs through `ctx.session.command` at `tools/definitions/goal/index.ts:194`.
 
@@ -318,7 +318,7 @@ bun run docs.check -- docs/features/goal.md
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.4.6:packages/core/src/plugin/goal.ts |
+  show v2.5.0:packages/core/src/plugin/goal.ts |
   grep -n -E "MAX_OBJECTIVE|MAX_ROUNDS|MAX_STALLS|WAIT_LIMIT|const PREFIX|name: \"goal\""
 # 16:export const MAX_OBJECTIVE = 4_000
 # 17:export const MAX_ROUNDS = 50
@@ -362,7 +362,7 @@ The seven gap-lens checks, with the result each one returned:
 4. **Permission.** Pass. The place refusal lives in `execute` at `tools/definitions/goal/index.ts:158`, and the tool declares `permission: "goal"` at `tools/definitions/goal/index.ts:271`.
 5. **Schema.** Pass. A missing field and an unknown action both fail decode (probe above), and the values are JSON-safe.
 6. **Suspend.** Pass. `arm` finishes inside the call, so it claims neither `idempotent` nor `durable` (`tools/definitions/goal/index.ts:271`). A repeat finds the active goal and writes nothing new (`test/goal/arm.test.ts:139`).
-7. **Docs.** Pass. The claims above cite this repository at HEAD and OpenCode at `v2.4.6`.
+7. **Docs.** Pass. The claims above cite this repository at HEAD and OpenCode at `v2.5.0`.
 
 ## 9. Gaps and friction
 
@@ -373,5 +373,5 @@ None measured. The seven gap-lens checks ran against the source and the pin, and
 - **Entry points:** `tools/definitions/goal/index.ts:266`, `commands/definitions/drive/index.ts:13`, `commands/definitions/babysit/index.ts:12`, `skills/definitions/playbook-autonomous-run/index.ts:4`, `skills/definitions/playbook-babysit/index.ts:4`
 - **Internals:** `tools/definitions/goal/contract.ts:121`, `tools/definitions/goal/contract.ts:144`, `tools/definitions/goal/contract.ts:177`, `tools/definitions/goal/ledger.ts:40`, `tools/definitions/goal/read.ts:149`
 - **Tests:** `test/goal/arm.test.ts`, `test/goal/contract.test.ts`, `test/goal/read.test.ts`, `test/goal/schema.test.ts`
-- **Upstream:** `@opencode/schema` `v2.4.6` `packages/schema/src/goal.ts:11`, `@opencode/plugin` `v2.4.6` `packages/plugin/src/effect/tool.ts:64`, `packages/core/src/plugin/goal.ts:16`, `packages/core/src/plugin/goal.ts:213`, `packages/core/src/plugin/goal.ts:353`, `packages/core/src/command.ts:66`
+- **Upstream:** `@opencode/schema` `v2.5.0` `packages/schema/src/goal.ts:11`, `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts:64`, `packages/core/src/plugin/goal.ts:16`, `packages/core/src/plugin/goal.ts:213`, `packages/core/src/plugin/goal.ts:353`, `packages/core/src/command.ts:66`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

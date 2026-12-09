@@ -4,7 +4,7 @@ title: Version contract
 description: Pin every OpenCode package and effect exactly, hand effect to the host runtime, and fail a version bump in the suite and in typecheck.
 status: built
 owner: skills/definitions/effect-best-practices/verified.ts, skills/definitions/effect-best-practices/probe.ts, test/skills/effect-version.test.ts, test/runtime-exceptions.test.ts, package.json, VERSIONING.md
-opencode: 2.4.6
+opencode: 2.5.0
 verified: 2026-12-08
 issues: 205, 206
 ---
@@ -26,7 +26,7 @@ issues: 205, 206
 | Status | built |
 | OpenCode surface | `ctx.app.version`, logged at load, plus the host module redirect that serves `effect` and `@opencode/plugin` |
 | Entry points | the npm manifest, `VERIFIED`, the `/effect-align` command |
-| Configuration | `engines.opencode: ">=2.4.6"`, exact `@opencode/*` pins at `2.4.6`, `effect` peer `^4.0.0` with dev pin `4.1.0` |
+| Configuration | `engines.opencode: ">=2.5.0"`, exact `@opencode/*` pins at `2.5.0`, `effect` peer `^4.0.0` with dev pin `4.1.0` |
 | Tests | `test/skills/effect-version.test.ts`, `test/opencode-version.test.ts`, `test/runtime-exceptions.test.ts`, `bun run typecheck` |
 
 ## 1. Problem
@@ -63,14 +63,14 @@ The compile node is a different mechanism, so it catches a different bump. A sta
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.app.version` | the host version printed beside the plugin load log | `[index.ts:32](index.ts:32)` against `v2.4.6` `packages/plugin/src/effect/plugin.ts:29` |
-| `ensurePluginRuntime()` | an exact `@opencode/plugin` pin that the host replaces with its own copy | `v2.4.6` `packages/cli/src/index.ts:38`, `packages/plugin/src/runtime.ts:12` |
-| the foreign-package refusal | no runtime import of `effect` or `@opencode/plugin` from the plugin's own `node_modules` | `v2.4.6` `packages/plugin/src/runtime.ts:28` |
-| the `effect` catalog entry | a `^4.0.0` peer range and an exact `4.1.0` dev pin, the strings that the catalog resolves to | `v2.4.6` `packages/plugin/package.json:50` |
+| `ctx.app.version` | the host version printed beside the plugin load log | `[index.ts:32](index.ts:32)` against `v2.5.0` `packages/plugin/src/effect/plugin.ts:29` |
+| `ensurePluginRuntime()` | an exact `@opencode/plugin` pin that the host replaces with its own copy | `v2.5.0` `packages/cli/src/index.ts:38`, `packages/plugin/src/runtime.ts:12` |
+| the foreign-package refusal | no runtime import of `effect` or `@opencode/plugin` from the plugin's own `node_modules` | `v2.5.0` `packages/plugin/src/runtime.ts:28` |
+| the `effect` catalog entry | a `^4.0.0` peer range and an exact `4.1.0` dev pin, the strings that the catalog resolves to | `v2.5.0` `packages/plugin/package.json:50` |
 
 OpenCode registers the redirect once, at CLI start, before it loads any plugin `[packages/cli/src/index.ts:38](packages/cli/src/index.ts:38)`. The redirect is a Bun plugin that maps the two runtime packages to loaders built from the host install `[packages/plugin/src/runtime.ts:17](packages/plugin/src/runtime.ts:17)`. A module path that points at a plugin-local copy of either package hits an `onLoad` filter and fails with a named error `[packages/plugin/src/runtime.ts:31](packages/plugin/src/runtime.ts:31)`. The module list holds exactly two names, `effect` and `@opencode/plugin` `[packages/plugin/src/runtime-modules.ts:7](packages/plugin/src/runtime-modules.ts:7)`. Spectre adds nothing to this mechanism. The contract is a matching pin, so the host copy and the typechecked copy carry the same version.
 
-The `effect` pin follows the host catalog. At `v2.4.6` the plugin takes `effect` from the workspace catalog `[packages/plugin/package.json:50](packages/plugin/package.json:50)`. The catalog resolves that entry to `4.1.0`, and `devDependencies` holds the same string `[package.json:52](package.json:52)`. The probe in section 8 prints the catalog value. The peer range stays `^4.0.0` because a published plugin must declare a range `[package.json:60](package.json:60)`. `VERSIONING.md` states the split between the range a consumer sees and the exact build the repository tests `[VERSIONING.md:26](VERSIONING.md:26)`.
+The `effect` pin follows the host catalog. At `v2.5.0` the plugin takes `effect` from the workspace catalog `[packages/plugin/package.json:50](packages/plugin/package.json:50)`. The catalog resolves that entry to `4.1.0`, and `devDependencies` holds the same string `[package.json:52](package.json:52)`. The probe in section 8 prints the catalog value. The peer range stays `^4.0.0` because a published plugin must declare a range `[package.json:60](package.json:60)`. `VERSIONING.md` states the split between the range a consumer sees and the exact build the repository tests `[VERSIONING.md:26](VERSIONING.md:26)`.
 
 The plugin reads `ctx.app.version` at load and compares it to `engines.opencode` `[index.ts:40-49](index.ts:40-49)`. `App` declares that field as a string `[packages/plugin/src/app.ts:3](packages/plugin/src/app.ts:3)`, and `Context` exposes it as `readonly app` `[packages/plugin/src/effect/plugin.ts:29](packages/plugin/src/effect/plugin.ts:29)`. No host code reads the floor: OpenCode hands the value to the plugin and stops there. The plugin logs a warning with both versions when the host is older, then continues registration.
 
@@ -105,9 +105,9 @@ Name the module inside `APPROVED` and in `AGENTS.md`, or the test fails `[test/r
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `engines.opencode` | `">=2.4.6"` | none | The floor the plugin documents and compares with `ctx.app.version` at load. No host code reads it `[VERSIONING.md:23](VERSIONING.md:23)`. |
-| `dependencies["@opencode/*"]` | exact `"2.4.6"` | none | The runtime pins, compared to `VERIFIED.opencode`. |
-| `devDependencies["@opencode/*"]` | exact `"2.4.6"` | none | The dev pins, compared to `VERIFIED.opencode`. |
+| `engines.opencode` | `">=2.5.0"` | none | The floor the plugin documents and compares with `ctx.app.version` at load. No host code reads it `[VERSIONING.md:23](VERSIONING.md:23)`. |
+| `dependencies["@opencode/*"]` | exact `"2.5.0"` | none | The runtime pins, compared to `VERIFIED.opencode`. |
+| `devDependencies["@opencode/*"]` | exact `"2.5.0"` | none | The dev pins, compared to `VERIFIED.opencode`. |
 | `devDependencies.effect` | exact `"4.1.0"` | none | The build the typecheck and the suite resolve. |
 | `peerDependencies.effect` | `"^4.0.0"` | none | The range a consumer sees. The test never reads it. |
 
@@ -118,11 +118,11 @@ Name the module inside `APPROVED` and in `AGENTS.md`, or the test fails `[test/r
 ### `VERIFIED`
 
 - **Kind:** config
-- **Signature:** `export const VERIFIED = { opencode: "2.4.6", effect: "4.1.0" } as const` `[skills/definitions/effect-best-practices/verified.ts:18](skills/definitions/effect-best-practices/verified.ts:18)`
+- **Signature:** `export const VERIFIED = { opencode: "2.5.0", effect: "4.1.0" } as const` `[skills/definitions/effect-best-practices/verified.ts:18](skills/definitions/effect-best-practices/verified.ts:18)`
 
 | Property | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `opencode` | `"2.4.6"` | yes | none | The build every `@opencode/*` pin, the engine floor, and the installed plugin must equal. |
+| `opencode` | `"2.5.0"` | yes | none | The build every `@opencode/*` pin, the engine floor, and the installed plugin must equal. |
 | `effect` | `"4.1.0"` | yes | none | The build that `package.json`, `node_modules/effect`, and the skill body must equal. |
 
 **Returns.** A literal pair under `as const`, so each field keeps its exact string type.
@@ -202,13 +202,13 @@ bun run typecheck
 bun -p 'require("./node_modules/effect/package.json").version'
 # 4.1.0
 bun -p 'require("./node_modules/@opencode/plugin/package.json").version'
-# 2.4.6
+# 2.5.0
 ```
 
-The stamp carries `opencode` `2.4.6` and `effect` `4.1.0` `[skills/definitions/effect-best-practices/verified.ts:18](skills/definitions/effect-best-practices/verified.ts:18)`, and the installed copies print those same strings.
+The stamp carries `opencode` `2.5.0` and `effect` `4.1.0` `[skills/definitions/effect-best-practices/verified.ts:18](skills/definitions/effect-best-practices/verified.ts:18)`, and the installed copies print those same strings.
 
 ```sh
-git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.6:package.json \
+git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.5.0:package.json \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["workspaces"]["catalog"]["effect"])'
 # 4.1.0
 ```
@@ -216,23 +216,23 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 The host catalog matches the dev pin. The plugin takes that entry through `catalog:` `[packages/plugin/package.json:50](packages/plugin/package.json:50)`.
 
 ```sh
-git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev grep -n "ensurePluginRuntime" v2.4.6 | head -5
-# v2.4.6:packages/cli/src/index.ts:3:import { ensurePluginRuntime } from "@opencode/plugin/runtime"
-# v2.4.6:packages/cli/src/index.ts:38:ensurePluginRuntime()
-# v2.4.6:packages/plugin/src/runtime.ts:12:export function ensurePluginRuntime() {
+git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev grep -n "ensurePluginRuntime" v2.5.0 | head -5
+# v2.5.0:packages/cli/src/index.ts:3:import { ensurePluginRuntime } from "@opencode/plugin/runtime"
+# v2.5.0:packages/cli/src/index.ts:38:ensurePluginRuntime()
+# v2.5.0:packages/plugin/src/runtime.ts:12:export function ensurePluginRuntime() {
 ```
 
 The redirect runs at CLI start, before the plugin loads.
 
 ```sh
-git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.4.6:packages/plugin/src/runtime-modules.ts | sed -n '7p'
+git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.5.0:packages/plugin/src/runtime-modules.ts | sed -n '7p'
 # const runtimePackages = ["effect", "@opencode/plugin"] as const
 ```
 
 The refusal covers two packages, which is why the pin needs to match the host on both.
 
 ```sh
-git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev grep -n "engines" v2.4.6 -- packages/plugin/src packages/cli/src packages/core/src
+git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev grep -n "engines" v2.5.0 -- packages/plugin/src packages/cli/src packages/core/src
 # packages/core/src/voice.ts:91: const lists = yield* Effect.forEach(Realtime.engines, (engine) =>
 ```
 
@@ -277,5 +277,5 @@ bun -e 'import { render } from "pele"; render(`flowchart TD\n  A --> B`)'
 - **Entry points:** `package.json:22` (`engines.opencode`), `package.json:36` (`dependencies`), `package.json:44` (`devDependencies`), `package.json:56` (`peerDependencies`), `skills/definitions/effect-best-practices/verified.ts:18` (`VERIFIED`), `commands/definitions/effect-align/index.ts:13` (`/effect-align`)
 - **Internals:** `skills/definitions/effect-best-practices/probe.ts:16` (the `effect` imports), `skills/definitions/effect-best-practices/watch.ts:147` (`attach`), `skills/definitions/effect-best-practices/watch.ts:163` (the prompt hook), `skills/index.ts:27` (the wiring), `tsconfig.json:19` (the `include` that compiles the probe), `AGENTS.md:17` (the `node:path` grant), `AGENTS.md:18` (the `node:fs/promises` grant)
 - **Tests:** `test/skills/effect-version.test.ts`, `test/runtime-exceptions.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.4.6` `packages/plugin/src/runtime.ts:12`, `packages/plugin/src/runtime.ts:28`, `packages/plugin/src/runtime.ts:31`, `packages/plugin/src/runtime-modules.ts:7`, `packages/plugin/package.json:50`, `packages/plugin/src/effect/plugin.ts:29`, `packages/plugin/src/app.ts:3`, `packages/cli/src/index.ts:38`, `packages/core/src/plugin.ts:80`
+- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/runtime.ts:12`, `packages/plugin/src/runtime.ts:28`, `packages/plugin/src/runtime.ts:31`, `packages/plugin/src/runtime-modules.ts:7`, `packages/plugin/package.json:50`, `packages/plugin/src/effect/plugin.ts:29`, `packages/plugin/src/app.ts:3`, `packages/cli/src/index.ts:38`, `packages/core/src/plugin.ts:80`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [VERSIONING.md](../../VERSIONING.md), [`AGENTS.md`](../../AGENTS.md)

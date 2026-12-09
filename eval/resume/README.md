@@ -48,8 +48,8 @@ bun run eval:resume -- --build    # rebuild the image first
 bun run eval:resume -- --keep     # keep the container for a look
 ```
 
-The first run builds `spectre-eval:2.4.6` from `docker/Dockerfile` with the
-`docker/` directory as the build context. The image installs OpenCode 2.4.6 and
+The first run builds `spectre-eval:2.5.0` from `docker/Dockerfile` with the
+`docker/` directory as the build context. The image installs OpenCode 2.5.0 and
 Bun 1.4.4. The harness mounts three things into it:
 
 | Host | Container | Why |
@@ -130,7 +130,7 @@ The host login is the only host data the server reads. `startLive` copies
 to run `opencode auth login` on the host.
 
 `startLive` also preflights the CLI against the repo's `engines.opencode`
-(`>=2.4.6`). An older `opencode` raises a named error that names the pinned
+(`>=2.5.0`). An older `opencode` raises a named error that names the pinned
 version and says to install it or use the container, so a live run cannot
 silently test the wrong server.
 

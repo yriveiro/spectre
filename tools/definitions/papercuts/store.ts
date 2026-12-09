@@ -41,7 +41,7 @@ export const logStateWriteCap = (stateCap: number): number =>
 /**
  * One lock per process, not one per plugin instance. `ctx.storage` is the host's process-wide
  * KV store and offers only get, set, remove, and scan (`packages/plugin/src/effect/storage.ts`
- * at v2.4.6), with no compare-and-set. A per-instance lock would let two project instances
+ * at v2.5.0), with no compare-and-set. A per-instance lock would let two project instances
  * interleave a read-modify-write and lose a record. The lifecycle tracker #226 allows this
  * exception.
  */
