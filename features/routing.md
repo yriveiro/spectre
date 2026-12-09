@@ -302,7 +302,7 @@ is a property of the type rather than a rule a comparator has to remember.
 The known order sorts the ladder, and **array order does not**, because the
 array order is the provider's taste: `Variant.resolve` passes the provider's
 declared effort values through unsorted
-(`packages/core/src/variant.ts:32-37`, `packages/models-dev.ts:115` at
+(`packages/core/src/variant.ts:32-37`, `packages/core/src/models-dev.ts:115` at
 `v2.1.1`). Every model in the snapshot happens to declare its values
 ascending, so index order works today and is not a guarantee. A provider that
 declared `["high", "low"]` would make a resolver that trusts index order step
