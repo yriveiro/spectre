@@ -3,8 +3,8 @@
 Move a dependency family to its target versions and leave the code using the APIs
 each new version provides, not the ones that still compile. The target is the
 version the prompt names, or the latest stable release when it names none. The
-changelog supplies the changes, a probe is the acceptance test, and a GitHub issue
-is the destination for everything the bump must not fix. `tdd` owns the
+changelog supplies the changes, a probe is the acceptance test, and a tracker
+issue is the destination for everything the bump must not fix. `tdd` owns the
 red-to-green order. This playbook owns the bump around it.
 
 ## Start
@@ -106,20 +106,24 @@ longer appears in the diff.
 ## Phase F: File what you will not fix
 
 Anything outside the bump's scope — a dependency defect, a repository bug the new
-version exposed, a migration that needs a design decision — becomes a GitHub
-issue before anyone edits around it. Search first with
-`gh issue list --state all --search "<package> <symbol>"` and reuse the issue
+version exposed, a migration that needs a design decision — becomes an issue in
+the project's tracker before anyone edits around it. Read the origin remote to
+name the tracker, then search it for the package and the symbol. Reuse the issue
 that already names the defect. A duplicate is a failed write.
 
-Read `.github/ISSUE_TEMPLATE/` and use the template that matches the finding.
-When the directory is missing or no template fits, the body carries: package and
+Prefer a Spectre issue tool when one covers the tracker. Otherwise use the
+tracker's CLI: `gh issue list --state all --search "<package> <symbol>"` on
+GitHub, `glab issue list --search "<package> <symbol>"` on GitLab. Use the
+template the repository ships (`.github/ISSUE_TEMPLATE/` or
+`.gitlab/issue_templates/`). When no template fits, the body carries: package and
 version range, changelog link, observed against expected behavior, the failing
 probe or reproduction, and the smallest evidence line.
 
-Labels come from `gh label list`: one existing type label and one existing topic
-label, so issues stay filterable by kind and by subject. When no topic label fits,
-say so in the issue instead of creating label sprawl. The bump branch does not
-contain the fix. Link the issue from the pull request body.
+Read the tracker's existing labels before writing (`gh label list` or
+`glab label list`): one type label and one topic label, so issues stay filterable
+by kind and by subject. When no topic label fits, say so in the issue instead of
+creating label sprawl. The bump branch does not contain the fix. Link the issue
+from the change request body.
 
 ## Phase G: Run hygiene and land
 
@@ -130,7 +134,7 @@ only served the old API, a comment that narrates the bump.
 
 Delete it in a commit of its own, then re-run the gate and the probes: a deletion
 that turns the suite red is a live dependency, not dead code.
-`playbook-opening-a-pr` owns the commit split and the pull request body. The body
+`playbook-opening-a-pr` owns the commit split and the change request body. The body
 names each family, the versions, the changelog entries absorbed, and the probes
 that cover them.
 
