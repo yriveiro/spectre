@@ -48,7 +48,7 @@ export const SearchInput = Schema.Struct({
   }),
   tier: Schema.optional(Tier).annotate({
     description:
-      "Restrict search to `push` (33), `hub` (3), or `pull` (50). Searches all 86 skills when omitted.",
+      "Restrict search to `push` (33), `hub` (3), or `pull` (51). Searches all 87 skills when omitted.",
   }),
   group: Schema.optional(PushGroupSchema).annotate({
     description: "Restrict search to one push group (`leaf`, `communication`).",
@@ -73,7 +73,7 @@ export const ListInput = Schema.Struct({
   limit: Schema.optional(Schema.Never),
   tier: Schema.optional(ListTier).annotate({
     description:
-      "Which tier to list. Defaults to `pull` (the 26 playbooks and 24 domain/workflow skills not pushed inline).",
+      "Which tier to list. Defaults to `pull` (the 27 playbooks and 24 domain/workflow skills not pushed inline).",
   }),
   group: Schema.optional(PushGroupSchema).annotate({
     description: "Optional filter for push skills (`leaf`, `communication`).",
@@ -150,7 +150,7 @@ export const SkillsOutput = Schema.Union([
 ]);
 
 export const DESCRIPTION = `Search, list, and inspect registered Spectre skills across push principles, playbooks, hubs, and pull workflows.
-Ranks all 86 skill definitions by BM25 over ids, triggers, summaries, and full descriptions so you can pick the exact id before calling the native skill tool. Filter by tier or pull category (playbook, stack, visual, design, verification, writing), or inspect one id to preview headings, opening lines, and reference files without loading the full SKILL.md body. This tool reports the package's skill definitions, not the host's live registry.`;
+Ranks all 87 skill definitions by BM25 over ids, triggers, summaries, and full descriptions so you can pick the exact id before calling the native skill tool. Filter by tier or pull category (playbook, stack, visual, design, verification, writing), or inspect one id to preview headings, opening lines, and reference files without loading the full SKILL.md body. This tool reports the package's skill definitions, not the host's live registry.`;
 
 const taxonomyFields = (skill: LoadedSkill) => {
   if (skill.catalog.tier === "push") return { tier: "push" as const, group: skill.catalog.group };

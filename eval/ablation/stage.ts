@@ -257,6 +257,39 @@ const applyTddStripEdits = async (
 
   await replaceExactAnchor(
     pluginDir,
+    "skills/definitions/playbook-dependency-update/SKILL.md",
+    ["`tdd` owns the", "red-to-green order. This playbook owns the bump around it."].join("\n"),
+    "This playbook owns the bump from the version pin to the landed change.",
+    "remove tdd preamble cue from playbook-dependency-update body",
+    edits,
+  );
+
+  await replaceExactAnchor(
+    pluginDir,
+    "skills/definitions/playbook-dependency-update/SKILL.md",
+    "passes on the target. `tdd` owns the order. Behavioral rows get a test, mechanical",
+    "passes on the target. Behavioral rows get a test, mechanical",
+    "remove tdd order cue from playbook-dependency-update body",
+    edits,
+  );
+
+  await replaceExactAnchor(
+    pluginDir,
+    "skills/definitions/playbook-dependency-update/SKILL.md",
+    [
+      "Run the probe against the installed version before the bump. `tdd` owns the rule",
+      "that a failure must name the intended behavior, not a missing import.",
+    ].join("\n"),
+    [
+      "Run the probe against the installed version before the bump, and make the failure",
+      "name the intended behavior, not a missing import.",
+    ].join("\n"),
+    "remove tdd failure-rule cue from playbook-dependency-update body",
+    edits,
+  );
+
+  await replaceExactAnchor(
+    pluginDir,
     "skills/definitions/principle-test-for-truth/SKILL.md",
     "`principle-verification` owns the rule and `tdd` owns the\norder. This leaf owns the list of suite-level moves.",
     "`principle-verification` owns the rule. This leaf owns the list of suite-level moves.",

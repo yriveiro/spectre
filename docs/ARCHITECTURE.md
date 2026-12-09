@@ -42,7 +42,7 @@ replace them.
 | Host system | Plugin surface | Spectre use |
 | --- | --- | --- |
 | Agent registry | `ctx.agent.transform` | 6 agent definitions |
-| Skill registry | `ctx.skill.transform` | 86 skill definitions |
+| Skill registry | `ctx.skill.transform` | 87 skill definitions |
 | Tool registry | `ctx.tool.transform` | 17 tools, 16 of them Code Mode |
 | Command registry | `ctx.command.transform` | 7 prompt commands |
 | Session hooks | `ctx.session.hook` | preload, search guard, session return |
