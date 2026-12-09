@@ -15,6 +15,12 @@ const bullets = (items: ReadonlyArray<string>) =>
 const checks = (fields: Fields) =>
   fields.validation.map((one) => `- ${one.check} → ${one.result}`).join("\n");
 
+const closingLine = (issues: ReadonlyArray<number>): string =>
+  [...new Set(issues)]
+    .sort((a, b) => a - b)
+    .map((one, at) => `${at === 0 ? "Fixes" : "fixes"} #${one}`)
+    .join(", ");
+
 const MERGE_GATE = [
   "- [ ] Explicit direct user approval is recorded.",
   "- [ ] All required GitHub Actions checks are green.",
@@ -40,6 +46,9 @@ export const compose = (fields: Fields): Draft => {
     heading("Risk and Rollback"),
     fields.risk,
     ...(fields.breaking === undefined ? [] : [heading("Breaking Changes"), fields.breaking]),
+    ...(fields.closes === undefined || fields.closes.length === 0
+      ? []
+      : [heading("Closes"), closingLine(fields.closes)]),
     heading("Merge Gate"),
     MERGE_GATE,
   ];

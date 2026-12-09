@@ -5,8 +5,8 @@ description: Compose, lint, commit, push, and open a pull request, and rank a st
 status: built
 owner: tools/definitions/pr/index.ts, tools/definitions/pr/read.ts, tools/definitions/pr/render.ts, tools/definitions/pr/lint.ts, tools/definitions/pr/fields.ts, tools/definitions/stack/index.ts, tools/definitions/stack/classify.ts, tools/definitions/stack/read.ts, commands/definitions/pr/index.ts, skills/definitions/playbook-opening-a-pr/SKILL.md
 opencode: 2.5.0
-verified: 2026-12-08
-issues: none
+verified: 2026-12-09
+issues: 259
 ---
 
 # Pull request composition and stack merge order
@@ -124,6 +124,7 @@ const pr = await tools.spectre.pr({
     { check: "ripwire . --affected=tools/definitions/pr", result: "tests=34 reached=120" },
   ],
   risk: "Changes the push error text only. Reverting read.ts restores the prior message.",
+  closes: [255],
   commit: {
     files: ["tools/definitions/pr/read.ts"],
     description: "Name the refused push and the credential retry in one message.",
@@ -178,10 +179,13 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 | `risk` | `string` | yes | none | what it touches and how to revert it |
 | `tradeoffs` | `string` | no | none | the alternative a reviewer would ask about |
 | `breaking` | `string` | no | none | adds `!` to the title and a `## Breaking Changes` section |
+| `closes` | `number[]` | no | none | up to ten issue numbers in this repository that the pull request closes on merge into the default branch; renders `## Closes` with `Fixes #<n>` |
 | `base` | `string` | no | repository default | parent branch for a stack |
 
-- **Returns / effects:** one of four shapes at `tools/definitions/pr/fields.ts:168`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
+- **Returns / effects:** one of four shapes at `tools/definitions/pr/fields.ts:174`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
 - **Errors:** a lint finding returns `status: "lint-failed"` and touches nothing. A git or gh failure returns `status: "failed"` with the tool's own message. Neither path throws, so a caller reads `status` rather than catching.
+
+`closes` renders `Fixes #<n>` under a `## Closes` heading before `## Merge Gate`. GitHub closes the named issues only when the pull request targets the default branch. A stacked pull request whose `base` is not the default branch renders the keyword, but GitHub ignores it. Put `closes` on the pull request that targets the default branch.
 
 ### `tools.spectre.stack`
 
@@ -265,8 +269,8 @@ The job data is the only state that crosses the suspend: `{ job, input: { cwd, i
 ```sh
 cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs
 bun test test/pr test/stack test/commands/pr.test.ts
-# 89 pass, 0 fail, 162 expect() calls
-# Ran 89 tests across 6 files. [1.66s]
+# 107 pass, 0 fail, 213 expect() calls
+# Ran 107 tests across 6 files. [2.11s]
 
 bun run ~/.local/share/spectre/feature-docs/swarms/docs/pr-and-stacks/probe-pr.ts
 # A compose: {"output":{"status":"composed","title":"feat(pr): add compose probe","body":"## Summary ...
@@ -291,7 +295,7 @@ env PATH=/Users/yriveiro/Development/github/spectre-worktrees/feature-docs/test/
 # FAILED gh could not list the open pull requests, so this stack decides nothing: gh: could not authenticate
 ```
 
-Probe C above ran in a fresh `mktemp -d` directory with no git repository, so the commit step refused before any push. The two compose probes call the tool's real `execute` with a stub `ctx` and no second argument, and neither reaches a process. Tests cover the paths this page cannot probe offline. `test/pr/read.test.ts:81` drives the SSH refusal and the HTTPS retry through a fake runner. `test/pr/read.test.ts:124` asserts the REST PATCH with stdin JSON. `test/pr/read.test.ts:191` proves commit convergence and the untouched untracked file. `test/pr/read.test.ts:223` proves the moved session directory wins over the boot directory.
+Probe C above ran in a fresh `mktemp -d` directory with no git repository, so the commit step refused before any push. The two compose probes call the tool's real `execute` with a stub `ctx` and no second argument, and neither reaches a process. Tests cover the paths this page cannot probe offline. `test/pr/compose.test.ts` composes `closes: [255]` and asserts `## Closes\n\nFixes #255` precedes `## Merge Gate`. `test/pr/read.test.ts:82` drives the SSH refusal and the HTTPS retry through a fake runner. `test/pr/read.test.ts:125` asserts the REST PATCH with stdin JSON. `test/pr/read.test.ts:183` asserts the PATCH body carries `## Closes` and a second call reports `changed: false`. `test/pr/read.test.ts:272` proves commit convergence and the untouched untracked file. `test/pr/read.test.ts:304` proves the moved session directory wins over the boot directory.
 
 ```sh
 cd /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev
@@ -329,7 +333,7 @@ The durable split leaves one tradeoff rather than a gap. `cancel` drops the job.
 ## 10. References
 
 - **Entry points:** `tools/definitions/pr/index.ts:87`, `tools/definitions/stack/index.ts:58`, `commands/definitions/pr/index.ts:5`
-- **Internals:** `tools/definitions/pr/render.ts:27`, `tools/definitions/pr/lint.ts:199`, `tools/definitions/pr/read.ts:101`, `tools/definitions/pr/read.ts:437`, `tools/definitions/stack/classify.ts:121`, `tools/definitions/stack/read.ts:135`
+- **Internals:** `tools/definitions/pr/render.ts:33`, `tools/definitions/pr/lint.ts:212`, `tools/definitions/pr/read.ts:101`, `tools/definitions/pr/read.ts:437`, `tools/definitions/stack/classify.ts:121`, `tools/definitions/stack/read.ts:135`
 - **Tests:** `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:79`, `packages/schema/src/session.ts:57`
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [commands.md](./commands.md), [tools-system.md](./tools-system.md)

@@ -92,6 +92,12 @@ const Fields = Schema.Struct({
     description:
       "What no longer works and the migration it needs. Present puts `!` in the title and renders `## Breaking Changes`; absent leaves both out.",
   }),
+  closes: Schema.optional(
+    Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+  ).annotate({
+    description:
+      "GitHub issue numbers in this repository that this pull request closes on merge into the default branch. Renders `Fixes #<n>` under `## Closes`. A non-default `base` leaves the keyword inert. GitHub links at most ten issues to one pull request.",
+  }),
   base: Schema.optional(Schema.String).annotate({
     description:
       "Branch this pull request targets. Omit it for the repository default branch. Name a parent branch for a stack.",
