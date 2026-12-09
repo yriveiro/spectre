@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { pr } from "../../tools/definitions/pr";
-import { DESCRIPTION, type Fields } from "../../tools/definitions/pr/fields";
+import { DESCRIPTION, type Fields, Input } from "../../tools/definitions/pr/fields";
 import { lint } from "../../tools/definitions/pr/lint";
 import { compose, composeCommit } from "../../tools/definitions/pr/render";
 
@@ -84,6 +84,35 @@ describe("the composition is the literal bytes", () => {
 
   test("the same fields compose to the same bytes twice", () => {
     expect(compose(fields())).toEqual(compose(fields()));
+  });
+
+  test("a closes field renders the keyword under its own heading before the merge gate", () => {
+    const { body } = compose(fields({ closes: [255] }));
+    expect(body).toContain("## Closes\n\nFixes #255\n\n## Merge Gate");
+  });
+
+  test("several issues each carry their own keyword on one line", () => {
+    expect(compose(fields({ closes: [255, 256, 257] })).body).toContain(
+      "## Closes\n\nFixes #255, fixes #256, fixes #257",
+    );
+  });
+
+  test("a repeated issue renders once", () => {
+    const { body } = compose(fields({ closes: [255, 255] }));
+    expect(body).toContain("## Closes\n\nFixes #255\n");
+    expect(body).not.toContain("fixes #255");
+  });
+
+  test("a reordered list composes the same body, so a retry does not PATCH", () => {
+    expect(compose(fields({ closes: [257, 255] }))).toEqual(
+      compose(fields({ closes: [255, 257] })),
+    );
+    expect(compose(fields({ closes: [257, 255] })).body).toContain("Fixes #255, fixes #257");
+  });
+
+  test("no closes field and an empty list both leave the section out", () => {
+    expect(compose(fields()).body).not.toContain("## Closes");
+    expect(compose(fields({ closes: [] })).body).not.toContain("## Closes");
   });
 });
 
@@ -169,6 +198,51 @@ describe("the lint is fail-closed and each rule is reachable", () => {
     const body = compose(fields()).body;
     expect(body.split("\n").length).toBeLessThan(40);
     expect(rules()).toEqual([]);
+  });
+
+  test("a closes section fits under the line cap", () => {
+    const body = compose(fields({ closes: [255] })).body;
+    expect(body.split("\n").length).toBeLessThan(40);
+    expect(rules({ closes: [255] })).toEqual([]);
+  });
+
+  test("all optional sections plus closes still fit the line cap", () => {
+    const over = {
+      tradeoffs: "A free-text body would carry the keyword and lose every other check.",
+      breaking: "The input field `body` is gone. Pass `fields` instead.",
+      closes: [255],
+    };
+    const body = compose(fields(over)).body;
+    expect(body.split("\n").length).toBeLessThanOrEqual(40);
+    expect(body.indexOf("## Breaking Changes")).toBeLessThan(body.indexOf("## Closes"));
+    expect(body.indexOf("## Closes")).toBeLessThan(body.indexOf("## Merge Gate"));
+    expect(rules(over)).toEqual([]);
+  });
+
+  test("the closing line counts against the forty-line cap", () => {
+    const items = Array.from({ length: 14 }, (_, at) => `tools/definitions/pr/file-${at}.ts`);
+    expect(rules({ scopeItems: items })).toEqual([]);
+    expect(rules({ scopeItems: items, closes: [12] })).toContain("body-length");
+  });
+
+  test("more than ten issues is refused, because GitHub links at most ten to one pull request", () => {
+    expect(rules({ closes: Array.from({ length: 11 }, (_, at) => at + 1) })).toContain(
+      "closes-limit",
+    );
+    expect(rules({ closes: Array.from({ length: 10 }, (_, at) => at + 1) })).toEqual([]);
+  });
+
+  test("duplicate issue numbers count once against the limit", () => {
+    const ten = Array.from({ length: 10 }, (_, at) => at + 1);
+    expect(rules({ closes: [...ten, 1] })).toEqual([]);
+  });
+
+  test("a seven digit issue number is a reference, not a commit SHA", () => {
+    expect(rules({ closes: [1234567] })).toEqual([]);
+  });
+
+  test("a bare seven digit token is still a commit SHA", () => {
+    expect(rules({ risk: "Reverts 1234567." })).toContain("body-no-sha");
   });
 
   test("every finding carries a detail, so a refusal says what to change", () => {
@@ -322,5 +396,55 @@ describe("commit message composition and compose-only action", () => {
       title: "feat(spectre): compose the pull request title from fields",
       body: compose(fields()).body,
     });
+  });
+
+  test("action compose returns the body with the closing keyword", async () => {
+    const tool = pr({ location: { directory: "/nonexistent-dir-never-read" } } as never);
+    const closes = fields({ closes: [255] });
+    const done = await Effect.runPromise(
+      tool.execute({ ...closes, action: "compose" }, {
+        sessionID: "ses_test",
+        agent: "spectre",
+        messageID: "msg_test",
+        id: "call_test",
+        progress: () => Effect.void,
+      } as never),
+    );
+    expect(done.output).toEqual({
+      status: "composed",
+      title: compose(closes).title,
+      body: compose(closes).body,
+    });
+    expect(compose(closes).body).toContain("## Closes\n\nFixes #255");
+  });
+});
+
+describe("the closes field crosses the tool boundary", () => {
+  const minimal = {
+    type: "fix",
+    scope: "pr",
+    subject: "close the linked issue on merge",
+    summary: "A hand-added closing line did not survive the next run.",
+    review: "Does the composed body carry the keyword?",
+    scopeItems: ["tools/definitions/pr/render.ts"],
+    validation: [{ check: "bun test test/pr", result: "pass" }],
+    risk: "Adds one optional field. Reverting it removes the section.",
+  };
+  const decodes = (closes: unknown) =>
+    Schema.decodeUnknownOption(Input)({ ...minimal, closes })._tag === "Some";
+
+  test("positive integer lists decode, and the field is optional", () => {
+    expect(decodes(undefined)).toBe(true);
+    expect(decodes([])).toBe(true);
+    expect(decodes([255])).toBe(true);
+    expect(decodes([255, 256])).toBe(true);
+  });
+
+  test("zero, a negative number, a fraction, a string, and an unsafe integer are refused", () => {
+    expect(decodes([0])).toBe(false);
+    expect(decodes([-1])).toBe(false);
+    expect(decodes([1.5])).toBe(false);
+    expect(decodes(["255"])).toBe(false);
+    expect(decodes([Number.MAX_SAFE_INTEGER + 1])).toBe(false);
   });
 });

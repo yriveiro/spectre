@@ -141,6 +141,10 @@ returns `{ status: "composed", title, body }` with zero `git` or `gh` calls.
   no trailing period, and one clause (`and`, `;`, and `,` in `subject` fail).
 - **Body cap and shape:** At most 40 lines, no commit SHAs, no numbered commit
   lists, no heading inside `summary`, and no optional field set to `None.`.
+- **Closes:** when the branch fixes a GitHub issue, pass its number in `closes`.
+  The tool renders `Fixes #<n>` under `## Closes`. GitHub honors the keyword only
+  on a pull request that targets the default branch, so a stacked pull request
+  does not close the issue.
 - **Prose:** Active voice, plain words, no semicolons, no phrasal verbs, no
   marketing adjectives, and at most 25 words per sentence.
 - **Validation:** Run `ripwire . --quality-delta` and `ripwire . --affected=<paths>`

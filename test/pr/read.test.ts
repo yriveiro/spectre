@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { pr } from "#tools/definitions/pr";
-import { allowPermission } from "../permission";
 import {
   branchOk,
   commitChanges,
@@ -13,6 +12,7 @@ import {
   sshRemoteHost,
   write,
 } from "#tools/definitions/pr/read";
+import { allowPermission } from "../permission";
 
 const facts = (over: Partial<Extract<Facts, { readonly ok: true }>> = {}) => ({
   ok: true as const,
@@ -178,6 +178,86 @@ describe("SSH remote fallback and REST PR updates", () => {
       body: draft.body,
       base: "main",
     });
+  });
+
+  test("a composed closing line reaches the PATCH and a second call converges", async () => {
+    const draft = {
+      title: "fix(pr): close the linked issue on merge",
+      body: [
+        "## Summary",
+        "",
+        "A hand-added closing line did not survive the next run.",
+        "",
+        "## Closes",
+        "",
+        "Fixes #255",
+        "",
+        "## Merge Gate",
+        "",
+        "- [ ] Explicit direct user approval is recorded.",
+      ].join("\n"),
+    };
+    const calls: Array<{ program: string; args: ReadonlyArray<string>; stdin?: string }> = [];
+    let live = { title: "old title", body: "old body" };
+    const fake: Spawn = async (_cwd, program, args, stdin): Promise<Run> => {
+      calls.push({ program, args, stdin });
+      if (program === "gh" && args[0] === "pr" && args[1] === "view") {
+        return {
+          ran: true,
+          out: JSON.stringify({
+            number: 257,
+            url: "https://github.com/yriveiro/spectre/pull/257",
+            title: live.title,
+            body: live.body,
+            isDraft: false,
+          }),
+          err: "",
+          code: 0,
+        };
+      }
+      if (program === "gh" && args[0] === "api") {
+        const payload = JSON.parse(stdin ?? "{}") as { title: string; body: string };
+        live = { title: payload.title, body: payload.body };
+        return { ran: true, out: "{}", err: "", code: 0 };
+      }
+      return { ran: false, err: "unexpected" };
+    };
+
+    const first = await write(
+      "/repo",
+      draft,
+      "main",
+      { kind: "open", number: 257, title: "old title", body: "old body" },
+      fake,
+    );
+    expect(first).toEqual({
+      ok: true,
+      number: 257,
+      url: "https://github.com/yriveiro/spectre/pull/257",
+      draft: false,
+      changed: true,
+      problems: "",
+    });
+    const patch = calls.find((c) => c.args[0] === "api");
+    expect(JSON.parse(patch?.stdin ?? "{}").body).toContain("## Closes\n\nFixes #255");
+    expect(JSON.parse(patch?.stdin ?? "{}").base).toBe("main");
+
+    const second = await write(
+      "/repo",
+      draft,
+      "main",
+      { kind: "open", number: 257, title: draft.title, body: draft.body },
+      fake,
+    );
+    expect(second).toEqual({
+      ok: true,
+      number: 257,
+      url: "https://github.com/yriveiro/spectre/pull/257",
+      draft: false,
+      changed: false,
+      problems: "",
+    });
+    expect(calls.filter((c) => c.args[0] === "api").length).toBe(1);
   });
 });
 

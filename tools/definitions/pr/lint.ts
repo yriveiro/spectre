@@ -7,11 +7,12 @@ const MAX_BODY_LINES = 40;
 const MIN_COMMIT_DESC_WORDS = 8;
 const MAX_COMMIT_DESC_WORDS = 25;
 const MAX_COMMIT_CHANGES = 4;
+const MAX_CLOSES = 10;
 
 const TITLE =
   /^(feat|fix|refactor|docs|style|test|build|ci|chore|perf|revert)(\([^)]+\))?!?: [^ ].*/;
 
-const SHA = /\b[0-9a-f]{7,40}\b/;
+const SHA = /\b(?<!#)[0-9a-f]{7,40}\b/;
 const NUMBERED = /^\s*\d+\.\s/m;
 const HEADING = /^\s*#{1,6}\s/m;
 const NO_CODE_NOTE =
@@ -196,9 +197,22 @@ const validationRule = (validation: Fields["validation"]): Array<Finding> => {
   ];
 };
 
+const closesRule = (closes: Fields["closes"]): Array<Finding> => {
+  if (closes === undefined) return [];
+  const named = new Set(closes).size;
+  if (named <= MAX_CLOSES) return [];
+  return [
+    finding(
+      "closes-limit",
+      `\`closes\` names ${named} issues, and GitHub links at most ${MAX_CLOSES} to one pull request`,
+    ),
+  ];
+};
+
 export const lint = (fields: Fields, draft: Draft): ReadonlyArray<Finding> => [
   ...titleRule(fields, draft),
   ...bodyRule(fields, draft),
+  ...closesRule(fields.closes),
   ...validationRule(fields.validation),
   ...commitRule(fields.commit),
 ];
