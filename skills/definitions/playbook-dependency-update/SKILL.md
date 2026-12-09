@@ -107,22 +107,23 @@ longer appears in the diff.
 
 Anything outside the bump's scope — a dependency defect, a repository bug the new
 version exposed, a migration that needs a design decision — becomes an issue in
-the project's tracker before anyone edits around it. Read the origin remote to
-name the tracker, then search it for the package and the symbol. Reuse the issue
-that already names the defect. A duplicate is a failed write.
+the project's tracker before anyone edits around it. Search first with
+`tools.spectre.issues({ action: "search", query: "<package> <symbol>", state: "all" })`
+and reuse the issue that already names the defect. A duplicate is a failed write.
 
-Prefer a Spectre issue tool when one covers the tracker. Otherwise use the
-tracker's CLI: `gh issue list --state all --search "<package> <symbol>"` on
-GitHub, `glab issue list --search "<package> <symbol>"` on GitLab. Use the
-template the repository ships (`.github/ISSUE_TEMPLATE/` or
-`.gitlab/issue_templates/`). When no template fits, the body carries: package and
-version range, changelog link, observed against expected behavior, the failing
-probe or reproduction, and the smallest evidence line.
+Read the tracker's labels with `tools.spectre.issues({ action: "labels" })`: one
+existing type label and one existing topic label, so issues stay filterable by
+kind and by subject. When no topic label fits, say so in the issue instead of
+creating label sprawl.
 
-Read the tracker's existing labels before writing (`gh label list` or
-`glab label list`): one type label and one topic label, so issues stay filterable
-by kind and by subject. When no topic label fits, say so in the issue instead of
-creating label sprawl. The bump branch does not contain the fix. Link the issue
+The tool's filing action is for Nocturna findings, so create a generic issue with
+the tracker's CLI and the template the repository ships
+(`.github/ISSUE_TEMPLATE/` or `.gitlab/issue_templates/`). When the tool refuses
+the origin, fall back to `gh issue list --state all --search "<package> <symbol>"`
+on GitHub or `glab issue list --search "<package> <symbol>"` on GitLab. When no
+template fits, the body carries: package and version range, changelog link,
+observed against expected behavior, the failing probe or reproduction, and the
+smallest evidence line. The bump branch does not contain the fix. Link the issue
 from the change request body.
 
 ## Phase G: Run hygiene and land
