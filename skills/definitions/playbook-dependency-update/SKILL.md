@@ -1,7 +1,8 @@
 # Playbook dependency update
 
-Move a dependency family to its latest versions and leave the code using the APIs
-each new version provides, not the ones that still compile. The
+Move a dependency family to its target versions and leave the code using the APIs
+each new version provides, not the ones that still compile. The target is the
+version the prompt names, or the latest stable release when it names none. The
 changelog supplies the changes, a probe is the acceptance test, and a GitHub issue
 is the destination for everything the bump must not fix. `tdd` owns the
 red-to-green order. This playbook owns the bump around it.
@@ -25,13 +26,16 @@ it. A family that ships in lockstep (the `effect` packages, a Babel preset and
 its plugins) is one row, bumped together: a partial bump leaves a peer graph
 half-updated.
 
-"Latest" means the latest stable release. Take a pre-release only when the prompt
-asks for the release candidate by name. When a peer range blocks the target, stop
-and report it, then bump the constraining package first.
+The target is the version the prompt names, or the latest stable release when it
+names none. A range or major line such as `^4.1.0` resolves to the newest release
+it admits. A named version wins over a newer one, so a pin to `4.1.2` stays
+`4.1.2`. Take a pre-release only when the prompt names it. When a peer range
+blocks the target, stop and report it, then bump the constraining package first.
 
 The row list is the fan-out input, so it is complete before Phase B starts.
-Compare the rows against the lockfile: every in-scope package appears exactly
-once, and no target is older than the installed version.
+Compare the rows against the lockfile and the outdated output: every installed
+version matches the lockfile, and every target is the named version or that
+package's `latest` entry.
 
 ## Phase B: Collect the changelogs
 
