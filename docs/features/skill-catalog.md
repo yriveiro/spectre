@@ -1,7 +1,7 @@
 ---
 feature: skill-catalog
 title: Skill catalog lookup
-description: Find, rank, and preview the 87 Spectre skills through a BM25 Code Mode tool.
+description: Find, rank, and preview the 88 Spectre skills through a BM25 Code Mode tool.
 status: built
 owner: tools/definitions/skills/index.ts, tools/definitions/skills/rank.ts, tools/index.ts, skills/catalog.ts
 opencode: 2.5.0
@@ -31,7 +31,7 @@ issues: 196, 227
 
 ## 1. Problem
 
-Spectre ships 87 skills, and a session prompt cannot carry every description. The push catalog costs 1,461 tokens against a 1,500-token cap, and it covers only 33 trigger lines. A user asks for a playbook by describing the task, not by naming an id. The model must map "walk through this pull request diff visually" to `pr-canvas` with text it never sees. The host `skill` tool resolves exact ids only, so a guess fails and costs a turn.
+Spectre ships 88 skills, and a session prompt cannot carry every description. The push catalog costs 1,468 tokens against a 1,500-token cap, and it covers only 33 trigger lines. A user asks for a playbook by describing the task, not by naming an id. The model must map "walk through this pull request diff visually" to `pr-canvas` with text it never sees. The host `skill` tool resolves exact ids only, so a guess fails and costs a turn.
 
 ## 2. Mental model
 
@@ -40,7 +40,7 @@ Spectre ships 87 skills, and a session prompt cannot carry every description. Th
 | Tier | `push`, `hub`, or `pull`: the routing class in a definition's `catalog` field |
 | Push | 33 skills whose trigger line enters the `spectre` system prompt: 32 leaves and `communication` |
 | Hub | 3 router skills: `spectre-mode`, `playbook`, `ripwire` |
-| Pull | 51 skills reached through this tool or an explicit id: 27 playbooks and 24 domain skills |
+| Pull | 52 skills reached through this tool or an explicit id: 28 playbooks and 24 domain skills |
 | Group | The push split: `leaf` or `communication` |
 | Category | The pull split: `playbook`, `stack`, `visual`, `design`, `verification`, `writing` |
 | Trigger | The one-line push phrase the catalog renders |
@@ -63,17 +63,17 @@ flowchart LR
     inspect["inspectSkill"]
   end
   catalog -->|"render 33 push triggers"| prompt
-  defs -->|"load 87 bodies"| tool
+  defs -->|"load 88 bodies"| tool
   prompt -->|"query for a skill"| execute
   execute -->|"call tools.spectre.skills"| tool
   tool -->|"search ranks"| rank
   tool -->|"inspect previews"| inspect
   inspect -->|"return loadWith"| execute
   execute -->|"load exact id"| skilltool
-  defs -->|"register 87 Skill.Info"| skilltool
+  defs -->|"register 88 Skill.Info"| skilltool
 ```
 
-`renderCatalog` writes the 33 push trigger lines into the `spectre` system prompt. `skills/definitions` holds the 87 definitions, and `load()` reads each `SKILL.md` body once per process. `tools.spectre.skills` ranks that set, lists a tier, or inspects one id. On a search, `rankSkills` scores the scoped set and returns at most `limit` rows. On an inspect, `inspectSkill` reads the definition's headings, the opening lines, and every sibling file in the definition folder. Every action returns ids the model can spend on the host `skill` tool, and inspect also returns a ready `loadWith` string. The ranker scores three zones: the id, the summary line with its tier and category words, and the description field. It never scores the body text. Registration is a separate path: the same definitions feed `ctx.skill.transform`, which is how the host loader knows these 87 ids.
+`renderCatalog` writes the 33 push trigger lines into the `spectre` system prompt. `skills/definitions` holds the 88 definitions, and `load()` reads each `SKILL.md` body once per process. `tools.spectre.skills` ranks that set, lists a tier, or inspects one id. On a search, `rankSkills` scores the scoped set and returns at most `limit` rows. On an inspect, `inspectSkill` reads the definition's headings, the opening lines, and every sibling file in the definition folder. Every action returns ids the model can spend on the host `skill` tool, and inspect also returns a ready `loadWith` string. The ranker scores three zones: the id, the summary line with its tier and category words, and the description field. It never scores the body text. Registration is a separate path: the same definitions feed `ctx.skill.transform`, which is how the host loader knows these 88 ids.
 
 ## 3. How it integrates with OpenCode
 
@@ -83,7 +83,7 @@ flowchart LR
 | `Tool.Info` | the value: `name`, `description`, `input`, `output`, `options`, `execute` | `@opencode/schema` `v2.5.0` `packages/schema/src/tool.ts:147` |
 | `Tool.Options` | `namespace: "spectre"`, `codemode: { idempotent: true }`, `permission: "read"` | `@opencode/schema` `v2.5.0` `packages/schema/src/tool.ts:74` |
 | Code Mode placement | a tool with `codemode` other than `false` enters Code Mode unless the policy keeps it direct | `@opencode/core` `v2.5.0` `packages/core/src/tool.ts:637` |
-| `ctx.skill.transform` | registers the same 87 ids as `Skill.Info` | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/skill.ts:15` |
+| `ctx.skill.transform` | registers the same 88 ids as `Skill.Info` | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/skill.ts:15` |
 | host `skill` tool | the exact-id loader that `loadWith` names | `@opencode/core` `v2.5.0` `packages/core/src/tool/plugin/skill.ts:10` |
 | `Skill.prepare` | samples at most 10 sibling files when the host loads a skill | `@opencode/core` `v2.5.0` `packages/core/src/skill.ts:148` |
 
@@ -148,7 +148,7 @@ export const SkillsOutput = Schema.Union([
 | `id` | `string` | inspect | none | Exact skill id |
 | `previewLines` | `number` | no | `24` | Opening lines to preview, refused outside `0..80` |
 | `query` | `string` | search | none | Task, stack, artifact, or symptom in plain words |
-| `tier` | `"push" \| "hub" \| "pull"` | no | all 87 | Search scope |
+| `tier` | `"push" \| "hub" \| "pull"` | no | all 88 | Search scope |
 | `group` | `"leaf" \| "communication"` | no | none | Push filter |
 | `category` | `PullCategory` | no | none | Pull filter |
 | `limit` | `number` | no | `5` | Ranked rows to return, refused outside `1..25` |
@@ -180,7 +180,7 @@ sequenceDiagram
   participant K as skill tool
   E->>T: skills({ query })
   T->>L: load()
-  L-->>T: 87 loaded skills
+  L-->>T: 88 loaded skills
   T->>T: rankSkills over the scoped set
   T-->>E: matched rows and scores
   E->>T: skills({ id })
@@ -203,7 +203,7 @@ The tool registers once per project instance inside the scoped effect and disapp
 | `limit` above 25 | a decode refusal (`None`) | `limit: 100` returns `None` |
 | `limit` at or below 0 | a decode refusal (`None`) | `limit: 0` and `limit: -3` return `None` |
 | `previewLines` outside `0..80` | a decode refusal (`None`) | `previewLines: -5` and `previewLines: 81` return `None` |
-| Preview cut inside a fence | an unbalanced code fence in the preview | 6 of 87 previews at 24 lines |
+| Preview cut inside a fence | an unbalanced code fence in the preview | 6 of 88 previews at 24 lines |
 | Both `id` and `query` | decodes to inspect, and `query` disappears | decode yields `{ id: "tdd" }` |
 | Definition without a readable `SKILL.md` | `load()` dies before any action | `skills/definitions/index.ts:235-237` |
 | Unreadable skill folder | `references: []` | `tools/definitions/skills/rank.ts:113-120` |
@@ -234,7 +234,7 @@ bun -e 'import { Effect } from "effect"; const { load } = await import("./skills
 
 ```sh
 bun -e 'import { Effect } from "effect"; const { skillsTool } = await import("./tools/definitions/skills/index.ts"); const { toolContext } = await import("./test/tool-context.ts"); const ctx = toolContext("ses_probe"); const run = async (i) => (await Effect.runPromise(skillsTool().execute(i, ctx))).output; const list = await run({}); console.log("list", list.tier, list.count, list.items[0].id, list.items[0].bodyTokens); const one = await run({ id: "model-router", previewLines: 6 }); console.log("inspect", one.headings.length, one.references.length, one.bodyTokens); const wide = await run({ query: "code", limit: 100 }); console.log("limit 100", wide.total, wide.items.length); const zero = await run({ query: "code", limit: -3 }); console.log("limit -3", zero.items.length); const none = await run({ id: "ripwir" }); console.log("miss", none.status, none.suggestions.join(","));'
-# list pull 51 architect 1423
+# list pull 52 architect 1423
 # inspect 14 4 3557
 # limit 100 31 25
 # limit -3 1
@@ -248,7 +248,7 @@ bun -e 'import { Effect } from "effect"; const { load } = await import("./skills
 
 ```sh
 bun -e 'import { Effect } from "effect"; const { load } = await import("./skills/definitions/index.ts"); const { renderCatalog, catalogTokens } = await import("./skills/catalog.ts"); const all = await Effect.runPromise(load()); const count = (f) => all.filter(f).length; console.log(all.length, count((s) => s.catalog.tier === "push"), count((s) => s.catalog.tier === "hub"), count((s) => s.catalog.tier === "pull")); console.log(catalogTokens(renderCatalog(all)));'
-# 87 33 3 51
+# 88 33 3 52
 # 1461
 ```
 
@@ -261,7 +261,7 @@ The Mermaid fences render through `pele` 1.13.0: the flowchart returns a 1758x27
 
 ## 9. Gaps and friction
 
-Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.transform`, declares its permission action, and sets `codemode.idempotent`. Its description matches the 87-skill set, and its numeric bounds refuse out-of-range values. Check 1 differs on the registry source.
+Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.transform`, declares its permission action, and sets `codemode.idempotent`. Its description matches the 88-skill set, and its numeric bounds refuse out-of-range values. Check 1 differs on the registry source.
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
@@ -270,7 +270,7 @@ Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.tran
 ## 10. References
 
 - **Entry points:** `tools/definitions/skills/index.ts:235`, `tools/definitions/skills/index.ts:147`, `tools/definitions/skills/index.ts:82`, `tools/index.ts:45`
-- **Internals:** `tools/definitions/skills/rank.ts:235`, `tools/definitions/skills/rank.ts:71`, `tools/definitions/skills/rank.ts:97`, `tools/definitions/skills/rank.ts:109`, `tools/definitions/skills/rank.ts:287`, `skills/catalog.ts:39`, `skills/definitions/index.ts:224`, `skills/definitions/definition.ts:78`, `agents/definitions/spectre.ts:26`
+- **Internals:** `tools/definitions/skills/rank.ts:235`, `tools/definitions/skills/rank.ts:71`, `tools/definitions/skills/rank.ts:97`, `tools/definitions/skills/rank.ts:109`, `tools/definitions/skills/rank.ts:287`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:78`, `agents/definitions/spectre.ts:26`
 - **Tests:** `test/tools/skills.test.ts`, `test/skills/catalog.test.ts`, `test/tools/catalog-routing.test.ts`, `test/skills/routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:636`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`
 - **Related:** [skills-system](./skills-system.md), [tools-system](./tools-system.md), [ARCHITECTURE.md](../ARCHITECTURE.md)

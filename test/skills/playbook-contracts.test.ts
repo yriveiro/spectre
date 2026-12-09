@@ -6,10 +6,11 @@ const readRepoFile = (relativePath: string) =>
   Bun.file(new URL(`../../${relativePath}`, import.meta.url)).text();
 
 describe("playbook contracts", () => {
-  test("playbook-feature and playbook-bug-fix use tools.spectre.pr instead of gh pr create", async () => {
+  test("playbook-feature, playbook-bug-fix, and playbook-resolve-issue use tools.spectre.pr instead of gh pr create", async () => {
     for (const path of [
       "skills/definitions/playbook-feature/SKILL.md",
       "skills/definitions/playbook-bug-fix/SKILL.md",
+      "skills/definitions/playbook-resolve-issue/SKILL.md",
     ]) {
       const text = await readRepoFile(path);
       expect(text).toContain("tools.spectre.pr");
@@ -33,11 +34,12 @@ describe("playbook contracts", () => {
     expect(tdd).toContain("ripwire . --from-trace");
   });
 
-  test("playbook-feature, playbook-bug-fix, and playbook-babysit pass profile.agent and profile.model.ref to subagent", async () => {
+  test("playbook-feature, playbook-bug-fix, playbook-babysit, and playbook-resolve-issue pass profile.agent and profile.model.ref to subagent", async () => {
     for (const path of [
       "skills/definitions/playbook-feature/SKILL.md",
       "skills/definitions/playbook-bug-fix/SKILL.md",
       "skills/definitions/playbook-babysit/SKILL.md",
+      "skills/definitions/playbook-resolve-issue/SKILL.md",
     ]) {
       const text = await readRepoFile(path);
       expect(text).toContain("subagent");
@@ -45,6 +47,22 @@ describe("playbook contracts", () => {
       expect(text).toContain("profile.agent");
       expect(text).toContain("profile.model.ref");
     }
+  });
+
+  test("playbook-resolve-issue names the stack profile, blast radius, hygiene, and close surfaces", async () => {
+    const text = await readRepoFile("skills/definitions/playbook-resolve-issue/SKILL.md");
+    for (const surface of [
+      "tools.spectre.stackProfile",
+      "blast-radius",
+      "principle-evidence",
+      "code-hygiene",
+      "principle-hygiene",
+      "tools.spectre.pr",
+      "closes: [n]",
+    ]) {
+      expect(text).toContain(surface);
+    }
+    expect(text).not.toContain("gh pr create");
   });
 
   test("playbook-babysit offloads failed CI log triage to read-only operator and fails closed", async () => {

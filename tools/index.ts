@@ -15,10 +15,11 @@ import { attachSearch, ripwire, search } from "./definitions/search";
 import { skillsTool } from "./definitions/skills";
 import { solidjs } from "./definitions/solidjs";
 import { stack } from "./definitions/stack";
+import { stackProfile } from "./definitions/stack-profile";
 import { sessionReturn, worktrees } from "./definitions/worktrees";
 
 export const NAMESPACE_DESCRIPTION =
-  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), issues (file deduplicated GitHub issues from audit findings, search issues, list labels), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and affected-test check, session usage audit), skills (skill catalog search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
+  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), stackProfile (workspace stack to skills, principles, oracles), issues (file deduplicated GitHub issues from audit findings, search issues, list labels), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and affected-test check, session usage audit), skills (skill catalog search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
 
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
@@ -27,6 +28,7 @@ const register = (ctx: Plugin.Context) =>
     const route = routing(ctx);
     const trees = worktrees(ctx);
     const prs = stack(ctx.location.directory);
+    const profile = stackProfile(ctx.location.directory);
     const opening = pr(ctx);
     const filed = issues(ctx);
     const why = historyTool(ctx.location.directory);
@@ -46,6 +48,7 @@ const register = (ctx: Plugin.Context) =>
       editor.add(route);
       editor.add(trees);
       editor.add(prs);
+      editor.add(profile);
       editor.add(opening);
       editor.add(filed);
       editor.add(why);
@@ -71,6 +74,7 @@ const register = (ctx: Plugin.Context) =>
         route,
         trees,
         prs,
+        profile,
         opening,
         filed,
         why,

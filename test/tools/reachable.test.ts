@@ -27,6 +27,7 @@ const TOOLS = [
   "skills",
   "solidjs",
   "stack",
+  "stackProfile",
   "worktrees",
 ];
 
@@ -62,6 +63,7 @@ describe("every registered tool is reachable from some skill", () => {
       (await import("../../tools/definitions/skills")).skillsTool(),
       (await import("../../tools/definitions/solidjs")).solidjs(ctx),
       (await import("../../tools/definitions/stack")).stack(ctx),
+      (await import("../../tools/definitions/stack-profile")).stackProfile(ctx),
       (await import("../../tools/definitions/worktrees")).worktrees(ctx),
     ];
 

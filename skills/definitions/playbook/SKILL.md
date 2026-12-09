@@ -1,6 +1,6 @@
 # Playbook
 
-Twenty-five procedures, one per shape of task (`24` `playbook-*` skills plus `worktree-cleanup`). This file states the selection rule and the wake contract. Call `tools.spectre.skills({ category: "playbook" })` to list all twenty-five procedures or `tools.spectre.skills({ query, category: "playbook" })` to match one before calling `skill({ id })`.
+Twenty-eight procedures, one per shape of task (`27` `playbook-*` skills plus `worktree-cleanup`). This file states the selection rule and the wake contract. Call `tools.spectre.skills({ category: "playbook" })` to list all twenty-eight procedures or `tools.spectre.skills({ query, category: "playbook" })` to match one before calling `skill({ id })`.
 
 `principle-*` tells you how to hold yourself while you work. Playbooks tell you what to do and in what order. A principle has no phases. A playbook does. If a request is small enough that the order does not matter, skip playbooks and apply a principle or nothing.
 
@@ -13,6 +13,8 @@ Three questions force a choice over a bare request:
 1. **Is anything wrong?** Reproduce before you change anything. Load `playbook-bug-fix`.
 2. **Is it too slow?** Measure before you change anything. Load `playbook-perf-issue`.
 3. **Does a defect have a cheap local test target?** Write the failing test first with `tdd`.
+
+An issue or report you did not write enters at `playbook-resolve-issue` first: it verifies the claim and routes the shape before any fix starts.
 
 If none of those holds and the shape stays unclear, load `playbook-prototype` to settle it cheaply before the real procedure starts.
 

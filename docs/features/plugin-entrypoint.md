@@ -15,7 +15,7 @@ issues: 181
 
 **What you get**
 
-- Six agents, eighty-six skills, seventeen namespaced tools, and seven slash commands arrive from one install.
+- Six agents, eighty-eight skills, eighteen namespaced tools, and seven slash commands arrive from one install.
 - The plugin registers once per project instance, and its registrations end with that instance.
 - A registration problem reports one named failure and leaves no half-registered surface.
 
@@ -31,7 +31,7 @@ issues: 181
 
 ## 1. Problem
 
-OpenCode loads a plugin as a module and expects one definition back. Spectre ships six agents, eighty-six skills, seventeen namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
+OpenCode loads a plugin as a module and expects one definition back. Spectre ships six agents, eighty-eight skills, eighteen namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
 
 ## 2. Mental model
 
@@ -78,8 +78,8 @@ The host owns the registries. Spectre owns the callbacks. A callback that throws
 | --- | --- | --- |
 | `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
 | `ctx.agent.transform` | six agent definitions, patched by id | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/agent.ts` L15 |
-| `ctx.skill.transform` | eighty-six skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/skill.ts` L15 |
-| `ctx.tool.transform` | seventeen tools under the `spectre` namespace | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts` L64 |
+| `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/skill.ts` L15 |
+| `ctx.tool.transform` | eighteen tools under the `spectre` namespace | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts` L64 |
 | `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/command.ts` L25 |
 
 The order is fixed by the effect body: agents at `index.ts:34`, skills at `index.ts:35`, tools at `index.ts:36`, commands at `index.ts:37`. A registration rebuilds its own domain at once, so the third line runs while the first two already registered. That is harmless here, because no callback reads a domain other than the one it edits. The order is therefore stable and easy to audit, not a dependency chain across domains.
@@ -159,7 +159,7 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 - **Kind:** internal registration step, exported from `tools/index.ts`
 - **Signature:** `update(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`tools/index.ts:96`)
 - **Parameters / properties:** the full context. The step uses `ctx.location.directory` to build each tool's closure (`tools/index.ts:25-41`).
-- **Returns / effects:** registers one tool transform that adds seventeen tools and names the namespace `spectre` (`tools/index.ts:43-65`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:89-93`). It logs the tool ids (`tools/index.ts:67`).
+- **Returns / effects:** registers one tool transform that adds eighteen tools and names the namespace `spectre` (`tools/index.ts:43-65`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:89-93`). It logs the tool ids (`tools/index.ts:67`).
 - **Errors:** none typed, because the config read returns problems as data (`tools/definitions/routing/load.ts` L98-105). A JSON syntax error in `spectre.json` reaches the routing tool's output, not a load failure.
 
 ### `commands.update(ctx)`
@@ -238,7 +238,7 @@ console.log("tools:", (tools.match(/editor\.add\(/g) ?? []).length);
 console.log("commands:", count(commands, /const definitions = \[([^\]]+)\]/));
 '
 # agents: 6
-# skills: 87
+# skills: 88
 # tools: 17
 # commands: 7
 ```

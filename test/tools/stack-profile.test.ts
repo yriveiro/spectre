@@ -1,0 +1,241 @@
+import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { AbsolutePath } from "@opencode/schema/schema";
+import { Effect, Schema } from "effect";
+import { Input, Output, stackProfile } from "../../tools/definitions/stack-profile";
+import { toolContext } from "../tool-context";
+
+const write = async (root: string, name: string, body: string) => {
+  const path = join(root, name);
+  await mkdir(dirname(path), { recursive: true });
+  await Bun.write(path, body);
+};
+
+const run = async (root: string, input: typeof Input.Type) => {
+  const tool = stackProfile(AbsolutePath.make(root));
+  const result = await Effect.runPromise(tool.execute(input, toolContext("ses_test")));
+  if (result.output === undefined) throw new Error("the tool returned no output");
+  return result.output;
+};
+
+const workspace = async (files: Record<string, string> = {}) => {
+  const root = await mkdtemp(join(tmpdir(), "spectre-stack-profile-"));
+  for (const [name, body] of Object.entries(files)) await write(root, name, body);
+  return root;
+};
+
+describe("stackProfile resolves the workspace stack", () => {
+  test("an empty workspace is profiled with no rows, no unknown, and no problems", async () => {
+    const root = await workspace();
+    try {
+      const result = await run(root, {});
+      expect(result.status).toBe("profiled");
+      expect(result.rows).toEqual([]);
+      expect(result.unknown).toEqual([]);
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a TypeScript and Effect workspace returns both rows with versions and skills", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({
+        dependencies: { effect: "^4.1.0" },
+        devDependencies: { typescript: "^7.0.2" },
+      }),
+      "tsconfig.json": "{}",
+      "node_modules/effect/package.json": JSON.stringify({ version: "4.1.0" }),
+    });
+    try {
+      const result = await run(root, {});
+
+      const typescript = result.rows.find(
+        (row) => row.language === "TypeScript" && row.framework === undefined,
+      );
+      expect(typescript?.skill).toBe("typescript-best-practices");
+      expect(typescript?.version.declared).toBe("^7.0.2");
+      expect(typescript?.confidence).toBe("detected");
+      expect(typescript?.oracle).toBe("tsconfig.json + bun run typecheck");
+
+      const effect = result.rows.find((row) => row.framework === "Effect");
+      expect(effect?.skill).toBe("effect-best-practices");
+      expect(effect?.version).toEqual({ declared: "^4.1.0", installed: "4.1.0" });
+      expect(effect?.principles).toContain("principle-make-states-unrepresentable");
+      expect(effect?.evidence.length).toBeGreaterThan(0);
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a .tsx path in a Solid workspace returns a Solid row and no unknown", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({ dependencies: { "solid-js": "^1.9.17" } }),
+      "src/App.tsx": "export const App = () => <div />;\n",
+    });
+    try {
+      const result = await run(root, { paths: ["src/App.tsx"] });
+
+      const solid = result.rows.find((row) => row.framework === "SolidJS");
+      expect(solid?.skill).toBe("solidjs-best-practices");
+      expect(solid?.confidence).toBe("detected");
+      expect(solid?.version.declared).toBe("1.9.17");
+      expect(result.unknown).toEqual([]);
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a Markdown path matches no row and is reported unknown", async () => {
+    const root = await workspace({ "notes.md": "# notes\n" });
+    try {
+      const result = await run(root, { paths: ["notes.md"] });
+      expect(result.rows).toEqual([]);
+      expect(result.unknown).toEqual(["notes.md"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a missing target is a problem, not a clean profile", async () => {
+    const root = await workspace();
+    try {
+      const result = await run(root, { paths: ["missing/file.ts"] });
+      expect(result.rows).toEqual([]);
+      expect(result.problems.join(" ")).toContain("Cannot read missing/file.ts");
+      expect(result.unknown).toContain("missing/file.ts");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("paths outside the workspace and directories are unknown, not read", async () => {
+    const root = await workspace({ "tsconfig.json": "{}" });
+    await mkdir(join(root, "src"), { recursive: true });
+    try {
+      const result = await run(root, { paths: ["../outside.ts", "/etc/passwd", "src"] });
+      expect(result.unknown).toContain("../outside.ts");
+      expect(result.unknown).toContain("/etc/passwd");
+      expect(result.unknown).toContain("src");
+      expect(result.problems.join(" ")).toContain("Not a file: src");
+      const typescript = result.rows.find(
+        (row) => row.language === "TypeScript" && row.framework === undefined,
+      );
+      expect(typescript?.confidence).toBe("inferred");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a directory whose name ends in .ts is not a TypeScript source path", async () => {
+    const root = await workspace();
+    await mkdir(join(root, "src/dir.ts"), { recursive: true });
+    try {
+      const result = await run(root, { paths: ["src/dir.ts"] });
+      expect(result.unknown).toContain("src/dir.ts");
+      expect(result.problems.join(" ")).toContain("Not a file: src/dir.ts");
+      expect(result.rows).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a directory at tsconfig.json is a problem, not a missing config", async () => {
+    const root = await workspace();
+    await mkdir(join(root, "tsconfig.json"), { recursive: true });
+    try {
+      const result = await run(root, {});
+      expect(result.problems.join(" ")).toContain("tsconfig.json is not a file");
+      expect(result.rows).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a non-string manifest version is a problem, not an output schema failure", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({ dependencies: { effect: 42 } }),
+      "tsconfig.json": "{}",
+    });
+    try {
+      const result = await run(root, {});
+      expect(result.problems.join(" ")).toContain("effect");
+      expect(result.problems.join(" ")).toContain("not a string version");
+      expect(Schema.decodeUnknownOption(Output)(result)._tag).toBe("Some");
+      const effect = result.rows.find((row) => row.framework === "Effect");
+      expect(effect?.version.declared).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a corrupt installed manifest is a problem, not a missing install", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({ dependencies: { effect: "^4.1.0" } }),
+      "node_modules/effect/package.json": "{ broken",
+    });
+    try {
+      const result = await run(root, {});
+      expect(result.problems.join(" ")).toContain("node_modules/effect/package.json");
+      expect(result.problems.join(" ")).toContain("not valid JSON");
+      const effect = result.rows.find((row) => row.framework === "Effect");
+      expect(effect?.version.installed).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("Elysia and OpenCode manifests produce their rows", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({
+        dependencies: { elysia: "^1.0.0", "@opencode/plugin": "2.5.0" },
+      }),
+      "tsconfig.json": "{}",
+    });
+    try {
+      const result = await run(root, {});
+      expect(result.rows.find((row) => row.framework === "Elysia")?.skill).toBe(
+        "elysia-best-practices",
+      );
+      expect(result.rows.find((row) => row.framework === "OpenCode plugin")?.skill).toBe(
+        "opencode-platform",
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("an invalid manifest is a problem and does not hide the rest of the profile", async () => {
+    const root = await workspace({
+      "package.json": "{ not json",
+      "tsconfig.json": "{}",
+    });
+    try {
+      const result = await run(root, {});
+      expect(result.problems).toContain("package.json is not valid JSON");
+      expect(result.rows.some((row) => row.language === "TypeScript")).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("the input schema accepts an empty call and a path list, and refuses a bare string", () => {
+    expect(Schema.decodeUnknownOption(Input)({})._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(Input)({ paths: ["src/a.ts"] })._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(Input)({ paths: "x" })._tag).toBe("None");
+  });
+
+  test("the declared output schema decodes the tool result", async () => {
+    const root = await workspace({ "tsconfig.json": "{}" });
+    try {
+      const result = await run(root, {});
+      expect(Schema.decodeUnknownOption(Output)(result)._tag).toBe("Some");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
