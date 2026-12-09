@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { Fields, Output } from "./fields";
+import type { Fields, FileOutput, Finding } from "./fields";
 import { resolveRepo } from "./repo";
 import { answered, type Spawn, spawn, why } from "./spawn";
 
@@ -37,7 +37,7 @@ export const LABELS = [
 
 const TITLE_MAX = 72;
 
-export const titleFor = (finding: Fields["issues"][number]): string => {
+export const titleFor = (finding: Finding): string => {
   const prefix = "[nocturna] ";
   const body = finding.title.replace(/^\[nocturna\]\s*/i, "").trim();
   const clean = sanitize(body === "" ? "Untitled finding" : body);
@@ -45,14 +45,14 @@ export const titleFor = (finding: Fields["issues"][number]): string => {
   return `${prefix}${clean.length > room ? `${clean.slice(0, room - 1).trimEnd()}…` : clean}`;
 };
 
-export const labelsFor = (finding: Fields["issues"][number]): ReadonlyArray<string> => [
+export const labelsFor = (finding: Finding): ReadonlyArray<string> => [
   "nocturna",
   `severity:${finding.severity}`,
 ];
 
 const section = (heading: string, text: string): string => `## ${heading}\n\n${sanitize(text)}\n`;
 
-export const bodyFor = (finding: Fields["issues"][number], hash: string, runAt: string): string => {
+export const bodyFor = (finding: Finding, hash: string, runAt: string): string => {
   const evidence = (finding.evidence ?? [])
     .filter((line) => line.trim() !== "")
     .map((line) => `- ${sanitize(line.trim())}`)
@@ -182,7 +182,7 @@ const writeArtifact = async (
   repo: string,
   cwd: string,
   runAt: string,
-  findings: Fields["issues"],
+  findings: ReadonlyArray<Finding>,
   home: string | undefined,
 ): Promise<{ readonly artifact?: string; readonly problems?: string }> => {
   const directory = artifactRoot(home);
@@ -206,7 +206,7 @@ const writeArtifact = async (
 const createOne = async (
   cwd: string,
   repo: string,
-  finding: Fields["issues"][number],
+  finding: Finding,
   hash: string,
   runAt: string,
   action: "file" | "dry-run",
@@ -263,8 +263,16 @@ export type Options = {
 };
 
 export type Filed =
-  | { readonly ok: true; readonly output: Output }
+  | { readonly ok: true; readonly output: FileOutput }
   | { readonly ok: false; readonly problems: string };
+
+const failure = (problems: string, created: ReadonlyArray<Created>): Filed => {
+  const urls = created.map((one) => one.url).join(", ");
+  return {
+    ok: false,
+    problems: `${problems}${urls === "" ? "" : ` Created before the failure: ${urls}.`}`,
+  };
+};
 
 export const fileIssues = async (
   cwd: string,
@@ -273,7 +281,11 @@ export const fileIssues = async (
   options: Options = {},
 ): Promise<Filed> => {
   const runAt = (options.now ?? new Date()).toISOString();
-  const action = input.action ?? "file";
+  const action: "file" | "dry-run" = input.action === "dry-run" ? "dry-run" : "file";
+  const findings = input.issues ?? [];
+  if (findings.length === 0) {
+    return { ok: false, problems: `\`${action}\` needs at least one finding` };
+  }
 
   const repo = await resolveRepo(cwd, input.repo, run);
   if (!repo.ok) return { ok: false, problems: repo.problems };
@@ -284,14 +296,14 @@ export const fileIssues = async (
   const existing = await listExisting(cwd, repo.repo, run);
   if (typeof existing === "string") return { ok: false, problems: existing };
 
-  const artifact = await writeArtifact(repo.repo, cwd, runAt, input.issues, options.home);
+  const artifact = await writeArtifact(repo.repo, cwd, runAt, findings, options.home);
 
   const created: Created[] = [];
   const skipped: Skipped[] = [];
   const rendered: Rendered[] = [];
   const seen = new Set<string>();
 
-  for (const finding of input.issues) {
+  for (const finding of findings) {
     const hash = fingerprint(finding.key);
     if (seen.has(hash)) {
       skipped.push({ key: finding.key, reason: "duplicate" });
@@ -311,13 +323,7 @@ export const fileIssues = async (
     }
 
     const made = await createOne(cwd, repo.repo, finding, hash, runAt, action, run);
-    if (made.kind === "failed") {
-      const urls = created.map((one) => one.url).join(", ");
-      return {
-        ok: false,
-        problems: `${made.problems}${urls === "" ? "" : ` Created before the failure: ${urls}.`}`,
-      };
-    }
+    if (made.kind === "failed") return failure(made.problems, created);
     if (made.kind === "created") created.push(made.value);
     else rendered.push(made.value);
   }

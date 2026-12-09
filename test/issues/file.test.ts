@@ -10,7 +10,7 @@ import {
 } from "#tools/definitions/issues/file";
 import type { Spawn } from "#tools/definitions/issues/spawn";
 
-type Finding = Fields["issues"][number];
+type Finding = NonNullable<Fields["issues"]>[number];
 
 const finding = (over: Partial<Finding> = {}): Finding => ({
   key: "principle-defect:skills/definitions/foo/SKILL.md#trigger",
@@ -379,5 +379,23 @@ describe("filing", () => {
     expect(filed.ok).toBe(false);
     if (filed.ok) return;
     expect(filed.problems).toContain("gh repo view");
+  });
+
+  test("refuses an empty finding list for file and dry-run", async () => {
+    const { run } = scripted([]);
+
+    const file = await fileIssues("/repo", { repo: "yriveiro/spectre", issues: [] }, run);
+    expect(file.ok).toBe(false);
+    if (file.ok) return;
+    expect(file.problems).toContain("`file`");
+
+    const dry = await fileIssues(
+      "/repo",
+      { action: "dry-run", repo: "yriveiro/spectre", issues: [] },
+      run,
+    );
+    expect(dry.ok).toBe(false);
+    if (dry.ok) return;
+    expect(dry.problems).toContain("`dry-run`");
   });
 });
