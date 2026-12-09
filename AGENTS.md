@@ -66,7 +66,10 @@ every push to `main` and every pull request.
 
 `docs.check` validates `docs/features/*.md` against `docs/TEMPLATE.md`:
 frontmatter fields, heading order, Mermaid rendering through `pele`, local and
-OpenCode-at-`v2.5.0` line references, page links, page length, and the prose
-rules. A page that cannot pass does not land.
+OpenCode-at-`v2.5.0` line references, OpenCode citation bytes against
+`docs/citations.lock.json`, page links, page length, and the prose rules. A
+page that cannot pass does not land. After a pin bump, `bun run docs.citations`
+names every moved citation. Re-anchor the pages, then
+`bun run docs.citations --write --accept` records the new pin.
 
 The test preload points `GIT_CONFIG_GLOBAL` at a config with commit signing off. It also deletes inherited `GIT_CONFIG_*` variables, so git-committing tests do not prompt for a hardware key. When testing a local checkout live in OpenCode, remove `"github:yriveiro/spectre"` from `~/.config/opencode/opencode.jsonc` first or the cached copy wins on duplicate plugin ID. See `VERSIONING.md` for live verification commands.

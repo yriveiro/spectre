@@ -1,26 +1,22 @@
 #!/usr/bin/env bun
 
-/**
- * Validates the documentation set against `docs/TEMPLATE.md`.
- *
- * Eight checks, each one a claim the docs make about themselves:
- * 1. Frontmatter carries every required field with a legal value.
- * 2. Headings appear once and in template order.
- * 3. Section 9 holds the fixed gap table or states `None measured`.
- * 4. Every fence closes, and every Mermaid fence renders through `pele`.
- * 5. Every relative page link resolves.
- * 6. Every `path:line` and `path` L line reference resolves at HEAD or at the pin.
- * 7. A feature page stays at or under 400 lines.
- * 8. The repository prose rules hold.
- *
- * The script exits 1 on any failure. A page that cannot pass is not published.
- */
-
 import { dirname, resolve } from "node:path";
 import { Glob } from "bun";
 import { render } from "pele";
 import { lint } from "../tools/definitions/prose/rules";
-import { HOST_VERSION } from "./host-version";
+import {
+  describeVerdict,
+  isUpstream,
+  LINE_REFERENCE,
+  type Lock,
+  OPENCODE,
+  OPENCODE_TAG,
+  readLock,
+  referencesOf,
+  staleMessage,
+  upstreamLines,
+  verifyCitations,
+} from "./citations";
 
 const ROOT = `${import.meta.dir}/..`;
 const DIRECTORY = `${ROOT}/docs/features`;
@@ -108,31 +104,6 @@ const fencesOf = (source: string): Fences => {
   return { list };
 };
 
-const REFERENCES = /\b(?:[\w./@-]+\/)*[\w./@-]+\.(?:ts|tsx|md|mdx|json|jsonc)\b:(?:\d+)(?:-\d+)?/g;
-const L_REFERENCES = /`([^`\n]+?\.(?:ts|tsx|md|mdx|json|jsonc))`\s+L(\d+)(?:-(\d+))?/g;
-const LINE_REFERENCE = /^(.+?):(\d+)(?:-(\d+))?$/;
-
-const referencesOf = (
-  source: string,
-): ReadonlyArray<{ readonly text: string; readonly line: number }> => {
-  const out: Array<{ text: string; line: number }> = [];
-  source.split("\n").forEach((line, index) => {
-    for (const match of line.matchAll(REFERENCES)) {
-      out.push({ text: match[0], line: index + 1 });
-    }
-    for (const match of line.matchAll(L_REFERENCES)) {
-      const range = match[3] === undefined ? match[2] : `${match[2]}-${match[3]}`;
-      out.push({ text: `${match[1]}:${range}`, line: index + 1 });
-    }
-  });
-  return out;
-};
-
-const OPENCODE =
-  Bun.env.SPECTRE_OPENCODE_REPO ??
-  "/Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev";
-const OPENCODE_TAG = Bun.env.SPECTRE_OPENCODE_TAG ?? `v${HOST_VERSION}`;
-
 /** A trailing newline ends the last line, it does not start a new one. */
 const countLines = (text: string): number => {
   if (text === "") return 0;
@@ -153,14 +124,8 @@ const lineCount = async (path: string): Promise<number | undefined> => {
  * it through `git show <OPENCODE_TAG>:<path>` so a moved line fails the check.
  * The tag defaults to the `@opencode/plugin` pin in `package.json`.
  */
-const upstreamCount = (path: string): number | undefined => {
-  const result = Bun.spawnSync(["git", "-C", OPENCODE, "show", `${OPENCODE_TAG}:${path}`], {
-    stdout: "pipe",
-    stderr: "ignore",
-  });
-  if (result.exitCode !== 0) return undefined;
-  return countLines(result.stdout.toString());
-};
+const upstreamCount = (path: string): number | undefined =>
+  upstreamLines(OPENCODE, OPENCODE_TAG, path)?.length;
 
 const checkIdentity = (
   values: ReadonlyMap<string, string>,
@@ -324,11 +289,11 @@ const checkReference = async (
   const match = LINE_REFERENCE.exec(reference.text);
   if (match === null) return undefined;
   const local = await lineCount(`${ROOT}/${match[1]}`);
-  const isUpstream = /^(?:packages|sdks|services)\//.test(match[1] ?? "");
-  const upstream = local === undefined && isUpstream ? upstreamCount(match[1] ?? "") : undefined;
+  const upstream =
+    local === undefined && isUpstream(match[1] ?? "") ? upstreamCount(match[1] ?? "") : undefined;
   const total = local ?? upstream;
   if (total === undefined) {
-    const hint = isUpstream
+    const hint = isUpstream(match[1] ?? "")
       ? ` at ${OPENCODE_TAG} (set SPECTRE_OPENCODE_REPO to the host checkout)`
       : "";
     return {
@@ -339,7 +304,14 @@ const checkReference = async (
   }
   const first = Number(match[2]);
   const last = match[3] === undefined ? first : Number(match[3]);
-  if (first < 1 || last > total) {
+  if (first < 1 || last < first) {
+    return {
+      page: name,
+      line: reference.line,
+      message: `reference has an invalid range: ${reference.text}`,
+    };
+  }
+  if (last > total) {
     return {
       page: name,
       line: reference.line,
@@ -354,6 +326,30 @@ const checkReferences = async (body: string, name: string): Promise<ReadonlyArra
     referencesOf(body).map((reference) => checkReference(reference, name)),
   );
   return checked.filter((problem): problem is Problem => problem !== undefined);
+};
+
+let citationLock: Promise<Lock | undefined> | undefined;
+let staleReported = false;
+
+const checkCitations = async (body: string, name: string): Promise<ReadonlyArray<Problem>> => {
+  citationLock ??= readLock(`${ROOT}/docs/citations.lock.json`);
+  const lock = await citationLock;
+  const problems: Array<Problem> = [];
+  if (lock !== undefined && lock.tag !== OPENCODE_TAG && !staleReported) {
+    staleReported = true;
+    problems.push({ page: name, line: 1, message: staleMessage(lock, OPENCODE_TAG) });
+  }
+  const verdicts = verifyCitations([{ page: name, body }], lock, OPENCODE, OPENCODE_TAG);
+  problems.push(
+    ...verdicts
+      .filter((verdict) => verdict.kind !== "same")
+      .map((verdict) => ({
+        page: name,
+        line: verdict.citation.line,
+        message: describeVerdict(verdict),
+      })),
+  );
+  return problems;
 };
 
 const checkLength = (source: string, name: string): ReadonlyArray<Problem> => {
@@ -389,6 +385,7 @@ const checkPage = async (path: string, name: string): Promise<ReadonlyArray<Prob
     ...checkFences(parsed.body, name),
     ...(await resolveRelativePageLinks(path, parsed.body, name)),
     ...(await checkReferences(parsed.body, name)),
+    ...(await checkCitations(parsed.body, name)),
     ...checkLength(source, name),
     ...checkProse(source, name),
   ];
@@ -417,6 +414,7 @@ const checkSupportPage = async (path: string, name: string): Promise<ReadonlyArr
     ...checkFences(source, name),
     ...(await resolveRelativePageLinks(path, source, name)),
     ...(await checkReferences(source, name)),
+    ...(await checkCitations(source, name)),
     ...checkLength(source, name),
     ...checkProse(source, name),
   ];
@@ -448,7 +446,7 @@ const main = async (): Promise<void> => {
   }
   if (all.length === 0) {
     console.log(
-      `docs check: ${paths.length} page(s) pass frontmatter, headings, gap tables, mermaid, links, references, length, and prose`,
+      `docs check: ${paths.length} page(s) pass frontmatter, headings, gap tables, mermaid, links, references, citations, length, and prose`,
     );
     return;
   }

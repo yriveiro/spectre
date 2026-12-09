@@ -37,7 +37,8 @@ bun run docs.check
 ```
 
 It checks frontmatter fields, heading order, Mermaid rendering through `pele`,
-every `path:line` reference, the page length, and the repository's own prose
+every `path:line` reference, the cited bytes of every OpenCode reference against
+`docs/citations.lock.json`, the page length, and the repository's own prose
 rules. It exits non-zero on a failure, so a page that cannot pass does not land.
 
 ## Where the gaps go
