@@ -6,11 +6,11 @@ Working notes for anyone (human or agent) changing this repository.
 
 Spectre is an OpenCode plugin. `index.ts` at the repository root default-exports `Plugin.define({ id, effect })`, and OpenCode calls `effect` once per project instance to register skills, agents, tools, and commands.
 
-Minimum supported OpenCode version is **2.5.0** (`engines.opencode` in `package.json`). Ship TypeScript source as-is. Do not add a build step, a bundler, a `prepare` script, or a `dist/` directory.
+Minimum supported OpenCode version is **2.5.1** (`engines.opencode` in `package.json`). Ship TypeScript source as-is. Do not add a build step, a bundler, a `prepare` script, or a `dist/` directory.
 
 ## Runtime: Bun first
 
-OpenCode ships as a Bun standalone executable (`1.4.4` at `2.5.0`). Use Bun APIs (`Bun.file`, `Bun.write`, `Bun.Glob`, `Bun.spawn`, `Bun.$`, `Bun.JSONC.parse`, `bun:test`) before `node:*` modules or npm packages.
+OpenCode ships as a Bun standalone executable (`1.4.4` at `2.5.1`). Use Bun APIs (`Bun.file`, `Bun.write`, `Bun.Glob`, `Bun.spawn`, `Bun.$`, `Bun.JSONC.parse`, `bun:test`) before `node:*` modules or npm packages.
 
 `test/runtime-exceptions.test.ts` approves only two `node:*` imports in source code:
 
@@ -66,7 +66,7 @@ every push to `main` and every pull request.
 
 `docs.check` validates `docs/features/*.md` against `docs/TEMPLATE.md`:
 frontmatter fields, heading order, Mermaid rendering through `pele`, local and
-OpenCode-at-`v2.5.0` line references, OpenCode citation bytes against
+OpenCode-at-`v2.5.1` line references, OpenCode citation bytes against
 `docs/citations.lock.json`, page links, page length, and the prose rules. A
 page that cannot pass does not land. After a pin bump, `bun run docs.citations`
 names every moved citation. Re-anchor the pages, then

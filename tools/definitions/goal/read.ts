@@ -11,7 +11,7 @@ import type { Place } from "./contract";
  *
  * The host answers first. `ctx.location.project.canonical` names the main
  * checkout at `packages/schema/src/location.ts:25` and `ctx.vcs.get` carries
- * `current` and `default` at `packages/schema/src/vcs.ts:6-8`, both at v2.5.0.
+ * `current` and `default` at `packages/schema/src/vcs.ts:6-8`, both at v2.5.1.
  * Git remains the fallback when the host cannot answer, and it is the only path
  * that can name why a directory is not a working tree.
  *

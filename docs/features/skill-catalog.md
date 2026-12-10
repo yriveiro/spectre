@@ -4,7 +4,7 @@ title: Skill catalog lookup
 description: Find, rank, and preview the 88 Spectre skills through a BM25 Code Mode tool.
 status: built
 owner: tools/definitions/skills/index.ts, tools/definitions/skills/rank.ts, tools/index.ts, skills/catalog.ts
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: 196, 227
 ---
@@ -79,13 +79,13 @@ flowchart LR
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | adds the `skills` tool and the `spectre` namespace | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts:64` |
-| `Tool.Info` | the value: `name`, `description`, `input`, `output`, `options`, `execute` | `@opencode/schema` `v2.5.0` `packages/schema/src/tool.ts:147` |
-| `Tool.Options` | `namespace: "spectre"`, `codemode: { idempotent: true }`, `permission: "read"` | `@opencode/schema` `v2.5.0` `packages/schema/src/tool.ts:74` |
-| Code Mode placement | a tool with `codemode` other than `false` enters Code Mode unless the policy keeps it direct | `@opencode/core` `v2.5.0` `packages/core/src/tool.ts:637` |
-| `ctx.skill.transform` | registers the same 88 ids as `Skill.Info` | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/skill.ts:15` |
-| host `skill` tool | the exact-id loader that `loadWith` names | `@opencode/core` `v2.5.0` `packages/core/src/tool/plugin/skill.ts:10` |
-| `Skill.prepare` | samples at most 10 sibling files when the host loads a skill | `@opencode/core` `v2.5.0` `packages/core/src/skill.ts:148` |
+| `ctx.tool.transform` | adds the `skills` tool and the `spectre` namespace | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64` |
+| `Tool.Info` | the value: `name`, `description`, `input`, `output`, `options`, `execute` | `@opencode/schema` `v2.5.1` `packages/schema/src/tool.ts:147` |
+| `Tool.Options` | `namespace: "spectre"`, `codemode: { idempotent: true }`, `permission: "read"` | `@opencode/schema` `v2.5.1` `packages/schema/src/tool.ts:74` |
+| Code Mode placement | a tool with `codemode` other than `false` enters Code Mode unless the policy keeps it direct | `@opencode/core` `v2.5.1` `packages/core/src/tool.ts:637` |
+| `ctx.skill.transform` | registers the same 88 ids as `Skill.Info` | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/skill.ts:15` |
+| host `skill` tool | the exact-id loader that `loadWith` names | `@opencode/core` `v2.5.1` `packages/core/src/tool/plugin/skill.ts:10` |
+| `Skill.prepare` | samples at most 10 sibling files when the host loads a skill | `@opencode/core` `v2.5.1` `packages/core/src/skill.ts:148` |
 
 The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:39`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:78-85`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
 
@@ -191,7 +191,7 @@ sequenceDiagram
   K-->>E: body and base directory
 ```
 
-The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:222-240`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:148-182`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1280-1281`).
+The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:222-240`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:148-182`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
 
 ## 7. Failure modes
 
@@ -272,5 +272,5 @@ Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.tran
 - **Entry points:** `tools/definitions/skills/index.ts:235`, `tools/definitions/skills/index.ts:147`, `tools/definitions/skills/index.ts:82`, `tools/index.ts:45`
 - **Internals:** `tools/definitions/skills/rank.ts:235`, `tools/definitions/skills/rank.ts:71`, `tools/definitions/skills/rank.ts:97`, `tools/definitions/skills/rank.ts:109`, `tools/definitions/skills/rank.ts:287`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:78`, `agents/definitions/spectre.ts:26`
 - **Tests:** `test/tools/skills.test.ts`, `test/skills/catalog.test.ts`, `test/tools/catalog-routing.test.ts`, `test/skills/routing.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:636`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:636`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`
 - **Related:** [skills-system](./skills-system.md), [tools-system](./tools-system.md), [ARCHITECTURE.md](../ARCHITECTURE.md)

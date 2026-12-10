@@ -4,7 +4,7 @@ title: Skill registration, tiers, and preload
 description: Register all 88 Spectre skills with OpenCode, push a bounded trigger catalog, and attach workspace preloads.
 status: built
 owner: skills/index.ts, skills/catalog.ts, skills/preload.ts, skills/definitions/definition.ts, skills/definitions/index.ts, skills/definitions/spectre-mode/SKILL.md, agents/definitions/spectre.ts
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: none
 ---
@@ -81,12 +81,12 @@ flowchart LR
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.skill.transform` | 88 `Skill.Info` values, one per definition | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/skill.ts:6-16` |
-| `ctx.agent.transform` | the `spectre` system prompt, with `renderCatalog(definitions)` inside it | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/agent.ts:6-16` |
-| `ctx.session.hook("context")` | rewrites `event.tools.skill.description` and its `id` description per agent | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/session.ts:41-44` |
-| `ctx.tool.hook("execute.after")` | appends the preload block to a completed `skill` call | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/tool.ts:36-55` |
-| `ctx.session.hook("prompt")` | records preload entries in `event.metadata` for skills a prompt names | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/session.ts:15-21` |
-| `ctx.session.hook("context")`, `ctx.session.hook("compaction")` | splices the stored blocks after each `<skill_content>` part | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/session.ts:209-213` |
+| `ctx.skill.transform` | 88 `Skill.Info` values, one per definition | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/skill.ts:6-16` |
+| `ctx.agent.transform` | the `spectre` system prompt, with `renderCatalog(definitions)` inside it | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/agent.ts:6-16` |
+| `ctx.session.hook("context")` | rewrites `event.tools.skill.description` and its `id` description per agent | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/session.ts:41-44` |
+| `ctx.tool.hook("execute.after")` | appends the preload block to a completed `skill` call | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/tool.ts:36-55` |
+| `ctx.session.hook("prompt")` | records preload entries in `event.metadata` for skills a prompt names | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/session.ts:15-21` |
+| `ctx.session.hook("context")`, `ctx.session.hook("compaction")` | splices the stored blocks after each `<skill_content>` part | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/session.ts:209-213` |
 
 The host type for a registered skill is `Skill.Info` (`packages/schema/src/skill.ts:26-36`). Its fields are `id`, `name`, optional `description`, optional `autoinvoke`, `path`, and `content`. Spectre calls `editor.add` once for each definition (`packages/plugin/src/effect/skill.ts:6-16`).
 
@@ -345,7 +345,7 @@ The tests assert the named claims. The partition is 88 into 32 / 1 / 3 / 28 / 24
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/skill/instructions.ts | sed -n '61,67p'
+  show v2.5.1:packages/core/src/skill/instructions.ts | sed -n '61,67p'
 # skill.description === undefined || skill.autoinvoke === false
 #   ? []
 #   : [{ id: skill.id, name: skill.name, description: skill.description }],
@@ -362,12 +362,12 @@ bun run docs.check -- docs/features/skills-system.md
 | --- | --- | --- |
 | None measured | checks 1 to 7 return `pass` or `n/a`, and the probes in section 8 support each claim | none |
 
-The feature reaches the host through `ctx.skill.transform`, `ctx.agent.transform`, and the session and tool hooks. Every registration lives in the plugin scope. The preload probe asks the host read policy before it opens a file. The one claim without a runtime probe is the duplicate-id sentence: it reads the supervisor filter at `v2.5.0`, and no probe loads two copies.
+The feature reaches the host through `ctx.skill.transform`, `ctx.agent.transform`, and the session and tool hooks. Every registration lives in the plugin scope. The preload probe asks the host read policy before it opens a file. The one claim without a runtime probe is the duplicate-id sentence: it reads the supervisor filter at `v2.5.1`, and no probe loads two copies.
 
 ## 10. References
 
 - **Entry points:** `skills/index.ts:12`, `skills/definitions/index.ts:224`, `skills/catalog.ts:39`, `skills/catalog.ts:119`, `skills/preload.ts:892`
 - **Internals:** `skills/definitions/definition.ts:17-31`, `skills/definitions/definition.ts:65-69`, `skills/definitions/definition.ts:78-85`, `skills/definitions/index.ts:98`, `skills/catalog.ts:5`, `skills/preload.ts:11-21`, `agents/definitions/spectre.ts:14`, `agents/definitions/spectre.ts:26`, `skills/definitions/spectre-mode/SKILL.md:11-35`
 - **Tests:** `test/skills/catalog.test.ts`, `test/skills/preload.test.ts`, `test/skills/ripwire-autoinvoke.test.ts`, `test/skills/playbook-hygiene.test.ts`, `test/skills/routing.test.ts`, `test/tools/skills.test.ts`, `test/tools/catalog-routing.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/skill.ts:6`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:36`, `packages/schema/src/skill.ts:26`, `packages/core/src/skill/instructions.ts:64`, `packages/core/src/tool/plugin/skill.ts:12`
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/skill.ts:6`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:36`, `packages/schema/src/skill.ts:26`, `packages/core/src/skill/instructions.ts:64`, `packages/core/src/tool/plugin/skill.ts:12`
 - **Related:** [skill-catalog](./skill-catalog.md), [agents](./agent-registry.md), [lifecycle-hooks](./lifecycle-hooks.md)

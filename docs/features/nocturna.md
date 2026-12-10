@@ -4,7 +4,7 @@ title: Nocturna — rolling session audit
 description: Collect, inspect, and watermark rolling OpenCode session audits with skill telemetry and papercut rollups
 status: built
 owner: tools/definitions/nocturna/index.ts, tools/definitions/nocturna/digest.ts, tools/definitions/nocturna/ledger.ts, tools/definitions/nocturna/telemetry.ts, tools/definitions/nocturna/telemetry-store.ts, agents/definitions/nocturna.ts, test/tools/nocturna.test.ts, test/tools/nocturna-telemetry.test.ts
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: 196
 ---
@@ -72,18 +72,18 @@ Dispatch reads `input.action` and falls through to `collect` when the field is a
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | registers the `nocturna` tool into the `spectre` namespace | `@opencode/plugin` `v2.5.0`, `packages/plugin/src/effect/tool.ts` lines 63-68 |
-| `ctx.tool.hook("execute.after")` | skill-tool loads and non-skill tool errors for live telemetry | `@opencode/plugin` `v2.5.0`, `packages/plugin/src/effect/tool.ts` lines 36-54 |
-| `ctx.session.hook("prompt")` | skill IDs attached to a prompt | `@opencode/plugin` `v2.5.0`, `packages/plugin/src/effect/session.ts` lines 208-211 |
-| `ctx.session.hook("context")` | skill exposure snapshots and nocturna self-exclusion | `@opencode/plugin` `v2.5.0`, `packages/plugin/src/effect/session.ts` lines 208-211 |
-| `ctx.session.list` | cursor-paged window scan with `project`, `order`, `limit` | `@opencode/plugin` `v2.5.0`, `packages/client/src/effect/api/api.ts` lines 135-153 |
-| `ctx.session.get` | project ownership check for inspect and mark | `@opencode/plugin` `v2.5.0`, `packages/client/src/effect/api/api.ts` lines 171-173 |
-| `ctx.session.context` | turn-by-turn message replay | `@opencode/plugin` `v2.5.0`, `packages/client/src/effect/api/api.ts` lines 291-293 |
-| `ctx.storage` | ledger and telemetry records in the host KV | `@opencode/plugin` `v2.5.0`, `packages/core/src/plugin/host.ts` lines 771-780 |
-| `ctx.event.subscribe` | inbox, skill, step, retry, compaction, execution, move, and delete events | `@opencode/plugin` `v2.5.0`, `packages/plugin/src/effect/event.ts` lines 6-9 |
-| `ctx.permission.assert` | papercuts read decision | `@opencode/plugin` `v2.5.0`, `packages/plugin/src/effect/permission.ts` lines 25-33 |
-| `ctx.agent.get` | caller agent permission rules | `@opencode/plugin` `v2.5.0`, `packages/client/src/effect/api/api.ts` lines 91-96 |
-| `ctx.skill.list` | known skill IDs for failed-load canonicalization | `@opencode/plugin` `v2.5.0`, `packages/plugin/src/effect/skill.ts` lines 14-17 |
+| `ctx.tool.transform` | registers the `nocturna` tool into the `spectre` namespace | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/tool.ts` lines 63-68 |
+| `ctx.tool.hook("execute.after")` | skill-tool loads and non-skill tool errors for live telemetry | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/tool.ts` lines 36-54 |
+| `ctx.session.hook("prompt")` | skill IDs attached to a prompt | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/session.ts` lines 208-211 |
+| `ctx.session.hook("context")` | skill exposure snapshots and nocturna self-exclusion | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/session.ts` lines 208-211 |
+| `ctx.session.list` | cursor-paged window scan with `project`, `order`, `limit` | `@opencode/plugin` `v2.5.1`, `packages/client/src/effect/api/api.ts` lines 135-153 |
+| `ctx.session.get` | project ownership check for inspect and mark | `@opencode/plugin` `v2.5.1`, `packages/client/src/effect/api/api.ts` lines 171-173 |
+| `ctx.session.context` | turn-by-turn message replay | `@opencode/plugin` `v2.5.1`, `packages/client/src/effect/api/api.ts` lines 291-293 |
+| `ctx.storage` | ledger and telemetry records in the host KV | `@opencode/plugin` `v2.5.1`, `packages/core/src/plugin/host.ts` lines 771-780 |
+| `ctx.event.subscribe` | inbox, skill, step, retry, compaction, execution, move, and delete events | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/event.ts` lines 6-9 |
+| `ctx.permission.assert` | papercuts read decision | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/permission.ts` lines 25-33 |
+| `ctx.agent.get` | caller agent permission rules | `@opencode/plugin` `v2.5.1`, `packages/client/src/effect/api/api.ts` lines 91-96 |
+| `ctx.skill.list` | known skill IDs for failed-load canonicalization | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/skill.ts` lines 14-17 |
 
 Registration happens in `tools/index.ts`. The tool value is built at `tools/index.ts:40`, added through the transform at `tools/index.ts:60`, and the telemetry hooks attach last at `tools/index.ts:78`. Every hook returns a `Registration` scoped to the plugin instance, so teardown disposes the hooks (`packages/plugin/src/effect/registration.ts` lines 12-25). The prune throttle is a `WeakMap` keyed by the storage object, not a module-global map of projects. It cannot outlive or cross a distinct storage instance. The ledger write lock stays process-wide because the same `ctx.storage` has no compare-and-set. `#226` allows that exception. Spectre adds no second registry. `ctx.storage` is the host KV namespace `plugin:<hex plugin id>:` over the host sqlite store. The ledger and telemetry keys therefore never touch the filesystem (`packages/core/src/plugin/host.ts` lines 771-780). The tool declares `permission: "read"` (`tools/definitions/nocturna/index.ts:1042-1046`), and the only writes it makes are audit bookkeeping in the plugin namespace. The papercuts gate reads the caller rule set locally before `ctx.permission.assert`, because assert prompts when approval is required. A deny or ask rule therefore returns `unavailable` without a prompt (`tools/definitions/nocturna/index.ts:331-339`).
 
@@ -273,7 +273,7 @@ bun -e 'import { Schema } from "effect"; const m = await import("./tools/definit
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/plugin/host.ts | sed -n '771,780p'
+  show v2.5.1:packages/core/src/plugin/host.ts | sed -n '771,780p'
 # export function storage(kv: KV.Interface, pluginID: string): Plugin.Context["storage"] {
 #   const namespace = `plugin:${pluginID
 #     .split("")
@@ -304,5 +304,5 @@ Checks 1, 2, 4, 6, and 7 return pass. Check 3 passes because `lastPruneByStorage
 - **Entry points:** `tools/definitions/nocturna/index.ts:1048`, `agents/definitions/nocturna.ts:4`, `tools/index.ts:40`
 - **Internals:** `tools/definitions/nocturna/index.ts:839`, `tools/definitions/nocturna/digest.ts:537`, `tools/definitions/nocturna/ledger.ts:22`, `tools/definitions/nocturna/telemetry.ts:1352`, `tools/definitions/nocturna/telemetry-store.ts:4`
 - **Tests:** `test/tools/nocturna.test.ts:216`, `test/tools/nocturna-telemetry.test.ts:250`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/plugin.ts` lines 28-61, `packages/plugin/src/effect/storage.ts` lines 4-9, `packages/core/src/plugin/host.ts` lines 771-780, `packages/plugin/src/effect/permission.ts` lines 25-33
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` lines 28-61, `packages/plugin/src/effect/storage.ts` lines 4-9, `packages/core/src/plugin/host.ts` lines 771-780, `packages/plugin/src/effect/permission.ts` lines 25-33
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

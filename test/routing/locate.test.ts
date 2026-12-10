@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { globalConfigDirFrom } from "../../tools/definitions/routing/locate";
 
 /**
- * The host's precedence at `v2.5.0`, repeated here so a change is a change in
+ * The host's precedence at `v2.5.1`, repeated here so a change is a change in
  * one place:
  *   - `packages/util/src/global.ts:79` — `OPENCODE_CONFIG_DIR ?? Path.config`
  *   - `packages/util/src/global-roots.ts:7` — `XDG_CONFIG_HOME || home/.config`,

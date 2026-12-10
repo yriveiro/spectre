@@ -4,7 +4,7 @@ title: Configuration reference tables
 description: List the seven default profiles and every profile key, with the effort and the agent each one uses.
 status: built
 owner: tools/definitions/routing/types.ts, spectre.default.json
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: none
 ---

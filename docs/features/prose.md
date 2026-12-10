@@ -4,7 +4,7 @@ title: Prose check
 description: Check Markdown against ASD-STE100 rules, and rule on words with a local dictionary export.
 status: built
 owner: tools/definitions/prose/index.ts, tools/definitions/prose/rules.ts, tools/definitions/prose/dictionary.ts, tools/definitions/prose/DICTIONARY.md, skills/definitions/grammar/SKILL.md
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: 181, 196
 ---
@@ -88,11 +88,11 @@ The rules split on what the text alone can prove. `tools/definitions/prose/rules
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below is at `v2.5.0`, the pin in `package.json`.
+Every OpenCode source below is at `v2.5.1`, the pin in `package.json`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | one `add(prose)` call, then the `spectre` namespace | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/tool.ts:63-64` |
+| `ctx.tool.transform` | one `add(prose)` call, then the `spectre` namespace | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/tool.ts:63-64` |
 | `Tool.Info` | the value the transform accepts, typed against the schema | `packages/schema/src/tool.ts:147-160` |
 | `Tool.Options` | `namespace: "spectre"`, `permission: "read"`, `codemode.idempotent: true` | `packages/schema/src/tool.ts:74-96` |
 | `ctx.location.directory` | the base a relative target resolves against | `packages/plugin/src/effect/plugin.ts:30` |
@@ -100,7 +100,7 @@ Every OpenCode source below is at `v2.5.0`, the pin in `package.json`.
 
 OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:24-26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:45-47`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:62-65`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
 
-Spectre does not patch the registry after startup and registers no hook for this tool. No built-in tool at `v2.5.0` carries the name `prose`, so the registration shadows nothing. The tool holds no session state, and the only file it reads outside its targets is the dictionary the config names.
+Spectre does not patch the registry after startup and registers no hook for this tool. No built-in tool at `v2.5.1` carries the name `prose`, so the registration shadows nothing. The tool holds no session state, and the only file it reads outside its targets is the dictionary the config names.
 
 ## 4. Using it
 
@@ -296,7 +296,7 @@ bun run .probe/bad-dict.ts
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/schema/src/tool.ts | sed -n '142,155p'
+  show v2.5.1:packages/schema/src/tool.ts | sed -n '142,155p'
 # export type Info<
 #   Input extends ValueSchema<any> = ValueSchema<any>,
 #   ...
@@ -306,7 +306,7 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  ls-tree -r --name-only v2.5.0 packages/core/src/tool/plugin | grep -c prose
+  ls-tree -r --name-only v2.5.1 packages/core/src/tool/plugin | grep -c prose
 # 0
 ```
 
@@ -335,5 +335,5 @@ The other checks pass. The tool reaches the host only through `ctx.tool.transfor
 - **Config:** `tools/definitions/routing/load.ts:189`, `spectre.json:75`
 - **Consumers:** `tools/definitions/pr/lint.ts:1`, `tools/definitions/pr/lint.ts:145`, `scripts/check-docs.ts`
 - **Tests:** `test/tools/prose.test.ts`, `test/tools/dictionary.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts:63`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/index.ts:18`
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:63`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/index.ts:18`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Tools system](./tools-system.md), [Configuration](./configuration.md)
