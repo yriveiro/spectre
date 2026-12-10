@@ -13,7 +13,7 @@ Read this page when you are about to spawn a routed subagent, or when you need t
 | `sessionID` | no | Continue a child this session spawned. A follow-up keeps the child's context. |
 | `background` | no | Run without blocking the caller. |
 
-`agent` must name an agent the session can run as a subagent. The routing config accepts only a spectre agent, so take `agent` from the profile. A profile that names none uses `spectre`.
+`agent` must name an agent the session can run as a subagent. The routing config accepts only a spectre agent, and the permission ruleset refuses every id outside the six at spawn time, so take `agent` from the profile. A profile that names none uses `spectre`.
 
 ## A follow-up
 
@@ -46,7 +46,7 @@ The host checks the ref against the models the session can see. It rejects an un
 | `mnemonic` | subagent | A brain sweep. The only agent that may write `.spectre/brain`. |
 | `nocturna` | subagent | Read-only auditor over past OpenCode sessions and Spectre skills, principles, playbooks, and tools. |
 
-The routing config refuses any other agent name, so a routed run cannot drop out of spectre mode by being some other agent. The agents differ in persona, in chat visibility, and in one permission: only `mnemonic` may write the brain.
+The routing config refuses any other agent name. The permission ruleset also refuses any id outside the six at spawn time. A routed run therefore cannot drop out of spectre mode by being some other agent. The agents differ in persona, in chat visibility, and in one permission: only `mnemonic` may write the brain.
 
 ## Writing an operator brief
 

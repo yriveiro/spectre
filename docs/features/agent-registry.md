@@ -41,8 +41,8 @@ Six roles carry Spectre's behaviour: a hub, a lean hub, a worker, a comment audi
 | Registry | the `definitions` array of six entries, and `agentIds` derived from it | `agents/index.ts:10`, `agents/index.ts:13` |
 | Editor | the `AgentEditor` that `ctx.agent.transform` passes to a callback | `packages/plugin/src/effect/agent.ts` line 6 |
 | Mode | `all` for a selectable agent, `subagent` for one that only a parent may spawn | `packages/schema/src/agent.ts` line 39 |
-| Postscript | `dataPermissions` and `brainDeny`, appended to every agent's ruleset | `agents/index.ts:35`, `agents/index.ts:56` |
-| Brain allow | the single `allow` that follows the deny, for `mnemonic` alone | `agents/index.ts:57`, `agents/index.ts:66` |
+| Postscript | `dataPermissions` and `brainDeny`, appended to every agent's ruleset | `agents/index.ts:35`, `agents/index.ts:62` |
+| Brain allow | the single `allow` that follows the deny, for `mnemonic` alone | `agents/index.ts:63`, `agents/index.ts:91` |
 
 ```mermaid Architecture
 flowchart LR
@@ -91,7 +91,7 @@ OpenCode owns the registry, the seed every new agent starts from, and the matche
 subagent({ agent: "operator", description: "docs check", prompt: "Fix the failing reference in docs/features/agent-registry.md." })
 ```
 
-The host tool takes `agent` as a string, resolves the id, then asserts the `subagent` permission on it (`packages/core/src/tool/plugin/subagent.ts` lines 30 and 98). An id outside the registry fails with `Unknown agent: <id>`.
+The host tool takes `agent` as a string, resolves the id, then asserts the `subagent` permission on it (`packages/core/src/tool/plugin/subagent.ts` lines 30 and 98). An id outside the registry fails with `Unknown agent: <id>`. The permission ruleset keeps a Spectre session inside the registry. Each one carries a `subagent` deny on `*` and an allow for every id in `agentIds`. The host takes the last matching rule (`agents/index.ts:78`). A name such as `general`, `build`, or a user-defined agent matches only the deny. The host refuses it with `Subagent denied: <id>` before a child exists. The same ruleset covers Code Mode's `agent()` because that path asserts the same permission.
 
 ### Choose a hub
 
@@ -119,14 +119,27 @@ A profile's `agent` must appear in `agentIds`, or validation rejects the profile
 ```ts
 const definitions = [spectre, spectreLean, operator, sicko, mnemonic, nocturna];
 export const agentIds = definitions.map((one) => one.id);
+const subagentDeny = { action: "subagent", resource: "*", effect: "deny" };
+const subagentAllows = agentIds.map((id) => ({
+  action: "subagent",
+  resource: id,
+  effect: "allow",
+}));
 export const update = (ctx: Pick<Plugin.Context, "agent">) =>
   Effect.gen(function* () {
     yield* ctx.agent.transform((editor) => {
       for (const definition of definitions) {
         editor.update(definition.id, (agent) => {
           Object.assign(agent, definition);
-          agent.permissions.push(...dataPermissions, brainDeny);
-          if (definition.id === mnemonic.id) agent.permissions.push(brainAllow);
+          agent.permissions.push(
+            ...dataPermissions,
+            brainDeny,
+            brainToolDeny,
+            subagentDeny,
+            ...subagentAllows,
+          );
+          if (definition.id === mnemonic.id) agent.permissions.push(brainAllow, brainToolAllow);
+          if (definition.id === nocturna.id) agent.permissions.push(nocturnaIssues);
         });
       }
     });
@@ -141,8 +154,8 @@ export const update = (ctx: Pick<Plugin.Context, "agent">) =>
 | `ctx` | `Pick<Plugin.Context, "agent">` | yes | none | the agent domain, of which only `transform` is read |
 | `agentIds` | `Agent.ID[]` | n/a | derived from `definitions` | the six ids, read by routing and the guard |
 
-- **Returns / effects:** registers one scoped transform, applies six definitions on every registry rebuild, and logs `Registered agents` with the six ids. The effect carries no failure channel and needs a `Scope`, the shape `ctx.agent.transform` declares (`packages/plugin/src/effect/registration.ts` line 27).
-- **Errors:** none at registration. A spawn of an unknown id fails in the host with `Unknown agent: <id>`, a primary-only id with `Agent <id> cannot run as a subagent`, and a refused permission with `Subagent denied: <id>` (`packages/core/src/tool/plugin/subagent.ts` lines 99, 101, 109).
+- **Returns / effects:** registers one scoped transform, applies six definitions on every registry rebuild, and logs `Registered agents` with the six ids. Each definition gets the data-root allows, the brain deny, and the `subagent` deny/allow pair, so a Spectre session can start only the six registered agents. The effect carries no failure channel and needs a `Scope`, the shape `ctx.agent.transform` declares (`packages/plugin/src/effect/registration.ts` line 27).
+- **Errors:** none at registration. A spawn of an unknown id fails in the host with `Unknown agent: <id>`, a primary-only id with `Agent <id> cannot run as a subagent`, and a non-Spectre id with `Subagent denied: <id>` (`packages/core/src/tool/plugin/subagent.ts` lines 99, 101, 109). The guard adds an earlier refusal with a retry line: `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:144`).
 
 ### `spectre`
 
@@ -186,7 +199,7 @@ export const update = (ctx: Pick<Plugin.Context, "agent">) =>
 - **Signature:** `{ id, description, mode, system }`, with `id: Agent.ID.make("mnemonic")` and `mode: "subagent"`.
 - **Parameters / properties:** all four fields, with their types, required flags, and defaults in [the reference](./agent-registry.references.md#mnemonic).
 
-- **Returns / effects:** registers the only agent that may write the brain. `update` pushes `brainAllow` after `brainDeny` for this id alone (`agents/index.ts:66`), and the matcher takes the last matching rule (`packages/core/src/permission/policy.ts` line 100).
+- **Returns / effects:** registers the only agent that may write the brain. `permissionPostscript` pushes `brainAllow` after `brainDeny` for this id alone (`agents/index.ts:91`), and the matcher takes the last matching rule (`packages/core/src/permission/policy.ts` line 100).
 - **Errors:** none in this file. A refused claim comes from the brain tool, not from registration.
 
 ### `nocturna`
@@ -232,7 +245,7 @@ The transform is scoped, and the finalizer removes it when the plugin scope clos
 | --- | --- | --- |
 | A definition omits `mode` | the seed supplies `mode: "primary"` (`packages/core/src/agent.ts` line 81), and the host refuses the spawn with `Agent <id> cannot run as a subagent` | set `mode` in the definition |
 | A rule spells `~` | the matcher sees a literal `~` character, and the probe returns false for a real path | build the absolute data root from `$HOME` (`agents/index.ts:15`) |
-| A rule uses an absolute path for the brain | a project file resolves to a relative resource, and the probe returns false | use `.spectre/brain/*` (`agents/index.ts:56`) |
+| A rule uses an absolute path for the brain | a project file resolves to a relative resource, and the probe returns false | use `.spectre/brain/*` (`agents/index.ts:62`) |
 | `HOME` and `USERPROFILE` are both unset | `dataRoot` reads `undefined/.local/share/spectre`, and every data-root allow names a path that does not exist | set `HOME` before the plugin loads |
 | A configured agent shares one of the six ids | `editor.update` mutates the existing agent, so the shared rules append to that agent's own ruleset | choose an id outside the six |
 
@@ -330,7 +343,7 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The registry uses the ho
 
 ## 10. References
 
-- **Entry points:** `agents/index.ts:59`, `agents/index.ts:13`, `agents/index.ts:10`
+- **Entry points:** `agents/index.ts:95`, `agents/index.ts:13`, `agents/index.ts:10`
 - **Internals:** `agents/definitions/definition.ts:3`, `agents/definitions/spectre.ts:6`, `agents/definitions/spectre-lean.ts:4`, `agents/definitions/operator.ts:4`, `agents/definitions/sicko.ts:4`, `agents/definitions/mnemonic.ts:4`, `agents/definitions/nocturna.ts:4`
 - **Tests:** `test/agents/permissions.test.ts`, `test/skills/catalog.test.ts`, `test/skills/delegation-contract.test.ts`, `test/skills/resume-rule.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` lines 6 and 15, `packages/schema/src/agent.ts` line 23, `packages/core/src/agent.ts` line 81, `packages/core/src/permission/policy.ts` line 100, `packages/core/src/state.ts` line 263, `packages/core/src/tool/plugin/subagent.ts` line 98

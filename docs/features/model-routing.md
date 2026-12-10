@@ -11,13 +11,13 @@ issues: 183, 196
 
 # Model routing resolver and subagent guard
 
-> Pick the model a subagent runs on, and refuse a spawn that names a model outside the configured allowlist.
+> Pick the model a subagent runs on, and refuse a spawn that names a model outside the configured allowlist or an agent the registry does not define.
 
 **What you get**
 
 - One call that turns a profile name into an exact `provider/model#rung` ref, an agent id, a cost, and an optional second opinion.
 - A judge that names a profile for a task nobody classified, plus a policy that spends one rung higher when the judge is unsure.
-- A refusal at the `subagent` boundary when a spawn names a model the config does not allow.
+- A refusal at the `subagent` boundary when a spawn names a model the config does not allow, or an agent outside `agentIds`.
 
 ## At a glance
 
@@ -46,7 +46,7 @@ A hub agent must hand work to a subagent, and the `subagent` tool takes a model 
 | Pin | an alias a profile names, which wins over its effort | `tools/definitions/routing/resolve.ts:314` |
 | Crosscheck | the second opinion, from another catalogue family | `tools/definitions/routing/resolve.ts:255` |
 | Judge | a model that names a profile, never a model | `tools/definitions/routing/judge.ts:49` |
-| Guard | the `execute.before` refusal on a `subagent` spawn | `tools/definitions/routing/guard.ts:139` |
+| Guard | the `execute.before` refusal on a `subagent` spawn | `tools/definitions/routing/guard.ts:152` |
 
 ```mermaid Architecture
 flowchart TD
@@ -64,7 +64,8 @@ flowchart TD
   resolve -->|"no requirement, no reachable model"| problems["problems, one line per key"]
   config -->|"setup: declined"| declined["declined"]
   tool -->|"nothing configured, no session model"| setup["setup, starter set"]
-  answer -->|"subagent(model: ref)"| guard["ctx.tool.hook('execute.before')"]
+  answer -->|"subagent(agent: id, model: ref)"| guard["ctx.tool.hook('execute.before')"]
+  guard -->|"agent not in agentIds"| refuse3["Tool.Error: not a Spectre agent"]
   guard -->|"outside the allowlist"| refuse["Tool.Error: not in spectre.json models allowlist"]
   guard -->|"same family on a review"| refuse2["Tool.Error: cross-family review required"]
   guard -->|"allowed"| child["child session on the ref"]
@@ -85,7 +86,7 @@ Every OpenCode source below sits at `v2.5.1` in the reference checkout, and ever
 | `ctx.experimental.generate.decisions` | the judge's one choice question | `packages/client/src/effect/api/api.ts:1592` |
 | `ctx.session.hook("context")` | a rewritten `subagent.model` description and shaped escalation notes | `packages/plugin/src/effect/session.ts:212` |
 | `ctx.session.hook("prompt")` | a dropped accidental YubiKey OTP and a drift reset | `packages/plugin/src/effect/session.ts:211` |
-| `ctx.tool.hook("execute.before")` | the allowlist refusal and the cross-family review refusal | `packages/plugin/src/effect/tool.ts:26` |
+| `ctx.tool.hook("execute.before")` | the agent refusal, the allowlist refusal, and the cross-family review refusal | `packages/plugin/src/effect/tool.ts:26` |
 | `ctx.tool.hook("execute.after")` | turn drift, counted from the tools that ran | `packages/plugin/src/effect/tool.ts:36` |
 | `ctx.session.instructions.entry.put/remove` | one delegation nudge entry, keyed `spectre.delegation` | `packages/client/src/effect/api/api.ts:1490` |
 
@@ -119,7 +120,7 @@ A project with no file and no usable session model answers `status: "setup"` wit
 subagent({ agent: "operator", description: "run the routing tests", model: "opencode-go/minimax-m3.1-flash-free#low" })
 ```
 
-The guard checks a new spawn against `models`. A model outside that list fails the call with the allowlist in the message, so the caller can retry with a ref the tool returned.
+The guard checks a new spawn against `models`. A model outside that list fails the call with the allowlist in the message. The caller can then retry with a ref the tool returned. It also checks `agent` against `agentIds`. A name that is not one of the six Spectre agents fails with the list in the message. The permission ruleset on every Spectre agent carries the same boundary. It holds a `subagent` deny on `*` followed by an allow for each id. That also covers a Code Mode `agent()` call, because both paths assert the same permission.
 
 ## 5. Contract
 
@@ -239,19 +240,19 @@ export const decide = (
 ### `attachRoutingGuard`
 
 - **Kind:** hook registration
-- **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` ([guard.ts, line 370](tools/definitions/routing/guard.ts:370))
+- **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` ([guard.ts, line 392](tools/definitions/routing/guard.ts:392))
 - **Parameters / properties:** `ctx` supplies `tool.hook`, `session.hook`, `session.get`, and `model.list`.
 
 | Hook | Job | Source |
 | --- | --- | --- |
-| `execute.before` | refuse a `subagent` model outside `models`, and a same-family review | `tools/definitions/routing/guard.ts:387` |
-| `execute.after` | count drift and write or clear the delegation entry | `tools/definitions/routing/guard.ts:388` |
-| `session.hook("context")` | rewrite the `subagent.model` description, shape escalation notes | `tools/definitions/routing/guard.ts:376` |
-| `session.hook("prompt")` | drop an accidental YubiKey OTP, reset drift | `tools/definitions/routing/guard.ts:380` |
+| `execute.before` | refuse a `subagent` agent outside `agentIds`, a model outside `models`, and a same-family review | `tools/definitions/routing/guard.ts:409` |
+| `execute.after` | count drift and write or clear the delegation entry | `tools/definitions/routing/guard.ts:410` |
+| `session.hook("context")` | rewrite the `subagent.model` description, shape escalation notes | `tools/definitions/routing/guard.ts:398` |
+| `session.hook("prompt")` | drop an accidental YubiKey OTP, reset drift | `tools/definitions/routing/guard.ts:402` |
 
-- **Returns / effects:** four scoped hooks and two in-memory maps, both capped at 256 sessions (`tools/definitions/routing/guard.ts:199`).
+- **Returns / effects:** four scoped hooks and two in-memory maps, both capped at 256 sessions (`tools/definitions/routing/guard.ts:221`).
 
-- **Errors:** two `Tool.Error` messages, each naming the retry. `Model "<raw>" is not in spectre.json models allowlist (<list>). Call tools.spectre.routing in execute and pass profile.model.ref.` (`tools/definitions/routing/guard.ts:194`). `Cross-family review required: "<raw>" shares family "<family>" with the active session model. Use a different-family crosscheck model from spectre.json such as "<ref>" ...` (`tools/definitions/routing/guard.ts:122`).
+- **Errors:** three `Tool.Error` messages, each naming the retry. `Agent "<raw>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent. Spectre agents: <list>.` (`tools/definitions/routing/guard.ts:144`). `Model "<raw>" is not in spectre.json models allowlist (<list>). Call tools.spectre.routing in execute and pass profile.model.ref.` (`tools/definitions/routing/guard.ts:216`). `Cross-family review required: "<raw>" shares family "<family>" with the active session model. Use a different-family crosscheck model from spectre.json such as "<ref>" ...` (`tools/definitions/routing/guard.ts:125`).
 
 ### `model-router`
 
@@ -293,7 +294,7 @@ sequenceDiagram
   Host-->>Hub: child sessionID
 ```
 
-The read is per call, not per plugin instance. `routing` runs `load` at least once, and `execute.before` runs it again on every new spawn, so an edit lands on the next call. `routing` has no failure channel, and a config fault never adds one. Durable state is the file alone, written only by the setup answer. The drift maps, the described `subagent` schema, and the instruction entry live for the session. The guard stands down for five reasons. The first three are a resumption, a call with no model, and a declined config. The last two are a config with problems and an empty spendable allowlist (`tools/definitions/routing/guard.ts:155`, `tools/definitions/routing/guard.ts:169`). A `ctx.model.list` that the host does not expose also stands it down (`tools/definitions/routing/guard.ts:131`).
+The read is per call, not per plugin instance. `routing` runs `load` at least once, and `execute.before` runs it again on every new spawn, so an edit lands on the next call. The agent refusal runs before any config read. The model refusals below read the config. `routing` has no failure channel, and a config fault never adds one. Durable state is the file alone, written only by the setup answer. The drift maps, the described `subagent` schema, and the instruction entry live for the session. The guard stands down for five reasons. The first three are a resumption, a call with no model, and a declined config. The last two are a config with problems and an empty spendable allowlist (`tools/definitions/routing/guard.ts:176`, `tools/definitions/routing/guard.ts:211`). A `ctx.model.list` that the host does not expose also stands it down (`tools/definitions/routing/guard.ts:103`).
 
 ## 7. Failure modes
 
@@ -307,6 +308,7 @@ The read is per call, not per plugin instance. `routing` runs `load` at least on
 | A declared crosscheck finds no model | `crosscheckProblem` on the row, and the row still resolves | widen `crosscheck`, or accept one model |
 | The judge times out, throws, or answers a name outside the config | `judge.status: "skipped"` with the reason (`tools/definitions/routing/jev.ts:145`) | the caller picks the profile from `match` |
 | A spawn names a model outside `models` | the call fails with `Model "<raw>" is not in spectre.json models allowlist` | retry with `profile.model.ref` |
+| A spawn names an agent outside `agentIds` | the call fails with `Agent "<raw>" is not a Spectre agent` | retry with `profile.agent` |
 | A review spawn shares the parent's family | the call fails with `Cross-family review required` | pass another family from the crosscheck order |
 | `judge.threshold` sits outside 0 to 1 | the config fails to decode with a `judge.threshold` problem | keep the threshold in 0..1 |
 | `judge.timeout` is negative or fractional | the config fails to decode with a `judge.timeout` problem | pass a non-negative integer of milliseconds |
@@ -348,7 +350,7 @@ bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe2.ts
 # GUARD_ALLOWED PASS
 ```
 
-`GUARD_OTHER_AGENT` also failed, because the allowlist check covers all six Spectre agent ids. The cross-family check is narrower and only fires for `spectre` itself (`tools/definitions/routing/guard.ts:96`).
+`GUARD_OTHER_AGENT` also failed, because the allowlist check covers all six Spectre agent ids. The cross-family check is narrower and only fires for `spectre` itself (`tools/definitions/routing/guard.ts:87`). A separate check now refuses any agent id outside `agentIds` before the config is read (`tools/definitions/routing/guard.ts:144`).
 
 ```sh
 bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe3.ts
@@ -390,7 +392,7 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers throu
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/routing/index.ts:622`, `tools/definitions/routing/guard.ts:370`, `skills/definitions/model-router/SKILL.md:1`
+- **Entry points:** `tools/definitions/routing/index.ts:622`, `tools/definitions/routing/guard.ts:392`, `skills/definitions/model-router/SKILL.md:1`
 - **Internals:** `tools/definitions/routing/resolve.ts:302`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:47`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:135`, `tools/definitions/routing/locate.ts:133`, `tools/definitions/routing/host.ts:29`, `tools/definitions/routing/write.ts:68`, `tools/definitions/routing/delegation.ts:29`
 - **Tests:** `test/routing/resolve.test.ts`, `test/routing/effort.test.ts`, `test/routing/policy.test.ts`, `test/routing/judge.test.ts`, `test/routing/jev.test.ts`, `test/routing/guard.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/skills/model-router.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1592`, `packages/client/src/effect/api/api.ts:1490`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:96`, `packages/schema/src/model.ts:146`

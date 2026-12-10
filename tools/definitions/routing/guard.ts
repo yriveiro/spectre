@@ -64,8 +64,11 @@ const pickDifferentFamilyModel = (
   catalogue: ReadonlyArray<Known>,
   parentFamily: string,
 ): { readonly alias: string; readonly entry: string; readonly family: string } | undefined => {
-  const spendable: Array<{ readonly alias: string; readonly entry: string; readonly family: string }> =
-    [];
+  const spendable: Array<{
+    readonly alias: string;
+    readonly entry: string;
+    readonly family: string;
+  }> = [];
   for (const [alias, entry] of Object.entries(modelsTable)) {
     const found = findSpendableKnown(catalogue, entry);
     if (found?.family !== undefined) {
@@ -136,6 +139,23 @@ const listSpendableCheck = (
   );
 };
 
+const foreignAgentError = (agent: unknown): Tool.Error =>
+  new Tool.Error({
+    message: `Agent "${typeof agent === "string" ? agent : String(agent)}" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent. Spectre agents: ${agentIds.join(", ")}.`,
+  });
+
+const checkSubagentAgent = (agent: unknown): Effect.Effect<void, Tool.Error> =>
+  typeof agent === "string" && agentIds.some((id) => id === agent)
+    ? Effect.void
+    : Effect.fail(foreignAgentError(agent));
+
+type SubagentInput = {
+  readonly agent?: unknown;
+  readonly sessionID?: unknown;
+  readonly model?: unknown;
+  readonly description?: unknown;
+};
+
 const checkSubagentModel = (
   ctx: Plugin.Context,
   event: {
@@ -151,7 +171,8 @@ const checkSubagentModel = (
     if (typeof event.input !== "object" || event.input === null || Array.isArray(event.input)) {
       return;
     }
-    const input = event.input as { sessionID?: unknown; model?: unknown; description?: unknown };
+    const input = event.input as SubagentInput;
+    yield* checkSubagentAgent(input.agent);
     if (isResumeInput(input.sessionID)) return;
     if (typeof input.model !== "string") return;
     const rawModel = input.model.trim();
