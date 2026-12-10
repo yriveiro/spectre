@@ -40,6 +40,12 @@ Open a `todolist` with one entry per phase before launching anything.
    one path serialize on it and the fan-out is a lie. Assign the path even when
    the deliverable is a commit rather than a file, so a run that changes the
    repository still leaves a record a later run can read.
+6. Write the briefs before the fan-out, and validate every absolute path they
+   name. Collect those paths and run `test -f` on each one. A missing path costs
+   every worker a failed read, and a worker cannot ask you to repair it. Correct
+   the brief, then run the command again. Keep one copy of a shared checklist,
+   and give every brief that path, so the run names one artifact instead of one
+   guess per worker.
 
 When workers check or measure commits, each brief names the exact SHAs, and a
 measurement brief also names the method: how many samples, what one sample is,
