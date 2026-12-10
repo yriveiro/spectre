@@ -4,7 +4,7 @@ title: Git worktrees
 description: List, open, and safely remove git worktrees, moving the calling session into or out of each one.
 status: built
 owner: tools/definitions/worktrees/index.ts, tools/definitions/worktrees/classify.ts, tools/definitions/worktrees/read.ts, tools/definitions/worktrees/survey.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/worktrees/return/home.ts, tools/definitions/worktrees/return/standing.ts, commands/definitions/wt/index.ts, commands/definitions/wt/prompt.md, skills/definitions/playbook-worktree-init/SKILL.md, skills/definitions/worktree-cleanup/SKILL.md
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: 227
 ---
@@ -71,7 +71,7 @@ The survey builds one row per linked worktree and skips the bare entry and `main
 
 ## 3. How it integrates with OpenCode
 
-All host citations in this page are `@opencode/plugin` `v2.5.0`.
+All host citations in this page are `@opencode/plugin` `v2.5.1`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
@@ -368,5 +368,5 @@ The registration, scope, permission, schema, suspend, and docs checks pass. The 
 - **Entry points:** `tools/definitions/worktrees/index.ts:643`, `commands/definitions/wt/index.ts:16`, `skills/definitions/playbook-worktree-init/SKILL.md:1`, `skills/definitions/worktree-cleanup/SKILL.md:1`
 - **Internals:** `tools/definitions/worktrees/index.ts:280`, `tools/definitions/worktrees/index.ts:404`, `tools/definitions/worktrees/index.ts:467`, `tools/definitions/worktrees/index.ts:577`, `tools/definitions/worktrees/classify.ts:133`, `tools/definitions/worktrees/classify.ts:239`, `tools/definitions/worktrees/classify.ts:346`, `tools/definitions/worktrees/read.ts:15`, `tools/definitions/worktrees/survey.ts:95`, `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/worktrees/return/standing.ts:88`
 - **Tests:** `test/worktrees/audit.test.ts`, `test/worktrees/classify.test.ts`, `test/worktrees/lifecycle.test.ts`, `test/worktrees/refusal.test.ts`, `test/worktrees/remove.test.ts`, `test/worktrees/start.test.ts`, `test/durable/phases.test.ts`, `test/commands/wt.test.ts`, `test/hooks/session-return.test.ts`, `test/skills/worktree-rule.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/worktree.ts:6`, `packages/plugin/src/effect/session.ts:242`, `packages/plugin/src/effect/tool.ts:25`, `packages/core/src/session/move.ts:122`, `packages/core/src/worktree.ts:209`, `packages/core/src/git.ts:1407`, `packages/schema/src/worktree.ts:11`
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/worktree.ts:6`, `packages/plugin/src/effect/session.ts:242`, `packages/plugin/src/effect/tool.ts:25`, `packages/core/src/session/move.ts:122`, `packages/core/src/worktree.ts:209`, `packages/core/src/git.ts:1407`, `packages/schema/src/worktree.ts:11`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Lifecycle hooks](./lifecycle-hooks.md), [Goal](./goal.md), [Commands](./commands.md), [Skills system](./skills-system.md), [Documentation contract](../TEMPLATE.md)

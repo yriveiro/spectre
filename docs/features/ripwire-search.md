@@ -4,7 +4,7 @@ title: Code search, the ripwire tool, and the landing gates
 description: Answer a code question through ripwire, reroute a code-shaped ripgrep call, and gate a landing on a measured delta.
 status: built
 owner: tools/definitions/search/index.ts, tools/definitions/search/ripwire.ts, tools/definitions/search/apply.ts, tools/definitions/search/policy.ts, tools/definitions/search/contract.ts, tools/definitions/search/measure.ts, tools/definitions/search/shunt.ts, tools/definitions/search/signals.ts, tools/definitions/search/state.ts, tools/definitions/search/legend.ts, tools/definitions/search/probe.ts, tools/definitions/search/run.ts, tools/definitions/search/root.ts, tools/definitions/search/binary.ts, skills/definitions/ripwire/SKILL.md
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: none
 ---
@@ -373,7 +373,7 @@ bun run docs.check -- docs/features/ripwire-search.md
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/plugin/src/effect/tool.ts | sed -n '25,45p'
+  show v2.5.1:packages/plugin/src/effect/tool.ts | sed -n '25,45p'
 # export interface ToolHooks {
 #   readonly "execute.before": {
 #     tool: string
@@ -394,5 +394,5 @@ Checks 1 to 7 from the gap lens: check 1 passes, because each job uses the named
 - **Entry points:** `tools/definitions/search/index.ts:269`, `tools/definitions/search/index.ts:358`, `tools/definitions/search/ripwire.ts:601`, `tools/index.ts:76`, `skills/definitions/ripwire/SKILL.md:1`
 - **Internals:** `tools/scoped.ts:18`, `tools/definitions/search/apply.ts:714`, `tools/definitions/search/apply.ts:730`, `tools/definitions/search/measure.ts:449`, `tools/definitions/search/policy.ts:1030`, `tools/definitions/search/contract.ts:9`, `tools/definitions/search/probe.ts:39`, `tools/definitions/search/state.ts:56`, `tools/definitions/search/legend.ts:62`, `tools/definitions/search/run.ts:62`, `tools/definitions/search/root.ts:10`, `tools/definitions/search/signals.ts:62`, `tools/definitions/search/shunt.ts:687`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/search/guard.test.ts`, `test/search/land-gate.test.ts`, `test/search/read-gate.test.ts`, `test/search/tool.test.ts`, `test/search/measure.test.ts`, `test/search/report.test.ts`, `test/search/shunt.test.ts`, `test/search/legend.test.ts`, `test/ripwire-first.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/tool.ts:36`, `packages/plugin/src/effect/session.ts:212`, `packages/plugin/src/effect/permission.ts:32`, `packages/plugin/src/effect/storage.ts:5`, `packages/plugin/src/effect/registration.ts:12`, `packages/schema/src/tool.ts:80`, `packages/schema/src/location.ts:22`, `packages/core/src/session/model-request.ts:455`
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/tool.ts:36`, `packages/plugin/src/effect/session.ts:212`, `packages/plugin/src/effect/permission.ts:32`, `packages/plugin/src/effect/storage.ts:5`, `packages/plugin/src/effect/registration.ts:12`, `packages/schema/src/tool.ts:80`, `packages/schema/src/location.ts:22`, `packages/core/src/session/model-request.ts:455`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Tool registration](./tools-system.md), [The plugin entrypoint](./plugin-entrypoint.md), [Lifecycle hooks](./lifecycle-hooks.md)

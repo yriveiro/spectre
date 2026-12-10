@@ -4,7 +4,7 @@ title: Agent registry
 description: Declare six OpenCode agents in TypeScript and apply shared permission rules to each.
 status: built
 owner: agents/index.ts, agents/definitions/definition.ts, agents/definitions/spectre.ts, agents/definitions/spectre-lean.ts, agents/definitions/operator.ts, agents/definitions/sicko.ts, agents/definitions/mnemonic.ts, agents/definitions/nocturna.ts
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: 183
 ---
@@ -68,11 +68,11 @@ The six definitions live in one array, and every other consumer reads that array
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below is at `v2.5.0` in the reference checkout, and every Spectre path is at `HEAD`.
+Every OpenCode source below is at `v2.5.1` in the reference checkout, and every Spectre path is at `HEAD`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.agent.transform` | `update(ctx)` registers one callback that applies the six definitions | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/agent.ts` line 15 |
+| `ctx.agent.transform` | `update(ctx)` registers one callback that applies the six definitions | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` line 15 |
 | `AgentEditor.update` | one call per definition, with an object assignment and a rules push | `packages/plugin/src/effect/agent.ts` line 10 |
 | `Agent.Info` | the `Definition` type, which drops `permissions` and requires `id` | `packages/schema/src/agent.ts` line 23 |
 | `Agent.Info.default` | the seed for a new id: name, request, `mode: "primary"`, `hidden: false`, and four default rules | `packages/core/src/agent.ts` line 81 |
@@ -277,7 +277,7 @@ bun run /tmp/probe-agents.ts
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/util/wildcard.ts > /tmp/wildcard.ts
+  show v2.5.1:packages/core/src/util/wildcard.ts > /tmp/wildcard.ts
 bun run /tmp/probe-wildcard.ts
 # tilde rule vs absolute path: false
 # absolute rule vs absolute path: true
@@ -293,7 +293,7 @@ env -u HOME -u USERPROFILE bun -e 'console.log(`${Bun.env.HOME ?? Bun.env.USERPR
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/agent.ts | sed -n '80,85p'
+  show v2.5.1:packages/core/src/agent.ts | sed -n '80,85p'
 #         update: (id, fn) => {
 #           const current = editor.agents.get(id) ?? (Info.default(id) as Types.DeepMutable<Info>)
 #           if (!editor.agents.has(id)) editor.agents.set(id, current)
@@ -304,7 +304,7 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/permission/policy.ts | sed -n '93,103p'
+  show v2.5.1:packages/core/src/permission/policy.ts | sed -n '93,103p'
 # function matchLast(
 #   rules: Permission.Ruleset,
 #   ...
@@ -324,7 +324,7 @@ Both diagrams in this page render through `pele` at that version. One claim lack
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `agents/index.ts` cites the OpenCode matcher at `v2.1.1` in `permission.ts`, and the file-access resource at lines 100 to 120 of `file-access.ts`. At the pin, `findLast` is in `permission/policy.ts` and the relative resource is at line 283 | `agents/index.ts:45-52` against `git show v2.5.0:packages/core/src/permission/policy.ts` and `file-access.ts` line 283 | #183 |
+| `agents/index.ts` cites the OpenCode matcher at `v2.1.1` in `permission.ts`, and the file-access resource at lines 100 to 120 of `file-access.ts`. At the pin, `findLast` is in `permission/policy.ts` and the relative resource is at line 283 | `agents/index.ts:45-52` against `git show v2.5.1:packages/core/src/permission/policy.ts` and `file-access.ts` line 283 | #183 |
 
 Checks 1 to 6 from the gap lens return `pass` or `n/a`. The registry uses the host transform, registers inside a scope, and puts the refusal in a permission rule.
 
@@ -333,6 +333,6 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The registry uses the ho
 - **Entry points:** `agents/index.ts:59`, `agents/index.ts:13`, `agents/index.ts:10`
 - **Internals:** `agents/definitions/definition.ts:3`, `agents/definitions/spectre.ts:6`, `agents/definitions/spectre-lean.ts:4`, `agents/definitions/operator.ts:4`, `agents/definitions/sicko.ts:4`, `agents/definitions/mnemonic.ts:4`, `agents/definitions/nocturna.ts:4`
 - **Tests:** `test/agents/permissions.test.ts`, `test/skills/catalog.test.ts`, `test/skills/delegation-contract.test.ts`, `test/skills/resume-rule.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/agent.ts` lines 6 and 15, `packages/schema/src/agent.ts` line 23, `packages/core/src/agent.ts` line 81, `packages/core/src/permission/policy.ts` line 100, `packages/core/src/state.ts` line 263, `packages/core/src/tool/plugin/subagent.ts` line 98
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` lines 6 and 15, `packages/schema/src/agent.ts` line 23, `packages/core/src/agent.ts` line 81, `packages/core/src/permission/policy.ts` line 100, `packages/core/src/state.ts` line 263, `packages/core/src/tool/plugin/subagent.ts` line 98
 - **Full signatures:** [agent-registry.references.md](./agent-registry.references.md) holds the six source literals and their property tables
 - **Related:** [Architecture](../ARCHITECTURE.md), [Delegation to subagents](./delegation.md), [Model routing](./model-routing.md), [Project memory](./brain.md)

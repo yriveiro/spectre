@@ -428,7 +428,7 @@ paragraph in a prompt.
 
 ## Appendix: sources
 
-Read at tag `v2.5.0`. A path that does not exist at that tag is not evidence for
+Read at tag `v2.5.1`. A path that does not exist at that tag is not evidence for
 anything in this file. The rule for reading the source is in `AGENTS.md`.
 
 | Claim | Where, at the tag |

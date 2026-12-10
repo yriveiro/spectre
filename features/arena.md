@@ -64,10 +64,10 @@ opinions on this design, pick one"). Keep it in the design vocabulary for that.
    candidate would block and there would be no fan-out at all. *(Verified at
    2.1.1: no `background_subagents` string in `packages/core/src` at that tag.)*
 2. **`subagent_depth` defaults to 1** (`packages/core/src/session/subagent-depth.ts:14`,
-   at v2.5.0). A candidate that itself spawns (`paper` running `verifier`) will
+   at v2.5.1). A candidate that itself spawns (`paper` running `verifier`) will
    hit that wall. So either we raise the depth, or the verifier runs inside the
    same agent instead of as a subagent. Note the key moved: it is
-   `experimental.subagent_depth` at 2.5.0, not top-level `subagent_depth`, and
+   `experimental.subagent_depth` at 2.5.1, not top-level `subagent_depth`, and
    `config/normalize.ts:45` treats the top-level spelling as unsupported.
    **This is the sharpest knot between the arena and the paper profile, and it is
    not solved yet.**

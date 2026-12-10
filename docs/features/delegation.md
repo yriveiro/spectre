@@ -4,7 +4,7 @@ title: Delegation to subagents
 description: Delegate bounded work to operator subagents under the routing allowlist, with drift nudges and a typed escalation contract.
 status: built
 owner: tools/definitions/routing/guard.ts, tools/definitions/routing/delegation.ts, agents/definitions/operator.ts, agents/definitions/spectre.ts, skills/definitions/model-router/SKILL.md
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: 191
 ---
@@ -73,11 +73,11 @@ A review wording in the description adds one more refusal. When the spawning age
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below is at `v2.5.0` in the reference checkout, and every Spectre path is at `HEAD`.
+Every OpenCode source below is at `v2.5.1` in the reference checkout, and every Spectre path is at `HEAD`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.hook("execute.before")` | refuses a non-allowlisted model on a new spawn and rejects a same-family review | `@opencode/plugin` `v2.5.0`: `packages/plugin/src/effect/tool.ts:26` |
+| `ctx.tool.hook("execute.before")` | refuses a non-allowlisted model on a new spawn and rejects a same-family review | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/tool.ts:26` |
 | `ctx.tool.hook("execute.after")` | classifies a completed tool call as a drift signal and writes or clears the nudge | `packages/plugin/src/effect/tool.ts:36` |
 | `ctx.session.hook("context")` | rewrites the `subagent` model description and decorates one escalation report | `packages/plugin/src/effect/session.ts:41` |
 | `ctx.session.hook("prompt")` | resets the turn's drift counters and removes a stale nudge | `packages/plugin/src/effect/session.ts:15` |
@@ -85,7 +85,7 @@ Every OpenCode source below is at `v2.5.0` in the reference checkout, and every 
 | `ctx.session.get` | the parent `parentID`, which marks a root session, and `location.directory`, which selects the config | `packages/plugin/src/effect/session.ts:231` |
 | `ctx.agent.transform` | the `operator` and `spectre` definitions, including `operator` `mode: "subagent"` | `packages/plugin/src/effect/agent.ts:15` |
 | the host `subagent` tool | `model`, `sessionID`, the depth gate, and the child session | `packages/core/src/tool/plugin/subagent.ts:37` |
-| `experimental.subagent_depth` | nothing. The host reads it, and Spectre never sets it | `packages/core/src/config/normalize.ts:45` |
+| `experimental.subagent_depth` | nothing. The host reads it, and Spectre never sets it | `packages/core/src/config/normalize.ts:46` |
 
 `attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:370`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:77`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:150`). The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:313`). These are the six agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
 
@@ -124,7 +124,7 @@ Omit `model` on a resume. The host keeps the child's model when the call omits i
 }
 ```
 
-The key belongs under `experimental` in `opencode.json`. OpenCode does not support the top-level spelling (`packages/core/src/config/normalize.ts:45`). Depth 1 lets a parent spawn a child, and the child cannot spawn again.
+The key belongs under `experimental` in `opencode.json`. OpenCode does not support the top-level spelling (`packages/core/src/config/normalize.ts:46`). Depth 1 lets a parent spawn a child, and the child cannot spawn again.
 
 ## 5. Contract
 
@@ -251,10 +251,10 @@ const Profile = Schema.Struct({
 ### `experimental.subagent_depth`
 
 - **Kind:** config (host)
-- **Signature:** `subagent_depth?: number` under `experimental` (`packages/client/src/promise/generated/types.ts:3034`).
+- **Signature:** `subagent_depth?: number` under `experimental` (`packages/client/src/promise/generated/types.ts:3088`).
 - **Parameters / properties:** the number of parent hops the host walks before it refuses a spawn. The default is `1` (`packages/core/src/session/subagent-depth.ts:14`).
 - **Returns / effects:** a matching `subagent` call spawns, and a deeper one fails with `Subagent depth limit reached (<n>)`.
-- **Errors:** a top-level `subagent_depth` key does not normalize to the experimental key (`packages/core/src/config/normalize.ts:45`).
+- **Errors:** a top-level `subagent_depth` key does not normalize to the experimental key (`packages/core/src/config/normalize.ts:46`).
 
 ### `spectre.delegation` context entry
 
@@ -319,7 +319,7 @@ bun test test/routing/delegation.test.ts test/routing/guard.test.ts test/skills/
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/session/subagent-depth.ts | grep -n subagent_depth
+  show v2.5.1:packages/core/src/session/subagent-depth.ts | grep -n subagent_depth
 # 14:  const limit = Config.latest(yield* config.entries(), "experimental")?.subagent_depth ?? 1
 ```
 
@@ -330,7 +330,7 @@ grep -rn 'subagent_depth' --include='*.ts' --include='*.json' --include='*.jsonc
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/config/normalize.ts | sed -n '45p'
+  show v2.5.1:packages/core/src/config/normalize.ts | sed -n '45p'
 # const unsupportedTopLevel = ["logLevel", "server", "subagent_depth", "layout"] as const
 ```
 
@@ -347,7 +347,7 @@ The tests back the behaviour claims by name. `parseWorkerReport` covers the `DON
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The arena design note cites the depth default at the v2.1.1 path `packages/core/src/tool/plugin/subagent.ts:129`. At the pin the default lives in `packages/core/src/session/subagent-depth.ts:14`. | `features/arena.md:66` against the `git show v2.5.0` probe in section 8 | #191 |
+| The arena design note cites the depth default at the v2.1.1 path `packages/core/src/tool/plugin/subagent.ts:129`. At the pin the default lives in `packages/core/src/session/subagent-depth.ts:14`. | `features/arena.md:66` against the `git show v2.5.1` probe in section 8 | #191 |
 
 The other checks in the gap lens pass. The feature uses `ctx.tool.hook`, `ctx.session.hook`, `ctx.session.instructions.entry`, and `ctx.session.get` for their stated jobs. Every registration goes through a host transform or hook inside the plugin scope. The refusal sits in `execute.before`, which the host documents as the failing half of the tool hook. The feature adds no tool schema and writes only one session-scoped instruction entry.
 
@@ -356,5 +356,5 @@ The other checks in the gap lens pass. The feature uses `ctx.tool.hook`, `ctx.se
 - **Entry points:** `tools/definitions/routing/guard.ts:370`, `tools/definitions/routing/guard.ts:139`, `tools/definitions/routing/guard.ts:353`, `tools/index.ts:77`, `agents/definitions/operator.ts:4`, `agents/definitions/spectre.ts:21`, `skills/definitions/model-router/SKILL.md:130`
 - **Internals:** `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:233`, `tools/definitions/routing/index.ts:621`
 - **Tests:** `test/routing/delegation.test.ts`, `test/routing/guard.test.ts`, `test/skills/delegation-contract.test.ts`, `test/tools/catalog-routing.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/session.ts:41`, `packages/plugin/src/effect/agent.ts:15`, `packages/core/src/tool/plugin/subagent.ts:37`, `packages/core/src/session/subagent-depth.ts:14`, `packages/core/src/session/instruction-entry.ts:80`, `packages/core/src/config/normalize.ts:45`
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/session.ts:41`, `packages/plugin/src/effect/agent.ts:15`, `packages/core/src/tool/plugin/subagent.ts:37`, `packages/core/src/session/subagent-depth.ts:14`, `packages/core/src/session/instruction-entry.ts:80`, `packages/core/src/config/normalize.ts:46`
 - **Related:** [Model routing](./model-routing.md), [Agent registry](./agent-registry.md), [Configuration](./configuration.md), [Lifecycle hooks](./lifecycle-hooks.md), [Eval harness](./eval-harness.md)

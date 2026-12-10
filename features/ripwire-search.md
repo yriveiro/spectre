@@ -227,13 +227,13 @@ choice happens. The cost is one schema in every request, an estimate of about
 
 | Fact | Source |
 | ---- | ------ |
-| The `session.context` hook exposes mutable `system` and `tools`, rebuilt per request | `node_modules/@opencode/plugin/dist/effect/session.d.ts:22-43`; `v2.5.0:packages/core/src/session/model-request.ts:455-494` |
-| The host maps a renamed request key back to the real tool | `v2.5.0:packages/core/src/session/model-request.ts:455-494` |
-| `execute.before` may rename the tool and rewrite the input, and the model path uses the event | `v2.5.0:packages/core/src/tool.ts:710-715`; `node_modules/@opencode/plugin/dist/effect/tool.d.ts:20-28` |
-| The grep registry id is `grep`; `opencode.tool.grep` is the plugin id, and an update with a missing id is a no-op | `v2.5.0:packages/core/src/tool/plugin/grep.ts:17,82,93`; `tool.ts:607-619`; `tool/runtime.ts:347-352` |
-| The built-in grep description invites code use | `v2.5.0:packages/core/src/tool/plugin/grep.ts:95-96` |
-| The Code Mode catalog budgets inline listings; since 2.4.5 the default budget is `0`, so every unpinned tool is left to `search` and a namespace can render as "none shown" | `v2.5.0:packages/core/src/codemode/catalog.ts:53,77-96,158-168` |
-| Only `tool.execute.before` may fail, and session hooks are total | `v2.5.0:packages/core/src/plugin/hooks.ts:26-34` |
+| The `session.context` hook exposes mutable `system` and `tools`, rebuilt per request | `node_modules/@opencode/plugin/dist/effect/session.d.ts:22-43`; `v2.5.1:packages/core/src/session/model-request.ts:455-494` |
+| The host maps a renamed request key back to the real tool | `v2.5.1:packages/core/src/session/model-request.ts:455-494` |
+| `execute.before` may rename the tool and rewrite the input, and the model path uses the event | `v2.5.1:packages/core/src/tool.ts:716-721`; `node_modules/@opencode/plugin/dist/effect/tool.d.ts:20-28` |
+| The grep registry id is `grep`; `opencode.tool.grep` is the plugin id, and an update with a missing id is a no-op | `v2.5.1:packages/core/src/tool/plugin/grep.ts:17,82,93`; `tool.ts:607-619`; `tool/runtime.ts:347-352` |
+| The built-in grep description invites code use | `v2.5.1:packages/core/src/tool/plugin/grep.ts:95-96` |
+| The Code Mode catalog budgets inline listings; since 2.4.5 the default budget is `0`, so every unpinned tool is left to `search` and a namespace can render as "none shown" | `v2.5.1:packages/core/src/codemode/catalog.ts:53,77-96,158-168` |
+| Only `tool.execute.before` may fail, and session hooks are total | `v2.5.1:packages/core/src/plugin/hooks.ts:26-34` |
 | The existing rejection shape and `catchDefect` discipline | `tools/definitions/worktrees/return/index.ts:51-73` |
 | The existing `session.context` use | `skills/definitions/effect-best-practices/watch.ts:115-134` |
 | A local MCP server is `{ type: "local", command, cwd?, environment?, codemode? }` | `node_modules/@opencode/schema/dist/mcp.d.ts:12-22` |

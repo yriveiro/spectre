@@ -4,7 +4,7 @@ title: Plugin entrypoint and registration order
 description: Register every agent, skill, tool, and command Spectre supplies from one plugin effect.
 status: built
 owner: index.ts, package.json
-opencode: 2.5.0
+opencode: 2.5.1
 verified: 2026-12-08
 issues: 181
 ---
@@ -76,11 +76,11 @@ The host owns the registries. Spectre owns the callbacks. A callback that throws
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
-| `ctx.agent.transform` | six agent definitions, patched by id | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/agent.ts` L15 |
-| `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/skill.ts` L15 |
-| `ctx.tool.transform` | eighteen tools under the `spectre` namespace | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/tool.ts` L64 |
-| `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/command.ts` L25 |
+| `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
+| `ctx.agent.transform` | six agent definitions, patched by id | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` L15 |
+| `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/skill.ts` L15 |
+| `ctx.tool.transform` | eighteen tools under the `spectre` namespace | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts` L64 |
+| `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/command.ts` L25 |
 
 The order is fixed by the effect body: agents at `index.ts:34`, skills at `index.ts:35`, tools at `index.ts:36`, commands at `index.ts:37`. A registration rebuilds its own domain at once, so the third line runs while the first two already registered. That is harmless here, because no callback reads a domain other than the one it edits. The order is therefore stable and easy to audit, not a dependency chain across domains.
 
@@ -92,7 +92,7 @@ Spectre does not replace a built-in agent, skill, tool, or command. Every id it 
 
 ### Install for one project
 
-Add the spec under `plugins` in the project's `opencode.json` (`README.md:31-38`, and the key at `packages/schema/src/config.ts` L110):
+Add the spec under `plugins` in the project's `opencode.json` (`README.md:31-38`, and the key at `packages/schema/src/config.ts` L111):
 
 ```json title="opencode.json"
 {
@@ -258,7 +258,7 @@ None of those seven names appears among the host commands `init`, `review`, and 
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/core/src/plugin/supervisor.ts | sed -n '99,113p'
+  show v2.5.1:packages/core/src/plugin/supervisor.ts | sed -n '99,113p'
 #   // Registry activation dies on a duplicate ID, which would drop the whole generation including builtins.
 #   // Keep the first occurrence in boot order and report later ones like any other plugin setup failure.
 #   const duplicate = (plugin: Plugin.Generation, index: number) =>
@@ -271,7 +271,7 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.0:packages/plugin/src/effect/plugin.ts | sed -n '67,74p'
+  show v2.5.1:packages/plugin/src/effect/plugin.ts | sed -n '67,74p'
 # export interface Plugin<R = Scope.Scope> {
 #   readonly id: string
 #   readonly effect: (context: Context) => Effect.Effect<void, never, R>
@@ -294,7 +294,7 @@ bun run docs.check -- docs/features/plugin-entrypoint.md
 
 The last command is the gate itself. `scripts/check-docs.ts` calls `render` from `pele` on every mermaid fence (`scripts/check-docs.ts:287`), so a green run proves both diagrams render.
 
-The six rows of `Failure modes` come from the cited source, not from a run. I did not execute a plugin load in this environment. The log lines and the disabled-plugin message are read at `v2.5.0` and not observed live.
+The six rows of `Failure modes` come from the cited source, not from a run. I did not execute a plugin load in this environment. The log lines and the disabled-plugin message are read at `v2.5.1` and not observed live.
 
 ## 9. Gaps and friction
 None measured. The startup read this page tracked is gone: registration passes a lazy dictionary loader, and the load runs on the call that needs a value.
@@ -306,5 +306,5 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
 - **Internals:** `agents/index.ts:59`, `skills/index.ts:12`, `tools/index.ts:96`, `commands/index.ts:13`, `skills/definitions/index.ts:224`
 - **Tests:** `test/barrel-imports.test.ts:26`
-- **Upstream:** `@opencode/plugin` `v2.5.0` `packages/plugin/src/effect/plugin.ts` L67, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L184, `packages/plugin/src/host.ts` L56
+- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` L67, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L184, `packages/plugin/src/host.ts` L56
 - **Related:** [Architecture](../ARCHITECTURE.md)
