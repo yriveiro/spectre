@@ -1,4 +1,5 @@
 import {
+  type ArtifactFile,
   type ArtifactListResult,
   type ArtifactReadResult,
   type ArtifactScope,
@@ -21,6 +22,7 @@ import {
 } from "./store.ts";
 
 export {
+  type ArtifactFile,
   type ArtifactListResult,
   type ArtifactReadResult,
   type ArtifactScope,
@@ -56,6 +58,10 @@ export type GalleryServer = {
 };
 
 const ARTIFACT_ID = /^art_[A-Za-z0-9_-]+$/;
+
+const ARTIFACT_HEADERS = {
+  "content-security-policy": "sandbox allow-scripts",
+} as const;
 
 const decodePathPart = (part: string): ReadonlyArray<string> | undefined => {
   try {
@@ -468,7 +474,7 @@ const respond = (
   method: string,
   status: number,
   contentType: string,
-  body: string,
+  body: string | Uint8Array,
   extraHeaders?: Readonly<Record<string, string>>,
 ): Response =>
   new Response(method === "HEAD" ? null : body, {
@@ -608,9 +614,14 @@ const serveArtifactRoute = async (
 
   const rawSubpath = url.pathname.slice(slash + 1);
   const isEntryRequest = rawSubpath.length === 0;
-  const targetPath = normalizeSubpath(isEntryRequest ? found.entry : rawSubpath);
-  if (targetPath === undefined) {
+  const targetPath = isEntryRequest ? found.entry : normalizeSubpath(rawSubpath);
+  if (targetPath === undefined || targetPath.length === 0) {
     return respond(method, 400, "text/plain; charset=utf-8", "Invalid artifact file path");
+  }
+
+  const file = await store.readFile(artifactID, targetPath);
+  if (file !== undefined) {
+    return respond(method, 200, file.contentType, file.bytes, ARTIFACT_HEADERS);
   }
 
   const location = isEntryRequest ? found.url : new URL(targetPath, found.url).toString();

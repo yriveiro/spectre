@@ -37,6 +37,7 @@ export {
   systemBrowserCommand,
 } from "./open.ts";
 export {
+  type ArtifactFile,
   type ArtifactListResult,
   type ArtifactReadResult,
   type ArtifactScope,
