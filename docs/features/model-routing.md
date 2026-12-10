@@ -46,7 +46,7 @@ A hub agent must hand work to a subagent, and the `subagent` tool takes a model 
 | Pin | an alias a profile names, which wins over its effort | `tools/definitions/routing/resolve.ts:314` |
 | Crosscheck | the second opinion, from another catalogue family | `tools/definitions/routing/resolve.ts:255` |
 | Judge | a model that names a profile, never a model | `tools/definitions/routing/judge.ts:49` |
-| Guard | the `execute.before` refusal on a `subagent` spawn | `tools/definitions/routing/guard.ts:152` |
+| Guard | the `execute.before` refusal on a `subagent` spawn | `tools/definitions/routing/guard.ts:144` |
 
 ```mermaid Architecture
 flowchart TD
