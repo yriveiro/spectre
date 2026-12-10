@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { Tool } from "@opencode/plugin/effect";
 import { Effect, Exit } from "effect";
+import { agentIds } from "../../agents";
 import {
   attachRoutingGuard,
   DELEGATION_KEY,
@@ -133,6 +134,85 @@ describe("routing guard", () => {
     expect(Exit.isSuccess(exit)).toBe(true);
   });
 
+  test("execute.before rejects a non-Spectre agent from a Spectre caller", async () => {
+    const dir = temp();
+    await Bun.write(
+      join(dir, "spectre.json"),
+      JSON.stringify({
+        models: {
+          sonnet: "github-copilot/claude-sonnet-4.6",
+        },
+      }),
+    );
+
+    const { beforeHandler } = await setupGuard(dir);
+
+    for (const agent of ["general", "build", "plan", "explore", "custom-agent"]) {
+      const exit = await Effect.runPromiseExit(
+        beforeHandler(
+          beforeEvent({
+            input: {
+              agent,
+              description: "Run task",
+              prompt: "Do work",
+            },
+          }),
+        ),
+      );
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        const failReason = exit.cause.reasons.find((r) => r._tag === "Fail");
+        if (failReason === undefined) throw new Error("expected Fail reason");
+        expect(failReason.error).toBeInstanceOf(Tool.Error);
+        expect((failReason.error as Tool.Error).message).toContain(
+          `Agent "${agent}" is not a Spectre agent`,
+        );
+      }
+    }
+
+    for (const agent of agentIds) {
+      const exit = await Effect.runPromiseExit(
+        beforeHandler(
+          beforeEvent({
+            input: {
+              agent,
+              description: "Run task",
+              prompt: "Do work",
+            },
+          }),
+        ),
+      );
+      expect(Exit.isSuccess(exit)).toBe(true);
+    }
+
+    const resumeExit = await Effect.runPromiseExit(
+      beforeHandler(
+        beforeEvent({
+          input: {
+            sessionID: "ses_existing",
+            agent: "general",
+            prompt: "Continue",
+          },
+        }),
+      ),
+    );
+    expect(Exit.isFailure(resumeExit)).toBe(true);
+
+    const otherCallerExit = await Effect.runPromiseExit(
+      beforeHandler(
+        beforeEvent({
+          agent: "build",
+          input: {
+            agent: "general",
+            description: "Run task",
+            prompt: "Do work",
+          },
+        }),
+      ),
+    );
+    expect(Exit.isSuccess(otherCallerExit)).toBe(true);
+  });
+
   test("execute.before rejects an unallowed provider/unapproved-model with Tool.Error", async () => {
     const dir = temp();
     await Bun.write(
@@ -184,6 +264,7 @@ describe("routing guard", () => {
         beforeEvent({
           input: {
             sessionID: "ses_existing",
+            agent: "operator",
             prompt: "Continue",
             model: "provider/unapproved-model",
           },
