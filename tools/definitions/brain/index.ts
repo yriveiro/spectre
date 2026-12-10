@@ -269,6 +269,11 @@ const rejected = (
 const NO_WHY =
   "an edge with no reason is not a relation, and the reason is the only part a reader gets once the session that wrote it is gone. Nothing was written.";
 
+const PLACEHOLDER =
+  "a claim is one sentence that states a fact. A one-word placeholder, or a body that copies the claim, records nothing. Nothing was written.";
+
+const normalized = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, " ");
+
 const claimRow = (claim: Claim): typeof ClaimRow.Type => ({
   id: claim.id,
   kind: claim.kind,
@@ -290,6 +295,10 @@ const edgeRow = (edge: Edge): typeof EdgeRow.Type => ({
 const runAssert = (ctx: Plugin.Context) =>
   Effect.fn("spectre.brain.assert")(function* (input: typeof Assert.Type) {
     const directory = ctx.location.project.directory;
+    const headline = normalized(input.claim);
+    const body = input.body === undefined ? undefined : normalized(input.body);
+    if (headline.split(" ").length < 3 || body === headline) return rejected("assert", PLACEHOLDER);
+
     const seen = yield* evidence(directory, input.subject);
     if (seen.missing.length > 0)
       return rejected(
@@ -438,8 +447,7 @@ export const brain = (ctx: Plugin.Context): Tool.Info<typeof Action, typeof Answ
         input.action === "relate" ||
         input.action === "supersede" ||
         input.action === "demote";
-      if (write)
-        yield* assertPermission(ctx, context, "brain", [".spectre/brain/synapses.ndjson"]);
+      if (write) yield* assertPermission(ctx, context, "brain", [".spectre/brain/synapses.ndjson"]);
       const output = yield* dispatch(ctx, input);
       return { output };
     }).pipe(

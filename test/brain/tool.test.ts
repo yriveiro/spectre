@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { brain } from "#tools/definitions/brain";
-import { allowPermission } from "../permission";
 import { useTempDirs } from "../fixture";
+import { allowPermission } from "../permission";
 
 const temp = useTempDirs("brain-tool");
 
@@ -114,6 +114,38 @@ describe("tools.spectre.brain end-to-end", () => {
     expect(restored.status).toBe("recalled");
     if (restored.status === "recalled")
       expect(restored.claims.map((one) => one.id)).toEqual([second.id]);
+  });
+
+  test("assert refuses a one-word placeholder and writes no file", async () => {
+    const { call, directory } = await setup();
+    const refused = await call({
+      action: "assert",
+      kind: "constraint",
+      subject: ["src/feature.ts"],
+      claim: "probe",
+      body: "probe",
+    });
+    expect(refused.status).toBe("rejected");
+    if (refused.status !== "rejected") return;
+    expect(refused.problems).toContain("placeholder");
+    const files = await Array.fromAsync(
+      new Bun.Glob(".spectre/brain/neurons/*.md").scan(directory),
+    );
+    expect(files).toEqual([]);
+  });
+
+  test("assert refuses a body that only repeats the claim", async () => {
+    const { call } = await setup();
+    const refused = await call({
+      action: "assert",
+      kind: "constraint",
+      subject: ["src/feature.ts"],
+      claim: "Feature module owns the public entry.",
+      body: "feature module owns the public entry.",
+    });
+    expect(refused.status).toBe("rejected");
+    if (refused.status !== "rejected") return;
+    expect(refused.problems).toContain("placeholder");
   });
 
   test("a 3-hop supersede chain returns the newest claim when querying the oldest headline", async () => {
