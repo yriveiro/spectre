@@ -2,7 +2,7 @@ import type { Plugin } from "@opencode/plugin/tui";
 import { createSignal } from "solid-js";
 import { registerSidebarPanel } from "../sidebar.tsx";
 import { subagentsBlade } from "./blade.tsx";
-import { profileRouting } from "./routing.ts";
+import { configSignature, type ProfileCatalog, profileRouting } from "./routing.ts";
 import { subagentsSidebar } from "./sidebar.tsx";
 import { type ProfileRouting, sessionUsage } from "./usage.ts";
 
@@ -10,9 +10,25 @@ export const PANEL = "spectre.subagents";
 
 const VIEW = "subagents.view";
 
+type CachedProfiles = {
+  readonly profiles: ReadonlyArray<ProfileRouting>;
+  readonly paths: ReadonlyArray<string>;
+  readonly models: number;
+  readonly signature: string;
+};
+
+const stale = (held: CachedProfiles | undefined, models: number): boolean =>
+  held === undefined || held.models !== models || held.signature !== configSignature(held.paths);
+
+const cached = (catalog: ProfileCatalog, models: number): CachedProfiles => ({
+  profiles: catalog.profiles,
+  paths: catalog.paths,
+  models,
+  signature: configSignature(catalog.paths),
+});
+
 export const registerSubagents = (context: Plugin.Context): (() => void) => {
-  const cache = new Map<string, ReadonlyArray<ProfileRouting>>();
-  const counts = new Map<string, number>();
+  const cache = new Map<string, CachedProfiles>();
   const pending = new Set<string>();
   const [version, setVersion] = createSignal(0);
 
@@ -24,20 +40,20 @@ export const registerSubagents = (context: Plugin.Context): (() => void) => {
     if (models.length === 0) {
       void context.data.location.model.sync(session?.location).catch(() => undefined);
     }
-    if (counts.get(directory) !== models.length && !pending.has(directory)) {
+    const held = cache.get(directory);
+    if (stale(held, models.length) && !pending.has(directory)) {
       pending.add(directory);
       void profileRouting(directory, models)
-        .then((list) => {
+        .then((catalog) => {
           pending.delete(directory);
-          counts.set(directory, models.length);
-          cache.set(directory, list);
+          cache.set(directory, cached(catalog, models.length));
           setVersion((at) => at + 1);
         })
         .catch(() => {
           pending.delete(directory);
         });
     }
-    return cache.get(directory) ?? [];
+    return held?.profiles ?? [];
   };
 
   const report = (sessionID: string) =>

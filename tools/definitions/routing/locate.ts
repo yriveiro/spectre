@@ -163,3 +163,23 @@ export const configPaths = (
     ];
     return paths.filter((one): one is string => one !== undefined);
   });
+
+/**
+ * The paths a caller should watch for a config change: the files a read
+ * touched, plus the locations a config can appear in, so a file created or
+ * fixed after the read is noticed. A watched path that does not exist is
+ * expected: the stat of it is what changes when the file arrives.
+ */
+export const configWatchPaths = (
+  directory: string,
+  read: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const global = globalConfigDirFrom(Bun.env);
+  const candidates = [
+    ...read,
+    join(directory, FILE_NAME),
+    join(directory, LEGACY_NAME),
+    ...(global === undefined ? [] : [join(global, FILE_NAME), join(global, LEGACY_NAME)]),
+  ];
+  return [...new Set(candidates)];
+};

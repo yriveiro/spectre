@@ -2,6 +2,7 @@ import { Model as ModelSchema } from "@opencode/plugin/effect";
 import { Effect, Option, Schema } from "effect";
 import {
   candidates,
+  configWatchPaths,
   crosscheckOf,
   DEFAULT_AGENT,
   DEFAULT_PROFILES,
@@ -31,6 +32,26 @@ type Spent = {
 const spendRef = (one: Spent): string =>
   one.rung === undefined || one.ref.includes("#") ? one.ref : `${one.ref}#${one.rung}`;
 
+export type ProfileCatalog = {
+  readonly profiles: ReadonlyArray<ProfileRouting>;
+  /** The config paths to watch for a change, including a missing one. */
+  readonly paths: ReadonlyArray<string>;
+};
+
+/**
+ * A fingerprint of the config files the last resolve read. The page keeps the
+ * last one and re-resolves when it changes, so an edit or a created file lands
+ * without a restart. The mtime and the size move on a rewrite; a missing path
+ * carries Bun's sentinel mtime, so creating the file changes it too.
+ */
+export const configSignature = (paths: ReadonlyArray<string>): string =>
+  paths
+    .map((path) => {
+      const file = Bun.file(path);
+      return `${path}\u0000${file.lastModified}\u0000${file.size}`;
+    })
+    .join("\u0001");
+
 /**
  * The routing profiles as this project resolves them, each with the agent
  * and the spent `provider/model#rung` the routing tool would use. Read
@@ -39,17 +60,19 @@ const spendRef = (one: Spent): string =>
  * merges it), so the panel and the tool cannot disagree about what a
  * profile means.
  *
- * A config the tool would refuse — unreadable, or carrying validation
- * problems such as a missing `priority` — returns `[]`: the runs then land
- * in the panel's unrouted rows instead of under refs the tool would never
- * spend.
+ * A config the routing tool would refuse — unreadable, or carrying validation
+ * problems such as a missing `priority` — returns no profiles: the runs then
+ * land in the panel's unrouted rows instead of under refs the tool would
+ * never spend. The paths come back on every branch, so the page can watch a
+ * broken file and refresh when it is fixed.
  */
 export const profileRouting = async (
   directory: string,
   models: ReadonlyArray<unknown>,
-): Promise<ReadonlyArray<ProfileRouting>> => {
+): Promise<ProfileCatalog> => {
   const found = await Effect.runPromise(load(directory)).catch(() => undefined);
-  if (found === undefined) return [];
+  if (found === undefined) return { profiles: [], paths: configWatchPaths(directory, []) };
+  const paths = configWatchPaths(directory, found.paths);
   const ordered = priorityOf(found.tables.models, found.tables.priority);
   const crosscheck = crosscheckOf(
     found.tables.models,
@@ -57,7 +80,7 @@ export const profileRouting = async (
     ordered.ranked.map((one) => one.alias),
   );
   const problems = [...found.problems, ...ordered.problems, ...crosscheck.problems];
-  if (problems.length > 0) return [];
+  if (problems.length > 0) return { profiles: [], paths };
   const kept = candidates(
     ordered.ranked.map((one) => ({ alias: one.alias, ref: one.ref, pinned: undefined })),
     catalogue(models),
@@ -89,5 +112,5 @@ export const profileRouting = async (
         ],
   );
 
-  return [...primary, ...secondary];
+  return { profiles: [...primary, ...secondary], paths };
 };
