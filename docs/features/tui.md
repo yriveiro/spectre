@@ -252,8 +252,8 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `report` | `{ rootID, family, get, status, messages, profiles }` | yes | none | the family walk (`sessionUsage`), grouped by routing profile |
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `left`/`right` for the nested selection |
 
-- **Returns / effects:** two sections, the main agent first and then profiles, unrouted runs, and compaction. A child run is booked on the profile whose resolved ref it spent; the run's own agent breaks a tie between profiles that share that ref. The model column is a measured range with `min: 12`. The model sync fires when `model.list` is empty (`tui/subagents/index.tsx:43`).
-- **Errors:** a config the routing tool would refuse returns no profiles (`tui/subagents/routing.ts:83`), so its runs land in unrouted rows instead of under a ref the tool would never spend. The read config paths are watched (`tui/subagents/routing.ts:47`), so an edit or a fix refreshes the panel without a restart.
+- **Returns / effects:** two sections, the main agent first and then profiles, unrouted runs, and compaction. A child run is booked on the profile whose resolved ref it spent; the run's own agent breaks a tie between profiles that share that ref. The model column is a measured range with `min: 12`. The model sync fires when `model.list` is empty (`tui/subagents/index.tsx:41`).
+- **Errors:** a config the routing tool would refuse returns no profiles (`tui/subagents/routing.ts:100`), so its runs land in unrouted rows instead of under a ref the tool would never spend. The read config paths are watched (`tui/subagents/routing.ts:47`), so an edit or a fix refreshes the panel on its next render.
 
 ### `spectre.tools`
 

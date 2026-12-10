@@ -18,6 +18,7 @@ describe("load", () => {
   test("no config anywhere is an empty table, not a failure", async () => {
     const found = await run(scratch.projectDir());
     expect(found.sources).toEqual([]);
+    expect(found.paths).toEqual([]);
     expect(found.problems).toEqual([]);
     expect(found.tables.models).toEqual({});
   });
@@ -87,6 +88,7 @@ describe("load", () => {
     const found = await run(scratch.projectDir());
     expect(found.problems).toHaveLength(1);
     expect(found.problems[0]).toContain(`${scratch.projectDir()}/spectre.json`);
+    expect(found.paths).toEqual([`${scratch.projectDir()}/spectre.json`]);
     expect(found.tables.models).toEqual({});
   });
 

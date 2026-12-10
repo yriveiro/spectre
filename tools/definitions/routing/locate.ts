@@ -165,10 +165,9 @@ export const configPaths = (
   });
 
 /**
- * The paths a caller should watch for a config change: the files a read
- * touched, plus the locations a config can appear in, so a file created or
- * fixed after the read is noticed. A watched path that does not exist is
- * expected: the stat of it is what changes when the file arrives.
+ * The config files to watch: the ones a read touched plus the locations one
+ * can appear in. A missing path is intentional: its stat changes when the
+ * file arrives.
  */
 export const configWatchPaths = (
   directory: string,

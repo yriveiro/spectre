@@ -26,8 +26,7 @@ export { formatTokens };
  * both, since the host bills the failed ones too. Every assistant message and
  * every billed compaction lands in exactly one row, so the tokens column sums
  * to the footer total. Profiles that share a routing signature stay separate
- * rows; a run matching both is booked on the profile whose agent ran it, then
- * the first in config order.
+ * rows; a run matching both is booked on the profile whose agent ran it.
  */
 
 export type TokenTotals = {
@@ -297,8 +296,8 @@ const attribution = (
   };
   const exact = resolved.filter((one) => runModels.includes(one.ref));
   if (exact.length > 0) return claim(exact);
-  const bases = new Set(runModels.map(baseRef));
-  return claim(resolved.filter((one) => bases.has(baseRef(one.ref))));
+  const unvaried = new Set(runModels.filter((one) => !one.includes("#")));
+  return claim(resolved.filter((one) => unvaried.has(baseRef(one.ref))));
 };
 
 export const sessionUsage = (input: {

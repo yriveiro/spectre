@@ -2,7 +2,7 @@ import type { Plugin } from "@opencode/plugin/tui";
 import { createSignal } from "solid-js";
 import { registerSidebarPanel } from "../sidebar.tsx";
 import { subagentsBlade } from "./blade.tsx";
-import { configSignature, type ProfileCatalog, profileRouting } from "./routing.ts";
+import { catalogueKey, type ProfileCatalog, profileRouting, watchSignature } from "./routing.ts";
 import { subagentsSidebar } from "./sidebar.tsx";
 import { type ProfileRouting, sessionUsage } from "./usage.ts";
 
@@ -12,19 +12,19 @@ const VIEW = "subagents.view";
 
 type CachedProfiles = {
   readonly profiles: ReadonlyArray<ProfileRouting>;
-  readonly paths: ReadonlyArray<string>;
-  readonly models: number;
+  readonly watchPaths: ReadonlyArray<string>;
+  readonly models: string;
   readonly signature: string;
 };
 
-const stale = (held: CachedProfiles | undefined, models: number): boolean =>
-  held === undefined || held.models !== models || held.signature !== configSignature(held.paths);
+const stale = (held: CachedProfiles | undefined, models: string, signature: string): boolean =>
+  held === undefined || held.models !== models || held.signature !== signature;
 
-const cached = (catalog: ProfileCatalog, models: number): CachedProfiles => ({
+const cached = (catalog: ProfileCatalog, models: string, signature: string): CachedProfiles => ({
   profiles: catalog.profiles,
-  paths: catalog.paths,
+  watchPaths: catalog.watchPaths,
   models,
-  signature: configSignature(catalog.paths),
+  signature,
 });
 
 export const registerSubagents = (context: Plugin.Context): (() => void) => {
@@ -41,12 +41,16 @@ export const registerSubagents = (context: Plugin.Context): (() => void) => {
       void context.data.location.model.sync(session?.location).catch(() => undefined);
     }
     const held = cache.get(directory);
-    if (stale(held, models.length) && !pending.has(directory)) {
+    const modelsKey = catalogueKey(models);
+    const current = held === undefined ? "" : watchSignature(directory, held.watchPaths);
+    if (stale(held, modelsKey, current) && !pending.has(directory)) {
+      // The pre-read fingerprint: a save during the async read looks stale next render.
+      const signature = watchSignature(directory, held?.watchPaths ?? []);
       pending.add(directory);
       void profileRouting(directory, models)
         .then((catalog) => {
           pending.delete(directory);
-          cache.set(directory, cached(catalog, models.length));
+          cache.set(directory, cached(catalog, modelsKey, signature));
           setVersion((at) => at + 1);
         })
         .catch(() => {
