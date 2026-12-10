@@ -853,7 +853,14 @@ export {
 export type { Description, Judge, Verdict } from "./judge";
 export { surface } from "./judge";
 export { load, loadProject } from "./load";
-export { FILE_NAME, type HostFacts, inheritedConfigPath, LEGACY_NAME, writePath } from "./locate";
+export {
+  configWatchPaths,
+  FILE_NAME,
+  type HostFacts,
+  inheritedConfigPath,
+  LEGACY_NAME,
+  writePath,
+} from "./locate";
 export type { CrosscheckOrder, Ordered, Ranked } from "./order";
 export { crosscheckOf, priorityOf } from "./order";
 export type { Choice } from "./policy";

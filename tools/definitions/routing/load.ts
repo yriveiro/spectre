@@ -72,9 +72,21 @@ const emptyTables = (): Tables => ({
   profiles: {},
 });
 
+const empty = (paths: ReadonlyArray<string> = []): Loaded => ({
+  tables: emptyTables(),
+  sources: [],
+  paths,
+  problems: [],
+  configuredProfiles: false,
+});
+
 export type Loaded = {
   readonly tables: Tables;
+  /** The config files that contributed a value, lowest precedence first. */
   readonly sources: ReadonlyArray<string>;
+  /** The config files that exist, whether or not they decode. A caller that
+   * watches for a change needs the broken one too, or it cannot see the fix. */
+  readonly paths: ReadonlyArray<string>;
   readonly problems: ReadonlyArray<string>;
   readonly configuredProfiles: boolean;
 };
@@ -90,21 +102,13 @@ export type Loaded = {
 export const loadProject = (directory: string): Effect.Effect<Loaded> =>
   Effect.gen(function* () {
     const path = yield* inheritedConfigPath(directory);
-    if (path === undefined)
-      return { tables: emptyTables(), sources: [], problems: [], configuredProfiles: false };
+    if (path === undefined) return empty();
     const found = yield* read(path);
-    if (found === undefined)
-      return { tables: emptyTables(), sources: [], problems: [], configuredProfiles: false };
+    if (found === undefined) return empty();
     const decoded = decode(found.path, found.text);
     if (decoded.problem !== undefined)
-      return {
-        tables: emptyTables(),
-        sources: [],
-        problems: [decoded.problem],
-        configuredProfiles: false,
-      };
-    if (decoded.file === undefined)
-      return { tables: emptyTables(), sources: [], problems: [], configuredProfiles: false };
+      return { ...empty([found.path]), problems: [decoded.problem] };
+    if (decoded.file === undefined) return empty([found.path]);
     const configuredProfiles =
       decoded.file.profiles !== undefined && Object.keys(decoded.file.profiles).length > 0;
     const settledProfiles = settle(decoded.file.profiles, one);
@@ -126,6 +130,7 @@ export const loadProject = (directory: string): Effect.Effect<Loaded> =>
               },
       },
       sources: [found.path],
+      paths: [found.path],
       problems: [],
       configuredProfiles,
     };
@@ -155,10 +160,12 @@ export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded
     // whatever the process happens to be in.
     let dictionary: { path: string; from: string } | undefined;
     const sources: Array<string> = [];
+    const paths: Array<string> = [];
     const problems: Array<string> = [];
 
     for (const source of found) {
       if (source === undefined) continue;
+      paths.push(source.path);
       const read = decode(source.path, source.text);
       if (read.problem !== undefined) {
         problems.push(read.problem);
@@ -211,6 +218,7 @@ export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded
         dictionary,
       },
       sources,
+      paths,
       problems,
       configuredProfiles,
     };

@@ -163,3 +163,22 @@ export const configPaths = (
     ];
     return paths.filter((one): one is string => one !== undefined);
   });
+
+/**
+ * The config files to watch: the ones a read touched plus the locations one
+ * can appear in. A missing path is intentional: its stat changes when the
+ * file arrives.
+ */
+export const configWatchPaths = (
+  directory: string,
+  read: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const global = globalConfigDirFrom(Bun.env);
+  const candidates = [
+    ...read,
+    join(directory, FILE_NAME),
+    join(directory, LEGACY_NAME),
+    ...(global === undefined ? [] : [join(global, FILE_NAME), join(global, LEGACY_NAME)]),
+  ];
+  return [...new Set(candidates)];
+};

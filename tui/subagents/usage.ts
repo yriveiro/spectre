@@ -20,13 +20,13 @@ export { formatTokens };
  * it carries no `idle` of its own and stays inside the run it joined.
  *
  * The rows partition the session: the main agent's own runs are rows, the
- * children's runs are matched to routing profiles, a run that matches no
- * profile lands in an unrouted row named after its agent, and compaction
- * spend lands in its own row — completed and failed compactions both, since
- * the host bills the failed ones too. Every assistant message and every
- * billed compaction lands in exactly one row, so the tokens column sums to
- * the footer total. Profiles that share a routing signature stay separate
- * rows; a run matching both is booked on the first in config order.
+ * children's runs are matched to the profile whose model they spent, a run
+ * that matches no profile lands in an unrouted row named after its agent, and
+ * compaction spend lands in its own row — completed and failed compactions
+ * both, since the host bills the failed ones too. Every assistant message and
+ * every billed compaction lands in exactly one row, so the tokens column sums
+ * to the footer total. Profiles that share a routing signature stay separate
+ * rows; a run matching both is booked on the profile whose agent ran it.
  */
 
 export type TokenTotals = {
@@ -285,13 +285,19 @@ const attribution = (
   childAgent: string,
   runModels: ReadonlyArray<string>,
 ): (ProfileRouting & { readonly ref: string }) | undefined => {
-  const forAgent = routing.filter((one) => one.agent === childAgent && one.ref !== undefined);
-  const exact = forAgent.filter((one) => runModels.includes(one.ref as string));
-  if (exact.length > 0) return preferPrimary(exact);
-  const bases = new Set(runModels.map(baseRef));
-  const base = forAgent.filter((one) => bases.has(baseRef(one.ref as string)));
-  if (base.length > 0) return preferPrimary(base);
-  return undefined;
+  const resolved = routing.filter(
+    (one): one is ProfileRouting & { readonly ref: string } => one.ref !== undefined,
+  );
+  const claim = (
+    matches: ReadonlyArray<ProfileRouting & { readonly ref: string }>,
+  ): (ProfileRouting & { readonly ref: string }) | undefined => {
+    const sameAgent = matches.filter((one) => one.agent === childAgent);
+    return preferPrimary(sameAgent.length > 0 ? sameAgent : matches);
+  };
+  const exact = resolved.filter((one) => runModels.includes(one.ref));
+  if (exact.length > 0) return claim(exact);
+  const unvaried = new Set(runModels.filter((one) => !one.includes("#")));
+  return claim(resolved.filter((one) => unvaried.has(baseRef(one.ref))));
 };
 
 export const sessionUsage = (input: {
