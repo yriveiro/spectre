@@ -16,7 +16,7 @@ Full signatures and property tables for the six agents in [the registry page](./
 | `hidden` | `boolean` | no | the seed, `false` |
 | `color` | `Agent.Color` | no | the literal, otherwise unset |
 | `system` | `string` | no | the literal, otherwise the host default prompt |
-| `permissions` | `Permission.Ruleset` | not allowed | the seed, then the shared postscript in `agents/index.ts:59-74` |
+| `permissions` | `Permission.Ruleset` | not allowed | the seed, then the shared postscript in `agents/index.ts:85-114` |
 
 ## `spectre`
 

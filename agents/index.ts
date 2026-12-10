@@ -66,7 +66,31 @@ const brainToolAllow = { action: "brain", resource: ".spectre/brain/*", effect: 
 
 const nocturnaIssues = { action: "issues", resource: "*", effect: "allow" as const };
 
-const nocturnaSubagent = { action: "subagent", resource: "nocturna", effect: "allow" as const };
+/**
+ * The one chokepoint shared by every host path that starts a child session.
+ * The `subagent` tool and Code Mode's `agent()` both assert the `subagent`
+ * permission with the parent's rules before they create anything, so a deny
+ * here covers both. The deny lands first and the allows after it, because the
+ * matcher takes the last rule that matches (`packages/core/src/permission/
+ * policy.ts:111`, `evaluate` at `:133`, at `v2.5.1`). Any id without an allow
+ * falls through to the deny, host built-ins such as `general` included.
+ */
+const subagentDeny = { action: "subagent", resource: "*", effect: "deny" as const };
+const subagentAllows = agentIds.map((id) => ({
+  action: "subagent",
+  resource: id,
+  effect: "allow" as const,
+}));
+
+const permissionPostscript = (id: string) => [
+  ...dataPermissions,
+  brainDeny,
+  brainToolDeny,
+  subagentDeny,
+  ...subagentAllows,
+  ...(id === mnemonic.id ? [brainAllow, brainToolAllow] : []),
+  ...(id === nocturna.id ? [nocturnaIssues] : []),
+];
 
 export const update = (ctx: Pick<Plugin.Context, "agent">) =>
   Effect.gen(function* () {
@@ -75,11 +99,7 @@ export const update = (ctx: Pick<Plugin.Context, "agent">) =>
       for (const definition of definitions) {
         editor.update(definition.id, (agent) => {
           Object.assign(agent, definition);
-          agent.permissions.push(...dataPermissions, brainDeny, brainToolDeny);
-          if (definition.id === mnemonic.id) agent.permissions.push(brainAllow, brainToolAllow);
-          if (definition.id === nocturna.id) agent.permissions.push(nocturnaIssues);
-          if (definition.id === spectre.id || definition.id === spectreLean.id)
-            agent.permissions.push(nocturnaSubagent);
+          agent.permissions.push(...permissionPostscript(definition.id));
         });
       }
       for (const agent of editor.list()) {

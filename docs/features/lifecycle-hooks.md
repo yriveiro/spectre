@@ -163,11 +163,11 @@ Identity gate: `ask` returns undefined unless the session belongs to this projec
 
 - **Kind:** hook attach, `session.context`, `session.prompt`, `tool.execute.before`, `tool.execute.after`
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
-- **Parameters / properties:** the four host events. The shared state is `driftStates` and `sessionCache`, both bounded at 256 entries (`tools/definitions/routing/guard.ts:199`, `tools/definitions/routing/guard.ts:372-373`).
-- **Returns / effects:** shapes the `subagent` model description and escalation messages for `spectre`, resets drift on a prompt, allowlists a subagent model, and records a drift signal after a tool.
-- **Errors:** a `Tool.Error` from `execute.before` for a model outside the allowlist, or for a same-family crosscheck (`tools/definitions/routing/guard.ts:192-196`, `tools/definitions/routing/guard.ts:120-124`).
+- **Parameters / properties:** the four host events. The shared state is `driftStates` and `sessionCache`, both bounded at 256 entries (`tools/definitions/routing/guard.ts:221`, `tools/definitions/routing/guard.ts:394-395`).
+- **Returns / effects:** shapes the `subagent` model description and escalation messages for `spectre`, resets drift on a prompt, refuses a non-Spectre agent and an unallowlisted subagent model, and records a drift signal after a tool.
+- **Errors:** a `Tool.Error` from `execute.before` for an agent outside `agentIds`, a model outside the allowlist, or a same-family crosscheck (`tools/definitions/routing/guard.ts:144`, `tools/definitions/routing/guard.ts:214-217`, `tools/definitions/routing/guard.ts:87-126`).
 
-Identity gates, per callback. `context` returns unless `event.agent === "spectre"` (`tools/definitions/routing/guard.ts:274`). `prompt` filters an accidental YubiKey one-time code for every agent, then resets drift (`tools/definitions/routing/guard.ts:380-383`). `execute.before` acts only on a `subagent` call from one of the six Spectre agents. That call carries no resume id and a non-empty model string (`tools/definitions/routing/guard.ts:149-158`). `execute.after` acts only for `spectre`, on a completed call, in a root session (`tools/definitions/routing/guard.ts:313-319`).
+Identity gates, per callback. `context` returns unless `event.agent === "spectre"` (`tools/definitions/routing/guard.ts:296`). `prompt` filters an accidental YubiKey one-time code for every agent, then resets drift (`tools/definitions/routing/guard.ts:402-405`). `execute.before` acts only on a `subagent` call from one of the six Spectre agents. That call carries an agent in `agentIds`, no resume id, and a non-empty model string (`tools/definitions/routing/guard.ts:162-179`). `execute.after` acts only for `spectre`, on a completed call, in a root session (`tools/definitions/routing/guard.ts:322-341`).
 
 ### `attachSearch`
 
@@ -311,7 +311,7 @@ Teardown is one scope. When the project instance ends, every finalizer removes i
 | A brain injection defect | log `brain injection failed`, no entry this turn | the next prompt retries |
 | A preload defect or timeout | the block is omitted, the tool result stands | the next `skill` call retries |
 | A session move failure | `Effect.result` ignores it, and the paragraph still says the session moved | the next prompt retries the move |
-| A routing guard defect | no catch in `tools/definitions/routing/guard.ts:376-390`, so it reaches the host trigger | the host decides whether the request continues |
+| A routing guard defect | no catch in `tools/definitions/routing/guard.ts:398-413`, so it reaches the host trigger | the host decides whether the request continues |
 | A full telemetry queue | the action is dropped and its session is marked | the finalizer flushes what remains |
 | A host without `session.instructions` | brain and effect watch return silently (`tools/definitions/brain/inject.ts:210-211`, `skills/definitions/effect-best-practices/watch.ts:133-134`) | nothing, the hooks stay registered |
 
@@ -386,8 +386,8 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:96`
-- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:730`, `tools/definitions/routing/guard.ts:370`, `skills/catalog.ts:119`, `skills/preload.ts:892`, `skills/definitions/effect-best-practices/watch.ts:147`
-- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:714`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:387`, `skills/preload.ts:904`, `tools/definitions/nocturna/telemetry.ts:1312`
+- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:730`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:892`, `skills/definitions/effect-best-practices/watch.ts:147`
+- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:714`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:904`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:324`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`

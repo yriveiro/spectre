@@ -135,23 +135,36 @@ describe("data root permissions", () => {
     ).toEqual([{ action: "edit", resource: BRAIN, effect: "deny" }]);
   });
 
-  test("nocturna may file issues, and only the primary agents may start it unattended", async () => {
+  test("nocturna may file issues, and every Spectre agent may start only Spectre agents", async () => {
     const agents = await register();
     expect(agents.get("nocturna")?.permissions).toContainEqual({
       action: "issues",
       resource: "*",
       effect: "allow",
     });
-    for (const id of ["spectre", "spectre-lean"])
-      expect(agents.get(id)?.permissions).toContainEqual({
-        action: "subagent",
-        resource: "nocturna",
-        effect: "allow",
-      });
-    for (const id of agentIds.filter((one) => one !== "spectre" && one !== "spectre-lean"))
-      expect((agents.get(id)?.permissions ?? []).some((rule) => rule.action === "subagent")).toBe(
-        false,
+
+    const foreign = ["general", "build", "plan", "explore", "custom-agent"];
+    for (const id of agentIds) {
+      const rules = (agents.get(id)?.permissions ?? []).filter(
+        (rule) => rule.action === "subagent",
       );
+      const deny = rules.findIndex((rule) => rule.resource === "*" && rule.effect === "deny");
+      expect(deny).toBeGreaterThanOrEqual(0);
+
+      for (const target of agentIds) {
+        const allow = rules.findIndex(
+          (rule) => rule.resource === target && rule.effect === "allow",
+        );
+        expect(allow).toBeGreaterThan(deny);
+      }
+
+      // The host takes the last matching rule, so the ordering above is the
+      // enforcement: any id without a later allow falls through to the deny.
+      const lastMatch = (resource: string) =>
+        rules.filter((rule) => rule.resource === "*" || rule.resource === resource).at(-1);
+      for (const target of agentIds) expect(lastMatch(target)?.effect).toBe("allow");
+      for (const target of foreign) expect(lastMatch(target)?.effect).toBe("deny");
+    }
   });
 
   test("no rule names a home-relative path, which the config loader expands and a plugin does not", async () => {
