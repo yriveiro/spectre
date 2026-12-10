@@ -29,7 +29,7 @@ export const known = (info: Model.Info): Known => {
 
   // The base cost is the entry with no context tier. The catalogue builds that
   // entry first and always, because `cost()` returns `[base, ...tiers]`
-  // (`packages/core/src/models-dev.ts:413-449` at `v2.5.1`) and the tier is
+  // (`packages/core/src/models-dev.ts:480-517` at `v2.5.1`) and the tier is
   // optional on the entry (`packages/schema/src/model.ts:98-110` at `v2.5.1`).
   // A row with no cost entry costs nothing, and this reader states zero rather
   // than inventing a price from a tier it was not asked about.

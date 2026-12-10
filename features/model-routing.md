@@ -442,7 +442,7 @@ anything in this file. The rule for reading the source is in `AGENTS.md`.
 | model re-read per step | `packages/core/src/session/runner/llm.ts:249-252`, `:278-290` |
 | `switchModel` writes the record | `packages/core/src/session/session.ts:120-132` |
 | `Model.Ref.parse` and its brands | `packages/schema/src/model.ts:20-45` |
-| `Model.Info.variants` | `packages/schema/src/model.ts:132` |
+| `Model.Info.variants` | `packages/schema/src/model.ts:158` |
 | the catalogue reaches a plugin as `ctx.model` | `packages/plugin/src/effect/model.ts:25-27`, `packages/client/src/effect/api/api.ts:1539-1542` |
 | resolution failures and their wording | `packages/core/src/model-resolver.ts:22-31`, `packages/core/src/generate.ts:66-75` |
 | an agent's model is stored unresolved | `packages/core/src/config/plugin/agent.ts:85-90` |
