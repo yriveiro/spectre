@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { attach, brain } from "./definitions/brain";
 import { canvases } from "./definitions/canvas";
 import { comments } from "./definitions/comments";
+import { files } from "./definitions/files";
 import { goal } from "./definitions/goal";
 import { historyTool } from "./definitions/history";
 import { issues } from "./definitions/issues";
@@ -19,11 +20,12 @@ import { stackProfile } from "./definitions/stack-profile";
 import { sessionReturn, worktrees } from "./definitions/worktrees";
 
 export const NAMESPACE_DESCRIPTION =
-  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), stackProfile (workspace stack to skills, principles, oracles), issues (file deduplicated GitHub issues from audit findings, search issues, list labels), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and affected-test check, session usage audit), skills (skill catalog search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
+  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), stackProfile (workspace stack to skills, principles, oracles), issues (file deduplicated GitHub issues from audit findings, search issues, list labels), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), files (bounded multi-file read for Code Mode scripts), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and affected-test check, session usage audit), skills (skill catalog search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
 
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
     const listed = comments(ctx.location.directory);
+    const snapshot = files(ctx.location.directory);
     const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
     const route = routing(ctx);
     const trees = worktrees(ctx);
@@ -44,6 +46,7 @@ const register = (ctx: Plugin.Context) =>
 
     yield* ctx.tool.transform((editor) => {
       editor.add(listed);
+      editor.add(snapshot);
       editor.add(said);
       editor.add(route);
       editor.add(trees);
@@ -70,6 +73,7 @@ const register = (ctx: Plugin.Context) =>
     yield* Effect.logInfo("Registered tools", {
       tools: [
         listed,
+        snapshot,
         said,
         route,
         trees,
