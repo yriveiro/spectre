@@ -1,9 +1,25 @@
 import type { Plugin } from "@opencode/plugin/tui";
 import type { JSX } from "@opentui/solid";
 import { compactSidebar } from "../sidebar.tsx";
-import { formatCost, formatTokens, profileLabel, type SessionUsage, totalTokens } from "./usage.ts";
+import {
+  cachedTokens,
+  formatCost,
+  formatTokens,
+  newTokens,
+  profileLabel,
+  type SessionUsage,
+  type TokenTotals,
+  totalTokens,
+} from "./usage.ts";
 
 const usedRows = (report: SessionUsage) => report.rows.filter((one) => totalTokens(one.tokens) > 0);
+
+/** `+` = new tokens, `↺` = cached tokens. */
+const tokenSplit = (tokens: TokenTotals): string =>
+  `+${formatTokens(newTokens(tokens))} ↺${formatTokens(cachedTokens(tokens))}`;
+
+/** The sidebar's unrouted label: `?` stands in for the blade's "(unrouted)". */
+const unroutedLabel = (agent: string): string => `? ${agent}`;
 
 export const subagentsSidebar = (input: {
   readonly theme: Plugin.Context["theme"];
@@ -19,14 +35,17 @@ export const subagentsSidebar = (input: {
     visible: () => totalTokens(input.report().totals.tokens) > 0,
     collapsedSummary: () => {
       const now = input.report();
-      return `${usedRows(now).length} · ${formatTokens(totalTokens(now.totals.tokens))} · ${formatCost(
+      return `${usedRows(now).length} · ${tokenSplit(now.totals.tokens)} ${formatCost(
         now.totals.cost,
       )}`;
     },
     rows: () =>
       usedRows(input.report()).map((row) => ({
-        label: profileLabel(row),
-        value: `${formatTokens(totalTokens(row.tokens))} ${formatCost(row.cost)}`,
+        label:
+          row.kind === "profile" && row.name === undefined
+            ? unroutedLabel(row.agent)
+            : profileLabel(row),
+        value: `${tokenSplit(row.tokens)} ${formatCost(row.cost)}`,
         marker: {
           text: row.running ? "●" : "○",
           tone: row.running ? "base" : "faint",

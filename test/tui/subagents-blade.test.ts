@@ -162,7 +162,7 @@ describe("subagents blade layout", () => {
     const tokensEnd = (lines[agentHead] ?? "").indexOf("tokens") + "tokens".length;
     const costEnd = (lines[agentHead] ?? "").lastIndexOf("cost") + "cost".length;
     expect((lines[mainRow] ?? "").indexOf("1.3K") + "1.3K".length).toBe(tokensEnd);
-    expect((lines[mainRow] ?? "").indexOf("$0.020") + "$0.020".length).toBe(costEnd);
+    expect((lines[mainRow] ?? "").indexOf("$0.02") + "$0.02".length).toBe(costEnd);
 
     const profileRow = lines.findIndex((line) => line.trimStart().startsWith("→ explore"));
     expect(profileRow).toBeGreaterThan(mainRow);
@@ -209,7 +209,7 @@ describe("subagents blade layout", () => {
     expect(mainRow).toBeGreaterThan(agentHead);
     // The cost cell is the row's last content, flush against the padding:
     // nothing is pushed past it into a neighbour.
-    expect((lines[mainRow] ?? "").trimEnd().endsWith("$0.020")).toBe(true);
+    expect((lines[mainRow] ?? "").trimEnd().endsWith("$0.02")).toBe(true);
     expect(lines[mainRow]).not.toContain("opencode-go");
     expect(lines[mainRow]).not.toContain("█");
 
