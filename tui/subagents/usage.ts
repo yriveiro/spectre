@@ -132,6 +132,11 @@ export { tokenBar } from "../blade-layout.ts";
 export const totalTokens = (tokens: TokenTotals): number =>
   tokens.input + tokens.output + tokens.reasoning + tokens.cacheRead + tokens.cacheWrite;
 
+/** The host's turn-token `new`: the total minus the cache read, so a cache write counts as new. */
+export const newTokens = (tokens: TokenTotals): number => totalTokens(tokens) - tokens.cacheRead;
+
+export const cachedTokens = (tokens: TokenTotals): number => tokens.cacheRead;
+
 export const modelRef = (ref: ModelRef): string =>
   `${ref.providerID}/${ref.id}${ref.variant === undefined ? "" : `#${ref.variant}`}`;
 
@@ -441,8 +446,7 @@ export const sessionUsage = (input: {
 
 export const formatCost = (usd: number): string => {
   if (usd <= 0) return "$0.00";
-  if (usd < 0.01) return "<$0.01";
-  return `$${usd.toFixed(usd < 1 ? 3 : 2)}`;
+  return `$${usd.toFixed(2)}`;
 };
 
 /** The row label: the root's agent, a glyph-prefixed profile, or the agent when unrouted. */
