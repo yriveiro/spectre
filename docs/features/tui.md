@@ -17,7 +17,7 @@ issues: 185, 219, 224
 
 - Four session panels beside the prompt, each one opened from a sidebar block or the panel list.
 - A routing editor that reads and writes the project's `spectre.json` without leaving the terminal.
-- An artifact picker and a loopback gallery that hand a published artifact to the host view URL in Browse or a browser.
+- An artifact picker and a loopback gallery that serve published artifact bytes in Browse or a browser without a host password prompt.
 
 ## At a glance
 

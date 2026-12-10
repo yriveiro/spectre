@@ -80,9 +80,15 @@ export type DirectoryListingResult =
       readonly message: string;
     };
 
+export type ArtifactFile = {
+  readonly bytes: Uint8Array;
+  readonly contentType: string;
+};
+
 export type ArtifactStore = {
   readonly list: (directory: string, sessionID?: string) => Promise<ArtifactListResult>;
   readonly get: (artifactID: string, directory?: string) => Promise<ArtifactReadResult>;
+  readonly readFile?: (artifactID: string, path: string) => Promise<ArtifactFile | undefined>;
   readonly listAll?: (
     activeDirectory: string,
     activeSessionID?: string,
@@ -153,6 +159,7 @@ export const defaultHomeDirectory = (): string | undefined => {
 export const withStoreDefaults = (store: ArtifactStore): ResolvedArtifactStore => ({
   list: store.list,
   get: store.get,
+  readFile: store.readFile ?? (async () => undefined),
   listAll:
     store.listAll ??
     (async (activeDirectory, activeSessionID) => {
@@ -269,6 +276,21 @@ const absoluteArtifactUrl = (url: string, baseUrl: string | undefined): string =
     return new URL(url, baseUrl).toString();
   } catch {
     return url;
+  }
+};
+
+const readArtifactFile = async (
+  client: ArtifactStoreClient,
+  artifactID: string,
+  path: string,
+): Promise<ArtifactFile | undefined> => {
+  const api = client.experimental?.artifacts;
+  if (api === undefined) return undefined;
+  try {
+    const bytes = await api.view({ artifactID, path });
+    return { bytes, contentType: Bun.file(path).type || "application/octet-stream" };
+  } catch {
+    return undefined;
   }
 };
 
@@ -771,5 +793,6 @@ export const makeClientArtifactStore = (input: {
     listProjects: (activeDirectory) => listStoreProjects(state, activeDirectory),
     listDirectories: (targetPath, anchorDirectory) =>
       listStoreDirectories(state, targetPath, anchorDirectory),
+    readFile: (artifactID, path) => readArtifactFile(state.client, artifactID, path),
   };
 };
