@@ -10,7 +10,7 @@ import type { JSX } from "@opentui/solid";
 import { isDefaultProfile } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, palette, show } from "../render.ts";
 import type { Edit } from "./controls.tsx";
-import { matches } from "./controls-effort.tsx";
+import { matches } from "./list-modal.tsx";
 import { refOf, selectedModelFor } from "./controls-models.tsx";
 import {
   type Draft,

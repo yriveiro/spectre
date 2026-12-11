@@ -10,7 +10,7 @@ import type { JSX } from "@opentui/solid";
 import { isFree } from "../../tools/definitions/routing/index.ts";
 import { h, palette } from "../render.ts";
 import type { Edit } from "./controls.tsx";
-import { matches } from "./controls-effort.tsx";
+import { matches } from "./list-modal.tsx";
 import { availableProviders, costLabelOf, DEFAULT_PROVIDER } from "./controls-models.tsx";
 import { type Draft, findCatalogModel, isModelUsable, type Model, usableDraft } from "./data.ts";
 import { listModal } from "./list-modal.tsx";

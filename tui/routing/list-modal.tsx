@@ -1,4 +1,5 @@
 import { usePlugin } from "@opencode/plugin/tui";
+import type { DialogSelectOption } from "@opencode/plugin/tui/context";
 import { type KeyEvent, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { createSignal } from "solid-js";
@@ -11,6 +12,22 @@ import { enabledIndicesOf, initialFocusedIndex, makeStepFocus } from "./focus.ts
  * available rows, and a footer naming the keys. One generic definition, so
  * the effort and provider lists cannot drift apart.
  */
+
+/**
+ * The dialog select filter every routing picker shares: a blank query keeps
+ * every option, otherwise every token must appear somewhere in the row.
+ * One definition, so all pickers search the same way.
+ */
+export const matches = (
+  query: string,
+  options: readonly DialogSelectOption<string>[],
+): readonly DialogSelectOption<string>[] => {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return options;
+  return options.filter((one) =>
+    `${one.title} ${one.description ?? ""} ${one.category ?? ""}`.toLowerCase().includes(needle),
+  );
+};
 
 export type ListModalHeaderField = {
   readonly label: string;

@@ -4,7 +4,7 @@
  * and its options cannot drift apart.
  */
 import { usePlugin } from "@opencode/plugin/tui";
-import type { Dialog, DialogSelectOption } from "@opencode/plugin/tui/context";
+import type { Dialog } from "@opencode/plugin/tui/context";
 import { TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { KNOWN_ORDER } from "../../tools/definitions/routing/index.ts";
@@ -12,16 +12,6 @@ import { h, palette } from "../render.ts";
 import type { Edit } from "./controls.tsx";
 import { costLabelOf, refOf, rungsOf, selectedModelFor } from "./controls-models.tsx";
 
-export const matches = (
-  query: string,
-  options: readonly DialogSelectOption<string>[],
-): readonly DialogSelectOption<string>[] => {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return options;
-  return options.filter((one) =>
-    `${one.title} ${one.description ?? ""} ${one.category ?? ""}`.toLowerCase().includes(needle),
-  );
-};
 import type { Draft, Model, Profile } from "./data.ts";
 import { findCatalogModel, usableDraft } from "./data.ts";
 import { listModal } from "./list-modal.tsx";

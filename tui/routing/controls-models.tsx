@@ -13,7 +13,7 @@ import {
   rungs,
 } from "../../tools/definitions/routing/index.ts";
 import type { Edit } from "./controls.tsx";
-import { matches } from "./controls-effort.tsx";
+import { matches } from "./list-modal.tsx";
 import {
   type Draft,
   findCatalogModel,
