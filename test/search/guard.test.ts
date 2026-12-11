@@ -452,4 +452,44 @@ describe("the guard refuses recursive .spectre deletion", () => {
       forget(ctx, name);
     });
   });
+
+  test("dot segments, cd, and find -delete reach the same refusal", async () => {
+    const missing = `${tempDir()}/missing-ripwire`;
+    await withBinary(missing, async () => {
+      const { callback } = await guardOn();
+      const name = "ses_guard_spectre_shapes";
+      for (const [idx, command] of [
+        "rm -rf .spectre/./brain",
+        "rm -rf .spectre/x/../brain",
+        "rm -rf ./.spectre/./brain",
+        "rm -rf .spectre/brain/.",
+        "cd .spectre && rm -rf brain",
+        "cd .spectre/brain && rm -rf .",
+        "find .spectre -delete",
+      ].entries()) {
+        const exit = await Effect.runPromiseExit(
+          callback(toolEvent("shell", { command }, name, `call_rm_shape_${idx}`)),
+        );
+        expect(Exit.isFailure(exit)).toBe(true);
+        if (Exit.isFailure(exit)) {
+          expect(String(exit.cause)).toContain(".spectre/brain");
+          expect(String(exit.cause)).toContain("institutional memory");
+        }
+      }
+      forget(ctx, name);
+    });
+  });
+
+  test("a plain build delete stays allowed", async () => {
+    const missing = `${tempDir()}/missing-ripwire`;
+    await withBinary(missing, async () => {
+      const { callback } = await guardOn();
+      const name = "ses_guard_spectre_build";
+      const exit = await Effect.runPromiseExit(
+        callback(toolEvent("shell", { command: "rm -rf build" }, name, "call_rm_build")),
+      );
+      expect(Exit.isFailure(exit)).toBe(false);
+      forget(ctx, name);
+    });
+  });
 });
