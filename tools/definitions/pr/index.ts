@@ -93,8 +93,6 @@ export const pr = (ctx: Plugin.Context): Info => ({
   execute: Tool.durable({
     start: (input, context) =>
       Effect.gen(function* () {
-        if (input.action !== "compose")
-          yield* assertPermission(ctx, context, "pr", [input.cwd ?? ctx.location.directory]);
         let cwd: string = ctx.location.directory;
         const explicit = input.cwd?.trim();
         if (explicit !== undefined && explicit !== "") {
@@ -105,12 +103,15 @@ export const pr = (ctx: Plugin.Context): Info => ({
             cwd = info.success.location.directory;
           }
         }
+        if (input.action !== "compose") yield* assertPermission(ctx, context, "pr", [cwd]);
         return startJob({ cwd, input }, ({ cwd, input }) => run(cwd, input));
       }),
     wait: (data) =>
       Effect.gen(function* () {
         const output = yield* Effect.promise(() =>
-          waitJob(data, (payload: { cwd: string; input: Fields }) => run(payload.cwd, payload.input)),
+          waitJob(data, (payload: { cwd: string; input: Fields }) =>
+            run(payload.cwd, payload.input),
+          ),
         );
         return { output };
       }),

@@ -15,9 +15,16 @@ type Call = {
   readonly resources: ReadonlyArray<string>;
 };
 
-const fakeContext = (result: "deny" | "allow") => {
+const fakeContext = (result: "deny" | "allow", sessionDirectory?: string) => {
   const calls: Array<Call> = [];
   const ctx = {
+    ...(sessionDirectory === undefined
+      ? {}
+      : {
+          session: {
+            get: () => Effect.succeed({ location: { directory: sessionDirectory } }),
+          },
+        }),
     permission: {
       assert: (input: { action: string; resources: ReadonlyArray<string> }) => {
         calls.push({ action: input.action, resources: input.resources });
@@ -129,5 +136,13 @@ describe("every mutating tool asks the host permission engine first", () => {
   test("the brain tool stays visible under a brain deny, so recall remains reachable", () => {
     const { ctx } = fakeContext("deny");
     expect(brain(ctx).options?.permission).toBe("read");
+  });
+
+  test("pr asserts the session directory it hands to git", async () => {
+    const acting = "/tmp/spectre-pr-session-elsewhere";
+    const { ctx, calls } = fakeContext("deny", acting);
+    await run(pr(ctx).execute({ action: "open" } as never, toolContext("ses_test")));
+
+    expect(calls).toEqual([{ action: "pr", resources: [acting] }]);
   });
 });
