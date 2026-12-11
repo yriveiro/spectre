@@ -103,6 +103,9 @@ const routeOf = (input: SearchInputValue): SelectedRoute | undefined => {
   if (input.kind === "regex") {
     return { route: { kind: "regex", pattern: text }, verb: "regex", reason: "kind" };
   }
+  if (input.kind === "task") {
+    return { route: { kind: "task", task: text }, verb: "for", reason: "kind" };
+  }
   return { route: { kind: "literal", text }, verb: "grep", reason: "pattern" };
 };
 
@@ -287,8 +290,9 @@ const formatSearchResult = (
  * The direct code-search tool. `expand` fetches a symbol body; `query` runs as
  * a task and widens a thin `<50%` coverage answer automatically only when
  * ripwire answered with a ranked page. A routed, tiny or `stop=` answer is
- * already settled and is not widened. `pattern` with `kind: "regex"` runs as a
- * regex; anything else runs as a literal. `scope` refuses a path outside the
+ * already settled and is not widened. `pattern` with `kind: "task"` runs as a
+ * task, with `kind: "regex"` as a regex, and with no `kind` as a literal.
+ * `scope` refuses a path outside the
  * root before the spawn, and a non-ready probe is `absent` without spawning.
  */
 export const search = (

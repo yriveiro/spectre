@@ -2,7 +2,15 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { search } from "../../tools/definitions/search";
 import { CONTRACT } from "../../tools/definitions/search/contract";
-import { cleanupDirs, makeBin, PROJECT, readingContext, tempDir, toolContext, withBinary } from "./host";
+import {
+  cleanupDirs,
+  makeBin,
+  PROJECT,
+  readingContext,
+  tempDir,
+  toolContext,
+  withBinary,
+} from "./host";
 
 afterEach(cleanupDirs);
 
@@ -33,7 +41,9 @@ exit 0
 `);
     await withBinary(bin, async () => {
       const tool = search(contextAt(dir));
-      const result = await Effect.runPromise(tool.execute({ pattern: "hello" }, calling("call_no_path")));
+      const result = await Effect.runPromise(
+        tool.execute({ pattern: "hello" }, calling("call_no_path")),
+      );
       expect(result.output?.status).toBe("answered");
       expect(result.output?.command).toContain(dir);
       expect(result.output?.reason).toBe("pattern");
@@ -110,7 +120,9 @@ exit 0
     const missing = `${dir}/missing-ripwire`;
     await withBinary(missing, async () => {
       const tool = search(contextAt(dir));
-      const result = await Effect.runPromise(tool.execute({ pattern: "hello" }, calling("call_absent")));
+      const result = await Effect.runPromise(
+        tool.execute({ pattern: "hello" }, calling("call_absent")),
+      );
       expect(result.output?.status).toBe("absent");
       expect(result.output?.answer).toBe("");
       expect(result.output?.note).toContain("Install it:");
@@ -132,7 +144,9 @@ exit 0
 `);
     await withBinary(bin, async () => {
       const tool = search(contextAt(dir));
-      const result = await Effect.runPromise(tool.execute({ pattern: "missingSymbol" }, calling("call_empty")));
+      const result = await Effect.runPromise(
+        tool.execute({ pattern: "missingSymbol" }, calling("call_empty")),
+      );
       expect(result.output?.status).toBe("empty");
       expect(result.output?.answer).toBe("");
       expect(result.content).toBe(
@@ -172,7 +186,7 @@ if [ "$1" = "--version" ]; then
   echo "ripwire 0.7.1 (Release, built_from=test)"
   exit 0
 fi
-printf '%s' "args:$*|<expand sym=\"src/a.ts:hello\">function hello() { return 42; }</expand>"
+printf '%s' "args:$*|<expand sym="src/a.ts:hello">function hello() { return 42; }</expand>"
 exit 0
 `);
     await withBinary(bin, async () => {
@@ -223,10 +237,14 @@ exit 0
       expect(thin.output?.answer).toContain('widened="1"');
       expect(thin.output?.answer).not.toContain("--token-budget=1500");
       expect(thin.output?.answer).not.toContain('coverage="32"');
-      expect(thin.output?.note).toBe("Widened with --limit=40 because initial coverage was 32% (<50%).");
+      expect(thin.output?.note).toBe(
+        "Widened with --limit=40 because initial coverage was 32% (<50%).",
+      );
       expect(thin.content).toBe(`${thin.output?.answer}\n[${thin.output?.note}]`);
 
-      const ample = await Effect.runPromise(tool.execute({ query: "ample" }, calling("call_ample")));
+      const ample = await Effect.runPromise(
+        tool.execute({ query: "ample" }, calling("call_ample")),
+      );
       expect(ample.output?.status).toBe("answered");
       expect(ample.output?.command).not.toContain("--limit=40");
       expect(ample.output?.command).not.toContain("--token-budget");
@@ -258,9 +276,13 @@ exit 0
 `);
     await withBinary(bin, async () => {
       const tool = search(contextAt(dir));
-      const result = await Effect.runPromise(tool.execute({ query: "thin" }, calling("call_thin_fallback")));
+      const result = await Effect.runPromise(
+        tool.execute({ query: "thin" }, calling("call_thin_fallback")),
+      );
       expect(result.output?.status).toBe("answered");
-      expect(result.output?.answer).toBe('<ctx schema="ripwire.for/v1" task="thin" coverage="25"><d n="head" p="a.ts"/></ctx>');
+      expect(result.output?.answer).toBe(
+        '<ctx schema="ripwire.for/v1" task="thin" coverage="25"><d n="head" p="a.ts"/></ctx>',
+      );
       expect(result.output?.note).toBeUndefined();
     });
   });
