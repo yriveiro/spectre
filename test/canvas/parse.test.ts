@@ -202,6 +202,94 @@ describe("paths with spaces", () => {
   });
 });
 
+describe("git-quoted paths", () => {
+  test("a quoted UTF-8 header decodes the octal bytes of docs/文.md", () => {
+    const result = parseDiff(`diff --git "a/docs/\\346\\226\\207.md" "b/docs/\\346\\226\\207.md"
+index 1111111..2222222 100644
+--- "a/docs/\\346\\226\\207.md"
++++ "b/docs/\\346\\226\\207.md"
+@@ -1,1 +1,2 @@
+ old
++new
+`);
+    if (result.status !== "parsed") throw new Error("expected parsed");
+    const file = result.files[0];
+    if (file?.status !== "read") throw new Error("expected a readable file");
+    expect(file.path).toBe("docs/文.md");
+    expect(file.rows).toEqual([
+      { kind: "hunk", header: "@@ -1,1 +1,2 @@" },
+      { kind: "context", old: 1, new: 1, text: "old" },
+      { kind: "added", new: 2, text: "new" },
+    ]);
+    expect(file.additions).toBe(1);
+    expect(file.deletions).toBe(0);
+  });
+
+  test("an escaped quote in the name decodes to a literal quote", () => {
+    const result = parseDiff(`diff --git "a/quote\\"name.txt" "b/quote\\"name.txt"
+index 1111111..2222222 100644
+--- "a/quote\\"name.txt"
++++ "b/quote\\"name.txt"
+@@ -1,1 +1,1 @@
+-old
++new
+`);
+    if (result.status !== "parsed") throw new Error("expected parsed");
+    const file = result.files[0];
+    if (file?.status !== "read") throw new Error("expected a readable file");
+    expect(file.path).toBe('quote"name.txt');
+    expect(file.additions).toBe(1);
+    expect(file.deletions).toBe(1);
+  });
+
+  test("an escaped tab in the name decodes to a literal tab", () => {
+    const result = parseDiff(`diff --git "a/tab\\tname.txt" "b/tab\\tname.txt"
+index 1111111..2222222 100644
+--- "a/tab\\tname.txt"
++++ "b/tab\\tname.txt"
+@@ -1,1 +1,1 @@
+ -old
+ +new
+`);
+    if (result.status !== "parsed") throw new Error("expected parsed");
+    const file = result.files[0];
+    if (file?.status !== "read") throw new Error("expected a readable file");
+    expect(file.path).toBe("tab\tname.txt");
+    expect(file.path).toContain("\t");
+  });
+
+  test("an unquoted header with spaces defers to the --- and +++ lines", () => {
+    const result = parseDiff(`diff --git a/assets/my logo.png b/assets/my logo.png
+index 1111111..2222222 100644
+--- a/assets/my logo.png\t
++++ b/assets/my logo.png\t
+@@ -1,1 +1,2 @@
+ old
++new
+`);
+    if (result.status !== "parsed") throw new Error("expected parsed");
+    const file = result.files[0];
+    if (file?.status !== "read") throw new Error("expected a readable file");
+    expect(file.path).toBe("assets/my logo.png");
+  });
+
+  test("a binary section with no +++ line takes its path from the Binary files line", () => {
+    const result = parseDiff(`diff --git a/assets/my logo.png b/assets/my logo.png
+index 1111111..2222222 100644
+Binary files a/assets/my logo.png and b/assets/my logo.png differ
+`);
+    if (result.status !== "parsed") throw new Error("expected parsed");
+    expect(result.files).toEqual([
+      {
+        status: "unreadable",
+        index: 1,
+        path: "assets/my logo.png",
+        reason: "binary file, no text rows",
+      },
+    ]);
+  });
+});
+
 describe("the measured failure stays fixed", () => {
   test("format-patch mail is refused instead of counted", () => {
     const result = parseDiff(`From abc123def456abc123def456abc123def456abc1 Mon Sep 17 00:00:00 2001
