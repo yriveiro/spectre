@@ -565,7 +565,7 @@ export const registerRouting = (
   };
 
   let activeTab: TabId = "configured";
-  let selectedRow = 0;
+  const cursor = { configured: 0, profiles: 0, allowlist: 0, crosscheck: 0 };
   let editingProvider: string | undefined;
 
   const modelListFor = (sessionID?: string): ReadonlyArray<unknown> | undefined => {
@@ -689,6 +689,25 @@ export const registerRouting = (
     setRevision((value) => value + 1);
   };
 
+  const cursorInput = () => ({
+    selectedRow: cursor.configured,
+    selectedProfileListRow: cursor.profiles,
+    selectedEntryRow: cursor.allowlist,
+    selectedCrosscheckRow: cursor.crosscheck,
+    onRowChange: (next: number) => {
+      cursor.configured = next;
+    },
+    onProfileListRowChange: (next: number) => {
+      cursor.profiles = next;
+    },
+    onEntryRowChange: (next: number) => {
+      cursor.allowlist = next;
+    },
+    onCrosscheckRowChange: (next: number) => {
+      cursor.crosscheck = next;
+    },
+  });
+
   const renderModal = () => {
     const sessionID = routeSession();
     const target = directoryFor(sessionID);
@@ -718,11 +737,8 @@ export const registerRouting = (
       sessionModel: activeModelRef(sessionID),
       jevAvailable: isJevAvailable(clean, decisionsFor(target)),
       tab: activeTab,
-      selectedRow,
+      ...cursorInput(),
       loading: loading === target,
-      onRowChange: (next) => {
-        selectedRow = next;
-      },
       onTabChange: (next) => {
         activeTab = next;
         showModal();

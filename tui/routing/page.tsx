@@ -75,6 +75,12 @@ export type PageInput = {
   readonly onTabChange?: ((tab: TabId) => void) | undefined;
   readonly selectedRow?: number | undefined;
   readonly onRowChange?: ((row: number) => void) | undefined;
+  readonly selectedProfileListRow?: number | undefined;
+  readonly onProfileListRowChange?: ((row: number) => void) | undefined;
+  readonly selectedEntryRow?: number | undefined;
+  readonly onEntryRowChange?: ((row: number) => void) | undefined;
+  readonly selectedCrosscheckRow?: number | undefined;
+  readonly onCrosscheckRowChange?: ((row: number) => void) | undefined;
   /** True while the directory's config is being read. */
   readonly loading?: boolean | undefined;
   readonly jevAvailable: boolean;
@@ -1380,9 +1386,13 @@ export const page = (input: PageInput): JSX.Element => {
   const configuredRows = input.rows.filter((one) => isProfileEnabled(one.profile));
   const customProfiles = input.draft.profiles.filter(isCustomProfile);
   const [selectedRow, setSelectedRow] = createSignal(input.selectedRow ?? 0);
-  const [selectedProfileListRow, setSelectedProfileListRow] = createSignal(0);
-  const [selectedEntryRow, setSelectedEntryRow] = createSignal(0);
-  const [selectedCrosscheckRow, setSelectedCrosscheckRow] = createSignal(0);
+  const [selectedProfileListRow, setSelectedProfileListRow] = createSignal(
+    input.selectedProfileListRow ?? 0,
+  );
+  const [selectedEntryRow, setSelectedEntryRow] = createSignal(input.selectedEntryRow ?? 0);
+  const [selectedCrosscheckRow, setSelectedCrosscheckRow] = createSignal(
+    input.selectedCrosscheckRow ?? 0,
+  );
   const jevAvailable = input.jevAvailable;
   const jevEnabled = jevAvailable && input.draft.judge !== undefined;
   const jevModel = input.draft.judge?.model ?? JEV_MODEL;
@@ -1527,16 +1537,19 @@ export const page = (input: PageInput): JSX.Element => {
         if (activeTab === "profiles") {
           const next = stepRow(selectedProfileListRow(), input.draft.profiles.length, delta);
           setSelectedProfileListRow(next);
+          input.onProfileListRowChange?.(next);
           return;
         }
         if (activeTab === "allowlist") {
           const next = stepRow(selectedEntryRow(), usableModels.length, delta);
           setSelectedEntryRow(next);
+          input.onEntryRowChange?.(next);
           return;
         }
         if (activeTab === "crosscheck") {
           const next = stepRow(selectedCrosscheckRow(), crosscheckList.length, delta);
           setSelectedCrosscheckRow(next);
+          input.onCrosscheckRowChange?.(next);
         }
       },
       moveModel: (delta) => {
@@ -1619,6 +1632,7 @@ export const page = (input: PageInput): JSX.Element => {
     remove: () => removeCustomProfileByName(profile.name),
     selectRow: () => {
       setSelectedProfileListRow(index);
+      input.onProfileListRowChange?.(index);
     },
   });
 
@@ -1630,6 +1644,7 @@ export const page = (input: PageInput): JSX.Element => {
     remove: () => removeEntryByAlias(row.alias),
     selectRow: () => {
       setSelectedEntryRow(index);
+      input.onEntryRowChange?.(index);
     },
   });
 
@@ -1651,6 +1666,7 @@ export const page = (input: PageInput): JSX.Element => {
       : undefined,
     selectRow: () => {
       setSelectedCrosscheckRow(index);
+      input.onCrosscheckRowChange?.(index);
     },
   });
 

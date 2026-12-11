@@ -1611,10 +1611,7 @@ describe("the routing cursor survives a dialog remount", () => {
   });
 
   const controller = () => {
-    const directory = join(
-      Bun.env.TMPDIR ?? "/tmp",
-      `spectre-tui-cursor-${crypto.randomUUID()}`,
-    );
+    const directory = join(Bun.env.TMPDIR ?? "/tmp", `spectre-tui-cursor-${crypto.randomUUID()}`);
     const { shownRenders, context } = host("not-a-model");
     const fixture = {
       ...context,
