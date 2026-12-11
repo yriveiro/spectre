@@ -120,8 +120,13 @@ const sliceUtf8 = (text: string, maxBytes: number): string => {
   let end = maxBytes;
   while (end > 0) {
     let start = end - 1;
-    while (start > 0 && (encoded[start]! & 0xc0) === 0x80) start -= 1;
-    if (start + utf8Width(encoded[start]!) <= end) break;
+    let lead = encoded[start];
+    while (start > 0 && lead !== undefined && (lead & 0xc0) === 0x80) {
+      start -= 1;
+      lead = encoded[start];
+    }
+    if (lead === undefined) break;
+    if (start + utf8Width(lead) <= end) break;
     end = start;
   }
   return decoder.decode(encoded.slice(0, end));
