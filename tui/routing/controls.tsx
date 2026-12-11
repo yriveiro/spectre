@@ -1,4 +1,3 @@
-import type { DialogSelectOption } from "@opencode/plugin/tui/context";
 import {
   DEFAULT_AGENT,
   DEFAULT_TIMEOUT_MS,
@@ -10,17 +9,6 @@ import { type Draft, isProfileEnabled, type Profile } from "./data.ts";
 
 export const isJevAvailable = (draft: Draft, decisions: ReadonlySet<string>): boolean =>
   decisions.has(judgeRef(draft.judge?.model));
-
-export const matches = (
-  query: string,
-  options: readonly DialogSelectOption<string>[],
-): readonly DialogSelectOption<string>[] => {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return options;
-  return options.filter((one) =>
-    `${one.title} ${one.description ?? ""} ${one.category ?? ""}`.toLowerCase().includes(needle),
-  );
-};
 
 export type Edit =
   | {

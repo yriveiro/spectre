@@ -118,7 +118,7 @@ Open the Routing block's `⏱ see routing statistics` row. The panel lists one r
 
 ### Find an artifact
 
-Pick `Artifact Search`, or type `/artifact-search`. The picker lists the current project's artifacts. `ctrl+d` opens the selection standalone, `ctrl+o` sends it to the system browser, and `ctrl+g` opens the gallery. `ctrl+a` switches between one project and all projects, and `ctrl+f` changes the project or path (`tui/artifacts/index.ts:257-307`). `Artifact Gallery` and `/artifact-gallery` open the gallery directly.
+Pick `Artifact Search`, or type `/artifact-search`. The picker lists the current project's artifacts. `ctrl+d` opens the selection standalone, `ctrl+o` sends it to the system browser, and `ctrl+g` opens the gallery. `ctrl+a` switches between one project and all projects, and `ctrl+f` changes the project or path (`tui/artifacts/modal.ts:32-82`). `Artifact Gallery` and `/artifact-gallery` open the gallery directly.
 
 ## 5. Contract
 
@@ -284,7 +284,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `spectre.artifacts.gallery` | `KeymapCommand` | yes | none | palette `Artifact Gallery`, slash `artifact-gallery` |
 
 - **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:1510`), not from this layer.
-- **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/index.ts:234-245`).
+- **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/filesystem.ts:237-249`).
 
 ## 6. Lifecycle
 
@@ -379,7 +379,7 @@ None measured.
 
 ## 10. References
 
-- **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:205`
+- **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:82`
 - **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
 - **Upstream:** `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2139`

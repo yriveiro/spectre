@@ -9,7 +9,8 @@ import { type KeyEvent, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { isDefaultProfile } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, palette, show } from "../render.ts";
-import { type Edit, matches } from "./controls.tsx";
+import type { Edit } from "./controls.tsx";
+import { matches } from "./controls-effort.tsx";
 import { refOf, selectedModelFor } from "./controls-models.tsx";
 import {
   type Draft,

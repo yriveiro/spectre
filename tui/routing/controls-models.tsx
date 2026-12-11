@@ -12,7 +12,8 @@ import {
   proposeAlias,
   rungs,
 } from "../../tools/definitions/routing/index.ts";
-import { type Edit, matches } from "./controls.tsx";
+import type { Edit } from "./controls.tsx";
+import { matches } from "./controls-effort.tsx";
 import {
   type Draft,
   findCatalogModel,
