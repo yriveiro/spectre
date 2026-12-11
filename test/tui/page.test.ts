@@ -3,7 +3,12 @@ import { join } from "node:path";
 import { PluginContextProvider } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { createComponent, testRender } from "@opentui/solid";
-import { sidebarSection, subagentFooter, subagentLine } from "../../tui/routing/controller.tsx";
+import {
+  registerRouting,
+  sidebarSection,
+  subagentFooter,
+  subagentLine,
+} from "../../tui/routing/controller.tsx";
 import {
   applied,
   compatibleModelsFor,
@@ -1586,6 +1591,143 @@ describe("the sidebar section shows the routing status and collapses like MCP", 
     await childSetup.renderOnce();
     expect(childSetup.captureCharFrame()).toContain("Routing worker muse ●●●○, $0.1/$0.2");
     await childSetup.dispose();
+  });
+});
+
+describe("the routing cursor survives a dialog remount", () => {
+  const modelInfo = (id: string, name: string, family: string) => ({
+    providerID: "acme",
+    id,
+    modelID: id,
+    name,
+    family,
+    variants: [{ id: "high" }],
+    cost: [{ input: 0.1, output: 0.2, cache: { read: 0, write: 0 } }],
+    enabled: true,
+    status: "active",
+    capabilities: { tools: true, input: [], output: [] },
+    time: { released: 0 },
+    limit: { context: 200_000, output: 32_000 },
+  });
+
+  const controller = () => {
+    const directory = join(Bun.env.TMPDIR ?? "/tmp", `spectre-tui-cursor-${crypto.randomUUID()}`);
+    const { shownRenders, context } = host("not-a-model");
+    const fixture = {
+      ...context,
+      location: { directory },
+      storage: {
+        store: <T extends object>(_k: string, opts: { initial: T }) =>
+          [opts.initial, async (fn: (d: T) => void) => fn(opts.initial)] as const,
+      },
+      data: {
+        location: {
+          default: () => ({ directory }),
+          model: {
+            list: () => [
+              modelInfo("muse-spark-1.3", "Muse Spark", "muse"),
+              modelInfo("glm-5.3-flash", "GLM Flash", "glm-flash"),
+            ],
+          },
+        },
+        session: { get: () => undefined, message: { list: () => [] } },
+      },
+      client: {
+        model: {
+          list: async () => ({ data: [{ providerID: "opencode", id: "jev-1.13-free" }] }),
+        },
+      },
+      ui: {
+        ...context.ui,
+        dialog: { ...context.ui.dialog, set: () => {} },
+        router: {
+          register: () => () => {},
+          navigate: () => {},
+          current: () => ({ type: "home" }),
+        },
+        slot: () => () => {},
+        panel: { open: () => {} },
+      },
+    };
+    const routing = registerRouting(fixture as never);
+    return { shownRenders, fixture, routing, directory };
+  };
+
+  const mount = async (render: () => unknown, fixture: unknown) => {
+    const setup = await testRender(
+      () =>
+        createComponent(PluginContextProvider, {
+          value: fixture as never,
+          get children() {
+            return render() as never;
+          },
+        }),
+      { width: 100, height: 40 },
+    );
+    await setup.renderOnce();
+    return setup;
+  };
+
+  const selectedLine = (setup: { captureCharFrame: () => string }, text: string): boolean =>
+    setup
+      .captureCharFrame()
+      .split("\n")
+      .some((line) => line.includes("▸") && line.includes(text));
+
+  const drive = async (tabs: ReadonlyArray<string>, editKey: string) => {
+    const { shownRenders, fixture, routing, directory } = controller();
+    await Bun.write(
+      `${directory}/spectre.json`,
+      JSON.stringify({
+        provider: "acme",
+        models: { muse: "acme/muse-spark-1.3", "glm-flash": "acme/glm-5.3-flash" },
+        crosscheck: ["muse", "glm-flash"],
+        profiles: { worker: { effort: "high" }, pinned: { effort: "max", model: "muse" } },
+      }),
+    );
+    routing.open();
+    await Bun.sleep(20);
+    if (shownRenders.length === 0) throw new Error("the controller did not open the modal");
+    let setup = await mount(shownRenders.at(-1) ?? (() => null), fixture);
+    for (const tab of tabs) {
+      expect(setup.captureCharFrame()).toContain(tab);
+      setup.mockInput.pressKey("]");
+      await setup.flush();
+      await setup.dispose();
+      setup = await mount(shownRenders.at(-1) ?? (() => null), fixture);
+    }
+    setup.mockInput.pressKey("j");
+    await setup.flush();
+    const before = shownRenders.length;
+    setup.mockInput.pressKey(editKey);
+    await setup.flush();
+    await Bun.sleep(20);
+    expect(shownRenders.length).toBeGreaterThan(before);
+    await setup.dispose();
+    const replaced = await mount(shownRenders.at(-1) ?? (() => null), fixture);
+    routing.stop();
+    return replaced;
+  };
+
+  test("a Profiles row move is still selected after the edit replaces the modal", async () => {
+    const replaced = await drive(["Profiles ("], " ");
+    expect(selectedLine(replaced, "pinned")).toBe(true);
+    expect(selectedLine(replaced, "worker")).toBe(false);
+    await replaced.dispose();
+  });
+
+  test("an Allowlist row move is still selected after the edit replaces the modal", async () => {
+    const replaced = await drive(["Profiles (", "Allowlist ("], "+");
+    expect(selectedLine(replaced, "glm-flash")).toBe(true);
+    expect(selectedLine(replaced, "muse")).toBe(false);
+    await replaced.dispose();
+  });
+
+  test("a Crosscheck row move is still selected after the edit replaces the modal", async () => {
+    const replaced = await drive(["Profiles (", "Allowlist (", "Crosscheck ("], " ");
+    expect(selectedLine(replaced, "glm-flash")).toBe(true);
+    expect(selectedLine(replaced, "muse")).toBe(false);
+    await replaced.dispose();
   });
 });
 
