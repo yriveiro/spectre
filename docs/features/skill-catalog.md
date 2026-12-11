@@ -168,7 +168,7 @@ NotFoundOutput  = { status: "not-found"; id: string; suggestions: string[] }
 
 `MatchedRow` carries `id`, the taxonomy fields, `score`, `summary`, `description`, and `bodyTokens`. `ListedRow` carries the same fields without `score` and `description`. `total` counts every scored skill, so it can exceed the rows in `items`. `InspectedOutput.references` lists every sibling file in the definition folder except `SKILL.md` and a bare `.ts` file, while the host samples at most 10 (`packages/core/src/skill.ts:178`). The tool writes nothing.
 
-- **Errors:** an unknown id returns `status: "not-found"` with up to five suggestions from token overlap, substring, and Dice bigram similarity. A call with no matching term returns `matched` with `total: 0`. Contradictory filters return `listed` with `count: 0`. A malformed payload fails at the host decode step (`packages/core/src/tool/runtime.ts:90`). A `read` deny keeps the tool out of the snapshot (`packages/core/src/tool.ts:636`). A listed definition whose `SKILL.md` is unreadable raises a defect for every action, because `load()` reads all bodies up front (`skills/definitions/index.ts:235-237`).
+- **Errors:** an unknown id returns `status: "not-found"` with up to five suggestions from token overlap, substring, and Dice bigram similarity. A call with no matching term returns `matched` with `total: 0`. Contradictory filters return `listed` with `count: 0`. A malformed payload fails at the host decode step (`packages/core/src/tool/runtime.ts:90`). A `read` deny keeps the tool out of the snapshot (`packages/core/src/tool.ts:636`). A listed definition whose `SKILL.md` is unreadable raises a defect for every action, because `load()` reads all bodies up front (`skills/definitions/index.ts:237-239`).
 
 ## 6. Lifecycle
 
@@ -191,7 +191,7 @@ sequenceDiagram
   K-->>E: body and base directory
 ```
 
-The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:222-240`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:148-182`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
+The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:226-242`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:148-182`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
 
 ## 7. Failure modes
 
@@ -205,7 +205,7 @@ The tool registers once per project instance inside the scoped effect and disapp
 | `previewLines` outside `0..80` | a decode refusal (`None`) | `previewLines: -5` and `previewLines: 81` return `None` |
 | Preview cut inside a fence | an unbalanced code fence in the preview | 6 of 88 previews at 24 lines |
 | Both `id` and `query` | decodes to inspect, and `query` disappears | decode yields `{ id: "tdd" }` |
-| Definition without a readable `SKILL.md` | `load()` dies before any action | `skills/definitions/index.ts:235-237` |
+| Definition without a readable `SKILL.md` | `load()` dies before any action | `skills/definitions/index.ts:237-239` |
 | Unreadable skill folder | `references: []` | `tools/definitions/skills/rank.ts:113-120` |
 
 ## 8. Evidence
