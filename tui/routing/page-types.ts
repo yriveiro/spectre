@@ -279,7 +279,7 @@ export const layoutMetrics = (input: {
  * session spends. A configured crosscheck that found none names the requirement
  * it asked for, so "no model" is not mistaken for "off".
  */
-const crosscheckValue = (row: ProfileRow): string => {
+export const crosscheckValue = (row: ProfileRow): string => {
   const configured = row.profile.crosscheck;
   if (configured === undefined) return "None";
   const resolved = row.resolution?.crosscheck;
@@ -289,7 +289,7 @@ const crosscheckValue = (row: ProfileRow): string => {
 };
 
 /** What the crosscheck effort control says. */
-const crosscheckEffortValue = (row: ProfileRow): string => {
+export const crosscheckEffortValue = (row: ProfileRow): string => {
   const configured = row.profile.crosscheck;
   if (configured === undefined) return "Off";
   return configured.effort ?? "Profile effort";
