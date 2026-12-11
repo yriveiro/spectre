@@ -283,7 +283,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `spectre.artifacts.search` | `KeymapCommand` | yes | none | palette `Artifact Search`, slash `artifact-search` |
 | `spectre.artifacts.gallery` | `KeymapCommand` | yes | none | palette `Artifact Gallery`, slash `artifact-gallery` |
 
-- **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:1510`), not from this layer.
+- **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:348`), not from this layer.
 - **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/filesystem.ts:237-249`).
 
 ## 6. Lifecycle
