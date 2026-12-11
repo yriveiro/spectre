@@ -175,6 +175,23 @@ const compactNumber = new Intl.NumberFormat("en-US", {
 export const formatTokens = (value: number): string => compactNumber.format(Math.round(value));
 
 /**
+ * The token tally every usage table sums: the host splits spend into five
+ * buckets, and every row and footer adds them the same way. One definition,
+ * shared by the tools and subagent tables through this module both already
+ * import, so the column and the footer cannot disagree.
+ */
+export type TokenTotals = {
+  readonly input: number;
+  readonly output: number;
+  readonly reasoning: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+};
+
+export const totalTokens = (tokens: TokenTotals): number =>
+  tokens.input + tokens.output + tokens.reasoning + tokens.cacheRead + tokens.cacheWrite;
+
+/**
  * The messages a session actually stands on, cut at its revert boundary:
  * everything from the boundary message on never happened, and a boundary
  * the list cannot name cuts nothing. One rule, shared by every table that

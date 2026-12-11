@@ -1,7 +1,8 @@
 import type { ModelRef, SessionInfo, SessionMessageInfo, TokenUsageInfo } from "@opencode/client";
-import { activeMessages, formatTokens, trimPrefix } from "../render.ts";
+import { activeMessages, formatTokens, totalTokens, trimPrefix, type TokenTotals } from "../render.ts";
 
-export { formatTokens };
+export { formatTokens, totalTokens };
+export type { TokenTotals };
 
 /**
  * Session usage grouped by routing profile, main agent, and whatever else
@@ -28,14 +29,6 @@ export { formatTokens };
  * to the footer total. Profiles that share a routing signature stay separate
  * rows; a run matching both is booked on the profile whose agent ran it.
  */
-
-export type TokenTotals = {
-  readonly input: number;
-  readonly output: number;
-  readonly reasoning: number;
-  readonly cacheRead: number;
-  readonly cacheWrite: number;
-};
 
 export type SubagentRun = {
   readonly index: number;
@@ -128,9 +121,6 @@ const addTotals = (into: TokenTotals, from: TokenTotals): TokenTotals => ({
 });
 
 export { tokenBar } from "../blade-layout.ts";
-
-export const totalTokens = (tokens: TokenTotals): number =>
-  tokens.input + tokens.output + tokens.reasoning + tokens.cacheRead + tokens.cacheWrite;
 
 /** The host's turn-token `new`: the total minus the cache read, so a cache write counts as new. */
 export const newTokens = (tokens: TokenTotals): number => totalTokens(tokens) - tokens.cacheRead;

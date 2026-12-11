@@ -1,7 +1,8 @@
 import type { SessionMessageInfo } from "@opencode/client";
-import { activeMessages, formatTokens } from "../render.ts";
+import { activeMessages, formatTokens, totalTokens, type TokenTotals } from "../render.ts";
 
-export { formatTokens };
+export { formatTokens, totalTokens };
+export type { TokenTotals };
 
 /**
  * Tool-call accounting for one session, derived from its messages.
@@ -15,14 +16,6 @@ export { formatTokens };
  * full message, double-counts and the totals stop checking against the
  * session's own usage.
  */
-
-export type TokenTotals = {
-  readonly input: number;
-  readonly output: number;
-  readonly reasoning: number;
-  readonly cacheRead: number;
-  readonly cacheWrite: number;
-};
 
 export type ToolUsage = {
   /** The raw tool part name, as the transcript records it. */
@@ -76,9 +69,6 @@ const addShare = (
   cacheRead: into.cacheRead + from.cache.read * share,
   cacheWrite: into.cacheWrite + from.cache.write * share,
 });
-
-export const totalTokens = (tokens: TokenTotals): number =>
-  tokens.input + tokens.output + tokens.reasoning + tokens.cacheRead + tokens.cacheWrite;
 
 export const toolUsage = (
   messages: ReadonlyArray<SessionMessageInfo>,
