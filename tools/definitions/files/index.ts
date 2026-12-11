@@ -1,7 +1,8 @@
+import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
-import type { Tool } from "@opencode/plugin/effect";
-import type { AbsolutePath } from "@opencode/schema/schema";
+import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
+import { assertPermission } from "#tools/guard";
 
 /**
  * A Code Mode runtime has no filesystem of its own (`packages/codemode/README.md`
@@ -87,11 +88,20 @@ const extensionOf = (path: string): string => {
 
 const globbish = (entry: string): boolean => /[*?[\]{}]/.test(entry);
 
-const escapes = (directory: string, entry: string): boolean => {
-  if (isAbsolute(entry)) return true;
-  const rel = relative(directory, resolve(directory, entry));
-  return rel.startsWith("..") || isAbsolute(rel);
+/** Whether `target` is lexically at or under `root`. */
+const within = (root: string, target: string): boolean => {
+  const rel = relative(root, target);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 };
+
+/** Whether an entry resolves, lexically, outside the project directory. */
+const leaves = (directory: string, entry: string): boolean => {
+  const root = resolve(directory);
+  return !within(root, resolve(root, entry));
+};
+
+const realOf = async (path: string): Promise<string | undefined> =>
+  realpath(path).catch(() => undefined);
 
 const relPath = (directory: string, target: string): string => {
   const rel = relative(directory, target);
@@ -99,7 +109,7 @@ const relPath = (directory: string, target: string): string => {
 };
 
 const expand = async (directory: string, entry: string): Promise<Array<string> | undefined> => {
-  if (escapes(directory, entry)) return undefined;
+  if (isAbsolute(entry) || leaves(directory, entry)) return undefined;
   const matches: Array<string> = [];
   for await (const match of new Bun.Glob(entry).scan({ cwd: directory, dot: true })) {
     if (matches.length >= MAX_MATCHES) break;
@@ -126,7 +136,7 @@ const validate = (input: typeof Input.Type): string | undefined => {
 /** Every absolute target an entry names, or the reason the entry names none. */
 const classify = async (directory: string, entry: string): Promise<Array<string> | SkipReason> => {
   if (!globbish(entry)) {
-    return escapes(directory, entry) ? "outside-project" : [resolve(directory, entry)];
+    return leaves(directory, entry) ? "outside-project" : [resolve(directory, entry)];
   }
   const matches = await expand(directory, entry);
   if (matches === undefined) return "outside-project";
@@ -157,6 +167,43 @@ type State = {
   total: number;
 };
 
+type Plan = {
+  readonly skipped: Array<typeof SkippedFile.Type>;
+  readonly targets: Array<string>;
+};
+
+/** Resolve every entry into a read target or a skip reason, without reading a file. */
+const plan = async (directory: string, entries: ReadonlyArray<string>): Promise<Plan> => {
+  const root = resolve(directory);
+  const rootReal = (await realOf(root)) ?? root;
+  const seen = new Set<string>();
+  const skipped: Array<typeof SkippedFile.Type> = [];
+  const targets: Array<string> = [];
+
+  for (const entry of entries) {
+    const classified = await classify(directory, entry);
+    if (typeof classified === "string") {
+      skipped.push({ path: entry, reason: classified });
+      continue;
+    }
+
+    for (const target of classified) {
+      if (seen.has(target)) continue;
+      seen.add(target);
+
+      const real = await realOf(target);
+      const inside = real === undefined ? within(root, target) : within(rootReal, real);
+      if (!inside) {
+        skipped.push({ path: relPath(directory, target), reason: "outside-project" });
+        continue;
+      }
+      targets.push(target);
+    }
+  }
+
+  return { skipped, targets };
+};
+
 /** Read one target into the state, recording the reason when it is not read. */
 const take = async (directory: string, target: string, state: State): Promise<void> => {
   const path = relPath(directory, target);
@@ -184,14 +231,15 @@ const take = async (directory: string, target: string, state: State): Promise<vo
   state.total += bytes;
 };
 
-export const files = (directory: AbsolutePath): Tool.Info<typeof Input, typeof Output> => ({
+export const files = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output> => ({
   name: "files",
   description: DESCRIPTION,
   input: Input,
   output: Output,
   options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
-  execute: (input) =>
-    Effect.promise(async () => {
+  execute: (input, context) =>
+    Effect.gen(function* () {
+      const directory = ctx.location.directory;
       const problems = validate(input);
       if (problems !== undefined) return { output: { status: "refused" as const, problems } };
 
@@ -201,21 +249,16 @@ export const files = (directory: AbsolutePath): Tool.Info<typeof Input, typeof O
         remaining: input.maxBytes ?? DEFAULT_BYTES,
         total: 0,
       };
-      const seen = new Set<string>();
 
-      for (const entry of input.paths) {
-        const targets = await classify(directory, entry);
-        if (typeof targets === "string") {
-          state.skipped.push({ path: entry, reason: targets });
-          continue;
-        }
+      const planned = yield* Effect.promise(() => plan(directory, input.paths));
+      state.skipped.push(...planned.skipped);
 
-        for (const target of targets) {
-          if (seen.has(target)) continue;
-          seen.add(target);
-          await take(directory, target, state);
-        }
-      }
+      if (planned.targets.length > 0)
+        yield* assertPermission(ctx, context, "read", planned.targets);
+
+      yield* Effect.promise(async () => {
+        for (const target of planned.targets) await take(directory, target, state);
+      });
 
       return {
         output: {

@@ -1,7 +1,8 @@
-import { relative, resolve } from "node:path";
-import type { Tool } from "@opencode/plugin/effect";
-import type { AbsolutePath } from "@opencode/schema/schema";
+import { realpath } from "node:fs/promises";
+import { isAbsolute, relative, resolve } from "node:path";
+import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
+import { assertPermission } from "#tools/guard";
 
 const SKIP = new Set(["node_modules", ".git", "dist", "build", "coverage", ".next", ".turbo"]);
 
@@ -127,14 +128,54 @@ const filesIn = async (target: string): Promise<ReadonlyArray<string>> => {
 
 const reason = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 
+/** Whether `target` is lexically at or under `root`. */
+const within = (root: string, target: string): boolean => {
+  const rel = relative(root, target);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+
+const realOf = async (path: string): Promise<string | undefined> =>
+  realpath(path).catch(() => undefined);
+
+type FileScan =
+  | { readonly kind: "outside" }
+  | { readonly kind: "failed"; readonly name: string; readonly reason: string }
+  | { readonly kind: "empty"; readonly name: string }
+  | { readonly kind: "scanned"; readonly name: string; readonly hits: ReadonlyArray<RawHit> };
+
+/** Read and scan one file, refusing a real path that leaves the root. */
+const scanInto = async (
+  directory: string,
+  file: string,
+  root: string,
+  rootReal: string,
+): Promise<FileScan> => {
+  const real = await realOf(file);
+  const inside = real === undefined ? within(root, file) : within(rootReal, real);
+  if (!inside) return { kind: "outside" };
+
+  const name = relative(directory, file).split("\\").join("/");
+  let text: string;
+  try {
+    text = await Bun.file(file).text();
+  } catch (cause) {
+    return { kind: "failed", name, reason: reason(cause) };
+  }
+
+  const hits = scanFile(text, file.slice(file.lastIndexOf(".")));
+  return hits.length === 0 ? { kind: "empty", name } : { kind: "scanned", name, hits };
+};
+
 const inventory = async (
   directory: string,
+  root: string,
   input: {
     readonly targets: ReadonlyArray<string>;
     readonly limit?: number;
     readonly offset?: number;
   },
 ): Promise<Page> => {
+  const rootReal = (await realOf(root)) ?? root;
   const offset = input.offset ?? 0;
   const limit = input.limit ?? DEFAULT_LIMIT;
   const found: Array<Page["hits"][number]> = [];
@@ -143,13 +184,12 @@ const inventory = async (
   let scanned = 0;
 
   for (const asked of input.targets) {
-    const target = resolve(directory, asked);
     const before = found.length;
     let failed = false;
 
     let files: ReadonlyArray<string>;
     try {
-      files = await filesIn(target);
+      files = await filesIn(resolve(directory, asked));
     } catch (cause) {
       failed = true;
       errors.push({ target: asked, reason: reason(cause) });
@@ -157,19 +197,15 @@ const inventory = async (
     }
 
     for (const file of files) {
-      const name = relative(directory, file).split("\\").join("/");
-      let text: string;
-      try {
-        text = await Bun.file(file).text();
-      } catch (cause) {
+      const scan = await scanInto(directory, file, root, rootReal);
+      if (scan.kind === "outside" || scan.kind === "empty") continue;
+      if (scan.kind === "failed") {
         failed = true;
-        errors.push({ target: name, reason: reason(cause) });
+        errors.push({ target: scan.name, reason: scan.reason });
         continue;
       }
-      const hits = scanFile(text, file.slice(file.lastIndexOf(".")));
-      if (hits.length === 0) continue;
       scanned += 1;
-      for (const hit of hits) found.push({ ...hit, file: name });
+      for (const hit of scan.hits) found.push({ ...hit, file: scan.name });
     }
 
     if (found.length === before && !failed) empty.push(asked);
@@ -187,11 +223,41 @@ const inventory = async (
   };
 };
 
-export const comments = (directory: AbsolutePath): Tool.Info<typeof Input, typeof Output> => ({
+export const comments = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output> => ({
   name: "comments",
   description: DESCRIPTION,
   input: Input,
   output: Output,
   options: { namespace: "spectre", codemode: { idempotent: true }, permission: "read" },
-  execute: (input) => Effect.promise(async () => ({ output: await inventory(directory, input) })),
+  execute: (input, context) =>
+    Effect.gen(function* () {
+      const directory = ctx.location.directory;
+      const root = resolve(directory);
+      const allowed: Array<string> = [];
+      const refused: Array<{ target: string; reason: string }> = [];
+
+      for (const asked of input.targets) {
+        const target = resolve(directory, asked);
+        if (!within(root, target)) {
+          refused.push({ target: asked, reason: "outside-project" });
+          continue;
+        }
+        allowed.push(asked);
+      }
+
+      if (allowed.length > 0) {
+        yield* assertPermission(
+          ctx,
+          context,
+          "read",
+          allowed.map((asked) => resolve(directory, asked)),
+        );
+      }
+
+      const page = yield* Effect.promise(() =>
+        inventory(directory, root, { ...input, targets: allowed }),
+      );
+
+      return { output: { ...page, errors: [...refused, ...page.errors] } };
+    }),
 });

@@ -16,7 +16,7 @@ type Page = {
   truncated: boolean;
 };
 
-const TMP = Bun.env.TMPDIR ?? "/tmp";
+const TMP = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
 const roots: Array<string> = [];
 let seq = 0;
 
@@ -106,13 +106,29 @@ describe("the boundary", () => {
     const root = await scratchRoot();
     const outside = `${root}-outside`;
     roots.push(outside);
-    await Bun.write(`${outside}/secret.ts`, "// secret\n");
+    await Bun.write(`${outside}/credentials.ts`, "// top-secret-body\n");
 
-    const page = await execute(root, [`${outside}/secret.ts`]);
+    const page = await execute(root, [`${outside}/credentials.ts`]);
 
-    expect(page.errors).toEqual([{ target: `${outside}/secret.ts`, reason: "outside-project" }]);
+    expect(page.errors).toEqual([
+      { target: `${outside}/credentials.ts`, reason: "outside-project" },
+    ]);
     expect(page.hits).toEqual([]);
-    expect(JSON.stringify(page)).not.toContain("secret");
+    expect(JSON.stringify(page)).not.toContain("top-secret-body");
+  });
+
+  test("refuses a relative target that climbs out of the project", async () => {
+    const base = await scratchRoot();
+    const root = `${base}/project`;
+    const outside = `${base}/outside`;
+    await Bun.write(`${outside}/leak.ts`, "// top-secret-body\n");
+    await Bun.write(`${root}/a.ts`, "// one\n");
+
+    const page = await execute(root, ["../outside"]);
+
+    expect(page.errors).toEqual([{ target: "../outside", reason: "outside-project" }]);
+    expect(page.hits).toEqual([]);
+    expect(JSON.stringify(page)).not.toContain("top-secret-body");
   });
 
   test("scans an absolute target inside the project", async () => {
