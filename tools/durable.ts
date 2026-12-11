@@ -62,7 +62,9 @@ const readMarker = async (job: string): Promise<MarkerOutcome | undefined> => {
     const marker = JSON.parse(await file.text()) as Partial<Marker>;
     const at = typeof marker.at === "number" ? marker.at : 0;
     const outcome = marker.outcome;
-    if (outcome === undefined || Date.now() - at > MARKER_TTL_MS) {
+    const valid =
+      outcome !== undefined && typeof outcome === "object" && typeof outcome.ok === "boolean";
+    if (!valid || Date.now() - at > MARKER_TTL_MS) {
       await rm(path, { force: true });
       return undefined;
     }
