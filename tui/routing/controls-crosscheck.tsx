@@ -24,7 +24,7 @@ import {
 } from "./data.ts";
 import type { Edit } from "./controls.tsx";
 import { effortModal, type EffortOptionRow } from "./controls-effort.tsx";
-import { refOf, rungsOf } from "./controls.tsx";
+import { refOf, rungsOf } from "./controls-models.tsx";
 
 
 /**

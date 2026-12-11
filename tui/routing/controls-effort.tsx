@@ -10,7 +10,8 @@ import type { JSX } from "@opentui/solid";
 import { KNOWN_ORDER } from "../../tools/definitions/routing/index.ts";
 import { h, palette } from "../render.ts";
 import type { Draft, Model, Profile } from "./data.ts";
-import { costLabelOf, type Edit, refOf, rungsOf, selectedModelFor } from "./controls.tsx";
+import type { Edit } from "./controls.tsx";
+import { costLabelOf, refOf, rungsOf, selectedModelFor } from "./controls-models.tsx";
 import { listModal } from "./list-modal.tsx";
 
 export type EffortOptionRow = {

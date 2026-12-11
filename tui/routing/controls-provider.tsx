@@ -4,17 +4,21 @@
  * drift apart.
  */
 import { usePlugin } from "@opencode/plugin/tui";
-import type { Dialog } from "@opencode/plugin/tui/context";
+import type { Dialog, DialogSelectOption } from "@opencode/plugin/tui/context";
 import { TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { isFree } from "../../tools/definitions/routing/index.ts";
 import { h, palette } from "../render.ts";
-import { isModelUsable, type Draft, type Model } from "./data.ts";
 import {
-  availableProviders,
-  type Edit,
-  DEFAULT_PROVIDER,
-} from "./controls.tsx";
+  findCatalogModel,
+  isModelUsable,
+  usableDraft,
+  type Draft,
+  type Model,
+} from "./data.ts";
+import type { Edit } from "./controls.tsx";
+import { availableProviders, DEFAULT_PROVIDER, matches } from "./controls-models.tsx";
+import { costLabelOf } from "./controls-models.tsx";
 import { listModal } from "./list-modal.tsx";
 
 export type ProviderOptionRow = {
@@ -192,4 +196,36 @@ export const providerPicker = async (input: {
     );
     input.dialog.set({ size: "large", centered: true });
   });
+};
+
+export const removeModelPicker = async (input: {
+  readonly dialog: Dialog;
+  readonly draft: Draft;
+  readonly models: ReadonlyArray<Model>;
+}): Promise<Edit | undefined> => {
+  const cleanDraft = usableDraft(input.draft, input.models);
+  if (cleanDraft.models.length === 0) return undefined;
+
+  const options: Array<DialogSelectOption<string>> = cleanDraft.models.map((entry) => {
+    const model = findCatalogModel(input.models, entry.ref);
+    const cost = model !== undefined ? costLabelOf(model) : "-";
+    return {
+      title: entry.alias,
+      value: entry.alias,
+      description: entry.ref,
+      footer: cost,
+    };
+  });
+
+  const pending = input.dialog.select({
+    title: "Remove a model from the allowlist",
+    placeholder: "Search the allowlist",
+    options,
+    search: matches,
+  });
+  input.dialog.set({ size: "large", centered: true });
+  const alias = await pending;
+  if (alias === undefined) return undefined;
+
+  return { kind: "remove-model", alias };
 };

@@ -14,19 +14,21 @@ import { infoBadge, moveBadges, removeBadge, statusToggleBadge } from "./badges.
 import {
   addProfilePrompt,
   applied,
-  DEFAULT_PROVIDER,
   type Edit,
-  isModelUsable,
+  preview,
+  profileInfo,
+  removeProfilePicker,
+} from "./controls.tsx";
+import { isModelUsable } from "./data.ts";
+import {
+  compatibleModelsFor,
+  DEFAULT_PROVIDER,
   isProviderAvailable,
   modelPicker,
   pinPicker,
-  preview,
-  profileInfo,
-  removeModelPicker,
-  removeProfilePicker,
-} from "./controls.tsx";
+} from "./controls-models.tsx";
 import { crosscheckEffortPicker, crosscheckModelPicker } from "./controls-crosscheck.tsx";
-import { providerPicker } from "./controls-provider.tsx";
+import { providerPicker, removeModelPicker } from "./controls-provider.tsx";
 import { effortPicker } from "./controls-effort.tsx";
 import {
   type Draft,

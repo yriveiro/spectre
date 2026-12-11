@@ -9,14 +9,13 @@ import {
   subagentFooter,
   subagentLine,
 } from "../../tui/routing/controller.tsx";
+import { applied, profileInfoModal } from "../../tui/routing/controls";
 import {
-  applied,
   compatibleModelsFor,
   isProviderAvailable,
   pinPicker,
-  profileInfoModal,
-  usableDraft,
-} from "../../tui/routing/controls";
+} from "../../tui/routing/controls-models";
+import { usableDraft } from "../../tui/routing/data";
 import { providerModal } from "../../tui/routing/controls-provider";
 import {
   crosscheckEffortOptionsFor,
