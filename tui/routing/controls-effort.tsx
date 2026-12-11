@@ -10,6 +10,7 @@ import type { JSX } from "@opentui/solid";
 import { KNOWN_ORDER } from "../../tools/definitions/routing/index.ts";
 import { h, palette } from "../render.ts";
 import type { Draft, Model, Profile } from "./data.ts";
+import { findCatalogModel, usableDraft } from "./data.ts";
 import type { Edit } from "./controls.tsx";
 import { costLabelOf, refOf, rungsOf, selectedModelFor } from "./controls-models.tsx";
 import { listModal } from "./list-modal.tsx";
@@ -210,6 +211,21 @@ export const effortModal = (input: {
     },
   });
 };
+
+/** The model the crosscheck effort is read against, as the modal names it. */
+export const crosscheckSelectedText = (
+  draft: Draft,
+  models: ReadonlyArray<Model>,
+  profile: Profile,
+): string => {
+  const pinnedAlias = profile.crosscheck?.pinned;
+  if (pinnedAlias === undefined) return "Auto (crosscheck list)";
+  const entry = usableDraft(draft, models).models.find((one) => one.alias === pinnedAlias);
+  const model = entry === undefined ? undefined : findCatalogModel(models, entry.ref);
+  return model === undefined ? pinnedAlias : `${pinnedAlias} (${refOf(model)})`;
+};
+
+/** The crosscheck effort control, in the same modal the primary effort uses. */
 
 export const effortPicker = async (input: {
   readonly dialog: Dialog;

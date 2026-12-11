@@ -4,10 +4,11 @@
  * the pickers and their options cannot drift apart.
  */
 import { usePlugin } from "@opencode/plugin/tui";
-import type { Dialog } from "@opencode/plugin/tui/context";
+import type { Dialog, DialogSelectOption } from "@opencode/plugin/tui/context";
 import type { JSX } from "@opentui/solid";
 import {
   candidates,
+  type Candidate,
   DEFAULT_AGENT,
   KNOWN_ORDER,
   resolveProfile,
@@ -23,9 +24,105 @@ import {
   type Profile,
 } from "./data.ts";
 import type { Edit } from "./controls.tsx";
-import { effortModal, type EffortOptionRow } from "./controls-effort.tsx";
+import {
+  crosscheckSelectedText,
+  effortModal,
+  type EffortOptionRow,
+} from "./controls-effort.tsx";
 import { refOf, rungsOf } from "./controls-models.tsx";
 
+type CrosscheckTrial = {
+  readonly available: boolean;
+  readonly ref: string | undefined;
+  readonly cost: string | undefined;
+  readonly reason: string | undefined;
+};
+
+const trialCrosscheck = (
+  profile: Profile,
+  kept: ReadonlyArray<Candidate>,
+  crosscheckList: ReadonlyArray<string>,
+  effort: string | undefined,
+): CrosscheckTrial => {
+  if (effort === undefined && profile.effort === undefined)
+    return {
+      available: false,
+      ref: undefined,
+      cost: undefined,
+      reason: "The profile states no effort, so the crosscheck has no requirement to read.",
+    };
+
+  const found = resolveProfile(
+    profile.name,
+    {
+      effort: profile.effort,
+      model: profile.pinned === undefined ? undefined : [profile.pinned],
+      crosscheck: { effort },
+      match: profile.match,
+      why: profile.why,
+      agent: profile.agent,
+    },
+    kept,
+    DEFAULT_AGENT,
+    crosscheckList,
+  );
+
+  if (found.resolution === undefined)
+    return {
+      available: false,
+      ref: undefined,
+      cost: undefined,
+      reason: found.problem ?? "The resolver returned no row.",
+    };
+  const crosscheck = found.resolution.crosscheck;
+  if (crosscheck === undefined)
+    return {
+      available: false,
+      ref: undefined,
+      cost: undefined,
+      reason: found.resolution.crosscheckProblem ?? "The resolver returned no second opinion.",
+    };
+  return {
+    available: true,
+    ref: spendRef(crosscheck),
+    cost: formatCost(crosscheck.costInput, crosscheck.costOutput),
+    reason: undefined,
+  };
+};
+
+const pinnedCrosscheckRow = (
+  pin: { readonly ref: string } | undefined,
+  pinModel: Model | undefined,
+  declared: ReadonlyArray<string>,
+  profileEffort: string | undefined,
+  effort: string | undefined,
+): { readonly ref: string; readonly cost: string | undefined } => {
+  if (pin === undefined || pinModel === undefined)
+    return { ref: pin?.ref ?? "No model selected", cost: undefined };
+  const effective = effort ?? profileEffort;
+  const rung = effective !== undefined && declared.includes(effective) ? effective : undefined;
+  return {
+    ref: rung === undefined || pin.ref.includes("#") ? pin.ref : `${pin.ref}#${rung}`,
+    cost: formatCost(pinModel.costInput, pinModel.costOutput),
+  };
+};
+
+const crosscheckNames = (
+  declared: ReadonlyArray<string>,
+  pinned: boolean,
+  kept: ReadonlyArray<Candidate>,
+  profileEffort: string | undefined,
+  configured: string | undefined,
+): Array<string> => {
+  const names: Array<string> = [...KNOWN_ORDER];
+  for (const rung of declared) if (!names.includes(rung)) names.push(rung);
+  if (!pinned)
+    for (const candidate of kept)
+      for (const rung of candidate.model.rungs) if (!names.includes(rung)) names.push(rung);
+  if (profileEffort !== undefined && !names.includes(profileEffort)) names.push(profileEffort);
+  if (configured !== undefined && !names.includes(configured)) names.push(configured);
+  return names;
+};
 
 /**
  * The crosscheck effort choices for one profile. A pin reads the pin's own
@@ -48,84 +145,12 @@ export const crosscheckEffortOptionsFor = (
     models,
   ).kept;
 
-  const trial = (
-    effort: string | undefined,
-  ): {
-    readonly available: boolean;
-    readonly ref: string | undefined;
-    readonly cost: string | undefined;
-    readonly reason: string | undefined;
-  } => {
-    if (effort === undefined && profile.effort === undefined)
-      return {
-        available: false,
-        ref: undefined,
-        cost: undefined,
-        reason: "The profile states no effort, so the crosscheck has no requirement to read.",
-      };
-
-    const found = resolveProfile(
-      profile.name,
-      {
-        effort: profile.effort,
-        model: profile.pinned === undefined ? undefined : [profile.pinned],
-        crosscheck: { effort },
-        match: profile.match,
-        why: profile.why,
-        agent: profile.agent,
-      },
-      kept,
-      DEFAULT_AGENT,
-      clean.crosscheck,
-    );
-
-    if (found.resolution === undefined)
-      return {
-        available: false,
-        ref: undefined,
-        cost: undefined,
-        reason: found.problem ?? "The resolver returned no row.",
-      };
-    const crosscheck = found.resolution.crosscheck;
-    if (crosscheck === undefined)
-      return {
-        available: false,
-        ref: undefined,
-        cost: undefined,
-        reason: found.resolution.crosscheckProblem ?? "The resolver returned no second opinion.",
-      };
-    return {
-      available: true,
-      ref: spendRef(crosscheck),
-      cost: formatCost(crosscheck.costInput, crosscheck.costOutput),
-      reason: undefined,
-    };
-  };
-
-  const pinnedRow = (effort: string | undefined): { ref: string; cost: string | undefined } => {
-    if (pin === undefined || pinModel === undefined)
-      return { ref: pin?.ref ?? "No model selected", cost: undefined };
-    const effective = effort ?? profile.effort;
-    const rung = effective !== undefined && declared.includes(effective) ? effective : undefined;
-    return {
-      ref: rung === undefined || pin.ref.includes("#") ? pin.ref : `${pin.ref}#${rung}`,
-      cost: formatCost(pinModel.costInput, pinModel.costOutput),
-    };
-  };
-
-  const names: Array<string> = [...KNOWN_ORDER];
-  for (const rung of declared) if (!names.includes(rung)) names.push(rung);
-  if (pin === undefined)
-    for (const candidate of kept)
-      for (const rung of candidate.model.rungs) if (!names.includes(rung)) names.push(rung);
-  if (profile.effort !== undefined && !names.includes(profile.effort)) names.push(profile.effort);
-  const configured = profile.crosscheck?.effort;
-  if (configured !== undefined && !names.includes(configured)) names.push(configured);
+  const names = crosscheckNames(declared, pin !== undefined, kept, profile.effort, profile.crosscheck?.effort);
 
   const rowFor = (name: string, value: string | undefined): EffortOptionRow => {
     const current = profile.crosscheck !== undefined && profile.crosscheck.effort === value;
     if (pin !== undefined) {
-      const shown = pinnedRow(value);
+      const shown = pinnedCrosscheckRow(pin, pinModel, declared, profile.effort, value);
       const effective = value === undefined ? profile.effort : value;
       const available =
         effective === undefined
@@ -143,7 +168,7 @@ export const crosscheckEffortOptionsFor = (
         reason: available ? undefined : `not supported by ${pin.ref}`,
       };
     }
-    const shown = trial(value);
+    const shown = trialCrosscheck(profile, kept, clean.crosscheck, value);
     return {
       name,
       value,
@@ -217,20 +242,6 @@ export const crosscheckModelPicker = async (input: {
   };
 };
 
-/** The model the crosscheck effort is read against, as the modal names it. */
-const crosscheckSelectedText = (
-  draft: Draft,
-  models: ReadonlyArray<Model>,
-  profile: Profile,
-): string => {
-  const pinnedAlias = profile.crosscheck?.pinned;
-  if (pinnedAlias === undefined) return "Auto (crosscheck list)";
-  const entry = usableDraft(draft, models).models.find((one) => one.alias === pinnedAlias);
-  const model = entry === undefined ? undefined : findCatalogModel(models, entry.ref);
-  return model === undefined ? pinnedAlias : `${pinnedAlias} (${refOf(model)})`;
-};
-
-/** The crosscheck effort control, in the same modal the primary effort uses. */
 export const crosscheckEffortPicker = async (input: {
   readonly dialog: Dialog;
   readonly draft: Draft;
