@@ -140,6 +140,31 @@ describe("append", () => {
     ]);
   });
 
+  test("two concurrent appends both land", async () => {
+    const root = await scratch();
+    const brain = ledger(root);
+    const supersedes: Edge = {
+      kind: "supersedes",
+      from: "c",
+      to: "d",
+      why: "replaced",
+      at: "2026-10-02T00:00:00.000Z",
+      until: null,
+    };
+
+    const outcomes = await Promise.all([run(brain.append(RELATES)), run(brain.append(supersedes))]);
+
+    expect(outcomes).toEqual([true, true]);
+    const rows = (await Bun.file(synapses(root)).text()).trimEnd().split("\n");
+    expect(rows).toHaveLength(2);
+    const { edges, problems } = await run(brain.read());
+    expect(problems).toEqual([]);
+    expect(edges.map((edge) => `${edge.kind}:${edge.from}->${edge.to}`).toSorted()).toEqual([
+      "relates:a->b",
+      "supersedes:c->d",
+    ]);
+  });
+
   test("a duplicate anywhere in the file is a duplicate", async () => {
     const root = await scratch();
     const brain = ledger(root);
