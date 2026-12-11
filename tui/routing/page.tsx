@@ -14,8 +14,6 @@ import { infoBadge, moveBadges, removeBadge, statusToggleBadge } from "./badges.
 import {
   addProfilePrompt,
   applied,
-  crosscheckEffortPicker,
-  crosscheckModelPicker,
   DEFAULT_PROVIDER,
   type Edit,
   isModelUsable,
@@ -28,6 +26,7 @@ import {
   removeModelPicker,
   removeProfilePicker,
 } from "./controls.tsx";
+import { crosscheckEffortPicker, crosscheckModelPicker } from "./controls-crosscheck.tsx";
 import { effortPicker } from "./controls-effort.tsx";
 import {
   type Draft,
