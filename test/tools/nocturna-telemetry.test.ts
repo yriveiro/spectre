@@ -1640,9 +1640,7 @@ describe("nocturna live skill telemetry", () => {
 
     expect(logged.join("\n")).toContain("STORAGE_WRITE_FAILED");
     const stored = await Effect.runPromise(readSessionTelemetry(host.ctx.storage, "ses_dirty"));
-    expect(stored?.loads.map((load) => [load.skill, load.status])).toEqual([
-      ["tdd", "completed"],
-    ]);
+    expect(stored?.loads.map((load) => [load.skill, load.status])).toEqual([["tdd", "completed"]]);
   });
 
   test("prunes expired/corrupt rows, enforces per-project cap, and caps per-session loads", async () => {
