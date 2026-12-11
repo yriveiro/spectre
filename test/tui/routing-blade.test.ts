@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import type { SessionMessageInfo, ToolContent } from "@opencode/client";
 import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
+import { createStore, produce } from "solid-js/store";
 import { routingBlade } from "../../tui/routing/blade.tsx";
 import type { Profile } from "../../tui/routing/data.ts";
 import { expandBands, judgeView, routingCalls } from "../../tui/routing/history.ts";
@@ -10,9 +12,19 @@ import { expandBands, judgeView, routingCalls } from "../../tui/routing/history.
 const BASE = RGBA.fromInts(220, 224, 232, 255);
 const MUTED = RGBA.fromInts(150, 156, 168, 255);
 const FAINT = RGBA.fromInts(100, 108, 120, 255);
+const WARNING = RGBA.fromInts(240, 200, 80, 255);
 
 const theme = {
-  text: { base: BASE, muted: MUTED, faint: FAINT },
+  text: {
+    base: BASE,
+    muted: MUTED,
+    faint: FAINT,
+    feedback: {
+      warning: { base: WARNING },
+      success: { base: BASE },
+      error: { base: BASE },
+    },
+  },
   border: { base: FAINT },
 } as unknown as Plugin.Context["theme"];
 
@@ -318,4 +330,124 @@ describe("routing history blade layout", () => {
   // probe repaints, but that condition is not this suite's, so the frames
   // above assert the initial state and the fold and the bands as pure
   // data.
+});
+
+// `page.test.ts` installs a global Bun plugin and evicts the routing module
+// while it renders the entrypoint, so a later plain import can pick up its
+// fake `@opentui/solid`. Clear the plugin and the module cache the way
+// `preview.test.ts` does, then import the controller fresh.
+const sidebarHost = async (options: { readonly failWrites?: () => boolean } = {}) => {
+  const clearAll: unknown = Reflect.get(Bun.plugin, "clearAll");
+  if (typeof clearAll === "function") clearAll();
+  const tui = `${import.meta.dir}/../../tui`;
+  for (const file of [
+    "render.ts",
+    "routing/blade.tsx",
+    "routing/controls.tsx",
+    "routing/data.ts",
+    "routing/history.ts",
+    "routing/page.tsx",
+    "routing/controller.tsx",
+  ]) {
+    delete require.cache[Bun.resolveSync(`${tui}/${file}`, import.meta.dir)];
+  }
+  const { registerRouting } = await import("../../tui/routing/controller.tsx");
+
+  const directory = join(Bun.env.TMPDIR ?? "/tmp", `spectre-routing-view-${crypto.randomUUID()}`);
+  const [view, setStore] = createStore<{ open: boolean }>({ open: true });
+  const writes = { attempted: 0 };
+  let sidebar: ((slot: { readonly sessionID: string }) => unknown) | undefined;
+
+  const setView = async (mutation: (draft: { open: boolean }) => void): Promise<void> => {
+    writes.attempted += 1;
+    if (options.failWrites?.() === true) {
+      throw new Error("the routing view could not be written");
+    }
+    setStore(produce(mutation));
+  };
+
+  const context = {
+    theme,
+    location: { directory },
+    storage: { store: () => [view, setView] as const },
+    data: {
+      location: { default: () => ({ directory }), model: { list: () => [] } },
+      session: { get: () => ({ location: { directory } }) },
+    },
+    client: { model: { list: async () => ({ data: [] }) } },
+    ui: {
+      slot: (input: { append: string; render: (slot: { sessionID: string }) => unknown }) => {
+        if (input.append === "sidebar.content") sidebar = input.render;
+        return () => undefined;
+      },
+      panel: { open: () => undefined },
+      router: { register: () => () => undefined, current: () => ({ type: "home" }) },
+      dialog: { show: () => undefined, clear: () => undefined, set: () => undefined },
+      toast: { show: () => undefined },
+    },
+  } as unknown as Plugin.Context;
+
+  const routing = registerRouting(context);
+
+  const render = (): unknown => {
+    if (sidebar === undefined) throw new Error("the routing sidebar was not registered");
+    return sidebar({ sessionID: "ses_sidebar" });
+  };
+
+  return { routing, render, setStore, writes };
+};
+
+// The default run resolves bare `solid-js` to its server build, so a state
+// change is read at the next mount. The controller and its store are the same
+// ones across mounts, which is what the assertions below turn on.
+const mountSidebar = async (host: Awaited<ReturnType<typeof sidebarHost>>) => {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const setup = await testRender(() => host.render() as never, { width: 42, height: 16 });
+    await setup.renderOnce();
+    if (setup.captureCharFrame().includes("Routing")) return setup;
+    await setup.dispose();
+    await Bun.sleep(10);
+  }
+  throw new Error("the routing sidebar never drew");
+};
+
+describe("the routing sidebar reads its state from the live store", () => {
+  test("another window's collapse reaches the wedge without rebuilding the controller", async () => {
+    const host = await sidebarHost();
+    const expanded = await mountSidebar(host);
+    expect(expanded.captureCharFrame()).toContain("▼");
+    await expanded.dispose();
+
+    host.setStore("open", false);
+
+    const collapsed = await mountSidebar(host);
+    const frame = collapsed.captureCharFrame();
+    expect(frame).toContain("▶");
+    expect(frame).not.toContain("▼");
+    await collapsed.dispose();
+    host.routing.stop();
+  });
+
+  test("a failed write leaves the wedge on the persisted state", async () => {
+    let fail = false;
+    const host = await sidebarHost({ failWrites: () => fail });
+    const expanded = await mountSidebar(host);
+    const frame = expanded.captureCharFrame();
+    expect(frame).toContain("▼");
+    const header = frame.split("\n").findIndex((one) => one.includes("Routing"));
+    expect(header).toBeGreaterThan(-1);
+
+    fail = true;
+    await expanded.mockMouse.click(0, header);
+    await expanded.flush();
+    expect(host.writes.attempted).toBe(1);
+    await expanded.dispose();
+
+    const after = await mountSidebar(host);
+    const persisted = after.captureCharFrame();
+    expect(persisted).toContain("▼");
+    expect(persisted).not.toContain("▶");
+    await after.dispose();
+    host.routing.stop();
+  });
 });
