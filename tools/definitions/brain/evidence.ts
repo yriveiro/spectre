@@ -1,4 +1,5 @@
-import { Effect } from "effect";
+import { Cause, Duration, Effect } from "effect";
+import { Process } from "#tools/process";
 
 /**
  * Commits read per call. An unbounded `git log` on a large repository is a
@@ -7,7 +8,7 @@ import { Effect } from "effect";
  */
 export const WINDOW = 200;
 
-const TIMEOUT = 15_000;
+const TIMEOUT_MS = 15_000;
 
 const REPOSITORY_ENV = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"];
 
@@ -56,40 +57,24 @@ const environment = (): Record<string, string | undefined> => {
   return env;
 };
 
-const run = async (
+const run = Effect.fn("spectre.brain.evidence.run")(function* (
   directory: string,
   argv: ReadonlyArray<string>,
   env: Record<string, string | undefined>,
-): Promise<Run> => {
-  try {
-    const proc = Bun.spawn(["git", ...argv], {
-      cwd: directory,
-      stdout: "pipe",
-      stderr: "pipe",
-      env,
-    });
-    const read = (async () => {
-      const [out, err, code] = await Promise.all([
-        new Response(proc.stdout).text(),
-        new Response(proc.stderr).text(),
-        proc.exited,
-      ]);
-      return { code, out, err: err.trim() };
-    })();
-    // A git call on a network filesystem can hang; a session must not hang with it.
-    const expired = Bun.sleep(TIMEOUT).then((): Run => {
-      try {
-        proc.kill();
-      } catch {
-        return { code: -1, out: "", err: `timed out after ${TIMEOUT}ms` };
-      }
-      return { code: -1, out: "", err: `timed out after ${TIMEOUT}ms` };
-    });
-    return await Promise.race([read, expired]);
-  } catch (error) {
-    return { code: -1, out: "", err: error instanceof Error ? error.message : String(error) };
-  }
-};
+) {
+  const process = yield* Process;
+  const timedOut: Run = { code: -1, out: "", err: `timed out after ${TIMEOUT_MS}ms` };
+  const ran = yield* process.run({ command: "git", args: argv, cwd: directory, env }).pipe(
+    Effect.timeoutOrElse({
+      duration: Duration.millis(TIMEOUT_MS),
+      orElse: () => Effect.succeed(timedOut),
+    }),
+    Effect.catchTag("Process.SpawnError", (failure) =>
+      Effect.succeed({ code: -1, out: "", err: failure.message } satisfies Run),
+    ),
+  );
+  return { code: ran.code, out: ran.out, err: ran.err.trim() } satisfies Run;
+});
 
 const failed = (what: string, result: Run): string =>
   result.err !== "" ? `git ${what} failed: ${result.err}` : `git ${what} exited ${result.code}`;
@@ -112,91 +97,88 @@ const holds = (path: string, known: ReadonlySet<string>): boolean => {
   return false;
 };
 
-const measure = async (
+const measure = Effect.fn("spectre.brain.evidence.measure")(function* (
   directory: string,
   subject: ReadonlyArray<string>,
-): Promise<EvidenceReport> => {
-  try {
-    const paths = [...new Set(subject)];
-    if (paths.length === 0) return { rows: [], missing: [], problems: [] };
+) {
+  const paths = [...new Set(subject)];
+  if (paths.length === 0) return { rows: [], missing: [], problems: [] } satisfies EvidenceReport;
 
-    const env = environment();
-    if (Bun.which("git", { PATH: env.PATH }) === null)
-      return { rows: [], missing: [], problems: ["git is not on PATH"] };
+  const env = environment();
+  if (Bun.which("git", { PATH: env.PATH }) === null)
+    return { rows: [], missing: [], problems: ["git is not on PATH"] } satisfies EvidenceReport;
 
-    const probe = await run(directory, ["rev-parse", "--git-dir"], env);
-    if (probe.code !== 0)
-      return {
-        rows: [],
-        missing: [],
-        problems: [
-          probe.err.includes("not a git repository")
-            ? "not a git repository"
-            : failed("rev-parse", probe),
-        ],
-      };
-
-    const tracked = await run(
-      directory,
-      ["--literal-pathspecs", "ls-files", "-z", "--", ...paths],
-      env,
-    );
-    if (tracked.code !== 0)
-      return { rows: [], missing: [], problems: [failed("ls-files", tracked)] };
-    const known = new Set(tracked.out.split("\0").filter((one) => one !== ""));
-
-    const missing: Array<string> = [];
-    const present: Array<string> = [];
-    for (const path of paths) (holds(path, known) ? present : missing).push(path);
-    if (present.length === 0) return { rows: [], missing, problems: [] };
-
-    const history = await run(
-      directory,
-      [
-        "-c",
-        "log.showSignature=false",
-        "log",
-        "--relative",
-        `--max-count=${WINDOW}`,
-        "--name-only",
-        "--format=%x00%aI",
-      ],
-      env,
-    );
-    if (history.code !== 0) return { rows: [], missing, problems: [failed("log", history)] };
-
-    const counts = new Map<string, number>();
-    const dates = new Map<string, string>();
-    const links = new Map<string, Set<string>>();
-    for (const commit of parse(history.out)) {
-      const hit = present.filter((path) => commit.files.some((file) => covers(path, file)));
-      if (hit.length === 0) continue;
-      for (const path of hit) {
-        counts.set(path, (counts.get(path) ?? 0) + 1);
-        if (!dates.has(path)) dates.set(path, commit.date);
-      }
-      for (const path of hit) {
-        const peers = links.get(path) ?? new Set<string>();
-        for (const other of hit) if (other !== path) peers.add(other);
-        links.set(path, peers);
-      }
-    }
-
-    const rows = present.map((path) => ({
-      path,
-      commits: counts.get(path) ?? 0,
-      lastTouched: dates.get(path) ?? null,
-      coChange: links.get(path)?.size ?? 0,
-    }));
-    return { rows, missing, problems: [] };
-  } catch (error) {
+  const probe = yield* run(directory, ["rev-parse", "--git-dir"], env);
+  if (probe.code !== 0)
     return {
       rows: [],
       missing: [],
-      problems: [`evidence failed: ${error instanceof Error ? error.message : String(error)}`],
-    };
+      problems: [
+        probe.err.includes("not a git repository")
+          ? "not a git repository"
+          : failed("rev-parse", probe),
+      ],
+    } satisfies EvidenceReport;
+
+  const tracked = yield* run(
+    directory,
+    ["--literal-pathspecs", "ls-files", "-z", "--", ...paths],
+    env,
+  );
+  if (tracked.code !== 0)
+    return {
+      rows: [],
+      missing: [],
+      problems: [failed("ls-files", tracked)],
+    } satisfies EvidenceReport;
+  const known = new Set(tracked.out.split("\0").filter((one) => one !== ""));
+
+  const missing: Array<string> = [];
+  const present: Array<string> = [];
+  for (const path of paths) (holds(path, known) ? present : missing).push(path);
+  if (present.length === 0) return { rows: [], missing, problems: [] } satisfies EvidenceReport;
+
+  const history = yield* run(
+    directory,
+    [
+      "-c",
+      "log.showSignature=false",
+      "log",
+      "--relative",
+      `--max-count=${WINDOW}`,
+      "--name-only",
+      "--format=%x00%aI",
+    ],
+    env,
+  );
+  if (history.code !== 0)
+    return { rows: [], missing, problems: [failed("log", history)] } satisfies EvidenceReport;
+
+  const counts = new Map<string, number>();
+  const dates = new Map<string, string>();
+  const links = new Map<string, Set<string>>();
+  for (const commit of parse(history.out)) {
+    const hit = present.filter((path) => commit.files.some((file) => covers(path, file)));
+    if (hit.length === 0) continue;
+    for (const path of hit) {
+      counts.set(path, (counts.get(path) ?? 0) + 1);
+      if (!dates.has(path)) dates.set(path, commit.date);
+    }
+    for (const path of hit) {
+      const peers = links.get(path) ?? new Set<string>();
+      for (const other of hit) if (other !== path) peers.add(other);
+      links.set(path, peers);
+    }
   }
-};
+
+  const rows = present.map((path) => ({
+    path,
+    commits: counts.get(path) ?? 0,
+    lastTouched: dates.get(path) ?? null,
+    coChange: links.get(path)?.size ?? 0,
+  }));
+  return { rows, missing, problems: [] } satisfies EvidenceReport;
+});
 
 /**
  * One measurement over the subject paths, read-only against git: a repository
@@ -204,10 +186,16 @@ const measure = async (
  * aggregated in memory — never a call per path, never a call per pair, never a
  * write to the index or the working tree. `directory` is the project directory,
  * the base git measures from; subject paths are relative to it. It does not
- * throw: anything git could not answer comes back in `problems`, and a missing
+ * fail: anything git could not answer comes back in `problems`, and a missing
  * path comes back in `missing` rather than being skipped or counted as zero.
  */
-export const evidence = (
-  directory: string,
-  subject: ReadonlyArray<string>,
-): Effect.Effect<EvidenceReport> => Effect.promise(() => measure(directory, subject));
+export const evidence = (directory: string, subject: ReadonlyArray<string>) =>
+  measure(directory, subject).pipe(
+    Effect.catchCause((cause) =>
+      Effect.succeed({
+        rows: [],
+        missing: [],
+        problems: [`evidence failed: ${String(Cause.squash(cause))}`],
+      } satisfies EvidenceReport),
+    ),
+  );

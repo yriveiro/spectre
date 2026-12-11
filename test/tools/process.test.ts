@@ -25,6 +25,22 @@ describe("Process service", () => {
     expect(process.code).toBe(0);
   });
 
+  test("passes a replacement env to the child", async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const proc = yield* Process;
+        return yield* proc.run({
+          command: "/usr/bin/env",
+          args: [],
+          cwd: TMP,
+          env: { FOO: "bar", PATH: process.env.PATH ?? "" },
+        });
+      }),
+    );
+    expect(result.out).toContain("FOO=bar");
+    expect(result.out).not.toContain("HOME=");
+  });
+
   test("a missing cwd surfaces as a tagged SpawnError, not a defect", async () => {
     const result = await run(
       Effect.gen(function* () {

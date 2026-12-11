@@ -1,6 +1,6 @@
 import type { Plugin } from "@opencode/plugin/effect";
-import { Effect } from "effect";
-import { attach, brain } from "./definitions/brain";
+import { Effect, Layer } from "effect";
+import { attach, brain, brainAppLayer } from "./definitions/brain";
 import { canvases } from "./definitions/canvas";
 import { comments } from "./definitions/comments";
 import { files } from "./definitions/files";
@@ -24,6 +24,7 @@ export const NAMESPACE_DESCRIPTION =
 
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
+    const brainContext = yield* Layer.build(brainAppLayer(ctx));
     const listed = comments(ctx);
     const snapshot = files(ctx);
     const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
@@ -35,7 +36,7 @@ const register = (ctx: Plugin.Context) =>
     const filed = issues(ctx);
     const why = historyTool(ctx.location.directory);
     const pages = canvases(ctx);
-    const memory = brain(ctx);
+    const memory = brain(ctx, brainContext);
     const loop = goal(ctx);
     const solid = solidjs(ctx.location.directory);
     const found = search(ctx);
@@ -95,7 +96,7 @@ const register = (ctx: Plugin.Context) =>
     });
 
     yield* sessionReturn(ctx);
-    yield* attach(ctx);
+    yield* attach(ctx, brainContext);
     yield* attachSearch(ctx);
     yield* attachRoutingGuard(ctx);
     yield* attachSkillTelemetry(ctx);

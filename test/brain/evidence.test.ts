@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
 import { type EvidenceReport, evidence, WINDOW } from "../../tools/definitions/brain/evidence";
 import { useTempDirs } from "../fixture";
 
@@ -94,7 +95,7 @@ const bulkRepo = async (): Promise<string> => {
 };
 
 const ask = async (directory: string, subject: ReadonlyArray<string>): Promise<EvidenceReport> =>
-  Effect.runPromise(evidence(directory, subject));
+  Effect.runPromise(evidence(directory, subject).pipe(Effect.provide(Process.layer)));
 
 let history: string;
 let bulk: string;

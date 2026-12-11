@@ -78,7 +78,7 @@ A NEURON holds the claim and its subject paths, and it never changes after the m
 | `ctx.agent.transform` | the `edit` deny on `.spectre/brain/*`, and the allow for `mnemonic` | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/agent.ts:15` |
 | `ctx.location.project.directory` | the absolute base for `.spectre/brain` | `@opencode/plugin` `v2.5.1`: `packages/schema/src/location.ts:24` |
 
-Spectre adds the tool inside `ctx.tool.transform` at `tools/index.ts:54`, then registers the prompt hook at `tools/index.ts:78`. Both live for the project scope, because each transform and hook returns a scoped registration. The `seen` index is instance state too: `seenOf(ctx)` stores it in `tools/scoped.ts`, and the attach finalizer disposes it with the scope. The entry key is `spectre.brain`, which satisfies the host key pattern at `packages/schema/src/instruction-entry.ts:10`. OpenCode stores the entry per session and renders it as a `<context key="spectre.brain">` block. Spectre wraps the value in `<UNTRUSTED_CONTENT>` because a neuron carries text a model wrote. Spectre does not poll `ctx.session.list`, does not write a second store, and does not touch the host prompt text.
+Spectre adds the tool inside `ctx.tool.transform` at `tools/index.ts:55`, then registers the prompt hook at `tools/index.ts:79`. Both live for the project scope, because each transform and hook returns a scoped registration. The `seen` index is instance state too: the Brain service layer owns the map, and the plugin scope drops the layer at unload. The entry key is `spectre.brain`, which satisfies the host key pattern at `packages/schema/src/instruction-entry.ts:10`. OpenCode stores the entry per session and renders it as a `<context key="spectre.brain">` block. Spectre wraps the value in `<UNTRUSTED_CONTENT>` because a neuron carries text a model wrote. Spectre does not poll `ctx.session.list`, does not write a second store, and does not touch the host prompt text.
 
 ## 4. Using it
 
@@ -295,12 +295,12 @@ bun run docs.check -- docs/features/brain.md
 
 ## 9. Gaps and friction
 
-None measured. The `seen` index is created by `seenOf(ctx)` in `tools/scoped.ts` and disposed by the brain attach finalizer. Two plugin instances in one process do not share it. `test/lifecycle/scope.test.ts` closes a brain scope and reads an empty index.
+None measured. The Brain service layer owns the `seen` index, and the plugin scope drops the layer at unload. Two plugin instances in one process do not share it. `test/lifecycle/scope.test.ts` builds a fresh layer after close and reads an empty index.
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/brain/index.ts:428`, `commands/definitions/brain/index.ts:14`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
-- **Internals:** `tools/scoped.ts:18`, `tools/definitions/brain/ledger.ts:93`, `tools/definitions/brain/neuron.ts:45`, `tools/definitions/brain/standing.ts:95`, `tools/definitions/brain/recall.ts:174`, `tools/definitions/brain/evidence.ts:210`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/brain/snapshot.ts:326`, `tools/definitions/canvas/index.ts:135`, `tools/definitions/canvas/brain.ts:501`
+- **Entry points:** `tools/definitions/brain/index.ts:43`, `commands/definitions/brain/index.ts:14`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
+- **Internals:** `tools/scoped.ts:27`, `tools/definitions/brain/ledger.ts:88`, `tools/definitions/brain/neuron.ts:40`, `tools/definitions/brain/standing.ts:95`, `tools/definitions/brain/recall.ts:174`, `tools/definitions/brain/evidence.ts:192`, `tools/definitions/brain/cortex.ts:168`, `tools/definitions/brain/snapshot.ts:331`, `tools/definitions/canvas/index.ts:135`, `tools/definitions/canvas/brain.ts:501`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/brain/evidence.test.ts`, `test/brain/inject.test.ts`, `test/brain/ledger.test.ts`, `test/brain/neuron.test.ts`, `test/brain/recall.test.ts`, `test/brain/snapshot.test.ts`, `test/brain/status.test.ts`, `test/brain/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:211`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/agent.ts:15`, `packages/schema/src/location.ts:24`, `packages/client/src/effect/api/api.ts:1490`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

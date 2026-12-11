@@ -4,6 +4,7 @@ export interface ProcessRun {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly cwd: string;
+  readonly env?: Record<string, string | undefined>;
 }
 
 export interface ProcessResult {
@@ -30,6 +31,7 @@ const runProcess = Effect.fn("Process.run")(function* (input: ProcessRun) {
         cwd: input.cwd,
         stdout: "pipe",
         stderr: "pipe",
+        ...(input.env === undefined ? {} : { env: input.env }),
       }),
     catch: spawnFailure,
   });

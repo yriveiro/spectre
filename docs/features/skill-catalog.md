@@ -87,7 +87,7 @@ flowchart LR
 | host `skill` tool | the exact-id loader that `loadWith` names | `@opencode/core` `v2.5.1` `packages/core/src/tool/plugin/skill.ts:10` |
 | `Skill.prepare` | samples at most 10 sibling files when the host loads a skill | `@opencode/core` `v2.5.1` `packages/core/src/skill.ts:148` |
 
-The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:39`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:72-79`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
+The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:40`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:72-79`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
 
 The registration adds one tool named `skills`, so it does not shadow the built-in `skill` tool. The `permission: "read"` action ties the tool to the read policy: a policy that denies `read` removes it from the snapshot (`packages/core/src/tool.ts:636`). In Code Mode the qualified name is `tools.spectre.skills`. The host offers the built-in `skill` tool only as a direct call, because that tool sets `codemode: false` (`packages/core/src/tool/plugin/skill.ts:41`).
 
@@ -269,7 +269,7 @@ Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.tran
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/skills/index.ts:235`, `tools/definitions/skills/index.ts:147`, `tools/definitions/skills/index.ts:82`, `tools/index.ts:45`
+- **Entry points:** `tools/definitions/skills/index.ts:235`, `tools/definitions/skills/index.ts:147`, `tools/definitions/skills/index.ts:82`, `tools/index.ts:46`
 - **Internals:** `tools/definitions/skills/rank.ts:236`, `tools/definitions/skills/rank.ts:72`, `tools/definitions/skills/rank.ts:98`, `tools/definitions/skills/rank.ts:110`, `tools/definitions/skills/rank.ts:288`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:72`, `agents/definitions/spectre.ts:26`
 - **Tests:** `test/tools/skills.test.ts`, `test/skills/catalog.test.ts`, `test/tools/catalog-routing.test.ts`, `test/skills/routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:636`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`

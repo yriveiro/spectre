@@ -1,8 +1,15 @@
 import { rename } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Cause, Effect, Exit, Semaphore } from "effect";
+import { Effect, Schema, Semaphore } from "effect";
 import { type Claim, parse, render } from "./neuron";
+
+export class LedgerError extends Schema.TaggedError<LedgerError>()("Brain.LedgerError", {
+  path: Schema.String,
+  message: Schema.String,
+}) {}
+
+const fail = (path: string, message: string): LedgerError => new LedgerError({ path, message });
 
 export type Edge = {
   readonly kind: "relates" | "supersedes" | "contradicts" | "derived-from" | "demoted";
@@ -26,15 +33,14 @@ export type Brain = {
   readonly problems: ReadonlyArray<string>;
 };
 
-const KINDS: ReadonlySet<string> = new Set([
-  "relates",
-  "supersedes",
-  "contradicts",
-  "derived-from",
-  "demoted",
-]);
-
-const gate = Semaphore.makeUnsafe(1);
+const EdgeRow = Schema.Struct({
+  kind: Schema.Literals(["relates", "supersedes", "contradicts", "derived-from", "demoted"]),
+  from: Schema.NonEmptyString,
+  to: Schema.optional(Schema.Union([Schema.String, Schema.Null])),
+  why: Schema.String,
+  at: Schema.optional(Schema.String),
+  until: Schema.optional(Schema.Union([Schema.String, Schema.Null])),
+});
 
 const row = (edge: Edge) => ({
   kind: edge.kind,
@@ -53,27 +59,16 @@ const edgeOf = (line: string): Edge | undefined => {
     return undefined;
   }
 
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
-  const value = raw as Record<string, unknown>;
-  const kind: unknown = value.kind;
-  const from: unknown = value.from;
-  const why: unknown = value.why;
-  const to: unknown = value.to ?? null;
-  const until: unknown = value.until;
-
-  if (typeof kind !== "string" || !KINDS.has(kind)) return undefined;
-  if (typeof from !== "string" || from.length === 0) return undefined;
-  if (typeof why !== "string") return undefined;
-  if (to !== null && typeof to !== "string") return undefined;
-  if (until !== null && until !== undefined && typeof until !== "string") return undefined;
-
+  const decoded = Schema.decodeUnknownOption(EdgeRow)(raw);
+  if (decoded._tag === "None") return undefined;
+  const row = decoded.value;
   return {
-    kind: kind as Edge["kind"],
-    from,
-    to: to as string | null,
-    why,
-    at: typeof value.at === "string" ? value.at : "",
-    until: typeof until === "string" ? until : null,
+    kind: row.kind,
+    from: row.from,
+    to: row.to ?? null,
+    why: row.why,
+    at: row.at ?? "",
+    until: row.until ?? null,
   };
 };
 
@@ -96,17 +91,18 @@ export const ledger = (project: AbsolutePath) => {
   const brain = AbsolutePath.make(join(project, ".spectre", "brain"));
   const neurons = AbsolutePath.make(join(brain, "neurons"));
   const synapses = AbsolutePath.make(join(brain, "synapses.ndjson"));
+  const gate = Semaphore.makeUnsafe(1);
 
-  const text = (path: AbsolutePath): Effect.Effect<string, Error> =>
+  const text = (path: AbsolutePath): Effect.Effect<string, LedgerError> =>
     Effect.tryPromise({
       try: async () => {
         const file = Bun.file(path);
         return (await file.exists()) ? await file.text() : "";
       },
-      catch: (cause) => new Error(`cannot read ${basename(path)}: ${cause}`),
+      catch: (cause) => fail(String(path), `cannot read ${basename(path)}: ${cause}`),
     });
 
-  const write = (path: AbsolutePath, contents: string): Effect.Effect<void, Error> =>
+  const write = (path: AbsolutePath, contents: string): Effect.Effect<void, LedgerError> =>
     Effect.tryPromise({
       try: async () => {
         const tmp = AbsolutePath.make(`${path}.${Bun.randomUUIDv7()}.tmp`);
@@ -124,10 +120,10 @@ export const ledger = (project: AbsolutePath) => {
           throw cause;
         }
       },
-      catch: (cause) => new Error(`cannot write ${basename(path)}: ${cause}`),
+      catch: (cause) => fail(String(path), `cannot write ${basename(path)}: ${cause}`),
     });
 
-  const notes = (dir: AbsolutePath): Effect.Effect<ReadonlyArray<string>, Error> =>
+  const notes = (dir: AbsolutePath): Effect.Effect<ReadonlyArray<string>, LedgerError> =>
     Effect.tryPromise({
       try: async () => {
         const found: Array<string> = [];
@@ -139,15 +135,15 @@ export const ledger = (project: AbsolutePath) => {
         }
         return found.toSorted();
       },
-      catch: (cause) => new Error(`cannot list ${basename(dir)}: ${cause}`),
+      catch: (cause) => fail(String(dir), `cannot list ${basename(dir)}: ${cause}`),
     });
 
-  const append = (edge: Edge): Effect.Effect<boolean, Error> =>
+  const append = (edge: Edge): Effect.Effect<boolean, LedgerError> =>
     gate.withPermits(1)(
       Effect.gen(function* () {
         if (edge.why.trim().length === 0)
           return yield* Effect.fail(
-            new Error(`a ${edge.kind} edge from ${edge.from} must say why it exists`),
+            fail(String(synapses), `a ${edge.kind} edge from ${edge.from} must say why it exists`),
           );
 
         const current = yield* text(synapses);
@@ -167,7 +163,7 @@ export const ledger = (project: AbsolutePath) => {
       }),
     );
 
-  const mint = (draft: Draft): Effect.Effect<Claim, Error> =>
+  const mint = (draft: Draft): Effect.Effect<Claim, LedgerError> =>
     gate.withPermits(1)(
       Effect.gen(function* () {
         const id = Bun.randomUUIDv7();
@@ -185,7 +181,7 @@ export const ledger = (project: AbsolutePath) => {
       }),
     );
 
-  const read = (): Effect.Effect<Brain, Error> =>
+  const read = (): Effect.Effect<Brain, LedgerError> =>
     Effect.gen(function* () {
       const problems: Array<string> = [];
       const claims: Array<Claim> = [];
@@ -193,9 +189,14 @@ export const ledger = (project: AbsolutePath) => {
 
       for (const name of names) {
         const path = AbsolutePath.make(join(neurons, name));
-        const outcome = yield* Effect.exit(Effect.flatMap(text(path), (body) => parse(body, path)));
-        if (Exit.isSuccess(outcome)) claims.push(outcome.value);
-        else problems.push(String(Cause.squash(outcome.cause)));
+        const body = yield* Effect.result(text(path));
+        if (body._tag === "Failure") {
+          problems.push(body.failure.message);
+          continue;
+        }
+        const parsed = yield* Effect.result(parse(body.success, path));
+        if (parsed._tag === "Failure") problems.push(parsed.failure.message);
+        else claims.push(parsed.success);
       }
 
       const edges: Array<Edge> = [];

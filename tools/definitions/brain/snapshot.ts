@@ -1,8 +1,9 @@
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
+import { CORTEX_CAP, cortexWindow, headline, newestFirst, tokens } from "./cortex";
 import { type Evidence, evidence } from "./evidence";
-import { CORTEX_CAP, cortexWindow, headline, newestFirst, tokens } from "./inject";
-import { type Edge, ledger } from "./ledger";
+import { type Edge, type LedgerError, ledger } from "./ledger";
 import type { Claim } from "./neuron";
 import { type Standing, standing } from "./standing";
 
@@ -98,14 +99,18 @@ const rankCortex = (activeOrdered: ReadonlyArray<Claim>) => {
   return { ranks, usedTokens: win.usedTokens, rendered: win.text };
 };
 
-const readBody = async (claim: Claim): Promise<string | null> => {
-  const file = Bun.file(claim.path);
-  if (!(await file.exists())) return null;
-  const raw = await file.text();
-  const stripped = raw.replace(FRONTMATTER, "").trim();
-  if (stripped.length === 0 || stripped === claim.claim.trim()) return null;
-  return stripped;
-};
+const readBody = Effect.fn("spectre.brain.snapshot.body")(function* (claim: Claim) {
+  return yield* Effect.tryPromise({
+    try: async (): Promise<string | null> => {
+      const file = Bun.file(claim.path);
+      if (!(await file.exists())) return null;
+      const raw = await file.text();
+      const stripped = raw.replace(FRONTMATTER, "").trim();
+      return stripped.length === 0 || stripped === claim.claim.trim() ? null : stripped;
+    },
+    catch: (cause) => cause,
+  }).pipe(Effect.catchCause(() => Effect.succeed(null)));
+});
 
 const buildDegreeMap = (
   claims: ReadonlyArray<Claim>,
@@ -323,15 +328,17 @@ const buildTotals = (
   missingSubjects: missingCount,
 });
 
-export const snapshot = (directory: string): Effect.Effect<BrainSnapshot, Error> =>
+export const snapshot = (directory: string): Effect.Effect<BrainSnapshot, LedgerError> =>
   Effect.gen(function* () {
     const held = yield* ledger(AbsolutePath.make(directory)).read();
     const state = standing(held.claims, held.edges);
     const allSubjects = [...new Set(held.claims.flatMap((one) => one.subject))];
-    const ev = yield* evidence(directory, allSubjects);
+    const ev = yield* evidence(directory, allSubjects).pipe(Effect.provide(Process.layer));
     const cortex = rankCortex(state.active.toSorted(newestFirst));
-    const bodies = yield* Effect.promise(() =>
-      Promise.all(held.claims.map(async (claim) => [claim.id, await readBody(claim)] as const)),
+    const bodies = yield* Effect.forEach(
+      held.claims,
+      (claim) => Effect.map(readBody(claim), (body) => [claim.id, body] as const),
+      { concurrency: "unbounded" },
     );
     const neurons = buildNeuronNodes({
       claims: held.claims,

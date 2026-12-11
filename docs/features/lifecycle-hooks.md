@@ -107,7 +107,7 @@ Every OpenCode source below is at `v2.5.1`, the pin in `package.json`.
 
 Every callback arrives as a typed event, so a misspelled field is a compile error. The host types the failure channel per domain, and only `tool.execute.before` may fail, with a `Tool.Error` that rejects the call (`packages/core/src/plugin/hooks.ts:24-34`). Spectre relies on that: a refusal is a failed `execute.before`, never a message the model may ignore.
 
-Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:74-78`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:75-92`). Section 6 lists the resulting order.
+Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:75`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:75-92`). Section 6 lists the resulting order.
 
 Teardown belongs to the host. Each registration adds a finalizer to the calling scope, and that finalizer removes the entry (`packages/core/src/plugin/hooks.ts:82-90`). The plugin effect runs inside that scope (`packages/plugin/src/effect/plugin.ts:67-70`), and both event subscriptions fork a scoped fiber (`skills/definitions/effect-best-practices/watch.ts:154`, `tools/definitions/nocturna/telemetry.ts:1266`). The attach functions that own an in-memory cache add `scopedFinalizer(ctx)` from `tools/scoped.ts`. The same scope close that removes the callback also drops every cache entry. Spectre calls no detach function, because none exists to call.
 
@@ -146,7 +146,7 @@ Delete the worktree a session is running in, then send it any prompt. The prompt
 - **Kind:** loader, plugin effect
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** `ctx.location.directory` for the routing and prose config, `ctx.tool` for the registry, plus the domains each attach function uses.
-- **Returns / effects:** registers 19 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:45-78`).
+- **Returns / effects:** registers 19 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:46`).
 - **Errors:** never. A config problem becomes a reported problem on the call that needs the value.
 
 ### `sessionReturn`
@@ -212,10 +212,10 @@ Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sick
 - **Kind:** hook attach, `session.prompt`
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** the prompt event's `sessionID`, `prompt.agents`, and `prompt.text`.
-- **Returns / effects:** one `ctx.session.instructions.entry.put` under `spectre.brain` with the project index, capped by the brain token rule (`tools/definitions/brain/inject.ts:201-235`).
+- **Returns / effects:** one `ctx.session.instructions.entry.put` under `spectre.brain` with the project index, capped by the brain token rule (`tools/definitions/brain/inject.ts:12-46`).
 - **Errors:** never. A defect is logged as `brain injection failed`.
 
-Identity gates: a prompt that mentions agent `mnemonic` gets nothing, as do sessions whose agent is `mnemonic` or `nocturna` (`tools/definitions/brain/inject.ts:205-209`). A child session is keyed by `parentID` and receives the gotcha slice only (`tools/definitions/brain/inject.ts:213`). The `seen` map is the instance's own, created by `seenOf(ctx)`, skips an unchanged index, and evicts FIFO at 256 sessions (`tools/definitions/brain/inject.ts:199-232`). The attach finalizer clears it when the scope closes.
+Identity gates: a prompt that mentions agent `mnemonic` gets nothing, as do sessions whose agent is `mnemonic` or `nocturna` (`tools/definitions/brain/inject.ts:17-21`). A child session is keyed by `parentID` and receives the gotcha slice only (`tools/definitions/brain/inject.ts:25`). The `seen` map lives in the Brain service layer, skips an unchanged index, and evicts FIFO at 256 sessions (`tools/definitions/brain/inject.ts:30-36`). The plugin scope drops the layer when the scope closes, and the map goes with it.
 
 ### `attachSkillTelemetry`
 
@@ -313,7 +313,7 @@ Teardown is one scope. When the project instance ends, every finalizer removes i
 | A session move failure | `Effect.result` ignores it, and the paragraph still says the session moved | the next prompt retries the move |
 | A routing guard defect | no catch in `tools/definitions/routing/guard.ts:398-413`, so it reaches the host trigger | the host decides whether the request continues |
 | A full telemetry queue | the action is dropped and its session is marked | the finalizer flushes what remains |
-| A host without `session.instructions` | brain and effect watch return silently (`tools/definitions/brain/inject.ts:210-211`, `skills/definitions/effect-best-practices/watch.ts:133-134`) | nothing, the hooks stay registered |
+| A host without `session.instructions` | brain and effect watch return silently (`tools/definitions/brain/inject.ts:22-23`, `skills/definitions/effect-best-practices/watch.ts:133-134`) | nothing, the hooks stay registered |
 
 ## 8. Evidence
 
@@ -385,8 +385,8 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 
 ## 10. References
 
-- **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:96`
-- **Session hooks:** `tools/definitions/worktrees/return/index.ts:32`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
+- **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:97`
+- **Session hooks:** `tools/definitions/worktrees/return/index.ts:32`, `tools/definitions/brain/inject.ts:12`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
 - **Tool hooks:** `tools/definitions/worktrees/return/index.ts:54`, `tools/definitions/search/apply.ts:715`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:92`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:328`

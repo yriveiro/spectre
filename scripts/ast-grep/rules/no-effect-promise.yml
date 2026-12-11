@@ -6,5 +6,6 @@ files:
   - tools/process.ts
   - tools/git.ts
   - tools/definitions/worktrees/**/*.ts
+  - tools/definitions/brain/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)
