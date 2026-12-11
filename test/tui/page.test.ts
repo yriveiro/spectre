@@ -9,7 +9,8 @@ import {
   subagentFooter,
   subagentLine,
 } from "../../tui/routing/controller.tsx";
-import { applied, profileInfoModal } from "../../tui/routing/controls";
+import { applied } from "../../tui/routing/controls";
+import { profileInfoModal } from "../../tui/routing/controls-profiles";
 import {
   compatibleModelsFor,
   isProviderAvailable,
@@ -1957,6 +1958,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/controls-effort.tsx",
       "routing/controls-crosscheck.tsx",
       "routing/controls-provider.tsx",
+      "routing/controls-profiles.tsx",
       "routing/data.ts",
       "routing/controller.tsx",
       "routing/badges.tsx",

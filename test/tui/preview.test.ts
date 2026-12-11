@@ -18,6 +18,7 @@ const loadPreview = async (): Promise<typeof previewFn> => {
       "routing/controls-effort.tsx",
       "routing/controls-crosscheck.tsx",
       "routing/controls-provider.tsx",
+      "routing/controls-profiles.tsx",
     "routing/data.ts",
     "routing/badges.tsx",
     "routing/focus.ts",
