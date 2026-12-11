@@ -1064,12 +1064,11 @@ export const nocturnaTool = (
   ctx: Plugin.Context,
   clock: () => number = Date.now,
 ): Tool.Info<typeof NocturnaInput, typeof NocturnaOutput> =>
-  durableTool(
-    NOCTURNA_INFO,
-    jsonCodec(NocturnaPayload),
-    (input: typeof NocturnaInput.Type) => ({ input: payloadInput(input), now: clock() }),
+  durableTool(NOCTURNA_INFO, {
+    codec: jsonCodec(NocturnaPayload),
+    make: (input: typeof NocturnaInput.Type) => ({ input: payloadInput(input), now: clock() }),
     // Nocturna reads through host session and storage calls, so it has no child
     // process to kill. The durable layer settles its `wait` on abort anyway.
-    (payload: typeof NocturnaPayload.Type, context: Tool.Context, _signal: AbortSignal) =>
+    work: (payload: typeof NocturnaPayload.Type, context: Tool.Context, _signal: AbortSignal) =>
       Effect.runPromise(runNocturna(ctx, payload, context)),
-  );
+  });

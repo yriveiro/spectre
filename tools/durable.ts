@@ -188,23 +188,28 @@ export const cancelJob = async (data: { readonly job: string }): Promise<void> =
 
 export const jobCount = (): number => jobs.size;
 
-export const jobPhases = <I, P, O, C>(
-  codec: PayloadCodec<P>,
-  make: (input: I) => P,
-  work: (payload: P, context: C, signal: AbortSignal) => Promise<O>,
-) => ({
-  start: (input: I, context: C): Effect.Effect<JobData<Schema.Json>> =>
-    Effect.sync(() => {
-      const encoded = codec.encode(make(input));
-      return startJob(encoded, (json, signal) => work(codec.decode(json), context, signal));
-    }),
-  wait: (data: JobData<Schema.Json>, context: C): Effect.Effect<O> =>
-    Effect.promise(() =>
-      waitJob(data, (json, signal) => work(codec.decode(json), context, signal)),
-    ),
-  cancel: (data: { readonly job: string }): Effect.Effect<void> =>
-    Effect.promise(() => cancelJob(data)),
-});
+type PhaseOptions<I, P, O, C> = {
+  readonly codec: PayloadCodec<P>;
+  readonly make: (input: I) => P;
+  readonly work: (payload: P, context: C, signal: AbortSignal) => Promise<O>;
+};
+
+export const jobPhases = <I, P, O, C>(options: PhaseOptions<I, P, O, C>) => {
+  const { codec, make, work } = options;
+  return {
+    start: (input: I, context: C): Effect.Effect<JobData<Schema.Json>> =>
+      Effect.sync(() => {
+        const encoded = codec.encode(make(input));
+        return startJob(encoded, (json, signal) => work(codec.decode(json), context, signal));
+      }),
+    wait: (data: JobData<Schema.Json>, context: C): Effect.Effect<O> =>
+      Effect.promise(() =>
+        waitJob(data, (json, signal) => work(codec.decode(json), context, signal)),
+      ),
+    cancel: (data: { readonly job: string }): Effect.Effect<void> =>
+      Effect.promise(() => cancelJob(data)),
+  };
+};
 
 type ToolDefinition = {
   readonly name: string;
@@ -216,10 +221,8 @@ type ToolDefinition = {
 
 export const durableTool = <I, P, D extends ToolDefinition, O extends Tool.Result<D["output"]>>(
   definition: D,
-  codec: PayloadCodec<P>,
-  make: (input: I) => P,
-  work: (payload: P, context: Tool.Context, signal: AbortSignal) => Promise<O>,
+  options: PhaseOptions<I, P, O, Tool.Context>,
 ): D & { readonly execute: Tool.Durable<I, D["output"], JobData<Schema.Json>> } => ({
   ...definition,
-  execute: Tool.durable<I, D["output"], JobData<Schema.Json>>(jobPhases(codec, make, work)),
+  execute: Tool.durable<I, D["output"], JobData<Schema.Json>>(jobPhases(options)),
 });

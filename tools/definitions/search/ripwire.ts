@@ -633,8 +633,10 @@ export const ripwire = (
       output: RipwireOutput,
       options: { namespace: "spectre", codemode: true },
     },
-    jsonCodec(RipwirePayload),
-    (input: typeof RipwireInput.Type) => ({ input, checkID: crypto.randomUUID() }),
-    (payload: typeof RipwirePayload.Type, context: Tool.Context, signal: AbortSignal) =>
-      Effect.runPromise(runRipwire(ctx, payload, context, signal)),
+    {
+      codec: jsonCodec(RipwirePayload),
+      make: (input: typeof RipwireInput.Type) => ({ input, checkID: crypto.randomUUID() }),
+      work: (payload: typeof RipwirePayload.Type, context: Tool.Context, signal: AbortSignal) =>
+        Effect.runPromise(runRipwire(ctx, payload, context, signal)),
+    },
   );
