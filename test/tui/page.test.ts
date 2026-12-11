@@ -1594,6 +1594,174 @@ describe("the sidebar section shows the routing status and collapses like MCP", 
   });
 });
 
+describe("the session sidebar resolves profiles against the session's own catalogue", () => {
+  const modelInfo = (id: string) => ({
+    providerID: "acme",
+    id,
+    modelID: id,
+    name: id,
+    family: "test",
+    variants: [{ id: "high" }],
+    cost: [{ input: 0.1, output: 0.2, cache: { read: 0, write: 0 } }],
+    enabled: true,
+    status: "active",
+    capabilities: { tools: true, input: [], output: [] },
+    time: { released: 0 },
+    limit: { context: 200_000, output: 32_000 },
+  });
+
+  const config = {
+    provider: "acme",
+    models: { muse: "acme/muse-spark-1.3", "glm-flash": "acme/glm-5.3-flash" },
+    crosscheck: ["muse", "glm-flash"],
+    profiles: { worker: { effort: "high" } },
+  };
+
+  const scratch = (tag: string) =>
+    join(Bun.env.TMPDIR ?? "/tmp", `spectre-tui-${tag}-${crypto.randomUUID()}`);
+
+  const twoLocations = (
+    tuiDirectory: string,
+    sessionDirectory: string,
+    catalogues: ReadonlyMap<string, ReadonlyArray<unknown>>,
+  ) => {
+    const synced: Array<string | undefined> = [];
+    const slots: Array<{ append: string; render: (input: { sessionID: string }) => unknown }> = [];
+    const { context } = host("not-a-model");
+    const fixture = {
+      ...context,
+      location: { directory: tuiDirectory },
+      storage: {
+        store: <T extends object>(_key: string, options: { initial: T }) =>
+          [options.initial, async (fn: (draft: T) => void) => fn(options.initial)] as const,
+      },
+      data: {
+        location: {
+          default: () => ({ directory: tuiDirectory }),
+          model: {
+            list: (location?: { directory?: string }) =>
+              location?.directory === undefined ? undefined : catalogues.get(location.directory),
+            sync: (location?: { directory?: string }) => {
+              synced.push(location?.directory);
+              return Promise.resolve();
+            },
+          },
+        },
+        session: {
+          get: (id: string) =>
+            id === "ses_away" ? { location: { directory: sessionDirectory } } : undefined,
+        },
+      },
+      client: {
+        model: { list: async () => ({ data: [] }) },
+      },
+      ui: {
+        ...context.ui,
+        dialog: { ...context.ui.dialog, set: () => {} },
+        router: {
+          register: () => () => {},
+          navigate: () => {},
+          current: () => ({ type: "home" }),
+        },
+        slot: (claim: { append: string; render: (input: { sessionID: string }) => unknown }) => {
+          slots.push(claim);
+          return () => {};
+        },
+        panel: { open: () => {} },
+      },
+    };
+    const routing = registerRouting(fixture as never);
+    return { fixture, routing, slots, synced, tuiDirectory, sessionDirectory };
+  };
+
+  const draw = async (
+    fixture: unknown,
+    slots: ReadonlyArray<{ append: string; render: (input: { sessionID: string }) => unknown }>,
+    sessionID: string,
+  ) => {
+    const claim = slots.find((one) => one.append === "sidebar.content");
+    if (claim === undefined) throw new Error("the sidebar slot was not claimed");
+    const mount = () =>
+      testRender(
+        () =>
+          createComponent(PluginContextProvider, {
+            value: fixture as never,
+            get children() {
+              return claim.render({ sessionID }) as never;
+            },
+          }),
+        { width: 60, height: 12 },
+      );
+    // The first render starts the directory read; the render after it shows it.
+    const priming = await mount();
+    await priming.renderOnce();
+    await Bun.sleep(150);
+    await priming.dispose();
+    const setup = await mount();
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    await setup.dispose();
+    return frame;
+  };
+
+  const resolving = [modelInfo("muse-spark-1.3"), modelInfo("glm-5.3-flash")];
+
+  test("an unsynced session location shows loading, not the TUI location's models", async () => {
+    const tuiDirectory = scratch("home");
+    const sessionDirectory = scratch("away");
+    const { fixture, routing, slots, synced } = twoLocations(
+      tuiDirectory,
+      sessionDirectory,
+      new Map([[tuiDirectory, resolving]]),
+    );
+    try {
+      await Bun.write(`${sessionDirectory}/spectre.json`, JSON.stringify(config));
+      const frame = await draw(fixture, slots, "ses_away");
+      expect(frame).not.toContain("worker");
+      expect(frame).not.toContain("muse");
+      expect(synced).toEqual([sessionDirectory]);
+    } finally {
+      routing.stop();
+    }
+  });
+
+  test("a session without a location of its own uses the TUI location", async () => {
+    const tuiDirectory = scratch("home");
+    const sessionDirectory = scratch("away");
+    const { fixture, routing, slots, synced } = twoLocations(
+      tuiDirectory,
+      sessionDirectory,
+      new Map([[tuiDirectory, resolving]]),
+    );
+    try {
+      await Bun.write(`${tuiDirectory}/spectre.json`, JSON.stringify(config));
+      const frame = await draw(fixture, slots, "ses_home");
+      expect(frame).toContain("worker");
+      expect(synced).toEqual([]);
+    } finally {
+      routing.stop();
+    }
+  });
+
+  test("a synced session location resolves against that location's models", async () => {
+    const tuiDirectory = scratch("home");
+    const sessionDirectory = scratch("away");
+    const { fixture, routing, slots, synced } = twoLocations(
+      tuiDirectory,
+      sessionDirectory,
+      new Map([[sessionDirectory, resolving]]),
+    );
+    try {
+      await Bun.write(`${sessionDirectory}/spectre.json`, JSON.stringify(config));
+      const frame = await draw(fixture, slots, "ses_away");
+      expect(frame).toContain("worker");
+      expect(synced).toEqual([]);
+    } finally {
+      routing.stop();
+    }
+  });
+});
+
 describe("the routing cursor survives a dialog remount", () => {
   const modelInfo = (id: string, name: string, family: string) => ({
     providerID: "acme",
