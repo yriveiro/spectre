@@ -55,7 +55,6 @@ export const registerRouting = (
 
   const modal = createRoutingModal({ context, store });
 
-
   const stopRouter = context.ui.router.register({
     name: PAGE,
     render: () => modal.render(),

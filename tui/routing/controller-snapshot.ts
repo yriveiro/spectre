@@ -152,10 +152,6 @@ export const modelListFor = (
   const atSession = state.context.data.location.model.list(location);
   if (atSession !== undefined) return atSession;
   void state.context.data.location.model.sync?.(location)?.catch(() => undefined);
-  if (location !== state.context.location) {
-    const atDefault = state.context.data.location.model.list(state.context.location);
-    if (atDefault !== undefined) return atDefault;
-  }
   return undefined;
 };
 
@@ -238,7 +234,10 @@ export type Snapshot = {
 export const snapshotFor = (state: RoutingState, sessionID: string): Snapshot => {
   const rev = state.revision();
   const target = directoryFor(state, sessionID);
-  const listed = modelListFor(state, sessionID);
+  // A directory the page has not read resolves nothing yet: kicking a model
+  // sync for it would resolve the TUI location's catalogue instead.
+  const ready = isDirectoryReady(state, target);
+  const listed = ready ? modelListFor(state, sessionID) : undefined;
   const modelsKey =
     listed === undefined
       ? "pending"
@@ -266,7 +265,6 @@ export const snapshotFor = (state: RoutingState, sessionID: string): Snapshot =>
     method: "Session",
     judge: judgeView([], undefined),
   };
-  const ready = state.current === target || state.cache.has(target);
   if (!ready || listed === undefined) {
     state.snapshots.set(key, { rev, modelsKey, activeRef, snapshot: emptySnapshot });
     if (!ready) void ensure(state, target);
