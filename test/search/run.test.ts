@@ -206,42 +206,32 @@ describe("a binary that hangs on --version is absent, never a frozen host", () =
 exec sleep 30
 `;
 
-  test(
-    "probe gives up inside the bound",
-    async () => {
-      const { bin } = await makeBin(HANG);
-      await withBinary(bin, async () => {
-        const started = Bun.nanoseconds();
-        const health = await probe(ctx);
-        expect(health.kind).toBe("absent");
-        expect((Bun.nanoseconds() - started) / 1_000_000).toBeLessThan(4_000);
-      });
-    },
-    8_000,
-  );
+  test("probe gives up inside the bound", async () => {
+    const { bin } = await makeBin(HANG);
+    await withBinary(bin, async () => {
+      const started = Bun.nanoseconds();
+      const health = await probe(ctx);
+      expect(health.kind).toBe("absent");
+      expect((Bun.nanoseconds() - started) / 1_000_000).toBeLessThan(4_000);
+    });
+  }, 8_000);
 
-  test(
-    "the before hook returns on the same binary",
-    async () => {
-      const { bin } = await makeBin(HANG);
-      await withBinary(bin, async () => {
-        const { callback } = await captureGuard(undefined, undefined, hostContext());
-        const started = Bun.nanoseconds();
-        await Effect.runPromise(
-          callback(toolEvent("shell", { command: "ls" }, "ses_probe_hang", "call_probe_hang")),
-        );
-        expect((Bun.nanoseconds() - started) / 1_000_000).toBeLessThan(4_000);
-      });
-    },
-    8_000,
-  );
+  test("the before hook returns on the same binary", async () => {
+    const { bin } = await makeBin(HANG);
+    await withBinary(bin, async () => {
+      const { callback } = await captureGuard(undefined, undefined, hostContext());
+      const started = Bun.nanoseconds();
+      await Effect.runPromise(
+        callback(toolEvent("shell", { command: "ls" }, "ses_probe_hang", "call_probe_hang")),
+      );
+      expect((Bun.nanoseconds() - started) / 1_000_000).toBeLessThan(4_000);
+    });
+  }, 8_000);
 });
 
 describe("a binary that floods stderr still answers", () => {
-  test(
-    "1 MiB of stderr does not fill the pipe",
-    async () => {
-      const { bin } = await makeBin(`#!/bin/sh
+  test("1 MiB of stderr does not fill the pipe", async () => {
+    const { bin } = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
   head -c 1048576 /dev/zero | tr '\\0' 'x' >&2
   echo "ripwire 0.7.1 (Release, built_from=noisy)"
@@ -249,12 +239,10 @@ if [ "$1" = "--version" ]; then
 fi
 exit 1
 `);
-      await withBinary(bin, async () => {
-        expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
-      });
-    },
-    8_000,
-  );
+    await withBinary(bin, async () => {
+      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+    });
+  }, 8_000);
 });
 
 describe("output past the budget is truncated, not dropped", () => {
