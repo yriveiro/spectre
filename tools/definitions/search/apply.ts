@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { type Agent, type Plugin, Tool } from "@opencode/plugin/effect";
 import { InstructionEntry } from "@opencode/schema/instruction-entry";
 import type { Session } from "@opencode/schema/session";
@@ -352,7 +353,7 @@ const isLargeFile = async (resolved: string, cfg: ShuntConfig): Promise<boolean>
 };
 
 const resolveShellReadPath = (root: string, path: string, workdir?: string): string | undefined => {
-  if (workdir === undefined) return scope(root, path);
+  if (workdir === undefined || isAbsolute(path)) return scope(root, path);
   const base = scope(root, workdir);
   if (base === undefined) return undefined;
   const resolved = scope(base, path);
