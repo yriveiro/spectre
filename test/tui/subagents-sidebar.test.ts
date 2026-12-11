@@ -3,6 +3,7 @@ import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
+import { subagentLine } from "../../tui/routing/controller.tsx";
 import { subagentsSidebar } from "../../tui/subagents/sidebar.tsx";
 import { formatCost, type ProfileUsage, type SessionUsage } from "../../tui/subagents/usage.ts";
 
@@ -94,5 +95,65 @@ describe("subagents sidebar", () => {
     expect(formatCost(0.005)).toBe("$0.01");
     expect(formatCost(0.25)).toBe("$0.25");
     expect(formatCost(1.239)).toBe("$1.24");
+  });
+});
+
+describe("the subagent footer names the session agent when no profile matches", () => {
+  const profiles = [
+    { name: "mechanical", agent: "mechanical" },
+    { name: "explore", agent: "explore" },
+  ];
+
+  const resolutions = [
+    {
+      profile: "mechanical",
+      alias: "muse",
+      ref: "acme/muse-spark-1.3#high",
+      rung: "high",
+      cost: "$0.1/$0.2",
+      crosscheck: undefined,
+      crosscheckCost: undefined,
+      crosscheckProblem: undefined,
+      problem: undefined,
+    },
+    {
+      profile: "explore",
+      alias: "glm",
+      ref: "acme/glm-5.3-flash#low",
+      rung: "low",
+      cost: "$0.3/$0.4",
+      crosscheck: undefined,
+      crosscheckCost: undefined,
+      crosscheckProblem: undefined,
+      problem: undefined,
+    },
+  ];
+
+  test("an unmatched agent shows its own name, no profile dots, and no cost", () => {
+    expect(
+      subagentLine({
+        session: {
+          parentID: "ses_root",
+          agent: "general",
+          model: { providerID: "acme", id: "other" },
+        },
+        profiles,
+        resolutions,
+      }),
+    ).toBe("general acme/other ○○○○");
+  });
+
+  test("a matched agent keeps its profile name, dots, and cost", () => {
+    expect(
+      subagentLine({
+        session: {
+          parentID: "ses_root",
+          agent: "explore",
+          model: { providerID: "acme", id: "glm-5.3-flash", variant: "low" },
+        },
+        profiles,
+        resolutions,
+      }),
+    ).toBe("explore glm ●○○○, $0.3/$0.4");
   });
 });
