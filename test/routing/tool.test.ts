@@ -41,29 +41,16 @@ const call = async (
   const sessionID = session?.id ?? "ses_project";
   const row = sessions[sessionID];
   const sessionDirectory = typeof row === "string" ? row : row?.directory;
-  const base = context(
-    directory,
-    list,
-    sessions,
-    decide,
-    session?.defaultModel,
-    sessionDirectory,
-  );
+  const base = context(directory, list, sessions, decide, session?.defaultModel, sessionDirectory);
   const ctx =
-    assert === undefined
-      ? base
-      : ({ ...base, permission: { assert } } as unknown as typeof base);
+    assert === undefined ? base : ({ ...base, permission: { assert } } as unknown as typeof base);
   const run = routing(ctx).execute as unknown as (
     given: typeof input,
     context: { readonly sessionID: string; readonly agent: string },
   ) => Effect.Effect<{
     output: Page;
   }>;
-  return (
-    await Effect.runPromise(
-      run(input, { sessionID, agent: "build" }),
-    )
-  ).output;
+  return (await Effect.runPromise(run(input, { sessionID, agent: "build" }))).output;
 };
 
 /** The answer, once the test states which status it expects. */
@@ -76,6 +63,15 @@ const at = <S extends Page["status"]>(out: Page, status: S): Extract<Page, { sta
 const LADDERS: ReadonlyArray<Thin> = [
   { providerID: "acme", id: "falcon-mini", variants: [{ id: "none" }, { id: "high" }] },
   { providerID: "acme", id: "falcon-low", variants: [{ id: "none" }] },
+];
+
+/** A ladder with room above `high`, so a judge can spend one rung up. */
+const ESCALATION_LADDER: ReadonlyArray<Thin> = [
+  {
+    providerID: "acme",
+    id: "falcon-mini",
+    variants: [{ id: "high" }, { id: "xhigh" }, { id: "max" }],
+  },
 ];
 
 /** Two families, so a second opinion has somewhere to come from. */
@@ -115,8 +111,18 @@ const withJudge = (judge: Record<string, string>): string =>
 
 const judged = withJudge({ kind: "jev" });
 
-/** A decision answer that names `explorer`, with its runner-up. */
-const answers = () =>
+/** The same judge, over profiles already at the top rung, so nothing is above them. */
+const atCeiling = JSON.stringify({
+  ...allow({ light: "acme/falcon-mini" }),
+  profiles: {
+    explorer: { effort: "max", match: "Use when one named file has to be read" },
+    designer: { effort: "max", match: "Use when a design decision spans several files" },
+  },
+  judge: { kind: "jev" },
+});
+
+/** A decision answer that names `explorer` at `confidence`, with its runner-up. */
+const answersWith = (confidence: number) => () =>
   Effect.succeed({
     answers: [
       {
@@ -124,12 +130,15 @@ const answers = () =>
         type: "choice",
         choice: "explorer",
         probabilities: [
-          { value: "explorer", probability: 0.82 },
+          { value: "explorer", probability: confidence },
           { value: "designer", probability: 0.11 },
         ],
       },
     ],
   });
+
+/** A decision answer that names `explorer`, with its runner-up. */
+const answers = answersWith(0.82);
 
 /** The task that names the words of the first profile and none of the second. */
 const EXPLORE = "read one named file and say what it holds";
@@ -814,6 +823,55 @@ describe("tools.spectre.routing", () => {
       status: "used",
       profile: "explorer",
       confidence: 0.82,
+      alternatives: [{ profile: "designer", probability: 0.11 }],
+    });
+  });
+
+  test("a judge below the play-safe threshold spends the profile one rung higher", async () => {
+    await scratch.writeProject(judged);
+    const out = at(
+      await call(
+        scratch.projectDir(),
+        { task: EXPLORE },
+        listOf(ESCALATION_LADDER),
+        undefined,
+        answersWith(0.4),
+      ),
+      "resolved",
+    );
+
+    const row = out.profiles.find((one) => one.name === "explorer");
+    expect(row?.model.rung).toBe("xhigh");
+    expect(row?.effort).toBe("xhigh");
+    expect(out.judge).toMatchObject({
+      status: "used",
+      profile: "explorer",
+      confidence: 0.4,
+      escalated: true,
+      effort: "xhigh",
+    });
+  });
+
+  test("a judge below the threshold keeps the original row when nothing is above it", async () => {
+    await scratch.writeProject(atCeiling);
+    const out = at(
+      await call(
+        scratch.projectDir(),
+        { task: EXPLORE },
+        listOf(ESCALATION_LADDER),
+        undefined,
+        answersWith(0.4),
+      ),
+      "resolved",
+    );
+
+    const row = out.profiles.find((one) => one.name === "explorer");
+    expect(row?.model.rung).toBe("max");
+    expect(row?.effort).toBe("max");
+    expect(out.judge).toEqual({
+      status: "used",
+      profile: "explorer",
+      confidence: 0.4,
       alternatives: [{ profile: "designer", probability: 0.11 }],
     });
   });
