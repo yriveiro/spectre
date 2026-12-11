@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { Effect, Layer } from "effect";
-import { pr } from "#tools/definitions/pr";
+import { pr, prAppLayer, prLayer } from "#tools/definitions/pr";
 import {
   branchOk,
   commitChanges,
@@ -8,16 +8,19 @@ import {
   needsPush,
   push,
   type Run,
+  read,
   sshRemoteHost,
   write,
 } from "#tools/definitions/pr/read";
 import { Process, SpawnError } from "#tools/process";
+import { Pr } from "../../tools/definitions/pr/service";
 import { allowPermission } from "../permission";
 
 type FakeSpawn = (program: string, args: ReadonlyArray<string>, stdin?: string) => Promise<Run>;
 
-const stubProcess = (fake: FakeSpawn) =>
+const stubProcess = (fake: FakeSpawn, available = true) =>
   Layer.succeed(Process)({
+    available: () => Effect.succeed(available),
     run: (input) =>
       Effect.tryPromise({
         try: async () => {
@@ -34,8 +37,8 @@ const stubProcess = (fake: FakeSpawn) =>
       }),
   });
 
-const ask = <A>(program: Effect.Effect<A, never, Process>, fake: FakeSpawn) =>
-  Effect.runPromise(program.pipe(Effect.provide(stubProcess(fake))));
+const ask = <A>(program: Effect.Effect<A, never, Process>, fake: FakeSpawn, available = true) =>
+  Effect.runPromise(program.pipe(Effect.provide(stubProcess(fake, available))));
 
 const askReal = <A>(program: Effect.Effect<A, never, Process>) =>
   Effect.runPromise(program.pipe(Effect.provide(Process.layer)));
@@ -338,13 +341,26 @@ describe("convergent commit staging and session directory resolution", () => {
     scratchDirs.push(moved);
     await Bun.write(`${moved}/not-a-git-repo.txt`, "hello\n");
 
-    const tool = pr({
+    const calls: Array<{ program: string; args: ReadonlyArray<string> }> = [];
+    const ctx = {
       permission: allowPermission(),
       location: { directory: "/boot-directory-should-not-be-used" },
       session: {
         get: () => Effect.succeed({ location: { directory: moved } }),
       },
-    } as never);
+    } as never;
+    const stub = stubProcess(async (program, args) => {
+      calls.push({ program, args });
+      return { ran: true, out: "", err: "fatal: not a git repository", code: 128 };
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(prLayer(ctx).pipe(Layer.provideMerge(stub)));
+        }),
+      ),
+    );
+    const tool = pr(ctx, built);
 
     const res = await Effect.runPromise(
       tool.execute(
@@ -377,6 +393,39 @@ describe("convergent commit staging and session directory resolution", () => {
     if (out?.status === "failed") {
       expect(out.problems).toContain(moved);
       expect(out.problems).not.toContain("/boot-directory-should-not-be-used");
+    }
+    expect(calls[0]?.program).toBe("git");
+    expect(calls[0]?.args[0]).toBe("rev-parse");
+  });
+
+  test("read refuses before any spawn when gh is not available", async () => {
+    const calls: Array<string> = [];
+    const fake: FakeSpawn = async (program) => {
+      calls.push(program);
+      return { ran: true, out: "", err: "", code: 0 };
+    };
+    const res = await ask(read("/repo"), fake, false);
+    expect(res).toEqual({ ok: false, problems: "`gh` is not on PATH" });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("work answers a failed result for a malformed recorded payload instead of defecting", async () => {
+    const ctx = { location: { directory: "/repo" } } as never;
+    const out = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const built = yield* Layer.build(prAppLayer(ctx));
+          return yield* Effect.gen(function* () {
+            const svc = yield* Pr;
+            return yield* svc.work({ bogus: true });
+          }).pipe(Effect.provideContext(built));
+        }),
+      ),
+    );
+    expect(out.status).toBe("failed");
+    if (out.status === "failed") {
+      expect(out.problems).toContain("the recorded job input could not be read");
+      expect(out.pushed).toBe(false);
     }
   });
 });

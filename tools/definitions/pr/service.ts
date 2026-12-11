@@ -89,11 +89,24 @@ const runPipeline = Effect.fn("spectre.pr.run")(function* (cwd: string, input: F
 });
 
 const work = Effect.fn("spectre.pr.work")(function* (encoded: Schema.Json) {
-  const decoded = payload.decode(encoded);
-  return yield* runPipeline(decoded.cwd, decoded.input);
+  const decoded = yield* Effect.result(
+    Effect.try({ try: () => payload.decode(encoded), catch: (cause) => cause }),
+  );
+  if (decoded._tag === "Failure") {
+    const cause = decoded.failure;
+    return {
+      status: "failed" as const,
+      problems: `the recorded job input could not be read: ${cause instanceof Error ? cause.message : String(cause)}`,
+      pushed: false,
+      draft: false,
+    } satisfies Output;
+  }
+  return yield* runPipeline(decoded.success.cwd, decoded.success.input);
 });
 
-const beginWork = (ctx: Plugin.Context) =>
+type ProcessService = Context.Service.Shape<typeof Process>;
+
+const beginWork = (ctx: Plugin.Context, process: ProcessService) =>
   Effect.fn("spectre.pr.begin")(function* (input: Fields, context: Tool.Context) {
     let cwd: string = ctx.location.directory;
     const explicit = input.cwd?.trim();
@@ -107,7 +120,7 @@ const beginWork = (ctx: Plugin.Context) =>
     }
     if (input.action !== "compose") yield* assertPermission(ctx, context, "pr", [cwd]);
     return yield* startJob(payload.encode({ cwd, input }), (encoded) =>
-      work(encoded).pipe(Effect.provide(Process.layer)),
+      work(encoded).pipe(Effect.provideService(Process, process)),
     );
   });
 
@@ -122,12 +135,21 @@ interface PrInterface {
 export class Pr extends Context.Service<Pr, PrInterface>()("spectre/Pr") {}
 
 const layerFor = (ctx: Plugin.Context) =>
-  Layer.succeed(Pr)({
-    begin: (input, context) => beginWork(ctx)(input, context),
-    work: (encoded) => work(encoded),
-  });
+  Layer.effect(
+    Pr,
+    Effect.gen(function* () {
+      const process = yield* Process;
+      return {
+        begin: (input: Fields, context: Tool.Context) => beginWork(ctx, process)(input, context),
+        work: (encoded: Schema.Json) => work(encoded),
+      };
+    }),
+  );
 
-export const appLayer = (ctx: Plugin.Context) => Layer.mergeAll(layerFor(ctx), Process.layer);
+export const prLayer = (ctx: Plugin.Context) => layerFor(ctx);
+
+export const appLayer = (ctx: Plugin.Context) =>
+  layerFor(ctx).pipe(Layer.provideMerge(Process.layer));
 
 export const providePr = <A, E>(
   ctx: Plugin.Context,

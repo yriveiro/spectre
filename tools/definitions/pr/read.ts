@@ -97,7 +97,9 @@ const baseOf = Effect.fn("spectre.pr.read.base")(function* (cwd: string, base: s
 });
 
 export const read = Effect.fn("spectre.pr.read.facts")(function* (cwd: string, base?: string) {
-  if (Bun.which("gh") === null) return { ok: false as const, problems: "`gh` is not on PATH" };
+  const process = yield* Process;
+  if (!(yield* process.available("gh")))
+    return { ok: false as const, problems: "`gh` is not on PATH" };
 
   const named = yield* branchOf(cwd);
   if (named.kind !== "named") return { ok: false as const, problems: named.why };
@@ -128,10 +130,6 @@ export const read = Effect.fn("spectre.pr.read.facts")(function* (cwd: string, b
     ...(upstream === undefined ? {} : { upstream }),
   };
 });
-
-export type CommitOutcome =
-  | { readonly ok: true; readonly committed: boolean }
-  | { readonly ok: false; readonly problems: string };
 
 const SIGNING_ERROR = /gpg failed to sign|signing failed|secret key not available|No pinentry/i;
 
@@ -183,7 +181,7 @@ export const commitChanges = Effect.fn("spectre.pr.read.commit")(function* (
 export const needsPush = (facts: Extract<Facts, { readonly ok: true }>) =>
   facts.upstream === undefined || Number.isNaN(facts.ahead) || facts.ahead > 0;
 
-export type SshRemote = { readonly host: string; readonly prefix: string };
+type SshRemote = { readonly host: string; readonly prefix: string };
 
 export const sshRemoteHost = (remoteUrl: string): SshRemote | undefined => {
   const trimmed = remoteUrl.trim();
@@ -198,8 +196,6 @@ export const sshRemoteHost = (remoteUrl: string): SshRemote | undefined => {
 
 const SSH_AUTH_REFUSAL =
   /Permission denied \(publickey\)|signing failed for [A-Z0-9-]+-SK|agent refused operation|Could not read from remote repository/i;
-
-export type Pushed = { readonly pushed: boolean; readonly problems: string };
 
 export const push = Effect.fn("spectre.pr.read.push")(function* (
   cwd: string,
@@ -296,17 +292,6 @@ export const openPullRequest = Effect.fn("spectre.pr.read.open")(function* (
     body: typeof first.body === "string" ? first.body : "",
   };
 });
-
-export type Written =
-  | {
-      readonly ok: true;
-      readonly number: number;
-      readonly url: string;
-      readonly draft: boolean;
-      readonly changed: boolean;
-      readonly problems: string;
-    }
-  | { readonly ok: false; readonly problems: string };
 
 export type Draft = { readonly title: string; readonly body: string };
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Effect, Schema } from "effect";
 import { pr } from "../../tools/definitions/pr";
-import { DESCRIPTION, type Fields, Input } from "../../tools/definitions/pr/fields";
+import { DESCRIPTION, type Fields, Input, Output } from "../../tools/definitions/pr/fields";
 import { lint } from "../../tools/definitions/pr/lint";
 import { compose, composeCommit } from "../../tools/definitions/pr/render";
 
@@ -439,6 +439,26 @@ describe("the closes field crosses the tool boundary", () => {
     expect(decodes([])).toBe(true);
     expect(decodes([255])).toBe(true);
     expect(decodes([255, 256])).toBe(true);
+  });
+
+  test("every optional input field: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    const optionalInput = ["action", "cwd", "commit", "tradeoffs", "breaking", "closes", "base"];
+    expect(Schema.decodeUnknownOption(Input)(minimal)._tag).toBe("Some");
+    for (const field of optionalInput) {
+      expect(Schema.decodeUnknownOption(Input)({ ...minimal, [field]: undefined })._tag).toBe(
+        "None",
+      );
+    }
+    const encoded = Schema.encodeSync(Input)(minimal as never);
+    for (const field of optionalInput) expect(field in encoded).toBe(false);
+    expect(() => Schema.encodeSync(Input)({ ...minimal, cwd: undefined } as never)).toThrow();
+  });
+
+  test("output optionals encode absent and refuse explicit undefined", () => {
+    const failed = { status: "failed", problems: "p", pushed: false, draft: false };
+    expect(() => Schema.encodeSync(Output)(failed as never)).not.toThrow();
+    expect(() => Schema.encodeSync(Output)({ ...failed, committed: undefined } as never)).toThrow();
+    expect(() => Schema.encodeSync(Output)({ ...failed, directory: undefined } as never)).toThrow();
   });
 
   test("zero, a negative number, a fraction, a string, and an unsafe integer are refused", () => {

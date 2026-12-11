@@ -10,9 +10,13 @@ import { board as boardEffect } from "../../tools/definitions/canvas/board";
 
 const stubProcess = Layer.succeed(Process)({
   run: () => Effect.fail(new SpawnError({ message: "ripwire not stubbed in this test" })),
+  available: () => Effect.succeed(true),
 });
 const xmlProcess = (out: string, code = 0, err = "") =>
-  Layer.succeed(Process)({ run: () => Effect.succeed({ out, err, code }) });
+  Layer.succeed(Process)({
+    run: () => Effect.succeed({ out, err, code }),
+    available: () => Effect.succeed(true),
+  });
 const board = (
   project: string,
   content: Parameters<typeof boardEffect>[1],

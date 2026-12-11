@@ -6,7 +6,7 @@ import { DESCRIPTION, Input as InputSchema, Output as OutputSchema } from "./fie
 import { Pr, providePr } from "./service";
 
 export type { Fields, Finding, Output } from "./fields";
-export { appLayer as prAppLayer } from "./service";
+export { appLayer as prAppLayer, prLayer } from "./service";
 
 export const pr = (
   ctx: Plugin.Context,

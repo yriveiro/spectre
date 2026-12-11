@@ -72,7 +72,11 @@ export class Process extends Context.Service<
   Process,
   {
     readonly run: (input: ProcessRun) => Effect.Effect<ProcessResult, SpawnError>;
+    readonly available: (command: string) => Effect.Effect<boolean>;
   }
 >()("spectre/Process") {
-  static readonly layer = Layer.succeed(Process)({ run: runProcess });
+  static readonly layer = Layer.succeed(Process)({
+    run: runProcess,
+    available: (command) => Effect.sync(() => Bun.which(command) !== null),
+  });
 }

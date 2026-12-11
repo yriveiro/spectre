@@ -1,4 +1,3 @@
-import type { Tool } from "@opencode/plugin/effect";
 import { Schema } from "effect";
 
 export const TYPES = [
@@ -174,5 +173,3 @@ const Failed = Schema.Struct({
 export const Output = Schema.Union([Lint, Composed, Verdict, Failed]);
 
 export type Output = typeof Output.Type;
-
-export type Info = Tool.Info<typeof Input, typeof Output>;
