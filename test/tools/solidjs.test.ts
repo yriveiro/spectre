@@ -332,3 +332,45 @@ describe("solidjs audits the API that the detector named", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
+
+describe("the v2 API rule follows the solid-js import", () => {
+  const project = async (source: string): Promise<string> => {
+    const tree = await mkdtemp(join(tmpdir(), "spectre-solidjs-v2-api-"));
+    await Bun.write(
+      join(tree, "package.json"),
+      JSON.stringify({ private: true, dependencies: { "solid-js": "^1.9.0" } }),
+    );
+    await Bun.write(join(tree, "src", "App.tsx"), source);
+    return tree;
+  };
+
+  const v2Findings = async (source: string) => {
+    const tree = await project(source);
+    try {
+      const result = await audit(tree);
+      return result.findings.filter((finding) => finding.rule === "v2-api-in-v1");
+    } finally {
+      await rm(tree, { recursive: true, force: true });
+    }
+  };
+
+  test("a local helper with a Solid 2.0 name is not a Solid 2.0 call", async () => {
+    const findings = await v2Findings(
+      'const flush = (): void => {};\nconst onSettled = (): void => {};\nflush();\nonSettled();\n',
+    );
+    expect(findings).toHaveLength(0);
+  });
+
+  test("a Solid 2.0 primitive imported from solid-js is still named", async () => {
+    const findings = await v2Findings('import { flush } from "solid-js";\nflush();\n');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe("error");
+    expect(findings[0]?.line).toBe(2);
+  });
+
+  test("an alias of a Solid 2.0 import is tracked to its local name", async () => {
+    const findings = await v2Findings('import { flush as settle } from "solid-js";\nsettle();\n');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.line).toBe(2);
+  });
+});
