@@ -21,6 +21,7 @@ import {
   rungs,
 } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, type Palette, palette, show } from "../render.ts";
+import { enabledIndicesOf, initialFocusedIndex, makeStepFocus } from "./focus.ts";
 import {
   type Draft,
   findCatalogModel,
@@ -458,23 +459,12 @@ export const effortModal = (input: {
   const colors = palette(context.theme, dialogTheme);
   const selected = selectedModelFor(input.draft, input.models, input.profile);
   const rows = input.rows ?? effortOptionsFor(input.draft, input.models, input.profile);
-  const enabledIndices = rows.flatMap((row, idx) => (row.available ? [idx] : []));
-  const initialIndex = (() => {
-    const currentIdx = rows.findIndex((row) => row.current && row.available);
-    if (currentIdx !== -1) return currentIdx;
-    return enabledIndices[0] ?? 0;
-  })();
+  const enabledIndices = enabledIndicesOf(rows);
+  const initialIndex = initialFocusedIndex(rows);
 
   const [focusedIndex, setFocusedIndex] = createSignal(initialIndex);
 
-  const stepFocus = (delta: number): void => {
-    if (enabledIndices.length === 0) return;
-    const currentPos = enabledIndices.indexOf(focusedIndex());
-    const nextPos =
-      currentPos === -1 ? 0 : (currentPos + delta + enabledIndices.length) % enabledIndices.length;
-    const target = enabledIndices[nextPos];
-    if (target !== undefined) setFocusedIndex(target);
-  };
+  const stepFocus = makeStepFocus(enabledIndices, focusedIndex, setFocusedIndex);
 
   bindKeyboard(context.renderer, (event: KeyEvent) => {
     const key = event.name || event.sequence || "";
@@ -1296,23 +1286,12 @@ export const providerModal = (input: {
     typeof context.theme.surface === "function" ? context.theme.surface("dialog") : context.theme;
   const colors = palette(context.theme, dialogTheme);
   const rows = providerOptionsFor(input.draft, input.models);
-  const enabledIndices = rows.flatMap((row, idx) => (row.available ? [idx] : []));
-  const initialIndex = (() => {
-    const currentIdx = rows.findIndex((row) => row.current && row.available);
-    if (currentIdx !== -1) return currentIdx;
-    return enabledIndices[0] ?? 0;
-  })();
+  const enabledIndices = enabledIndicesOf(rows);
+  const initialIndex = initialFocusedIndex(rows);
 
   const [focusedIndex, setFocusedIndex] = createSignal(initialIndex);
 
-  const stepFocus = (delta: number): void => {
-    if (enabledIndices.length === 0) return;
-    const currentPos = enabledIndices.indexOf(focusedIndex());
-    const nextPos =
-      currentPos === -1 ? 0 : (currentPos + delta + enabledIndices.length) % enabledIndices.length;
-    const target = enabledIndices[nextPos];
-    if (target !== undefined) setFocusedIndex(target);
-  };
+  const stepFocus = makeStepFocus(enabledIndices, focusedIndex, setFocusedIndex);
 
   bindKeyboard(context.renderer, (event: KeyEvent) => {
     const key = event.name || event.sequence || "";
