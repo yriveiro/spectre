@@ -55,38 +55,64 @@ describe("a listing that failed is not an empty listing", () => {
 
 /** The directory holding the committed failing `gh`, and the only PATH entry it needs. */
 const SHIM = `${import.meta.dir}/fixtures`;
+const TOOL = `${import.meta.dir}/../../tools/definitions/stack/index.ts`;
+
+/** The `api` and fallback arms every shim shares. */
+const THREADS_SHIM = `if [ "$1" = "api" ]; then
+  echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'
+  exit 0
+fi
+echo "unexpected: $@" >&2
+exit 1`;
+
+const PRELUDE = `
+    const { Effect } = await import("effect");
+    const { stack } = await import(${JSON.stringify(TOOL)});
+    const context = { sessionID: "ses", agent: "build", messageID: "m", id: "c", progress: () => Effect.void };
+    const execute = (input) => Effect.runPromise(stack(process.cwd()).execute(input, context));
+`;
 
 /**
- * `Bun.which` answers from a cache, so putting the failing `gh` first on PATH
- * inside this process changes nothing at all. The proof therefore runs in a
- * fresh bun whose PATH is the fixture directory alone, which is the one way to
- * hand the tool a `gh` that actually fails.
+ * `Bun.which` answers from a cache, so putting a shim first on PATH inside this
+ * process changes nothing at all. The proof therefore runs in a fresh bun whose
+ * PATH starts with the shim, which is the one way to hand the tool a `gh` that
+ * actually answers.
  */
-const withAFailingGh = async () => {
-  const tool = `${import.meta.dir}/../../tools/definitions/stack/index.ts`;
-  const script = `
-    const { Effect } = await import("effect");
-    const { stack } = await import(${JSON.stringify(tool)});
-    try {
-      const done = await Effect.runPromise(
-        stack(process.cwd()).execute({ allowDraft: false }, {
-          sessionID: "ses", agent: "build", messageID: "m", id: "c", progress: () => Effect.void,
-        }),
-      );
-      console.log("RESOLVED " + JSON.stringify(done.output ?? null));
-    } catch (cause) {
-      console.log("FAILED " + (cause instanceof Error ? cause.message : String(cause)));
-    }
-  `;
-
+const inAClient = async (path: string, script: string): Promise<string> => {
   const proc = Bun.spawn([process.execPath, "-e", script], {
     cwd: import.meta.dir,
-    env: { ...process.env, PATH: SHIM },
+    env: { ...process.env, PATH: path },
     stdout: "pipe",
     stderr: "pipe",
   });
   const [out] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
   return out.trim();
+};
+
+/** A `gh` shim written OUTSIDE the repository, and a child bun with it first on PATH. */
+const withAShimGh = async (
+  body: (dir: string) => string,
+  script: (dir: string) => string,
+  prepare?: (dir: string) => Promise<void>,
+): Promise<string> => {
+  const dir = Bun.spawnSync(["mktemp", "-d"]).stdout.toString().trim();
+  if (prepare !== undefined) await prepare(dir);
+  await Bun.write(`${dir}/gh`, `#!/bin/sh\n${body(dir)}\n`);
+  Bun.spawnSync(["chmod", "+x", `${dir}/gh`]);
+  return inAClient(`${dir}:${process.env.PATH}`, script(dir));
+};
+
+const withAFailingGh = async () => {
+  const script = `
+${PRELUDE}
+    try {
+      const done = await execute({ allowDraft: false });
+      console.log("RESOLVED " + JSON.stringify(done.output ?? null));
+    } catch (cause) {
+      console.log("FAILED " + (cause instanceof Error ? cause.message : String(cause)));
+    }
+  `;
+  return inAClient(SHIM, script);
 };
 
 describe("the tool refuses rather than reporting a clear stack", () => {
@@ -110,15 +136,11 @@ describe("the tool refuses rather than reporting a clear stack", () => {
  * A `gh` that succeeds and logs every invocation, written to a temp directory
  * OUTSIDE the repository at test time. `Bun.which` answers from a cache, so the
  * only way to hand `readPr` a counting `gh` is a fresh `bun` subprocess whose
- * PATH starts with the shim directory — the same trick `withAFailingGh` uses.
+ * PATH starts with the shim directory.
  */
-const withACountingGh = async (repoViewFails: boolean): Promise<string> => {
-  const dir = Bun.spawnSync(["mktemp", "-d"]).stdout.toString().trim();
-  const log = `${dir}/count.log`;
-  await Bun.write(
-    `${dir}/gh`,
-    `#!/bin/sh
-echo "$@" >> "${log}"
+const withACountingGh = (repoViewFails: boolean): Promise<string> =>
+  withAShimGh(
+    (dir) => `echo "$@" >> "${dir}/count.log"
 if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
   n="$3"
   printf '{"number":%s,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","reviewDecision":null,"statusCheckRollup":[],"mergedAt":null}' "$n"
@@ -127,42 +149,18 @@ fi
 if [ "$1" = "repo" ] && [ "$2" = "view" ]; then
   ${repoViewFails ? 'echo "gh: could not resolve" >&2\nexit 1' : 'echo "acme/repo"\nexit 0'}
 fi
-if [ "$1" = "api" ]; then
-  echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'
-  exit 0
-fi
-echo "unexpected: $@" >&2
-exit 1
-`,
-  );
-  Bun.spawnSync(["chmod", "+x", `${dir}/gh`]);
-
-  const tool = `${import.meta.dir}/../../tools/definitions/stack/index.ts`;
-  const script = `
-    const { Effect } = await import("effect");
-    const { stack } = await import(${JSON.stringify(tool)});
-    const done = await Effect.runPromise(
-      stack(process.cwd()).execute({ prs: [11, 22, 33] }, {
-        sessionID: "ses", agent: "build", messageID: "m", id: "c", progress: () => Effect.void,
-      }),
-    );
-    const log = await Bun.file(${JSON.stringify(log)}).text();
+${THREADS_SHIM}`,
+    (dir) => `
+${PRELUDE}
+    const done = await execute({ prs: [11, 22, 33] });
+    const log = await Bun.file(${JSON.stringify(`${dir}/count.log`)}).text();
     const lines = log.trim().split("\\n");
     console.log("REPO_VIEW=" + lines.filter((l) => l.startsWith("repo view")).length);
     console.log("TOTAL=" + lines.length);
     console.log("THREADS=" + JSON.stringify(done.output.rows.map((r) => r.threads)));
     console.log("PROBLEMS=" + (done.output.problems ?? ""));
-  `;
-
-  const proc = Bun.spawn([process.execPath, "-e", script], {
-    cwd: import.meta.dir,
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GH_LOG: log },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [out] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-  return out.trim();
-};
+  `,
+  );
 
 describe("the repository slug resolves once per listing, not once per PR", () => {
   test("three rows in one listing cost one `repo view` and seven processes", async () => {
@@ -189,13 +187,9 @@ describe("the repository slug resolves once per listing, not once per PR", () =>
  * sharing opens, because the plugin is one long-lived process and an auth lapse
  * would otherwise outlive itself.
  */
-const withARecoveringGh = async (): Promise<string> => {
-  const dir = Bun.spawnSync(["mktemp", "-d"]).stdout.toString().trim();
-  const log = `${dir}/count.log`;
-  await Bun.write(
-    `${dir}/gh`,
-    `#!/bin/sh
-echo "$@" >> "${log}"
+const withARecoveringGh = (): Promise<string> =>
+  withAShimGh(
+    (dir) => `echo "$@" >> "${dir}/count.log"
 if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
   n="$3"
   printf '{"number":%s,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","reviewDecision":null,"statusCheckRollup":[],"mergedAt":null}' "$n"
@@ -210,40 +204,15 @@ if [ "$1" = "repo" ] && [ "$2" = "view" ]; then
   echo "acme/repo"
   exit 0
 fi
-if [ "$1" = "api" ]; then
-  echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'
-  exit 0
-fi
-echo "unexpected: $@" >&2
-exit 1
-`,
-  );
-  Bun.spawnSync(["chmod", "+x", `${dir}/gh`]);
-
-  const tool = `${import.meta.dir}/../../tools/definitions/stack/index.ts`;
-  const script = `
-    const { Effect } = await import("effect");
-    const { stack } = await import(${JSON.stringify(tool)});
-    const context = { sessionID: "ses", agent: "build", messageID: "m", id: "c", progress: () => Effect.void };
-    const run = async (prs) => {
-      const done = await Effect.runPromise(stack(process.cwd()).execute({ prs }, context));
-      return done.output;
-    };
-    const first = await run([10]);
-    const second = await run([21]);
+${THREADS_SHIM}`,
+    () => `
+${PRELUDE}
+    const first = (await execute({ prs: [10] })).output;
+    const second = (await execute({ prs: [21] })).output;
     console.log("FIRST=" + first.rows[0].threads + " " + JSON.stringify(first.problems ?? []));
     console.log("SECOND=" + second.rows[0].threads + " " + JSON.stringify(second.problems ?? []));
-  `;
-
-  const proc = Bun.spawn([process.execPath, "-e", script], {
-    cwd: import.meta.dir,
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [out] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-  return out.trim();
-};
+  `,
+  );
 
 describe("a failed slug resolution is not remembered", () => {
   test("the row that hit the failure reads -1, the next one recovers", async () => {
@@ -261,14 +230,9 @@ describe("a failed slug resolution is not remembered", () => {
  * rows carrying `state`. A reader that only knows the first shape reports a
  * legacy CI as `pending` forever, so both shapes are pinned here.
  */
-const withARollupGh = async (rollup: unknown, mergeStateStatus: string): Promise<string> => {
-  const dir = Bun.spawnSync(["mktemp", "-d"]).stdout.toString().trim();
-  await Bun.write(`${dir}/rollup.json`, JSON.stringify(rollup));
-  await Bun.write(`${dir}/merge-state.json`, JSON.stringify(mergeStateStatus));
-  await Bun.write(
-    `${dir}/gh`,
-    `#!/bin/sh
-if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
+const withARollupGh = (rollup: unknown, mergeStateStatus: string): Promise<string> =>
+  withAShimGh(
+    (dir) => `if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
   n="$3"
   printf '{"number":%s,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":' "$n"
   cat "${dir}/merge-state.json"
@@ -281,37 +245,17 @@ if [ "$1" = "repo" ] && [ "$2" = "view" ]; then
   echo "acme/repo"
   exit 0
 fi
-if [ "$1" = "api" ]; then
-  echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'
-  exit 0
-fi
-echo "unexpected: $@" >&2
-exit 1
-`,
-  );
-  Bun.spawnSync(["chmod", "+x", `${dir}/gh`]);
-
-  const tool = `${import.meta.dir}/../../tools/definitions/stack/index.ts`;
-  const script = `
-    const { Effect } = await import("effect");
-    const { stack } = await import(${JSON.stringify(tool)});
-    const done = await Effect.runPromise(
-      stack(process.cwd()).execute({ prs: [11] }, {
-        sessionID: "ses", agent: "build", messageID: "m", id: "c", progress: () => Effect.void,
-      }),
-    );
+${THREADS_SHIM}`,
+    () => `
+${PRELUDE}
+    const done = await execute({ prs: [11] });
     console.log("CI=" + done.output.rows[0].ci);
-  `;
-
-  const proc = Bun.spawn([process.execPath, "-e", script], {
-    cwd: import.meta.dir,
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [out] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-  return out.trim();
-};
+  `,
+    async (dir) => {
+      await Bun.write(`${dir}/rollup.json`, JSON.stringify(rollup));
+      await Bun.write(`${dir}/merge-state.json`, JSON.stringify(mergeStateStatus));
+    },
+  );
 
 const legacy = (state: string) => [{ __typename: "StatusContext", state, context: "ci/legacy" }];
 
