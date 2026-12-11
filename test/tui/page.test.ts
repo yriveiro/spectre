@@ -32,9 +32,9 @@ import {
   type EntryRow,
   layoutMetrics,
   type ProfileRow,
-  page,
   type TabId,
-} from "../../tui/routing/page";
+} from "../../tui/routing/page-types";
+import { page } from "../../tui/routing/page";
 
 const GREY = RGBA.fromInts(200, 200, 200, 255);
 const RAISED = RGBA.fromInts(40, 40, 48, 255);
@@ -1962,6 +1962,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/controller-sidebar.tsx",
       "routing/controller-composer.tsx",
       "routing/controller-modal.tsx",
+      "routing/page-types.ts",
       "routing/badges.tsx",
       "routing/focus.ts",
       "routing/list-modal.tsx",
