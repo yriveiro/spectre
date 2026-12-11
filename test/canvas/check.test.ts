@@ -82,6 +82,33 @@ describe("link scans", () => {
     ]);
   });
 
+  test("a named-entity spelling of a dangerous scheme is unsafe", () => {
+    expect(unsafeLinks('<a href="javascript&colon;alert(1)">x</a>')).toEqual([
+      "javascript:alert(1)",
+    ]);
+    expect(unsafeLinks('<a href="java&Tab;script:alert(1)">x</a>')).toEqual([
+      "java\tscript:alert(1)",
+    ]);
+    expect(unsafeLinks('<a href="java&NewLine;script:alert(1)">x</a>')).toEqual([
+      "java\nscript:alert(1)",
+    ]);
+    expect(unsafeLinks('<a href="data&colon;text&sol;html;base64,xx">x</a>')).toEqual([
+      "data:text/html;base64,xx",
+    ]);
+  });
+
+  test("an ordinary link stays allowed", () => {
+    for (const href of ["#anchor", "./relative", "https://example.com", "mailto:a@b"])
+      expect(unsafeLinks(`<a href="${href}">x</a>`)).toEqual([]);
+  });
+
+  test("a plain and a numeric-entity javascript: link is unsafe", () => {
+    expect(unsafeLinks('<a href="javascript:alert(1)">x</a>')).toEqual(["javascript:alert(1)"]);
+    expect(unsafeLinks('<a href="java&#x73;cript:alert(1)">x</a>')).toEqual([
+      "javascript:alert(1)",
+    ]);
+  });
+
   test("a dead anchor is found and a resolved one is not", () => {
     expect(deadAnchors('<a href="#missing">x</a><p id="there"></p>')).toEqual(["missing"]);
     expect(deadAnchors('<a href="#there">x</a><p id="there"></p>')).toEqual([]);
