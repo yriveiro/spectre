@@ -28,7 +28,7 @@ import { evidence } from "./evidence";
 import { type Brain as HeldBrain, type LedgerError, ledger, live } from "./ledger";
 import type { Claim } from "./neuron";
 import { recall } from "./recall";
-import { type BrainSnapshot, snapshot } from "./snapshot";
+import { snapshot } from "./snapshot";
 import { standing } from "./standing";
 
 export interface BrainInterface {
@@ -38,7 +38,6 @@ export interface BrainInterface {
   readonly supersede: (input: SupersedeInput) => Effect.Effect<AnsweredValue, LedgerError>;
   readonly demote: (input: DemoteInput) => Effect.Effect<AnsweredValue, LedgerError>;
   readonly status: () => Effect.Effect<AnsweredValue, LedgerError, Process>;
-  readonly snapshot: (directory: string) => Effect.Effect<BrainSnapshot, LedgerError, Process>;
   readonly held: (project: AbsolutePath) => Effect.Effect<HeldBrain, LedgerError>;
   readonly indexFor: (
     project: AbsolutePath,
@@ -269,7 +268,6 @@ const layerFor = (ctx: Plugin.Context) =>
         supersede: supersedeMethod,
         demote: demoteMethod,
         status: statusMethod,
-        snapshot: (directory) => snapshot(directory),
         held: (project) => forProject(project).read(),
         indexFor: indexForMethod,
         seenKey: (sessionID: string) => Effect.succeed(seen.get(sessionID)),

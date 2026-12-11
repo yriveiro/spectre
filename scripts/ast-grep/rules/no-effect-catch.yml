@@ -13,5 +13,6 @@ files:
   - tools/definitions/routing/**/*.ts
   - tools/definitions/search/**/*.ts
   - tools/definitions/canvas/**/*.ts
+  - commands/definitions/brain/**/*.ts
 rule:
   pattern: Effect.catch($$$ARGS)

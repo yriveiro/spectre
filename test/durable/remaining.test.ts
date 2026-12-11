@@ -1,7 +1,20 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { DateTime, Effect, type Schema } from "effect";
-import { canvases } from "#tools/definitions/canvas";
+import { DateTime, Effect, Layer, type Schema } from "effect";
+import { brainAppLayer } from "#tools/definitions/brain";
+import { canvases, canvasLayer } from "#tools/definitions/canvas";
+
+const canvasContext = (ctx: Plugin.Context, clock?: () => number) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        return yield* Layer.build(
+          Layer.mergeAll(canvasLayer(ctx, clock ?? Date.now), brainAppLayer(ctx)),
+        );
+      }),
+    ),
+  );
+
 import { nocturnaTool } from "#tools/definitions/nocturna";
 import { recordsOf } from "../../tools/definitions/search/measure";
 import { ripwire } from "../../tools/definitions/search/ripwire";
@@ -251,7 +264,7 @@ describe("canvas across a suspend", () => {
   test("publish calls artifact_create once, and a fresh-process wait returns the stored id", async () => {
     const calls: Array<string> = [];
     const host = canvasHost(calls);
-    const found = phases(canvases(host.ctx, undefined, () => NOW));
+    const found = phases(canvases(host.ctx, await canvasContext(host.ctx, () => NOW)));
 
     const data = await run(
       found.start(

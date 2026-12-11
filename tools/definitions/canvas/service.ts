@@ -3,7 +3,7 @@ import { Cause, Context, Effect, Layer, Option } from "effect";
 import { assertPermission } from "#tools/guard";
 import type { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
-import { BrainService, brainAppLayer } from "../brain";
+import { type BrainService, brainAppLayer, snapshot } from "../brain";
 import { collectNocturna } from "../nocturna";
 import { board } from "./board";
 import { composeBrain } from "./brain";
@@ -19,7 +19,7 @@ import {
   refused,
   type SessionContent,
 } from "./content";
-import { bundle } from "./d3";
+import { type BundleResult, bundle, type D3Resolver } from "./d3";
 import { load, write } from "./evidence";
 import { nocturnaBoard } from "./nocturna";
 import { applyPatchOps, CANVAS_STATE_FILE, decodeCanvasState, encodeCanvasState } from "./patch";
@@ -83,6 +83,7 @@ const buildSessionContent = (
   sessionID: Tool.Context["sessionID"],
   content: SessionContent,
   now: number,
+  d3: D3Resolver,
 ): Effect.Effect<Composed> =>
   Effect.gen(function* () {
     const tree = yield* readSessionTree(
@@ -94,7 +95,7 @@ const buildSessionContent = (
     const built = yield* attempt(
       composeSession(
         buildSessionDag(tree.value, () => now),
-        bundle,
+        d3,
       ),
     );
     return built.ok ? built.value : built;
@@ -105,6 +106,7 @@ const buildContent = (
   sessionID: Tool.Context["sessionID"],
   content: RenderableContent,
   now: number,
+  d3: D3Resolver,
 ): Effect.Effect<Composed, never, Process | BrainService> =>
   Effect.gen(function* () {
     const project = ctx.location.project.directory;
@@ -119,7 +121,7 @@ const buildContent = (
         return composePr(evidence, content.review);
       }
       case "page": {
-        const built = yield* attempt(page(content, bundle));
+        const built = yield* attempt(page(content, d3));
         return built.ok ? built.value : { ok: false as const, problem: built.problem };
       }
       case "report":
@@ -132,14 +134,13 @@ const buildContent = (
       }
       case "brain": {
         const brainDirectory = yield* resolveBrainDirectory(ctx, sessionID);
-        const trees = yield* BrainService;
-        const snap = yield* attempt(trees.snapshot(brainDirectory));
+        const snap = yield* attempt(snapshot(brainDirectory));
         if (!snap.ok) return { ok: false as const, problem: snap.problem };
-        const built = yield* attempt(composeBrain(snap.value, content, bundle));
+        const built = yield* attempt(composeBrain(snap.value, content, d3));
         return built.ok ? built.value : { ok: false as const, problem: built.problem };
       }
       case "session":
-        return yield* buildSessionContent(ctx, sessionID, content, now);
+        return yield* buildSessionContent(ctx, sessionID, content, now, d3);
       default: {
         const _exhaustive: never = content;
         return _exhaustive;
@@ -319,7 +320,7 @@ const prepareTarget = (
     return ready;
   });
 
-const executeCanvas = (ctx: Plugin.Context, clock: () => number) =>
+const executeCanvas = (ctx: Plugin.Context, clock: () => number, d3: D3Resolver) =>
   Effect.fn("spectre.canvas.execute")(function* (input: InputType, context: Tool.Context) {
     if (input.action === "diff") return yield* executeDiff(ctx, input);
     if (input.action !== "publish" && !input.id.startsWith("art_"))
@@ -341,7 +342,7 @@ const executeCanvas = (ctx: Plugin.Context, clock: () => number) =>
     const empty = emptyContentProblem(resolved.content);
     if (empty !== undefined) return { output: refused(empty) };
 
-    const built: Composed = yield* buildContent(ctx, context.sessionID, resolved.content, now);
+    const built: Composed = yield* buildContent(ctx, context.sessionID, resolved.content, now, d3);
     if (!built.ok) return { output: refused(built.problem) };
 
     const filesWithState: Readonly<Record<string, string>> =
@@ -382,19 +383,31 @@ interface CanvasInterface {
 export class Canvas extends Context.Service<Canvas, CanvasInterface>()("spectre/Canvas") {}
 
 const layerFor = (ctx: Plugin.Context, clock: () => number) =>
-  Layer.succeed(Canvas)({
-    execute: (input, context) => executeCanvas(ctx, clock)(input, context),
-  });
+  Layer.effect(
+    Canvas,
+    Effect.gen(function* () {
+      let memo: BundleResult | undefined;
+      const d3: D3Resolver = Effect.fn("spectre.canvas.d3.memo")(function* () {
+        if (memo !== undefined) return memo;
+        const resolved = yield* bundle();
+        if (resolved.ok) memo = resolved;
+        return resolved;
+      });
+      return {
+        execute: (input: InputType, context: Tool.Context) =>
+          executeCanvas(ctx, clock, d3)(input, context),
+      };
+    }),
+  );
 
-export const appLayer = (ctx: Plugin.Context, clock: () => number = Date.now) =>
-  Layer.mergeAll(layerFor(ctx, clock), brainAppLayer(ctx));
+const fallbackLayer = (ctx: Plugin.Context) =>
+  Layer.mergeAll(layerFor(ctx, Date.now), brainAppLayer(ctx));
 
 export const canvasLayer = (ctx: Plugin.Context, clock: () => number = Date.now) =>
   layerFor(ctx, clock);
 
 export const provideCanvas = <A, E>(
   ctx: Plugin.Context,
-  clock: () => number,
   context: Context.Context<Canvas | BrainService | Process> | undefined,
   program: Effect.Effect<A, E, Canvas | BrainService | Process>,
-): Effect.Effect<A, E, never> => provideWith(appLayer(ctx, clock), context, program);
+): Effect.Effect<A, E, never> => provideWith(fallbackLayer(ctx), context, program);

@@ -1,7 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
-import { DateTime, Effect, Schema } from "effect";
-import { canvases } from "#tools/definitions/canvas";
+import { DateTime, Effect, Layer, Schema } from "effect";
+import { brainAppLayer } from "#tools/definitions/brain";
+import { canvases, canvasLayer } from "#tools/definitions/canvas";
+
+const canvasContext = (ctx: Plugin.Context, clock?: () => number) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        return yield* Layer.build(
+          Layer.mergeAll(canvasLayer(ctx, clock ?? Date.now), brainAppLayer(ctx)),
+        );
+      }),
+    ),
+  );
+
 import { composeSession as composeSessionEffect } from "#tools/definitions/canvas/session";
 
 const composeSession = (
@@ -550,7 +563,7 @@ describe("canvas session dispatch", () => {
       },
     } as unknown as Plugin.Context;
     const context = hostContext(ctx, rootId);
-    const tool = canvases(ctx, undefined, clock);
+    const tool = canvases(ctx, await canvasContext(ctx, clock));
     const decode = Schema.decodeUnknownSync(tool.input);
     const publish = await Effect.runPromise(
       tool.execute(decode({ action: "publish", content: { kind: "session" } }), context),
@@ -607,7 +620,7 @@ describe("canvas session dispatch", () => {
       },
     } as unknown as Plugin.Context;
     const result = await Effect.runPromise(
-      canvases(ctx, undefined, clock).execute(
+      canvases(ctx, await canvasContext(ctx, clock)).execute(
         { action: "update", id: "art_remote", content: { kind: "session" } },
         hostContext(ctx, rootId),
       ),

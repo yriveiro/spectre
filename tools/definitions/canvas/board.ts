@@ -17,6 +17,7 @@ import type {
 } from "./content";
 import { highlightBlock, languageForPath } from "./highlight";
 import { figure, headings, render as renderMarkdown } from "./markdown";
+import { firstLine } from "./read";
 import { document as pageDocument } from "./shell";
 
 const esc = (value: string): string => Bun.escapeHTML(value);
@@ -50,7 +51,13 @@ const verifyCitation = Effect.fn("spectre.canvas.board.verifyCitation")(function
   const present = yield* Effect.result(
     Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
   );
-  if (present._tag === "Failure" || !present.success) {
+  if (present._tag === "Failure") {
+    return {
+      ok: false as const,
+      problem: `${where} cites "${clean}", which could not be checked in ${project}`,
+    };
+  }
+  if (!present.success) {
     return {
       ok: false as const,
       problem: `${where} cites "${clean}", which does not exist in ${project}`,
@@ -303,7 +310,7 @@ const runRipwireXml = Effect.fn("spectre.canvas.board.ripwire")(function* (
   args: ReadonlyArray<string>,
 ) {
   const bin = Bun.env.SPECTRE_RIPWIRE ?? Bun.which("ripwire");
-  if (!bin) return undefined;
+  if (!bin) return { ok: false as const, problem: "ripwire is not installed or not on PATH" };
   const process = yield* Process;
   const ran = yield* Effect.result(
     process.run({ command: bin, args: [project, ...args, "--legend=compact"], cwd: project }).pipe(
@@ -313,9 +320,16 @@ const runRipwireXml = Effect.fn("spectre.canvas.board.ripwire")(function* (
       }),
     ),
   );
-  if (ran._tag === "Failure" || ran.success === undefined) return undefined;
-  if (ran.success.code !== 0 && ran.success.code !== 2) return undefined;
-  return ran.success.out;
+  if (ran._tag === "Failure")
+    return { ok: false as const, problem: `ripwire could not start: ${ran.failure.message}` };
+  if (ran.success === undefined)
+    return { ok: false as const, problem: "ripwire timed out after 15s" };
+  if (ran.success.code !== 0 && ran.success.code !== 2)
+    return {
+      ok: false as const,
+      problem: `ripwire exited ${ran.success.code}: ${firstLine(ran.success.err, ran.success.code)}`,
+    };
+  return { ok: true as const, out: ran.success.out };
 });
 
 const attrOf = (tag: string, name: string): string =>
@@ -351,13 +365,25 @@ const collectGoalEvidence = Effect.fn("spectre.canvas.board.goalEvidence")(funct
   const present = yield* Effect.result(
     Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
   );
-  const read = yield* Effect.result(
-    Effect.tryPromise({ try: () => file.text(), catch: (cause) => cause }),
-  );
-  const text =
-    present._tag === "Success" && present.success && read._tag === "Success"
-      ? read.success
-      : "No `.spectre/run.md` ledger found in this worktree.";
+  if (present._tag === "Failure") {
+    return {
+      ok: false as const,
+      problem: `Evidence section "${section.heading}" could not check the goal ledger: ${present.failure instanceof Error ? present.failure.message : String(present.failure)}`,
+    };
+  }
+  let text = "No `.spectre/run.md` ledger found in this worktree.";
+  if (present.success) {
+    const read = yield* Effect.result(
+      Effect.tryPromise({ try: () => file.text(), catch: (cause) => cause }),
+    );
+    if (read._tag === "Failure") {
+      return {
+        ok: false as const,
+        problem: `Evidence section "${section.heading}" could not read the goal ledger: ${read.failure instanceof Error ? read.failure.message : String(read.failure)}`,
+      };
+    }
+    text = read.success;
+  }
   const rendered = renderMarkdown(text);
   if (!rendered.ok) return { ok: false as const, problem: rendered.problem };
   return {
@@ -377,13 +403,13 @@ const collectHotspotsEvidence = Effect.fn("spectre.canvas.board.hotspots")(funct
   limit: number,
 ) {
   const xml = yield* runRipwireXml(project, ["--hotspots", `--limit=${limit}`]);
-  if (xml === undefined) {
+  if (!xml.ok) {
     return {
       ok: false as const,
-      problem: `Evidence section "${section.heading}" could not run ripwire --hotspots`,
+      problem: `Evidence section "${section.heading}" could not run ripwire --hotspots: ${xml.problem}`,
     };
   }
-  const rows = [...xml.matchAll(/<f\b[^>]*>/g)].map((m) => [
+  const rows = [...xml.out.matchAll(/<f\b[^>]*>/g)].map((m) => [
     attrOf(m[0], "p"),
     attrOf(m[0], "churn"),
     attrOf(m[0], "ccx"),
@@ -417,13 +443,13 @@ const collectImpactEvidence = Effect.fn("spectre.canvas.board.impact")(function*
     };
   }
   const xml = yield* runRipwireXml(project, [`--impact=${target}`, `--limit=${limit}`]);
-  if (xml === undefined) {
+  if (!xml.ok) {
     return {
       ok: false as const,
-      problem: `Evidence section "${section.heading}" could not run ripwire --impact=${target}`,
+      problem: `Evidence section "${section.heading}" could not run ripwire --impact=${target}: ${xml.problem}`,
     };
   }
-  const rows = [...xml.matchAll(/<s\b[^>]*>/g)].map((m) => [
+  const rows = [...xml.out.matchAll(/<s\b[^>]*>/g)].map((m) => [
     attrOf(m[0], "n"),
     attrOf(m[0], "t"),
     attrOf(m[0], "p"),
@@ -453,13 +479,13 @@ const collectRipwireEvidence = Effect.fn("spectre.canvas.board.ripwireEvidence")
   if (section.source === "ripwire-impact")
     return yield* collectImpactEvidence(project, section, id, limit);
   const xml = yield* runRipwireXml(project, ["--quality-delta"]);
-  if (xml === undefined) {
+  if (!xml.ok) {
     return {
       ok: false as const,
-      problem: `Evidence section "${section.heading}" could not run ripwire --quality-delta`,
+      problem: `Evidence section "${section.heading}" could not run ripwire --quality-delta: ${xml.problem}`,
     };
   }
-  const rows = [...xml.matchAll(/<r\b[^>]*>/g)]
+  const rows = [...xml.out.matchAll(/<r\b[^>]*>/g)]
     .slice(0, limit)
     .map((m) => [
       attrOf(m[0], "kind"),

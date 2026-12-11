@@ -6,26 +6,8 @@ import { type ParsedFile, parseDiff } from "./parse";
 export type { LocalDiffSubject, PullRequestSubject, Subject, Totals };
 export type CrossCheck = Cross;
 
-/**
- * `gh` and `git` out, a verified subject and a verified diff in. The only impure
- * module of the three, and it is impure in one shape: every process goes through
- * `run` below, which is `stack/read.ts`'s helper with the program as an argument
- * so one function serves `gh` and `git`. A row this module could not read claims
- * nothing: it returns a reason and never a reassuring default.
- */
-
 export type State = PullRequestSubject["state"];
 
-/**
- * `gh` reports `OPEN`, `CLOSED` and `MERGED`, and a fourth value would let a
- * canvas say "closed" about something `gh` never said. An unrecognised state is
- * therefore `undefined`, which the caller reports, rather than a fourth literal.
- *
- * The other copy of this normalisation is `stack/read.ts`, which does the same
- * six lines inline against the same three states. Not imported from here because
- * a definition folder reaches only its own internals, and `worktrees/read.ts` and
- * `stack/read.ts` already duplicate their `gh` shapes for the same reason.
- */
 export const stateOf = (raw: string): State | undefined =>
   raw === "OPEN" ? "open" : raw === "CLOSED" ? "closed" : raw === "MERGED" ? "merged" : undefined;
 
@@ -52,7 +34,6 @@ export const refOf = (raw: string): string | undefined => {
   return segments.every(segmentOk) ? raw : undefined;
 };
 
-/** Two allowlisted segments and one separator. A slug is not a path. */
 export const slugOf = (raw: string): string | undefined => {
   const parts = raw.split("/");
   if (parts.length !== 2) return undefined;
@@ -67,13 +48,6 @@ export type UrlRead =
   | { readonly ok: true; readonly repository: string; readonly number: number }
   | { readonly ok: false; readonly why: string };
 
-/**
- * A URL is its own input arm rather than `repo` plus `pr`, because splitting it
- * is a parse whose failure is silent: a wrong repository with a valid number is
- * a different pull request, not an error. `gh` validates the URL itself; this
- * exists so the URL cannot become a flag before `gh` sees it, and so the subject
- * can name the repository the URL named.
- */
 export const pullRequestUrl = (url: string): UrlRead => {
   const found = URL.exec(url);
   const owner = refOf(found?.[1] ?? "");
@@ -161,15 +135,6 @@ const FactsSchema = Schema.Struct({
   isDraft: Schema.Boolean,
 });
 
-/**
- * The `local-diff` arm has no `number`, `url`, `title`, `author` or `state`, and
- * not as optionals: an optional puts the field back on the type, and the field's
- * absence is what stops a local diff from implying a pull request exists.
- *
- * The shapes are the `content.ts` schemas, so the reader and the tool output
- * cannot drift. `evidence.ts` decodes the cached manifest through the same
- * schemas.
- */
 export type Read =
   | {
       readonly status: "read";
@@ -207,7 +172,7 @@ export const run = Effect.fn("spectre.canvas.read.run")(function* (
   };
 });
 
-const firstLine = (err: string, code: number): string => {
+export const firstLine = (err: string, code: number): string => {
   const line = err.split("\n").find((one) => one.trim() !== "");
   return line === undefined ? `exited ${code} with no message` : line.trim();
 };
@@ -218,11 +183,6 @@ export const totalsOf = (files: ReadonlyArray<ParsedFile>): Totals => ({
   deletions: files.reduce((sum, one) => sum + (one.status === "read" ? one.deletions : 0), 0),
 });
 
-/**
- * Whether the parser's counts and `gh`'s counts agree, and what the difference
- * was. Exported because it is the one claim this module makes about itself, and
- * a claim with no reachable test is a claim that cannot fail.
- */
 export const crossChecked = (parsed: Totals, reported: Totals): CrossCheck => {
   if (parsed.additions !== reported.additions || parsed.deletions !== reported.deletions)
     return {
@@ -336,12 +296,6 @@ const factsOf = (raw: string): Facts | undefined => {
   return facts._tag === "None" ? undefined : facts.value;
 };
 
-/**
- * A number names a repository only through the cwd it was read in, so `gh`'s own
- * `url` is the repository of record. A URL arm is allowlisted twice: once on the
- * way in, and here against what `gh` reported, so a subject never names a
- * repository the pull request is not in.
- */
 const HOST = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\//;
 
 const repositoryOf = (target: PrTarget, reported: string): string => {
@@ -400,11 +354,6 @@ const readLocalDiff = Effect.fn("spectre.canvas.read.localDiff")(function* (
   };
 });
 
-/**
- * `Bun.which` is checked before anything else, and its absence is a refusal
- * rather than an empty read: a canvas built from a read that never ran would
- * claim an empty diff where there is an unreadable one.
- */
 export const read = Effect.fn("spectre.canvas.read.diff")(function* (cwd: string, input: Input) {
   if (Bun.which("git") === null)
     return {

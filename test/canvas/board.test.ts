@@ -2,13 +2,27 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
+import { Process, SpawnError } from "#tools/process";
 import { brainAppLayer } from "../../tools/definitions/brain";
 import { ledger as brainLedger } from "../../tools/definitions/brain/ledger";
 import { board as boardEffect } from "../../tools/definitions/canvas/board";
 
-const board = (project: string, content: Parameters<typeof boardEffect>[1]) =>
-  Effect.runPromise(boardEffect(project, content).pipe(Effect.provide(brainAppLayer({} as never))));
+const stubProcess = Layer.succeed(Process)({
+  run: () => Effect.fail(new SpawnError({ message: "ripwire not stubbed in this test" })),
+});
+const xmlProcess = (out: string, code = 0, err = "") =>
+  Layer.succeed(Process)({ run: () => Effect.succeed({ out, err, code }) });
+const board = (
+  project: string,
+  content: Parameters<typeof boardEffect>[1],
+  processLayer: Layer.Layer<Process> = stubProcess,
+) =>
+  Effect.runPromise(
+    boardEffect(project, content).pipe(
+      Effect.provide(Layer.mergeAll(brainAppLayer({} as never), processLayer)),
+    ),
+  );
 
 import { nocturnaBoard } from "../../tools/definitions/canvas/nocturna";
 
@@ -272,5 +286,82 @@ describe("board composer", () => {
     expect(html).toContain("<td>tool &lt;alpha&gt; &amp; beta</td>");
     expect(html).not.toContain("&amp;lt;");
     expect(html).not.toContain("&amp;amp;");
+  });
+});
+
+describe("board evidence failures", () => {
+  test("unreadable goal ledger refuses instead of claiming absence", async () => {
+    await Bun.$`chmod 000 ${join(PROJECT, ".spectre/run.md")}`.quiet();
+    try {
+      const result = await board(PROJECT, {
+        kind: "board",
+        title: "Goal board",
+        sections: [{ kind: "evidence", source: "goal", heading: "Goal" }],
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.problem).toContain("could not read the goal ledger");
+    } finally {
+      await Bun.$`chmod 644 ${join(PROJECT, ".spectre/run.md")}`.quiet();
+    }
+  });
+
+  const withRipwireEnv = async (run: () => Promise<void>) => {
+    const prev = process.env.SPECTRE_RIPWIRE;
+    process.env.SPECTRE_RIPWIRE = "ripwire";
+    try {
+      await run();
+    } finally {
+      if (prev === undefined) delete process.env.SPECTRE_RIPWIRE;
+      else process.env.SPECTRE_RIPWIRE = prev;
+    }
+  };
+
+  test("ripwire hotspots renders canned XML through the stubbed Process", async () => {
+    await withRipwireEnv(async () => {
+      const result = await board(
+        PROJECT,
+        {
+          kind: "board",
+          title: "Hot board",
+          sections: [{ kind: "evidence", source: "ripwire-hotspots", heading: "Hotspots" }],
+        },
+        xmlProcess(`<f p="src/a.ts" churn="3" ccx="9" score="27" top="run"/>`),
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.files["index.html"]).toContain("src/a.ts");
+    });
+  });
+
+  test("ripwire spawn failure is named in the refusal", async () => {
+    await withRipwireEnv(async () => {
+      const result = await board(PROJECT, {
+        kind: "board",
+        title: "Hot board",
+        sections: [{ kind: "evidence", source: "ripwire-hotspots", heading: "Hotspots" }],
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.problem).toContain("could not run ripwire --hotspots:");
+      expect(result.problem).toContain("could not start");
+    });
+  });
+
+  test("ripwire nonzero exit names the exit code and stderr line", async () => {
+    await withRipwireEnv(async () => {
+      const result = await board(
+        PROJECT,
+        {
+          kind: "board",
+          title: "Hot board",
+          sections: [{ kind: "evidence", source: "ripwire-hotspots", heading: "Hotspots" }],
+        },
+        xmlProcess("", 1, "boom\n"),
+      );
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.problem).toContain("exited 1: boom");
+    });
   });
 });

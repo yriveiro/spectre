@@ -12,18 +12,6 @@ import type { D3Resolver } from "./d3";
 import { figure, headings, render as renderMarkdown } from "./markdown";
 import { document as pageDocument } from "./shell";
 
-/**
- * The non-PR page composers. Report and diagram are code-owned, so the model
- * never writes a tag. Page is the designed arm: the model supplies one complete
- * document, and this module validates it and attaches the d3 bundle when the
- * document asks for it.
- *
- * Every composer runs the generated-page checks on its own output. External
- * loads and dead anchors are refusals here because this code wrote the markup:
- * a dead anchor is a composer bug, and a generated page has no second file for
- * a load to resolve against.
- */
-
 type Guarded =
   | { readonly ok: true; readonly warnings: ReadonlyArray<string> }
   | { readonly ok: false; readonly problem: string };
@@ -118,12 +106,6 @@ const withD3Version = (html: string, version: string): string =>
     (head) => `${head}\n<meta name="d3-version" content="${Bun.escapeHTML(version)}">`,
   );
 
-/**
- * The designed arm. The document is published as the model wrote it, except for
- * one optional `<meta>` that records the d3 build; validation never rewrites it.
- * A CDN reference is a warning because the reader can see the dependency, and a
- * relative file the artifact does not hold is a refusal because it cannot work.
- */
 export const page = Effect.fn("spectre.canvas.compose.page")(function* (
   content: PageContent,
   d3: D3Resolver,

@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, rm, utimes } from "node:fs/promises";
 import { join } from "node:path";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import {
   CACHE_ROOT,
+  EvidenceIoError,
   load as loadEffect,
   write as writeEffect,
 } from "../../tools/definitions/canvas/evidence";
@@ -215,5 +216,19 @@ describe("evidence", () => {
 
   test("two project directories get different digests", () => {
     expect(digestOf(projectA)).not.toBe(digestOf(projectB));
+  });
+
+  test("write fails with EvidenceIoError when the digest path is a file, not a directory", async () => {
+    const digest = digestOf(projectA);
+    await Bun.write(join(CACHE_ROOT, digest), "not a directory");
+    try {
+      const exit = await Effect.runPromiseExit(writeEffect(projectA, makeRead("pr")));
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.squash(exit.cause)).toBeInstanceOf(EvidenceIoError);
+      }
+    } finally {
+      await rm(join(CACHE_ROOT, digest), { force: true });
+    }
   });
 });

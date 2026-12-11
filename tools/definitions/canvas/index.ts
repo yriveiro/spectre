@@ -5,7 +5,7 @@ import type { BrainService } from "../brain";
 import { Input, Output } from "./content";
 import { Canvas, provideCanvas } from "./service";
 
-export { appLayer as canvasAppLayer, Canvas as CanvasService, canvasLayer } from "./service";
+export { canvasLayer } from "./service";
 
 const DESCRIPTION = `Publish or update visual HTML pages, Mermaid diagrams, Markdown reports, dashboards, brain graphs, and PR reviews.
 Use action "diff" to parse a pull request or local diff into review evidence, "publish" to create a visual OpenCode artifact URL, "update" to replace an art_ artifact, and "patch" to edit saved canvas state.
@@ -19,7 +19,6 @@ const decodeOutput = Schema.decodeUnknownSync(Schema.toCodecJson(Output));
 export const canvases = (
   ctx: Plugin.Context,
   context?: Context.Context<Canvas | BrainService | Process>,
-  clock: () => number = Date.now,
 ): Tool.Info<typeof Input, typeof Output> => ({
   name: "canvas",
   description: DESCRIPTION,
@@ -30,7 +29,6 @@ export const canvases = (
     start: (input, toolContext) =>
       provideCanvas(
         ctx,
-        clock,
         context,
         Effect.gen(function* () {
           const svc = yield* Canvas;

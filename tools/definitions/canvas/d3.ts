@@ -1,12 +1,6 @@
 import { dirname, join } from "node:path";
 import { Effect, Option, Schema } from "effect";
 
-/**
- * The installed d3 bundle, read from `node_modules` at publish time. d3 is a
- * normal dependency rather than a downloaded pin, so `bun update d3` is the
- * update path and the artifact records the bytes it was built with. The model
- * never sees this string; it reaches the artifact file map only.
- */
 export type Bundle = {
   readonly version: string;
   readonly content: string;
@@ -20,11 +14,6 @@ export type D3Resolver = () => Effect.Effect<BundleResult, never, never>;
 
 const INSTALL_HINT = "run `bun install` (or `bun update d3` to upgrade the installed copy)";
 
-/**
- * The only fields of a d3 `package.json` this module reads. Decoded at the
- * boundary with `Schema.decodeUnknownOption`, so a foreign shape is a refusal
- * rather than an unchecked read.
- */
 const PackageMeta = Schema.Struct({
   name: Schema.optional(Schema.String),
   version: Schema.optional(Schema.String),
@@ -109,12 +98,6 @@ export const readBundle = Effect.fn("spectre.canvas.d3.readBundle")(function* (r
   return { ok: true as const, value: { version, content: content.success } };
 });
 
-/**
- * Resolve the installed d3 package and read its bundle. The root derivation
- * is verified rather than assumed: the `package.json` at the derived root
- * must belong to d3, and any other layout refuses instead of reading from the
- * wrong directory.
- */
 export const bundle: D3Resolver = Effect.fn("spectre.canvas.d3.bundle")(function* () {
   const root = packageRoot();
   if (root === undefined) {

@@ -1,14 +1,22 @@
 import { Skill } from "@opencode/plugin/effect";
 import { Effect } from "effect";
+import { snapshot } from "#tools/definitions/brain";
 import { Process } from "#tools/process";
-import { snapshot } from "../../../tools/definitions/brain";
 import { type CommandContext, promptCommand } from "../../definition";
 
 const summarizeBrain = async (directory: string): Promise<string | undefined> => {
   const snap = await Effect.runPromise(
     snapshot(directory).pipe(
       Effect.provide(Process.layer),
-      Effect.catch(() => Effect.succeed(undefined)),
+      Effect.result,
+      Effect.tap((one) =>
+        one._tag === "Failure"
+          ? Effect.logWarning("Brain summary unavailable", {
+              cause: one.failure instanceof Error ? one.failure.message : String(one.failure),
+            })
+          : Effect.void,
+      ),
+      Effect.map((one) => (one._tag === "Success" ? one.success : undefined)),
     ),
   );
   if (snap === undefined) return undefined;

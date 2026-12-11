@@ -35,7 +35,6 @@ const validToken = (token: string): boolean => {
   return /^[A-Za-z0-9_-]+$/.test(token);
 };
 
-// Schemas for the stored parsed file.
 const HunkRowSchema = Schema.Struct({ kind: Schema.Literals(["hunk"]), header: Schema.String });
 const ContextRowSchema = Schema.Struct({
   kind: Schema.Literals(["context"]),
@@ -164,7 +163,6 @@ export const write = Effect.fn("spectre.canvas.evidence.write")(function* (
     catch: ioFailure,
   });
 
-  // prune old token dirs under this project's digest
   const projectDir = join(CACHE_ROOT, digest);
   yield* Effect.result(
     Effect.tryPromise({
