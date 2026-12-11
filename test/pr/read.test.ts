@@ -64,9 +64,9 @@ describe("a branch name reaches an argv slot", () => {
 
 describe("SSH remote fallback and REST PR updates", () => {
   test("sshRemoteHost extracts host and rewrite prefix for SCP and ssh:// remotes only", () => {
-    expect(sshRemoteHost("autodoc@autodoc.ghe.com:autodoc/autodoc-github-core.git")).toEqual({
-      host: "autodoc.ghe.com",
-      prefix: "autodoc@autodoc.ghe.com:",
+    expect(sshRemoteHost("user@git.example.com:example/core.git")).toEqual({
+      host: "git.example.com",
+      prefix: "user@git.example.com:",
     });
     expect(sshRemoteHost("git@github.com:yriveiro/spectre.git")).toEqual({
       host: "github.com",
@@ -87,20 +87,20 @@ describe("SSH remote fallback and REST PR updates", () => {
         return {
           ran: true,
           out: "",
-          err: 'sign_and_send_pubkey: signing failed for ED25519-SK "/Users/x/.ssh/id_ed25519_sk": invalid format\nautodoc@autodoc.ghe.com: Permission denied (publickey).',
+          err: 'sign_and_send_pubkey: signing failed for ED25519-SK "/Users/x/.ssh/id_ed25519_sk": invalid format\nuser@git.example.com: Permission denied (publickey).',
           code: 128,
         };
       }
       if (program === "git" && args[0] === "remote") {
         return {
           ran: true,
-          out: "autodoc@autodoc.ghe.com:autodoc/autodoc-github-core.git",
+          out: "user@git.example.com:example/core.git",
           err: "",
           code: 0,
         };
       }
       if (program === "gh" && args[0] === "auth") {
-        return { ran: true, out: "Logged in to autodoc.ghe.com", err: "", code: 0 };
+        return { ran: true, out: "Logged in to git.example.com", err: "", code: 0 };
       }
       if (program === "git" && args[0] === "-c") {
         return { ran: true, out: "Everything up-to-date", err: "", code: 0 };
@@ -112,9 +112,9 @@ describe("SSH remote fallback and REST PR updates", () => {
     expect(res).toEqual({ pushed: true, problems: "" });
     expect(calls.find((c) => c.program === "git" && c.args[0] === "-c")?.args).toEqual([
       "-c",
-      "url.https://autodoc.ghe.com/.insteadOf=autodoc@autodoc.ghe.com:",
+      "url.https://git.example.com/.insteadOf=user@git.example.com:",
       "-c",
-      "credential.https://autodoc.ghe.com.helper=!gh auth git-credential",
+      "credential.https://git.example.com.helper=!gh auth git-credential",
       "push",
       "--set-upstream",
       "origin",
