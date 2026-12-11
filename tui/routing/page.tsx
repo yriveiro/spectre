@@ -11,8 +11,9 @@ import {
 } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, type Palette, palette, show, trimPrefix } from "../render.ts";
 import { infoBadge, moveBadges, removeBadge, statusToggleBadge } from "./badges.tsx";
-import { addProfilePrompt, applied, type Edit, preview } from "./controls.tsx";
+import { applied, type Edit } from "./controls.tsx";
 import { profileInfo, removeProfilePicker } from "./controls-profiles.tsx";
+import { addProfilePrompt, preview } from "./controls-preview.tsx";
 import { isModelUsable } from "./data.ts";
 import {
   compatibleModelsFor,

@@ -3,7 +3,7 @@ import type { ResolvedTheme } from "@opencode/theme/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { palette } from "../../tui/render";
-import { type preview as previewFn, tokenizeJsonLine } from "../../tui/routing/controls";
+import { type preview as previewFn, tokenizeJsonLine } from "../../tui/routing/controls-preview";
 import type { Draft, Model } from "../../tui/routing/data";
 
 const loadPreview = async (): Promise<typeof previewFn> => {
@@ -19,6 +19,7 @@ const loadPreview = async (): Promise<typeof previewFn> => {
       "routing/controls-crosscheck.tsx",
       "routing/controls-provider.tsx",
       "routing/controls-profiles.tsx",
+      "routing/controls-preview.tsx",
     "routing/data.ts",
     "routing/badges.tsx",
     "routing/focus.ts",
@@ -26,7 +27,7 @@ const loadPreview = async (): Promise<typeof previewFn> => {
   ]) {
     delete require.cache[Bun.resolveSync(`${tuiDir}/${file}`, import.meta.dir)];
   }
-  const mod = await import("../../tui/routing/controls.tsx");
+  const mod = await import("../../tui/routing/controls-preview.tsx");
   return mod.preview;
 };
 

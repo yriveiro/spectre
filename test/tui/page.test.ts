@@ -1959,6 +1959,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/controls-crosscheck.tsx",
       "routing/controls-provider.tsx",
       "routing/controls-profiles.tsx",
+      "routing/controls-preview.tsx",
       "routing/data.ts",
       "routing/controller.tsx",
       "routing/badges.tsx",
