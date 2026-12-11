@@ -63,9 +63,9 @@ const happy = (created: ReadonlyArray<string> = []) => {
 describe("sanitize keeps local evidence local", () => {
   test("session IDs and absolute home paths are redacted", () => {
     expect(sanitize("session ses_abc123 at /Users/alice/spectre and /home/alice/x")).toBe(
-      "session ses_… at ~/spectre and ~/x",
+      "session ses_… at [REDACTED_PATH] and [REDACTED_PATH]",
     );
-    expect(sanitize(String.raw`C:\Users\alice\spectre`)).toBe(String.raw`%USERPROFILE%\spectre`);
+    expect(sanitize(String.raw`C:\Users\alice\spectre`)).toBe("[REDACTED_PATH]");
   });
 
   test("a repository-relative root cause stays readable", () => {
@@ -135,7 +135,7 @@ describe("the rendered issue", () => {
     expect(title).not.toContain("ses_abc123");
     expect(title).not.toContain("/Users/alice");
     expect(title).toContain("ses_…");
-    expect(title).toContain("~");
+    expect(title).toContain("[REDACTED_PATH]");
   });
 
   test("labels identify the source and the severity", () => {
