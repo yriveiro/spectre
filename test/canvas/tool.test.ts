@@ -11,6 +11,7 @@ import {
   type Review,
 } from "#tools/definitions/canvas/content";
 import { CACHE_ROOT, write } from "#tools/definitions/canvas/evidence";
+import { parseDiff } from "#tools/definitions/canvas/parse";
 import { decodeCanvasState } from "#tools/definitions/canvas/patch";
 import type { Read } from "#tools/definitions/canvas/read";
 import { allowPermission } from "../permission";
@@ -969,6 +970,35 @@ describe("the PR arm reads the evidence cache and publishes the page", () => {
     expect(html).toContain("src/a.ts");
     expect(html).toContain('<span class="hl-k">const</span> x = <span class="hl-n">1</span>');
     expect(html).toContain("Adds the constant.");
+  });
+
+  test("a review point citing a UTF-8 path validates against the decoded diff", async () => {
+    const parsed = parseDiff(`diff --git "a/\\346\\226\\207.md" "b/\\346\\226\\207.md"
+index 1111111..2222222 100644
+--- "a/\\346\\226\\207.md"
++++ "b/\\346\\226\\207.md"
+@@ -1,1 +1,2 @@
+ old
++new
+`);
+    if (parsed.status !== "parsed") throw new Error("expected parsed");
+    const evidence = await write(PROJECT, { ...makeRead(), files: parsed.files });
+    const review: Review = {
+      summary: "Touches a page with a non-ASCII name.",
+      groups: [{ heading: "Docs", paths: ["文.md"] }],
+      points: [
+        { kind: "change", text: "Adds a line.", at: { path: "文.md", side: "head", line: 2 } },
+      ],
+    };
+
+    const calls: Array<Recorded> = [];
+    const ctx = ctxFor(PROJECT, [fakeTool("artifact_create", calls)]);
+    const output = published(
+      await run(ctx, { action: "publish", content: { kind: "pr", token: evidence.token, review } }),
+    );
+
+    expect(output.title).toContain("PR #7");
+    expect(calls[0]?.input.files?.["index.html"]).toContain("文.md");
   });
 
   test("publishes and updates the dedicated brain canvas with d3 attached", async () => {
