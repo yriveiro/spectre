@@ -108,15 +108,20 @@ const proseLines = (text: string): ReadonlyArray<{ line: number; text: string }>
 };
 
 const LIST_MARKER = /^(?<indent> {0,3})(?<marker>[-*+]|\d+[.)])(?= )/;
+const HEADING_MARKER = /^#{1,6}(?: |$)/;
 
-/** A line whose only content is a list marker, a table row or a rule id is structure, not a sentence. */
+/** Emphasis is formatting around a sentence, so the markers come off before a rule reads it. */
+const stripEmphasis = (line: string): string =>
+  line.replace(/\*\*|__/g, "").replace(/(^|[\s(])[*_]|[*_]($|[\s).,;:!?])/g, "$1$2");
+
+/** A leading list marker, a heading, a table row or a code span is structure, not a sentence. */
 const isStructural = (raw: string): boolean => {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return true;
-  const withoutList = trimmed.replace(LIST_MARKER, "").trim();
-  if (withoutList.length === 0) return true;
-  if (/^\|/.test(withoutList)) return true;
-  return /^[*_`#]/.test(withoutList);
+  if (/^\|/.test(trimmed)) return true;
+  if (HEADING_MARKER.test(trimmed)) return true;
+  if (LIST_MARKER.test(trimmed)) return true;
+  return /^`/.test(trimmed);
 };
 
 /**
@@ -154,7 +159,7 @@ const stripSpans = (
   for (const { line, text: raw } of lines) {
     if (isStructural(raw)) continue;
     let bare = "";
-    for (const ch of raw) {
+    for (const ch of stripEmphasis(raw)) {
       if (ch === "`") {
         inSpan = !inSpan;
         if (!inSpan) bare += " `code` ";
