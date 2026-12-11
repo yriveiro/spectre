@@ -28,18 +28,20 @@ const git = async (cwd: string, args: ReadonlyArray<string>) => {
 };
 
 /**
- * This project's own shape: a bare repository, with `main` and its siblings cut from
- * it. The bare entry is what the host used to be handed, because the tool passed no
- * `from` and the host fell back to the project row.
+ * This project's own shape: a bare repository, with the trunk and its siblings cut
+ * from it. The bare entry is what the host used to be handed, because the tool passed
+ * no `from` and the host fell back to the project row.
+ *
+ * `branch` is the trunk's name, because a project's trunk is not reliably `main`.
  */
-const bareLayout = async () => {
+const bareLayout = async (branch = "main") => {
   const base = `${TMP}/spectre-start-${process.pid}-${seq++}`;
   roots.push(base);
   const bare = `${base}/spectre`;
-  const main = `${base}/spectre-worktrees/main`;
+  const main = `${base}/spectre-worktrees/${branch}`;
 
   await Bun.write(`${base}/.keep`, "");
-  await git(base, ["init", "-q", "--bare", "--initial-branch=main", bare]);
+  await git(base, ["init", "-q", "--bare", `--initial-branch=${branch}`, bare]);
   await git(base, ["clone", "-q", bare, `${base}/seed`]);
   await Bun.write(`${base}/seed/a.txt`, "one\n");
   await git(`${base}/seed`, ["add", "."]);
@@ -53,15 +55,15 @@ const bareLayout = async () => {
     "-m",
     "first",
   ]);
-  await git(`${base}/seed`, ["push", "-q", bare, "HEAD:refs/heads/main"]);
-  await git(bare, ["worktree", "add", "-q", main, "main"]);
-  await git(main, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  await git(`${base}/seed`, ["push", "-q", bare, `HEAD:refs/heads/${branch}`]);
+  await git(bare, ["worktree", "add", "-q", main, branch]);
+  await git(main, ["update-ref", `refs/remotes/origin/${branch}`, "HEAD"]);
   await Bun.$`rm -rf ${`${base}/seed`}`.quiet();
 
   // `base` as the shell spells it, and as git reports it. On macOS TMPDIR is
   // `/var/...` and git resolves that to `/private/var/...`, and the tool builds its
   // root from git's own paths, so the guard below has to compare resolved spellings.
-  return { base, resolved: realpathSync(base), bare, main };
+  return { base, resolved: realpathSync(base), bare, main, trunk: main };
 };
 
 /**
@@ -382,6 +384,26 @@ describe("start against a bare repository", () => {
     // row and no `from` cannot find a repository, so the start cannot be opened.
     const blind = await start(host(bare, resolved, { blind: true }), main, "without-from");
     expect(blind.status).toBe("failed");
+  });
+});
+
+/**
+ * A `master`-default repository is the same shape with one word changed, and the tool
+ * used to refuse it because every guard looked for a row whose branch is exactly
+ * `main`. The trunk is whatever `origin/HEAD` names, or the branch that is there.
+ */
+describe("start against a master-default repository", () => {
+  test("it opens a worktree instead of refusing to place the session on main", async () => {
+    const { resolved, bare, trunk } = await bareLayout("master");
+    const fake = host(bare, resolved);
+
+    const outcome = await start(fake, trunk, "fix-login");
+
+    expect(outcome.status).toBe("opened");
+    if (outcome.status !== "opened") throw new Error(`expected opened, got ${outcome.problems}`);
+    expect(fake.moved).toEqual([outcome.directory]);
+    const on = await git(outcome.directory, ["rev-parse", "--abbrev-ref", "HEAD"]);
+    expect(on.out).toBe("fix-login");
   });
 });
 

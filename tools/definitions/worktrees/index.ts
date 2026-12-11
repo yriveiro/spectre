@@ -32,12 +32,12 @@ import {
   isWorktree,
   type ListedWorktree,
   listed,
-  mainOf,
   resolves,
   rootFor,
   statusPorcelain,
   takeBranch,
   toplevel,
+  trunkOf,
 } from "./read";
 import { audit, count } from "./survey";
 
@@ -60,7 +60,8 @@ const Row = Schema.Struct({
   head: Schema.String,
   ageDays: Schema.Number,
   merged: Schema.Union([Schema.Boolean, Schema.Literals(["unknown"])]).annotate({
-    description: "`unknown` when origin/main does not resolve, which is not the same as false.",
+    description:
+      "`unknown` when the trunk's remote ref does not resolve, which is not the same as false.",
   }),
   dirty: Schema.String,
   remote: Schema.String,
@@ -99,7 +100,7 @@ export const Start = Schema.Struct({
 
 export const Remove = Schema.Struct({
   action: Schema.Literals(["remove"]).annotate({
-    description: "Remove one worktree. Never the main one, never with force.",
+    description: "Remove one worktree. Never the trunk worktree, never with force.",
   }),
   directory: Schema.String.annotate({
     description: "Absolute path, exactly as a previous listing reported it.",
@@ -537,7 +538,7 @@ const runEscort = (ctx: Plugin.Context) =>
 
 /**
  * A session's live goal holds the worktree it was armed in. `remove` moves the
- * caller to `main` before deleting the directory, so a goal left active would
+ * caller to the trunk before deleting the directory, so a goal left active would
  * follow the session home and keep working on the wrong tree; a paused goal
  * would resume there later. The guard is about the caller only. A second
  * session's goal in the target is protected by the existing buckets.
@@ -567,7 +568,7 @@ const goalHolding = (ctx: Plugin.Context) =>
 
     const goal = read.success;
     if (goal?.status === "active")
-      return `This session's goal ${goal.id} is active in ${target}. Run /goal clear first: removing the worktree under a live goal would move the loop to main and lose the tree it was working in. Nothing was removed.`;
+      return `This session's goal ${goal.id} is active in ${target}. Run /goal clear first: removing the worktree under a live goal would move the loop to the trunk and lose the tree it was working in. Nothing was removed.`;
     if (goal?.status === "paused")
       return `This session's goal ${goal.id} is paused in ${target}. Run /goal resume to continue in this tree, or /goal clear to abandon the goal before removing it. Nothing was removed.`;
     return undefined;
@@ -674,8 +675,11 @@ const runRemove = (ctx: Plugin.Context) =>
     if (rows.length === 0)
       return rejected(`${projectDirectory} is not a git repository, or has no worktrees`);
 
-    if (mainOf(rows) === input.directory)
-      return rejected(`${input.directory} is the main worktree, and it is never removed here`);
+    const trunk = trunkOf(rows);
+    if (trunk?.directory === input.directory)
+      return rejected(
+        `${input.directory} is the ${trunk.branch ?? "trunk"} worktree, and it is never removed here`,
+      );
 
     const standing = yield* runStanding(input.directory, rows);
 
@@ -730,7 +734,7 @@ const Output = Schema.Union([
 ]);
 
 const DESCRIPTION = `List, open, and remove git worktrees for isolated feature branches, session directory moves, and safe cleanup.
-Default action "list" classifies worktrees into hold-wip, hold-unpushed, safe, and review buckets. Action "start" creates or attaches a branch worktree off main and moves this session into it, and "remove" escorts the session back to main before deleting clean directories without force.`;
+Default action "list" classifies worktrees into hold-wip, hold-unpushed, safe, and review buckets. Action "start" creates or attaches a branch worktree off the trunk and moves this session into it, and "remove" escorts the session back to the trunk before deleting clean directories without force.`;
 
 export const worktrees = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output> => ({
   name: "worktrees",

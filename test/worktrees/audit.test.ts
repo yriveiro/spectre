@@ -67,20 +67,22 @@ const repo = async () => {
 };
 
 /**
- * This project's own layout: a bare repository, then `main` and a feature as its
+ * This project's own layout: a bare repository, then the trunk and a feature as its
  * siblings. The bare entry is reported first, so an audit that takes entry 0 as
- * main discards the bare path and lists the real `main` as a candidate — which is
+ * the trunk discards the bare path and lists the real trunk as a candidate — which is
  * the whole reason `audit.ts` filters on the branch and on `bare`.
+ *
+ * `branch` is the trunk's name, because a project's trunk is not reliably `main`.
  */
-const bareLayout = async () => {
+const bareLayout = async (branch = "main") => {
   const base = `${TMP}/spectre-bare-${process.pid}-${seq++}`;
   roots.push(base);
   const bare = `${base}/spectre`;
-  const main = `${base}/spectre-worktrees/main`;
+  const main = `${base}/spectre-worktrees/${branch}`;
   const feature = `${base}/spectre-worktrees/feature`;
 
   await Bun.write(`${base}/.keep`, "");
-  await git(base, ["init", "-q", "--bare", "--initial-branch=main", bare]);
+  await git(base, ["init", "-q", "--bare", `--initial-branch=${branch}`, bare]);
   await git(base, ["clone", "-q", bare, `${base}/seed`]);
   await Bun.write(`${base}/seed/a.txt`, "one\n");
   await git(`${base}/seed`, ["add", "."]);
@@ -94,13 +96,13 @@ const bareLayout = async () => {
     "-m",
     "first",
   ]);
-  await git(`${base}/seed`, ["push", "-q", bare, "HEAD:refs/heads/main"]);
-  await git(bare, ["worktree", "add", "-q", main, "main"]);
+  await git(`${base}/seed`, ["push", "-q", bare, `HEAD:refs/heads/${branch}`]);
+  await git(bare, ["worktree", "add", "-q", main, branch]);
   await git(main, ["worktree", "add", "-q", "-b", "feature", feature]);
-  await git(main, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  await git(main, ["update-ref", `refs/remotes/origin/${branch}`, "HEAD"]);
   await Bun.$`rm -rf ${`${base}/seed`}`.quiet();
 
-  return { bare, main, feature };
+  return { bare, main, trunk: main, feature };
 };
 
 /**
@@ -231,6 +233,22 @@ describe("a bare repository with linked worktrees", () => {
     expect(page.worktrees.some((one) => endsWith(one.path, "/spectre-worktrees/main"))).toBe(false);
     expect(endsWith(bare, "/spectre")).toBe(true);
     expect(endsWith(feature, "/spectre-worktrees/feature")).toBe(true);
+  });
+
+  test("a bare repository whose trunk is master lists the feature row", async () => {
+    const { trunk, feature } = await bareLayout("master");
+
+    // The whole defect: `audit` answered `worktrees: []` because it looked for a row
+    // whose branch is exactly `main` and a master-default repository has none.
+    const page = await call(trunk);
+    const row = only(page.worktrees);
+
+    expect(row.branch).toBe("feature");
+    expect(row.path.endsWith("/spectre-worktrees/feature")).toBe(true);
+    expect(page.worktrees.some((one) => one.path.endsWith("/spectre-worktrees/master"))).toBe(
+      false,
+    );
+    expect(feature.endsWith("/spectre-worktrees/feature")).toBe(true);
   });
 
   test("two feature worktrees are both listed, and neither the bare path nor main is", async () => {

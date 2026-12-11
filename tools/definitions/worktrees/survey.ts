@@ -11,12 +11,13 @@ import {
 } from "./classify";
 import {
   answered,
+  type ListedWorktree,
   listed,
-  mainOf,
   type PullRequest,
   pullRequests,
   git as run,
   statusPorcelain,
+  trunkOf,
 } from "./read";
 
 export type Row = {
@@ -63,17 +64,17 @@ const remote = async (cwd: string, branch: string, head: string): Promise<string
 /**
  * `git cherry` matches per-commit patch-ids, so a one-commit squash or a cherry-pick
  * reads `landed` while an N-into-1 squash reads `unlanded` — measured, not assumed.
+ *
+ * Both refs are the trunk's remote branch, which is `origin/HEAD`'s target when the
+ * remote says so and the conventional name otherwise. Assuming `origin/main` reported
+ * a master-default repository as entirely unlanded.
  */
-const landing = async (main: string, branch: string, head: string) => {
-  const ancestor = await run(main, [
-    "merge-base",
-    "--is-ancestor",
-    `${head}^{commit}`,
-    "origin/main",
-  ]);
+const landing = async (main: string, trunkBranch: string, branch: string, head: string) => {
+  const base = `origin/${trunkBranch}`;
+  const ancestor = await run(main, ["merge-base", "--is-ancestor", `${head}^{commit}`, base]);
   if (answered(ancestor)) return { merged: true, patches: "landed" } as const;
 
-  const cherry = await run(main, ["cherry", "origin/main", branch]);
+  const cherry = await run(main, ["cherry", base, branch]);
   if (!cherry.ran || cherry.code !== 0)
     return {
       merged: ancestor.ran ? (false as const) : ("unknown" as const),
@@ -84,10 +85,16 @@ const landing = async (main: string, branch: string, head: string) => {
 };
 
 /**
+ * The trunk's branch name for the refs and messages. A trunk row with no branch is a
+ * detached worktree, and then the word "trunk" is the only honest name for it.
+ */
+const trunkBranchOf = (trunk: ListedWorktree): string => trunk.branch ?? "trunk";
+
+/**
  * No `git fetch` and no `du`. Fetching writes to the network from a tool declared
  * `read`, and disk size orders a cleanup rather than deciding one. The consequence is
- * that `origin/main` may be stale, which `problems` names rather than reporting nothing
- * merged.
+ * that the trunk's remote ref may be stale, which `problems` names rather than
+ * reporting nothing merged.
  *
  * No `gh` in the decision: the buckets are decided with the git CLI. `gh` is read for
  * pull-request state to display, and a failure there degrades the `pr` column only.
@@ -100,20 +107,26 @@ export const audit = async (directory: string): Promise<Report> => {
     return { worktrees: [], problems: [`${directory} is not a git repository`] };
 
   // A bare repository is listed FIRST and carries neither a HEAD nor a branch, so
-  // position is not the answer: the worktree on `main` is main, and a bare entry is
-  // none of them.
-  const main = mainOf(listing.rows);
-  if (main === undefined)
-    return { worktrees: [], problems: [`git reported no worktree on main in ${directory}`] };
+  // position is not the answer: the trunk is the row git names as the remote's default,
+  // or the conventional branch, and a bare entry is none of them.
+  const trunk = trunkOf(listing.rows);
+  if (trunk === undefined)
+    return { worktrees: [], problems: [`git reported no trunk worktree in ${directory}`] };
 
-  const rest = listing.rows.filter((one) => one.bare !== true && one.branch !== "main");
+  const trunkBranch = trunkBranchOf(trunk);
+  const rest = listing.rows.filter((one) => one.bare !== true && one.directory !== trunk.directory);
 
   const hasBase = answered(
-    await run(directory, ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"]),
+    await run(directory, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/remotes/origin/${trunkBranch}`,
+    ]),
   );
   if (!hasBase)
     problems.push(
-      "origin/main is not fetched, so `merged` is false everywhere; fetch it before trusting `safe`",
+      `origin/${trunkBranch} is not fetched, so \`merged\` is false everywhere; fetch it before trusting \`safe\``,
     );
 
   const prs = await pullRequests(directory);
@@ -142,7 +155,7 @@ export const audit = async (directory: string): Promise<Report> => {
 
       const at = Number(stamped.out);
       const status = await statusPorcelain(one.directory);
-      const spread = await landing(main, one.branch ?? head, head);
+      const spread = await landing(trunk.directory, trunkBranch, one.branch ?? head, head);
       const where = await remote(one.directory, one.branch ?? "", head);
 
       const dirty: Tracked = answered(status)

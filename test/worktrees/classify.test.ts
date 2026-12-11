@@ -8,6 +8,7 @@ import {
   prFor,
   trackedChanges,
 } from "../../tools/definitions/worktrees/classify";
+import { type ListedWorktree, trunkOf } from "../../tools/definitions/worktrees/read";
 
 /**
  * The bucket is the only judgement this tool makes, so it is the part tested against
@@ -147,7 +148,6 @@ describe("prFor", () => {
     state,
     headRefName,
   });
-
   test("no pull request reads as `-`", () => {
     expect(prFor("feat", [])).toBe("-");
   });
@@ -172,4 +172,66 @@ describe("prFor", () => {
       prFor("feat", [pr(12, "CLOSED", "feat"), pr(9, "CLOSED", "feat")]),
     );
   });
+});
+
+/**
+ * The trunk is not reliably called `main`, so it cannot be a branch-name lookup. The
+ * order below is the contract: what `origin/HEAD` marked wins, then the conventional
+ * names, then the only non-bare row there is. The table is the resolver itself, with
+ * the rows `git worktree list --porcelain` would hand it and nothing else.
+ */
+describe("which worktree is the trunk", () => {
+  const bare: ListedWorktree = { directory: "/r/bare", bare: true };
+
+  const cases: ReadonlyArray<{
+    readonly name: string;
+    readonly rows: ReadonlyArray<ListedWorktree>;
+    readonly trunk: string | undefined;
+  }> = [
+    {
+      name: "bare plus main",
+      rows: [bare, { directory: "/r/main", branch: "main" }],
+      trunk: "/r/main",
+    },
+    {
+      name: "bare plus master",
+      rows: [bare, { directory: "/r/master", branch: "master" }],
+      trunk: "/r/master",
+    },
+    {
+      name: "an ordinary main checkout",
+      rows: [{ directory: "/r", branch: "main" }],
+      trunk: "/r",
+    },
+    {
+      name: "an ordinary master checkout",
+      rows: [{ directory: "/r", branch: "master" }],
+      trunk: "/r",
+    },
+    {
+      name: "no remote and no conventional name",
+      rows: [{ directory: "/r", branch: "work" }],
+      trunk: "/r",
+    },
+    {
+      name: "the row origin/HEAD marked, ahead of a main row",
+      rows: [
+        bare,
+        { directory: "/r/develop", branch: "develop", trunk: true },
+        { directory: "/r/main", branch: "main" },
+      ],
+      trunk: "/r/develop",
+    },
+    {
+      name: "nothing but a bare repository",
+      rows: [bare],
+      trunk: undefined,
+    },
+  ];
+
+  for (const one of cases) {
+    test(one.name, () => {
+      expect(trunkOf(one.rows)?.directory).toBe(one.trunk);
+    });
+  }
 });
