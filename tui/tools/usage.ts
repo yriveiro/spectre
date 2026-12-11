@@ -1,8 +1,8 @@
 import type { SessionMessageInfo } from "@opencode/client";
-import { activeMessages, formatTokens, totalTokens, type TokenTotals } from "../render.ts";
+import { activeMessages, formatTokens, type TokenTotals, totalTokens } from "../render.ts";
 
-export { formatTokens, totalTokens };
 export type { TokenTotals };
+export { formatTokens, totalTokens };
 
 /**
  * Tool-call accounting for one session, derived from its messages.

@@ -30,7 +30,7 @@ import {
   save,
   selectionMethodOf,
 } from "./data.ts";
-import { judgeView, type JudgeView } from "./history.ts";
+import { type JudgeView, judgeView } from "./history.ts";
 import { page, type TabId } from "./page.tsx";
 
 type Editable<Value> =

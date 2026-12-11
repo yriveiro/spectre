@@ -381,8 +381,6 @@ const selectControl = (input: {
   );
 };
 
-
-
 const providerBar = (input: {
   readonly colors: Palette;
   readonly provider: string | undefined;

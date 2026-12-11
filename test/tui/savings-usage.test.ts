@@ -58,13 +58,9 @@ describe("savingsUsage", () => {
   test("accounts for read shunt summaries and escalated verbatim re-reads", () => {
     const messages = [
       assistant("m1", [
-        completedTool(
-          "t1",
-          "read",
-          { path: "tui/blade.tsx" },
-          "[spectre:read-summary] ...",
-          { spectreShunt: { bytesRaw: 40_000, bytesServed: 8_000 } },
-        ),
+        completedTool("t1", "read", { path: "tui/blade.tsx" }, "[spectre:read-summary] ...", {
+          spectreShunt: { bytesRaw: 40_000, bytesServed: 8_000 },
+        }),
         completedTool("t2", "read", { path: "tui/blade.tsx" }, "x".repeat(4_000)),
         completedTool("t3", "read", { path: "tui/blade.tsx", offset: 1, limit: 20 }, "slice"),
         completedTool("t4", "read", { path: "small.ts" }, "tiny"),
@@ -133,8 +129,14 @@ describe("savingsUsage", () => {
           "execute",
           { code: "Promise.allSettled(...)" },
           `${JSON.stringify([
-            { status: "fulfilled", value: { output: "ok", saved_tokens: 1000, savings_percent: 50 } },
-            { status: "fulfilled", value: { output: "ok", saved_tokens: 2000, savings_percent: 50 } },
+            {
+              status: "fulfilled",
+              value: { output: "ok", saved_tokens: 1000, savings_percent: 50 },
+            },
+            {
+              status: "fulfilled",
+              value: { output: "ok", saved_tokens: 2000, savings_percent: 50 },
+            },
           ])}\nWarnings: none`,
           {
             toolCalls: [

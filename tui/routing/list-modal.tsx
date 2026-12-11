@@ -2,7 +2,7 @@ import { usePlugin } from "@opencode/plugin/tui";
 import { type KeyEvent, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { createSignal } from "solid-js";
-import { bindKeyboard, field, h, palette, type Palette } from "../render.ts";
+import { bindKeyboard, field, h, type Palette, palette } from "../render.ts";
 import { enabledIndicesOf, initialFocusedIndex, makeStepFocus } from "./focus.ts";
 
 /**

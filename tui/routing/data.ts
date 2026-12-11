@@ -23,9 +23,8 @@ import {
   writePath,
 } from "../../tools/definitions/routing/index.ts";
 import { catalogue, spendRef } from "../render.ts";
-export { catalogue, spendRef };
 
-export { DEFAULT_PROFILES, isDefaultProfile };
+export { catalogue, DEFAULT_PROFILES, isDefaultProfile, spendRef };
 
 export type Model = Known;
 
@@ -254,8 +253,6 @@ export const normalizeCost = (cost: string | undefined): string | undefined => {
   return cost;
 };
 
-
-
 /** The part of a session the page reads: where the session is. */
 export type SessionAt = Pick<SessionInfo, "location">;
 
@@ -348,8 +345,6 @@ export const read = async (directory: string): Promise<Draft> => {
     profiles: [...fromFile, ...disabledDefaults],
   };
 };
-
-
 
 export const resolve = (draft: Draft, models: ReadonlyArray<Model>): ReadonlyArray<Resolution> => {
   const kept = candidates(

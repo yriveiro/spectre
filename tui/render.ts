@@ -14,8 +14,8 @@ import {
   useRenderer,
 } from "@opentui/solid";
 import { Option, Schema } from "effect";
-import { known, type Known } from "../tools/definitions/routing/index.ts";
 import { onCleanup } from "solid-js";
+import { type Known, known } from "../tools/definitions/routing/index.ts";
 
 /**
  * The small render helpers the page uses.

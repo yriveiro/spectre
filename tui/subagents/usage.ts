@@ -1,8 +1,14 @@
 import type { ModelRef, SessionInfo, SessionMessageInfo, TokenUsageInfo } from "@opencode/client";
-import { activeMessages, formatTokens, totalTokens, trimPrefix, type TokenTotals } from "../render.ts";
+import {
+  activeMessages,
+  formatTokens,
+  type TokenTotals,
+  totalTokens,
+  trimPrefix,
+} from "../render.ts";
 
-export { formatTokens, totalTokens };
 export type { TokenTotals };
+export { formatTokens, totalTokens };
 
 /**
  * Session usage grouped by routing profile, main agent, and whatever else

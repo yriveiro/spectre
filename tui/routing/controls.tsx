@@ -3,7 +3,6 @@ import type { Dialog, DialogSelectOption } from "@opencode/plugin/tui/context";
 import type { ResolvedTheme } from "@opencode/theme/tui";
 import { type KeyEvent, type RGBA, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
-import { createSignal } from "solid-js";
 import {
   candidates,
   DEFAULT_AGENT,
@@ -21,7 +20,6 @@ import {
   rungs,
 } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, type Palette, palette, show } from "../render.ts";
-import { listModal } from "./list-modal.tsx";
 import {
   type Draft,
   findCatalogModel,
@@ -37,6 +35,7 @@ import {
   spendRef,
   usableDraft,
 } from "./data.ts";
+import { listModal } from "./list-modal.tsx";
 
 export const DEFAULT_PROVIDER = "opencode-go";
 
@@ -1676,4 +1675,3 @@ export const preview = (input: {
     ),
   );
 };
-
