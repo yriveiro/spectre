@@ -3,25 +3,21 @@
  * one artifact or move to another scope. One cluster, so the loop and the
  * outcomes it dispatches cannot drift apart.
  */
-import type { DialogSelectAction } from "@opencode/plugin/tui/context";
-import {
-  modalPlaceholderFor,
-  searchArtifactOptions,
-  toDialogOptions,
-  type ArtifactDialog,
-} from "./options.ts";
-import {
-  loadScopeArtifacts,
-  pickArtifactScope,
-  type LoadedScopeList,
-} from "./filesystem.ts";
+import type { DialogSelectAction, Toast } from "@opencode/plugin/tui/context";
+import { type LoadedScopeList, loadScopeArtifacts, pickArtifactScope } from "./filesystem.ts";
 import type { BrowserOpener, OpenMode } from "./open.ts";
 import {
-  type ArtifactScope,
-  type ArtifactSummary,
-  type GalleryServer,
-  type GalleryUrlOptions,
-  type ResolvedArtifactStore,
+  type ActiveLocationContext,
+  type ArtifactDialog,
+  searchArtifactOptions,
+  toDialogOptions,
+} from "./options.ts";
+import type {
+  ArtifactScope,
+  ArtifactSummary,
+  GalleryServer,
+  GalleryUrlOptions,
+  ResolvedArtifactStore,
 } from "./server.ts";
 
 type ModalTrigger =
@@ -32,7 +28,6 @@ type ModalTrigger =
     }
   | { readonly type: "toggle-all" }
   | { readonly type: "pick-scope" };
-
 
 const modalActions = (input: {
   readonly scope: ArtifactScope;
@@ -86,7 +81,6 @@ const modalActions = (input: {
   },
 ];
 
-
 const galleryOptionsForScope = (
   scope: ArtifactScope,
   resolvedDirectory: string,
@@ -94,7 +88,6 @@ const galleryOptionsForScope = (
   if (scope.kind === "all") return { scope: "all" };
   return scope.kind === "directory" ? { directory: resolvedDirectory } : undefined;
 };
-
 
 const targetForModalAction = (
   running: GalleryServer,
@@ -120,7 +113,6 @@ const targetForModalAction = (
   };
 };
 
-
 const modalPlaceholderFor = (scope: ArtifactScope, hasItems: boolean): string => {
   if (hasItems) {
     return scope.kind === "all"
@@ -132,8 +124,7 @@ const modalPlaceholderFor = (scope: ArtifactScope, hasItems: boolean): string =>
     : "No artifacts in this project — ctrl+a all projects · ctrl+f switch project/path";
 };
 
-
-type ControllerRuntime = {
+export type ControllerRuntime = {
   readonly store: ResolvedArtifactStore;
   readonly dialog: ArtifactDialog;
   readonly toast: Pick<Toast, "show">;
@@ -146,11 +137,9 @@ type ControllerRuntime = {
   readonly setLastSelectedID: (id: string) => void;
 };
 
-
 type ModalIterationOutcome =
   | { readonly kind: "done" }
   | { readonly kind: "continue"; readonly scope: ArtifactScope };
-
 
 const openFromTrigger = async (
   runtime: ControllerRuntime,
@@ -170,7 +159,6 @@ const openFromTrigger = async (
   );
   await runtime.launchUrl(target.label, target.url, target.mode);
 };
-
 
 const dispatchModalOutcome = async (
   runtime: ControllerRuntime,
@@ -206,7 +194,6 @@ const dispatchModalOutcome = async (
   }
   return { kind: "done" };
 };
-
 
 const runModalIteration = async (
   runtime: ControllerRuntime,
@@ -254,7 +241,6 @@ const runModalIteration = async (
   return dispatchModalOutcome(runtime, ready, scope, trigger, selected);
 };
 
-
 export const runModalLoop = async (runtime: ControllerRuntime): Promise<void> => {
   let scope: ArtifactScope = { kind: "current" };
   while (!runtime.isDisposed()) {
@@ -263,4 +249,3 @@ export const runModalLoop = async (runtime: ControllerRuntime): Promise<void> =>
     scope = step.scope;
   }
 };
-

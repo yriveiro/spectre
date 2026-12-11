@@ -1,5 +1,8 @@
 import type { KeymapCommand, Toast } from "@opencode/plugin/tui/context";
+import { loadScopeArtifacts } from "./filesystem.ts";
+import { type ControllerRuntime, runModalLoop } from "./modal.ts";
 import { type BrowserOpener, createBrowserOpener, type OpenMode, type OpenResult } from "./open.ts";
+import type { ActiveLocationContext, ArtifactDialog } from "./options.ts";
 import {
   type ArtifactStore,
   type GalleryServer,
@@ -7,9 +10,6 @@ import {
   startGalleryServer,
   withStoreDefaults,
 } from "./server.ts";
-import { runModalLoop } from "./modal.ts";
-import { loadScopeArtifacts } from "./filesystem.ts";
-import type { ActiveLocationContext, ArtifactDialog } from "./options.ts";
 
 export {
   type BrowserOpener,
@@ -22,6 +22,15 @@ export {
   runCommand,
   systemBrowserCommand,
 } from "./open.ts";
+export {
+  type ActiveLocationContext,
+  type ArtifactDialog,
+  type FilesystemChoice,
+  formatRelativeTime,
+  type ScopePickerChoice,
+  searchArtifactOptions,
+  toDialogOptions,
+} from "./options.ts";
 export {
   type ArtifactFile,
   type ArtifactListResult,
@@ -51,17 +60,6 @@ export {
   startGalleryServer,
   withStoreDefaults,
 } from "./server.ts";
-
-
-export {
-  formatRelativeTime,
-  searchArtifactOptions,
-  toDialogOptions,
-  type ActiveLocationContext,
-  type ArtifactDialog,
-  type FilesystemChoice,
-  type ScopePickerChoice,
-} from "./options.ts";
 
 export type ArtifactsController = {
   readonly openModal: () => Promise<void>;
@@ -153,7 +151,7 @@ export const createArtifactsController = (input: {
     launchUrl,
     isDisposed: () => disposed,
     getLastSelectedID: () => lastSelectedID,
-    setLastSelectedID: (id) => {
+    setLastSelectedID: (id: string) => {
       lastSelectedID = id;
     },
   };

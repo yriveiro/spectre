@@ -4,8 +4,20 @@
  * drives cannot drift apart.
  */
 import type { DialogSelectAction, DialogSelectOption, Toast } from "@opencode/plugin/tui/context";
-import type { ArtifactDialog, ScopePickerChoice } from "./options.ts";
+import type {
+  ActiveLocationContext,
+  ArtifactDialog,
+  FilesystemChoice,
+  ScopePickerChoice,
+} from "./options.ts";
 import {
+  buildFilesystemOptions,
+  buildScopePickerOptions,
+  filterScopeOptions,
+  scopeForDirectory,
+} from "./options.ts";
+import {
+  type ArtifactListResult,
   type ArtifactScope,
   type ArtifactSummary,
   defaultHomeDirectory,
@@ -13,13 +25,6 @@ import {
   type ResolvedArtifactStore,
   resolveDirectoryPath,
 } from "./server.ts";
-import {
-  buildFilesystemOptions,
-  buildScopePickerOptions,
-  filterScopeOptions,
-  reportNonOkList,
-  scopeForDirectory,
-} from "./options.ts";
 
 type ScopeFlowContext = {
   readonly dialog: ArtifactDialog;
@@ -30,11 +35,9 @@ type ScopeFlowContext = {
   readonly isDisposed: () => boolean;
 };
 
-
 type FilesystemStepResult =
   | { readonly kind: "done"; readonly scope: ArtifactScope | undefined }
   | { readonly kind: "continue"; readonly cursor: string };
-
 
 const filesystemActions = (
   flow: ScopeFlowContext,
@@ -64,7 +67,6 @@ const filesystemActions = (
         },
       ]),
 ];
-
 
 const stepFilesystem = async (
   flow: ScopeFlowContext,
@@ -117,7 +119,6 @@ const stepFilesystem = async (
   return { kind: "continue", cursor: chosen.directory };
 };
 
-
 const browseFilesystem = async (
   flow: ScopeFlowContext,
   startDirectory: string,
@@ -129,7 +130,6 @@ const browseFilesystem = async (
   }
   return undefined;
 };
-
 
 const resolvePickedChoice = async (
   flow: ScopeFlowContext,
@@ -147,7 +147,6 @@ const resolvePickedChoice = async (
     ? scopeForDirectory(typed, flow.activeDirectory)
     : undefined;
 };
-
 
 export const pickArtifactScope = async (
   flow: ScopeFlowContext,
@@ -180,7 +179,6 @@ export const pickArtifactScope = async (
   return undefined;
 };
 
-
 export type LoadedScopeList = {
   readonly active: ActiveLocationContext;
   readonly directory: string;
@@ -188,7 +186,6 @@ export type LoadedScopeList = {
   readonly effectiveSessionID: string | undefined;
   readonly items: ReadonlyArray<ArtifactSummary>;
 };
-
 
 export const loadScopeArtifacts = async (
   store: ResolvedArtifactStore,
@@ -237,7 +234,6 @@ export const loadScopeArtifacts = async (
   };
 };
 
-
 const reportNonOkList = (
   listed: Exclude<ArtifactListResult, { readonly status: "ok" }>,
   toast: Pick<Toast, "show">,
@@ -251,4 +247,3 @@ const reportNonOkList = (
     variant: listed.status === "disabled" ? "warning" : "error",
   });
 };
-

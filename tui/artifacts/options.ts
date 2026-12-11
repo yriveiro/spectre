@@ -3,7 +3,12 @@
  * pickers, and the labels they show. One cluster, so every surface that
  * lists artifacts reads the same rows.
  */
-import type { DialogSelectOption } from "@opencode/plugin/tui/context";
+import type {
+  Dialog,
+  DialogPromptOptions,
+  DialogSelectOption,
+  DialogSelectOptions,
+} from "@opencode/plugin/tui/context";
 import {
   type ArtifactScope,
   type ArtifactSummary,
@@ -19,6 +24,19 @@ export type ActiveLocationContext = {
   readonly sessionID?: string | undefined;
 };
 
+export type ArtifactDialog = Pick<Dialog, "clear"> & {
+  readonly select: <Value>(options: DialogSelectOptions<Value>) => Promise<Value | undefined>;
+  readonly prompt?: (options: DialogPromptOptions) => Promise<string | undefined>;
+};
+
+export type ScopePickerChoice =
+  | { readonly kind: "scope"; readonly scope: ArtifactScope }
+  | { readonly kind: "browse"; readonly directory: string }
+  | { readonly kind: "prompt"; readonly directory: string };
+
+export type FilesystemChoice =
+  | { readonly kind: "choose"; readonly directory: string }
+  | { readonly kind: "navigate"; readonly directory: string };
 
 export const formatRelativeTime = (updatedAt: number, now = Date.now()): string => {
   const seconds = Math.floor(Math.max(0, now - updatedAt) / 1_000);
@@ -32,13 +50,11 @@ export const formatRelativeTime = (updatedAt: number, now = Date.now()): string 
   return new Date(updatedAt).toISOString().slice(0, 10);
 };
 
-
 const projectBadgeOf = (item: ArtifactSummary, showProject: boolean): string | undefined => {
   if (!showProject) return undefined;
   if (item.projectName !== undefined) return item.projectName;
   return item.projectDirectory === undefined ? undefined : folderNameOf(item.projectDirectory);
 };
-
 
 const toSelectOption = (
   item: ArtifactSummary,
@@ -66,7 +82,6 @@ const toSelectOption = (
   };
 };
 
-
 export const toDialogOptions = (
   items: ReadonlyArray<ArtifactSummary>,
   activeSessionID?: string,
@@ -85,7 +100,6 @@ export const toDialogOptions = (
     .map((item) => toSelectOption(item, now, activeSessionID, showProject));
   return [...inSession, ...rest];
 };
-
 
 export const searchArtifactOptions = (
   query: string,
@@ -123,14 +137,12 @@ export const searchArtifactOptions = (
     });
 };
 
-
 export const scopeForDirectory = (rawDirectory: string, activeDirectory: string): ArtifactScope => {
   const home = defaultHomeDirectory();
   const target = resolveDirectoryPath(rawDirectory, activeDirectory, home);
   const active = resolveDirectoryPath(activeDirectory, activeDirectory, home);
   return target === active ? { kind: "current" } : { kind: "directory", directory: target };
 };
-
 
 const isPathLikeQuery = (raw: string): boolean =>
   raw.startsWith("/") ||
@@ -139,7 +151,6 @@ const isPathLikeQuery = (raw: string): boolean =>
   raw.startsWith("../") ||
   raw === ".." ||
   /^[A-Za-z]:[\\/]/u.test(raw);
-
 
 export const filterScopeOptions = (
   query: string,
@@ -164,7 +175,6 @@ export const filterScopeOptions = (
     },
   ];
 };
-
 
 export const buildFilesystemOptions = (
   listing: Extract<DirectoryListingResult, { readonly status: "ok" }>,
@@ -205,7 +215,6 @@ export const buildFilesystemOptions = (
   return options;
 };
 
-
 export const projectFooterLabel = (
   proj: ProjectTarget,
   currentScope: ArtifactScope,
@@ -226,7 +235,6 @@ export const projectFooterLabel = (
   ].filter((part): part is string => part !== undefined);
   return parts.length > 0 ? parts.join(" · ") : undefined;
 };
-
 
 export const buildScopePickerOptions = (input: {
   readonly projects: ReadonlyArray<ProjectTarget>;
@@ -279,4 +287,3 @@ export const buildScopePickerOptions = (input: {
   }
   return options;
 };
-
