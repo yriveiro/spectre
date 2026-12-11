@@ -84,20 +84,30 @@ interface IssuesInterface {
   readonly execute: (
     input: typeof Input.Type,
     context: Tool.Context,
-  ) => Effect.Effect<Result, Tool.Error, Process>;
+  ) => Effect.Effect<Result, Tool.Error>;
 }
 
 export class Issues extends Context.Service<Issues, IssuesInterface>()("spectre/Issues") {}
 
 const layerFor = (ctx: Plugin.Context) =>
-  Layer.succeed(Issues)({
-    execute: (input, context) => executeIssues(ctx)(input, context),
-  });
+  Layer.effect(
+    Issues,
+    Effect.gen(function* () {
+      const process = yield* Process;
+      return {
+        execute: (input: typeof Input.Type, context: Tool.Context) =>
+          executeIssues(ctx)(input, context).pipe(Effect.provideService(Process, process)),
+      } satisfies IssuesInterface;
+    }),
+  );
 
-export const appLayer = (ctx: Plugin.Context) => Layer.mergeAll(layerFor(ctx), Process.layer);
+export const issuesLayer = (ctx: Plugin.Context) => layerFor(ctx);
+
+export const appLayer = (ctx: Plugin.Context) =>
+  layerFor(ctx).pipe(Layer.provideMerge(Process.layer));
 
 export const provideIssues = <A, E>(
   ctx: Plugin.Context,
-  context: Context.Context<Issues | Process> | undefined,
-  program: Effect.Effect<A, E, Issues | Process>,
+  context: Context.Context<Issues> | undefined,
+  program: Effect.Effect<A, E, Issues>,
 ): Effect.Effect<A, E, never> => provideWith(appLayer(ctx), context, program);

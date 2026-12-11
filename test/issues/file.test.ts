@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Layer } from "effect";
 import type { Fields } from "#tools/definitions/issues/fields";
 import {
   bodyFor,
@@ -10,32 +9,8 @@ import {
   sanitize,
   titleFor,
 } from "#tools/definitions/issues/file";
-import type { Run } from "#tools/definitions/issues/spawn";
-import { Process, SpawnError } from "#tools/process";
 
-type FakeSpawn = (program: string, args: ReadonlyArray<string>, stdin?: string) => Promise<Run>;
-
-const stubProcess = (fake: FakeSpawn) =>
-  Layer.succeed(Process)({
-    available: () => Effect.succeed(true),
-    run: (input) =>
-      Effect.tryPromise({
-        try: async () => {
-          const ran = await fake(input.command, input.args, input.stdin);
-          if (!ran.ran) throw new SpawnError({ message: ran.err });
-          return { out: ran.out, err: ran.err, code: ran.code };
-        },
-        catch: (cause) =>
-          cause instanceof SpawnError
-            ? cause
-            : new SpawnError({
-                message: cause instanceof Error ? cause.message : String(cause),
-              }),
-      }),
-  });
-
-const ask = <A>(program: Effect.Effect<A, never, Process>, fake: FakeSpawn) =>
-  Effect.runPromise(program.pipe(Effect.provide(stubProcess(fake))));
+import { ask, type FakeSpawn } from "../stub-process";
 
 const fileIssues = (cwd: string, input: Fields, run: FakeSpawn, options: Options = {}) =>
   ask(fileIssuesEffect(cwd, input, options), run);
@@ -517,5 +492,20 @@ describe("filing", () => {
     expect(dry.ok).toBe(false);
     if (dry.ok) return;
     expect(dry.problems).toContain("`dry-run`");
+  });
+
+  test("an unwritable artifact home attaches problems instead of failing the filing", async () => {
+    const { run } = happy();
+    const homeFile = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-issues-homefile-${process.pid}`;
+    await Bun.write(homeFile, "not a directory\n");
+    const filed = await fileIssues(
+      "/repo",
+      { action: "dry-run", repo: "yriveiro/spectre", issues: [finding()] },
+      run,
+      { home: homeFile },
+    );
+    expect(filed.ok).toBe(true);
+    if (!filed.ok) return;
+    expect(filed.output.problems).toContain("was not written");
   });
 });

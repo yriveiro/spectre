@@ -1,14 +1,13 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Effect } from "effect";
-import type { Process } from "#tools/process";
 import { DESCRIPTION, Input, Output } from "./fields";
 import { Issues, provideIssues } from "./service";
 
-export { appLayer as issuesAppLayer } from "./service";
+export { appLayer as issuesAppLayer, issuesLayer } from "./service";
 
 export const issues = (
   ctx: Plugin.Context,
-  context?: Context.Context<Issues | Process>,
+  context?: Context.Context<Issues>,
 ): Tool.Info<typeof Input, typeof Output> => ({
   name: "issues",
   description: DESCRIPTION,

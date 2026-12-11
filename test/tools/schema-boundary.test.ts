@@ -82,6 +82,7 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
       (await import("../../tools/definitions/comments")).comments(ctx),
       (await import("../../tools/definitions/goal")).goal(ctx),
       (await import("../../tools/definitions/history")).historyTool(ctx),
+      (await import("../../tools/definitions/issues")).issues(ctx),
       (await import("../../tools/definitions/nocturna")).nocturnaTool(ctx),
       (await import("../../tools/definitions/papercuts")).papercuts(ctx),
       (await import("../../tools/definitions/pr")).pr(ctx),

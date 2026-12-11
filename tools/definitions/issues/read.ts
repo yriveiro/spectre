@@ -9,10 +9,6 @@ const LABEL_LIMIT = 100;
 type SearchRequest = Pick<Fields, "repo" | "query" | "state" | "limit">;
 type LabelRequest = Pick<Fields, "repo" | "limit">;
 
-export type Result<T> =
-  | { readonly ok: true; readonly output: T }
-  | { readonly ok: false; readonly problems: string };
-
 const cli = (forge: Forge): "gh" | "glab" => (forge === "github" ? "gh" : "glab");
 
 const record = (value: unknown): Record<string, unknown> | undefined =>

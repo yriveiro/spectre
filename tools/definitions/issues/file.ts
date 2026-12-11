@@ -9,7 +9,6 @@ const SESSION = /\bses_[A-Za-z0-9]+/g;
 const POSIX_HOME = /(^|[\s"'`(<])(?:\/Users|\/home)\/[^/\s"'`<>]+(?:\/[^\s"'`<>]*)?/g;
 const WINDOWS_HOME = /\b[A-Za-z]:\\Users\\[^\s"'`<>]+/g;
 
-/** Session IDs and absolute home paths stay local; a public issue carries neither. */
 export const sanitize = (text: string): string =>
   text
     .replace(SESSION, "ses_…")
@@ -223,13 +222,12 @@ const writeArtifact = Effect.fn("spectre.issues.file.artifact")(function* (
         await Bun.write(artifact, JSON.stringify({ repo, cwd, runAt, findings }, null, 2));
         return artifact;
       },
-      catch: (cause) => cause,
+      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
     }),
   );
   if (written._tag === "Failure") {
-    const cause = written.failure;
     return {
-      problems: `The ${source} findings artifact was not written: ${cause instanceof Error ? cause.message : String(cause)}`,
+      problems: `The ${source} findings artifact was not written: ${written.failure.message}`,
     };
   }
   return { artifact: written.success };
@@ -341,10 +339,10 @@ const prepare = Effect.fn("spectre.issues.file.prepare")(function* (
   return { ok: true as const, existing };
 });
 
-const file = Effect.fn("spectre.issues.file.run")(function* (
+export const fileIssues = Effect.fn("spectre.issues.file")(function* (
   cwd: string,
   input: Fields,
-  options: Options,
+  options: Options = {},
 ) {
   const start = startOf(input, options);
   if (!start.ok) return failure(start.problems, []);
@@ -401,12 +399,4 @@ const file = Effect.fn("spectre.issues.file.run")(function* (
       ...(artifact.problems === undefined ? {} : { problems: artifact.problems }),
     },
   } satisfies Filed;
-});
-
-export const fileIssues = Effect.fn("spectre.issues.file")(function* (
-  cwd: string,
-  input: Fields,
-  options: Options = {},
-) {
-  return yield* file(cwd, input, options);
 });

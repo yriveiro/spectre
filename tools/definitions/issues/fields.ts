@@ -1,4 +1,3 @@
-import type { Tool } from "@opencode/plugin/effect";
 import { Schema } from "effect";
 
 export const CATEGORIES = [
@@ -156,8 +155,6 @@ export type SearchOutput = typeof SearchOutput.Type;
 export type LabelRow = typeof LabelRow.Type;
 export type LabelOutput = typeof LabelOutput.Type;
 export type Output = typeof Output.Type;
-
-export type Info = Tool.Info<typeof Input, typeof Output>;
 
 export const DESCRIPTION = `File deduplicated agent findings as GitHub issues, or search issues and list labels across GitHub and GitLab.
 Action "file" renders and creates up to five findings for the calling source, ensures the source and severity labels, and skips any key already present. Action "dry-run" renders without creating. Action "search" queries the origin tracker and returns number, title, state, labels, and URL. Action "labels" lists the labels so callers pick a type and a topic without inventing one. Search and labels read the forge from the origin remote.`;

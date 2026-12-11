@@ -7,38 +7,14 @@ import {
   type Facts,
   needsPush,
   push,
-  type Run,
   read,
   sshRemoteHost,
   write,
 } from "#tools/definitions/pr/read";
-import { Process, SpawnError } from "#tools/process";
+import { Process } from "#tools/process";
 import { Pr } from "../../tools/definitions/pr/service";
 import { allowPermission } from "../permission";
-
-type FakeSpawn = (program: string, args: ReadonlyArray<string>, stdin?: string) => Promise<Run>;
-
-const stubProcess = (fake: FakeSpawn, available = true) =>
-  Layer.succeed(Process)({
-    available: () => Effect.succeed(available),
-    run: (input) =>
-      Effect.tryPromise({
-        try: async () => {
-          const ran = await fake(input.command, input.args, input.stdin);
-          if (!ran.ran) throw new SpawnError({ message: ran.err });
-          return { out: ran.out, err: ran.err, code: ran.code };
-        },
-        catch: (cause) =>
-          cause instanceof SpawnError
-            ? cause
-            : new SpawnError({
-                message: cause instanceof Error ? cause.message : String(cause),
-              }),
-      }),
-  });
-
-const ask = <A>(program: Effect.Effect<A, never, Process>, fake: FakeSpawn, available = true) =>
-  Effect.runPromise(program.pipe(Effect.provide(stubProcess(fake, available))));
+import { ask, type FakeSpawn, stubLayer } from "../stub-process";
 
 const askReal = <A>(program: Effect.Effect<A, never, Process>) =>
   Effect.runPromise(program.pipe(Effect.provide(Process.layer)));
@@ -349,7 +325,7 @@ describe("convergent commit staging and session directory resolution", () => {
         get: () => Effect.succeed({ location: { directory: moved } }),
       },
     } as never;
-    const stub = stubProcess(async (program, args) => {
+    const stub = stubLayer(async (program, args) => {
       calls.push({ program, args });
       return { ran: true, out: "", err: "fatal: not a git repository", code: 128 };
     });

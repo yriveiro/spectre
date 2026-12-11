@@ -8,10 +8,6 @@ export type Target = {
   readonly repo: string;
 };
 
-export type Resolved =
-  | { readonly ok: true; readonly target: Target }
-  | { readonly ok: false; readonly problems: string };
-
 const URL_REMOTE = /^[a-z0-9+.~-]+:\/\/(?:[^@/]+@)?([^/]+)\/(.+)$/i;
 const SCP_REMOTE = /^(?:[^@/]+@)?([^:/]+):(.+)$/;
 const GITHUB_SLUG = /^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/;
