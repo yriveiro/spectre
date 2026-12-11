@@ -12,11 +12,7 @@ import {
   rerouteInput,
 } from "../../tools/definitions/search/policy";
 import { probe } from "../../tools/definitions/search/probe";
-import {
-  endOfWorkSyncedOf,
-  memoriesOf,
-  reroutedOf,
-} from "../../tools/definitions/search/state";
+import { endOfWorkSyncedOf, memoriesOf, reroutedOf } from "../../tools/definitions/search/state";
 import {
   captureContext,
   captureGuard,
@@ -41,7 +37,6 @@ const guardOn = (
   assert?: Parameters<typeof captureGuard>[0],
   read?: Parameters<typeof captureGuard>[1],
 ) => captureGuard(assert, read, host);
-
 
 const routed = (pattern: string) => {
   const verdict = judge({ ask: { pattern }, seen: new Set<string>(), health: ready });
@@ -414,7 +409,9 @@ describe("attachGuard exempts child subagents from onRead while preserving onMut
         ),
       );
       expect(Exit.isSuccess(childExit)).toBe(true);
-      expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_child"))?.spent.has("read")).toBe(false);
+      expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_child"))?.spent.has("read")).toBe(
+        false,
+      );
       expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_child"))?.reads).toBe(1);
 
       const rootExit = await Effect.runPromiseExit(
@@ -423,7 +420,9 @@ describe("attachGuard exempts child subagents from onRead while preserving onMut
         ),
       );
       expect(Exit.isFailure(rootExit)).toBe(true);
-      expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_root"))?.spent.has("read")).toBe(true);
+      expect(memoriesOf(ctx).get(Session.ID.make("ses_spectre_root"))?.spent.has("read")).toBe(
+        true,
+      );
 
       memoriesOf(ctx).delete(Session.ID.make("ses_spectre_child"));
       memoriesOf(ctx).delete(Session.ID.make("ses_spectre_root"));

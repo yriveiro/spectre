@@ -73,6 +73,7 @@ interface RerouteAsks {
   readonly resources: ReadonlyArray<string>;
   readonly read: string;
   readonly metadata: Record<string, string>;
+  readonly shellPath?: string;
 }
 
 const textAsks = (ask: TextAsk, root: string): RerouteAsks => ({
@@ -85,13 +86,29 @@ const textAsks = (ask: TextAsk, root: string): RerouteAsks => ({
   },
 });
 
-const shellAsks = (parsed: ShellAsk, command: string, root: string): RerouteAsks | undefined => {
+const shellAsks = (
+  parsed: ShellAsk,
+  command: string,
+  root: string,
+  workdir?: string,
+): RerouteAsks | undefined => {
   if (parsed.kind !== "search") return undefined;
+  if (workdir === undefined) {
+    return {
+      action: "shell",
+      resources: [command],
+      read: parsed.path ?? root,
+      metadata: parsed.path === undefined ? {} : { path: parsed.path },
+    };
+  }
+  const target = resolveShellReadPath(root, parsed.path ?? ".", workdir);
+  if (target === undefined) return undefined;
   return {
     action: "shell",
     resources: [command],
-    read: parsed.path ?? root,
-    metadata: parsed.path === undefined ? {} : { path: parsed.path },
+    read: target,
+    metadata: { path: target },
+    shellPath: target,
   };
 };
 
@@ -135,7 +152,8 @@ const applyReroute = (
   Effect.gen(function* () {
     yield* assertSearch(ctx, event, asks);
     markRerouted(ctx, event.id, verdict.origin);
-    event.input = verdict.input;
+    event.input =
+      asks.shellPath === undefined ? verdict.input : { ...verdict.input, path: asks.shellPath };
     event.tool = "spectre_search";
   });
 
@@ -265,7 +283,7 @@ export const syncEndOfWorkFromMemory = (
 
 const rerouteAsksOf = (ask: Ask, root: string): RerouteAsks | undefined => {
   if (ask.surface === "text") return textAsks(ask.ask, root);
-  if (ask.surface === "shell") return shellAsks(ask.parsed, ask.command, root);
+  if (ask.surface === "shell") return shellAsks(ask.parsed, ask.command, root, ask.workdir);
   return undefined;
 };
 
