@@ -5,12 +5,15 @@ import { resolveRepo } from "./repo";
 import { answered, type Spawn, spawn, why } from "./spawn";
 
 const SESSION = /\bses_[A-Za-z0-9]+/g;
-const POSIX_HOME = /(^|[\s"'`(<])(?:\/Users|\/home)\/[^/\s]+/g;
-const WINDOWS_HOME = /\b[A-Za-z]:\\Users\\[^\\\s]+/g;
+const POSIX_HOME = /(^|[\s"'`(<])(?:\/Users|\/home)\/[^/\s"'`<>]+(?:\/[^\s"'`<>]*)?/g;
+const WINDOWS_HOME = /\b[A-Za-z]:\\Users\\[^\s"'`<>]+/g;
 
 /** Session IDs and absolute home paths stay local; a public issue carries neither. */
 export const sanitize = (text: string): string =>
-  text.replace(SESSION, "ses_…").replace(POSIX_HOME, "$1~").replace(WINDOWS_HOME, "%USERPROFILE%");
+  text
+    .replace(SESSION, "ses_…")
+    .replace(POSIX_HOME, "$1[REDACTED_PATH]")
+    .replace(WINDOWS_HOME, "[REDACTED_PATH]");
 
 export const fingerprint = (key: string): string =>
   new Bun.CryptoHasher("sha256").update(key.trim().toLowerCase()).digest("hex").slice(0, 16);
