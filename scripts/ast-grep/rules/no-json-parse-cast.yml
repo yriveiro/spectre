@@ -1,0 +1,10 @@
+id: no-json-parse-cast
+language: TypeScript
+message: Prefer Effect Schema JSON decoding over JSON.parse casts.
+severity: error
+files:
+  - tools/process.ts
+  - tools/git.ts
+  - tools/definitions/worktrees/**/*.ts
+rule:
+  pattern: JSON.parse($INPUT) as $TYPE
