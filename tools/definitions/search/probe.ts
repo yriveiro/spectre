@@ -15,10 +15,14 @@ const MIN_VERSION = "0.7.1";
 const cacheOf = (ctx: Plugin.Context): Map<string, Health> =>
   scopedState(ctx, "search.probe", () => new Map());
 
-const versionOf = async (binary: string): Promise<Health> => {
+const versionOf = async (binary: string, signal?: AbortSignal): Promise<Health> => {
   let out: string;
   try {
-    const proc = Bun.spawn([binary, "--version"], { stdout: "pipe", stderr: "pipe" });
+    const proc = Bun.spawn([binary, "--version"], {
+      stdout: "pipe",
+      stderr: "pipe",
+      ...(signal === undefined ? {} : { signal }),
+    });
     const [text, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
     if (code !== 0) return { kind: "absent", why: `${binary} --version exited ${code}` };
     out = text;
@@ -33,14 +37,16 @@ const versionOf = async (binary: string): Promise<Health> => {
   return { kind: "stale", binary, version };
 };
 
-export const probe = async (ctx: Plugin.Context): Promise<Health> => {
+export const probeWith = async (ctx: Plugin.Context, signal?: AbortSignal): Promise<Health> => {
   const binary = binaryOf();
   if (binary === null)
     return { kind: "absent", why: "ripwire is not on PATH and SPECTRE_RIPWIRE is unset" };
   const cache = cacheOf(ctx);
   const hit = cache.get(binary);
   if (hit !== undefined) return hit;
-  const health = await versionOf(binary);
+  const health = await versionOf(binary, signal);
   if (health.kind === "ready") cache.set(binary, health);
   return health;
 };
+
+export const probe = (ctx: Plugin.Context): Promise<Health> => probeWith(ctx);

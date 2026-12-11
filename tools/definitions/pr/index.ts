@@ -1,18 +1,22 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
-import { cancelJob, startJob, waitJob } from "#tools/durable";
+import { Effect, Schema } from "effect";
+import { cancelJob, type JobData, jsonCodec, startJob, waitJob } from "#tools/durable";
 import { assertPermission } from "#tools/guard";
 import type { Fields, Finding, Info, Output } from "./fields";
 import { DESCRIPTION, Input as InputSchema, Output as OutputSchema } from "./fields";
 import { lint } from "./lint";
-import { commitChanges, findingsText, openPullRequest, push, read, write } from "./read";
+import { commitChanges, findingsText, openPullRequest, push, read, spawnWith, write } from "./read";
 import { compose, composeCommit, type Draft } from "./render";
+
+const Payload = Schema.Struct({ cwd: Schema.String, input: InputSchema });
+const payload = jsonCodec(Payload);
 
 const publishBranch = async (
   cwd: string,
   input: Fields,
   draft: Draft,
   committed?: boolean,
+  run?: Parameters<typeof read>[2],
 ): Promise<Output> => {
   const baseFail = {
     status: "failed" as const,
@@ -21,17 +25,17 @@ const publishBranch = async (
     directory: cwd,
   };
 
-  const facts = await read(cwd, input.base);
+  const facts = await read(cwd, input.base, run);
   if (!facts.ok) return { ...baseFail, problems: facts.problems, pushed: false };
 
-  const sent = await push(cwd, facts);
+  const sent = await push(cwd, facts, run);
   if (sent.problems !== "") return { ...baseFail, problems: sent.problems, pushed: sent.pushed };
 
-  const existing = await openPullRequest(cwd, facts.branch);
+  const existing = await openPullRequest(cwd, facts.branch, run);
   if (existing.kind === "unreadable")
     return { ...baseFail, problems: existing.problems, pushed: sent.pushed };
 
-  const wrote = await write(cwd, draft, facts.base, existing);
+  const wrote = await write(cwd, draft, facts.base, existing, run);
   if (!wrote.ok) return { ...baseFail, problems: wrote.problems, pushed: sent.pushed };
 
   return {
@@ -49,7 +53,8 @@ const publishBranch = async (
   };
 };
 
-const run = async (cwd: string, input: Fields): Promise<Output> => {
+const run = async (cwd: string, input: Fields, signal?: AbortSignal): Promise<Output> => {
+  const runSpawn = signal === undefined ? undefined : spawnWith(signal);
   const draft = compose(input);
   const found: ReadonlyArray<Finding> = lint(input, draft);
 
@@ -67,7 +72,12 @@ const run = async (cwd: string, input: Fields): Promise<Output> => {
 
   let committed: boolean | undefined;
   if (input.commit !== undefined) {
-    const res = await commitChanges(cwd, composeCommit(input, input.commit), input.commit.files);
+    const res = await commitChanges(
+      cwd,
+      composeCommit(input, input.commit),
+      input.commit.files,
+      runSpawn,
+    );
     if (!res.ok) {
       return {
         status: "failed",
@@ -81,7 +91,7 @@ const run = async (cwd: string, input: Fields): Promise<Output> => {
     committed = res.committed;
   }
 
-  return publishBranch(cwd, input, draft, committed);
+  return publishBranch(cwd, input, draft, committed, runSpawn);
 };
 
 export const pr = (ctx: Plugin.Context): Info => ({
@@ -90,7 +100,7 @@ export const pr = (ctx: Plugin.Context): Info => ({
   input: InputSchema,
   output: OutputSchema,
   options: { namespace: "spectre", codemode: true, permission: "pr" },
-  execute: Tool.durable({
+  execute: Tool.durable<typeof InputSchema.Type, typeof OutputSchema, JobData<Schema.Json>>({
     start: (input, context) =>
       Effect.gen(function* () {
         let cwd: string = ctx.location.directory;
@@ -104,18 +114,22 @@ export const pr = (ctx: Plugin.Context): Info => ({
           }
         }
         if (input.action !== "compose") yield* assertPermission(ctx, context, "pr", [cwd]);
-        return startJob({ cwd, input }, ({ cwd, input }) => run(cwd, input));
+        return startJob(payload.encode({ cwd, input }), (encoded, signal) => {
+          const decoded = payload.decode(encoded);
+          return run(decoded.cwd, decoded.input, signal);
+        });
       }),
     wait: (data) =>
       Effect.gen(function* () {
         const output = yield* Effect.promise(() =>
-          waitJob(data, (payload: { cwd: string; input: Fields }) =>
-            run(payload.cwd, payload.input),
-          ),
+          waitJob(data, (encoded, signal) => {
+            const decoded = payload.decode(encoded);
+            return run(decoded.cwd, decoded.input, signal);
+          }),
         );
         return { output };
       }),
-    cancel: (data) => Effect.sync(() => cancelJob(data)),
+    cancel: (data) => Effect.promise(() => cancelJob(data)),
   }),
 });
 

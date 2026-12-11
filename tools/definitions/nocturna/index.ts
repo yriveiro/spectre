@@ -1,7 +1,7 @@
 import { Agent, type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Cause, Effect, Option, Result, Schema } from "effect";
-import { durableTool } from "#tools/durable";
+import { durableTool, jsonCodec } from "#tools/durable";
 import { type PapercutRollup, PapercutRollupSchema, summarizeOpenPapercuts } from "../papercuts";
 import {
   digestSession,
@@ -1010,19 +1010,34 @@ const runMark = (ctx: Plugin.Context, input: typeof MarkInput.Type, now: number)
     };
   });
 
-interface NocturnaPayload {
-  readonly input: typeof NocturnaInput.Type;
-  readonly now: number;
-}
+const NocturnaPayload = Schema.Struct({
+  input: NocturnaInput,
+  now: Schema.Number,
+});
 
 type NocturnaResult = {
   readonly output: typeof NocturnaOutput.Type;
   readonly content: string;
 };
 
+/**
+ * A direct call can carry a non-finite number that the collect clamp reads as
+ * "use the default". JSON has no NaN or Infinity, so drop those before the
+ * payload is encoded and let the same clamp choose the fallback.
+ */
+const payloadInput = (input: typeof NocturnaInput.Type): typeof NocturnaInput.Type => {
+  if (input.action === "inspect" || input.action === "mark") return input;
+  return {
+    ...input,
+    ...(input.days !== undefined && !Number.isFinite(input.days) ? { days: undefined } : {}),
+    ...(input.limit !== undefined && !Number.isFinite(input.limit) ? { limit: undefined } : {}),
+    ...(input.offset !== undefined && !Number.isFinite(input.offset) ? { offset: undefined } : {}),
+  };
+};
+
 const runNocturna = (
   ctx: Plugin.Context,
-  payload: NocturnaPayload,
+  payload: typeof NocturnaPayload.Type,
   context: Tool.Context,
 ): Effect.Effect<NocturnaResult, Tool.Error> => {
   if (payload.input.action === "inspect") return runInspect(ctx, payload.input);
@@ -1049,9 +1064,11 @@ export const nocturnaTool = (
   ctx: Plugin.Context,
   clock: () => number = Date.now,
 ): Tool.Info<typeof NocturnaInput, typeof NocturnaOutput> =>
-  durableTool(
-    NOCTURNA_INFO,
-    (input: typeof NocturnaInput.Type) => ({ input, now: clock() }),
-    (payload: NocturnaPayload, context: Tool.Context) =>
+  durableTool(NOCTURNA_INFO, {
+    codec: jsonCodec(NocturnaPayload),
+    make: (input: typeof NocturnaInput.Type) => ({ input: payloadInput(input), now: clock() }),
+    // Nocturna reads through host session and storage calls, so it has no child
+    // process to kill. The durable layer settles its `wait` on abort anyway.
+    work: (payload: typeof NocturnaPayload.Type, context: Tool.Context, _signal: AbortSignal) =>
       Effect.runPromise(runNocturna(ctx, payload, context)),
-  );
+  });

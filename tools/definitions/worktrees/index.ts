@@ -189,9 +189,9 @@ type Data =
   | { readonly kind: "remove"; readonly result: Schema.Json }
   | { readonly kind: "list"; readonly repo: string };
 
-const answer = (output: object) => ({
+const answer = (output: typeof Output.Type) => ({
   kind: "answer" as const,
-  output: output as unknown as Schema.Json,
+  output: encodeOutput(output),
 });
 
 /**
@@ -327,7 +327,7 @@ const resumeOwned = (ctx: Plugin.Context, resume: Resume) =>
     const expected = yield* Effect.promise(() => commitOf(resume.projectDirectory, cut));
     return {
       kind: "start" as const,
-      input: resume.input as unknown as Schema.Json,
+      input: encodeStart(resume.input),
       sessionID: resume.sessionID ?? null,
       directory: mine.directory,
       branch: resume.branch,
@@ -444,7 +444,7 @@ const beginStart = (ctx: Plugin.Context) =>
 
     return {
       kind: "start" as const,
-      input: input as unknown as Schema.Json,
+      input: encodeStart(input),
       sessionID: sessionID ?? null,
       directory: made.success.directory,
       branch,
@@ -736,6 +736,10 @@ const Output = Schema.Union([
   AlreadyGone,
 ]);
 
+const encodeStart = Schema.encodeSync(Schema.toCodecJson(Start));
+const encodeOutput = Schema.encodeSync(Schema.toCodecJson(Output));
+const decodeOutput = Schema.decodeUnknownSync(Schema.toCodecJson(Output));
+
 const DESCRIPTION = `List, open, and remove git worktrees for isolated feature branches, session directory moves, and safe cleanup.
 Default action "list" classifies worktrees into hold-wip, hold-unpushed, safe, and review buckets. Action "start" creates or attaches a branch worktree off the trunk and moves this session into it, and "remove" escorts the session back to the trunk before deleting clean directories without force.`;
 
@@ -755,14 +759,14 @@ export const worktrees = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof O
         if (input.action === "remove") {
           yield* assertPermission(ctx, context, "worktree", [input.directory]);
           const result = yield* runRemove(ctx)(input, context?.sessionID);
-          return { kind: "remove" as const, result: result as unknown as Schema.Json };
+          return { kind: "remove" as const, result: encodeOutput(result) };
         }
         return { kind: "list" as const, repo: input.repo ?? ctx.location.directory };
       }),
     wait: (data) =>
       Effect.gen(function* () {
-        if (data.kind === "answer") return { output: data.output as unknown as typeof Output.Type };
-        if (data.kind === "remove") return { output: data.result as unknown as typeof Output.Type };
+        if (data.kind === "answer") return { output: decodeOutput(data.output) };
+        if (data.kind === "remove") return { output: decodeOutput(data.result) };
         if (data.kind === "list") {
           const report = yield* Effect.promise(() => audit(data.repo));
           return {

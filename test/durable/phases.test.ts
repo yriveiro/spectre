@@ -4,20 +4,11 @@ import { Effect } from "effect";
 import { pr } from "#tools/definitions/pr";
 import type { Fields } from "#tools/definitions/pr/fields";
 import { worktrees } from "#tools/definitions/worktrees";
-import { jobCount, cancelJob, startJob, waitJob } from "#tools/durable";
-import { allowPermission } from "../permission";
+import { cancelJob, jobCount, startJob, waitJob } from "#tools/durable";
 import { toolContext } from "../tool-context";
+import { prContext as ctx } from "./host";
 
 const context = toolContext("ses_durable");
-
-const ctx = () =>
-  ({
-    permission: allowPermission(),
-    location: {
-      directory: "/tmp",
-      project: { id: "project", directory: "/tmp", canonical: "/tmp" },
-    },
-  }) as unknown as Plugin.Context;
 
 const fields = (over: Partial<Fields> = {}): Fields => ({
   type: "feat",

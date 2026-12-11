@@ -665,7 +665,8 @@ describe("start through the durable start and wait phases", () => {
     const data = await Effect.runPromise(
       found.start({ action: "start", name: "fix-login" }, durableContext),
     );
-    const done = await Effect.runPromise(found.wait(data, durableContext));
+    const wire = JSON.parse(JSON.stringify(data));
+    const done = await Effect.runPromise(found.wait(wire as never, durableContext));
 
     expect(done.output.status).toBe("opened");
     if (done.output.status !== "opened")
