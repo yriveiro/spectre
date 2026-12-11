@@ -14,13 +14,10 @@ import { attachSkillTelemetry } from "./telemetry";
 export {
   appLayer as nocturnaAppLayer,
   CollectedOutput,
-  CollectInput,
-  InspectInput,
-  MarkInput,
   Nocturna as NocturnaService,
-  type NocturnaCollectOptions,
   NocturnaInput,
   NocturnaOutput,
+  nocturnaLayer,
 } from "./service";
 export { attachSkillTelemetry };
 

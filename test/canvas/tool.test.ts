@@ -13,7 +13,7 @@ import {
   type Review,
 } from "#tools/definitions/canvas/content";
 import { CACHE_ROOT, write as writeEffect } from "#tools/definitions/canvas/evidence";
-import { nocturnaAppLayer } from "#tools/definitions/nocturna";
+import { NocturnaService, nocturnaAppLayer } from "#tools/definitions/nocturna";
 import { ledger } from "../../tools/definitions/brain/ledger";
 
 const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
@@ -1128,5 +1128,66 @@ describe("register wiring", () => {
     expect(boardResult.output).toMatchObject({ status: "published" });
     expect(calls).toHaveLength(2);
     expect(calls[1]?.input.files?.["index.html"]).toContain("Wiring proof claim");
+  });
+});
+
+describe("nocturna wiring", () => {
+  test("canvas nocturna publishes through the built Nocturna context stub", async () => {
+    const calls: Array<Recorded> = [];
+    const ctx = ctxFor(PROJECT, [fakeTool("artifact_create", calls)]);
+    let collected = false;
+    const sentinel = {
+      status: "collected",
+      project: "sentinel-project",
+      windowDays: 7,
+      cutoffAt: 0,
+      scannedInWindow: 0,
+      skippedAnalyzed: 0,
+      remainingUnanalyzed: 0,
+      trackedInStorage: 0,
+      truncated: false,
+      unreadable: [],
+      totals: {
+        cost: 0,
+        tokens: { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 },
+        toolCalls: 3,
+        toolErrors: 0,
+        retries: 0,
+        compactions: 0,
+      },
+      topTools: [{ name: "sentinel-tool", calls: 3, errors: 0 }],
+      topSkills: [],
+      skillCoUse: [],
+      skillCoverage: { live: 0, transcript: 0, hybrid: 0, none: 0, partial: 0 },
+      sessions: [],
+      papercuts: {
+        status: "ok",
+        openGroups: 0,
+        newReportsInWindow: 0,
+        scanTruncated: false,
+        topGroups: [],
+      },
+    };
+    const stub = Layer.succeed(NocturnaService)({
+      collect: () => {
+        collected = true;
+        return Effect.succeed({ output: sentinel as never, content: "sentinel" });
+      },
+      run: () => Effect.die(new Error("run must not be called by canvas")),
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(Layer.mergeAll(canvasLayer(ctx), brainAppLayer(ctx), stub));
+        }),
+      ),
+    );
+    const tool = canvases(ctx, built);
+    const res = await Effect.runPromise(
+      tool.execute({ action: "publish", content: { kind: "nocturna" } }, toolContext(ctx)),
+    );
+    expect(res.output).toMatchObject({ status: "published" });
+    expect(collected).toBe(true);
+    expect(calls[0]?.input.files?.["index.html"]).toContain("sentinel-tool");
   });
 });

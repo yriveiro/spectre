@@ -12,7 +12,7 @@ import {
   toMillis,
 } from "./digest";
 import { type LedgerEntry, markLedger, openLedger } from "./ledger";
-import { pruneSkillTelemetry, readSessionTelemetry } from "./telemetry-store";
+import { causeKindOf, pruneSkillTelemetry, readSessionTelemetry } from "./telemetry-store";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const DEFAULT_DAYS = 7;
@@ -75,7 +75,7 @@ export const MarkInput = Schema.Struct({
 
 export const NocturnaInput = Schema.Union([CollectInput, InspectInput, MarkInput]);
 
-const ToolStatSchema = Schema.Struct({
+export const ToolStatSchema = Schema.Struct({
   name: Schema.String,
   calls: Schema.Int,
   errors: Schema.Int,
@@ -126,7 +126,7 @@ const SkillCoverageSchema = Schema.Struct({
   partial: Schema.Int,
 });
 
-const SessionDigestSchema = Schema.Struct({
+export const SessionDigestSchema = Schema.Struct({
   id: Schema.String,
   parentID: Schema.optionalKey(Schema.String),
   agent: Schema.optionalKey(Schema.String),
@@ -178,7 +178,7 @@ export const CollectedOutput = Schema.Struct({
   papercuts: PapercutRollupSchema,
 });
 
-const InspectedCallSchema = Schema.Struct({
+export const InspectedCallSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   status: Schema.Literals(["streaming", "running", "completed", "error"]),
@@ -187,14 +187,14 @@ const InspectedCallSchema = Schema.Struct({
   error: Schema.optionalKey(Schema.String),
 });
 
-const InspectedEventSchema = Schema.Struct({
+export const InspectedEventSchema = Schema.Struct({
   messageID: Schema.String,
   kind: Schema.Literals(["user", "skill", "shell", "assistant", "compaction", "idle"]),
   summary: Schema.String,
   calls: Schema.optionalKey(Schema.Array(InspectedCallSchema)),
 });
 
-const InspectedSessionSchema = Schema.Struct({
+export const InspectedSessionSchema = Schema.Struct({
   id: Schema.String,
   parentID: Schema.optionalKey(Schema.String),
   agent: Schema.optionalKey(Schema.String),
@@ -308,8 +308,14 @@ const loadAgentPermissions = (
   if (typeof getAgent !== "function" || agentID === undefined) {
     return Effect.succeed(undefined);
   }
-  return Effect.result(getAgent({ agentID })).pipe(
-    Effect.map((res) => (Result.isSuccess(res) ? res.success.data.permissions : undefined)),
+  return Effect.exit(getAgent({ agentID })).pipe(
+    Effect.flatMap((exit) => {
+      if (exit._tag === "Success") return Effect.succeed(exit.value.data.permissions);
+      if (Cause.hasInterrupts(exit.cause)) return Effect.interrupt;
+      return Effect.logWarning("nocturna agent permission lookup failed", {
+        cause: causeKindOf(exit.cause),
+      }).pipe(Effect.as(undefined));
+    }),
   );
 };
 
@@ -340,29 +346,30 @@ const canReadPapercuts = (
       rawSessionID === undefined ? undefined : Option.getOrUndefined(decodeSessionID(rawSessionID));
     if (parsedSessionID === undefined) return false;
 
-    return yield* assertPermission({
-      sessionID: parsedSessionID,
-      ...(agentID === undefined ? {} : { agent: agentID }),
-      action: "papercuts",
-      resources: ["*"],
-      ...(context?.messageID !== undefined && context?.id !== undefined
-        ? { source: { type: "tool" as const, messageID: context.messageID, id: context.id } }
-        : {}),
-    }).pipe(
-      Effect.matchCauseEffect({
-        onFailure: (cause) => {
-          if (Cause.hasDies(cause) || Cause.hasInterrupts(cause)) {
-            return Effect.failCause(cause);
-          }
-          const failure = Option.getOrUndefined(Cause.findErrorOption(cause));
-          if (!(failure instanceof Tool.Error) || isPermissionDecisionError(failure)) {
-            return Effect.failCause(cause);
-          }
-          return Effect.succeed(false);
-        },
-        onSuccess: () => Effect.succeed(true),
+    const permitted = yield* Effect.result(
+      assertPermission({
+        sessionID: parsedSessionID,
+        ...(agentID === undefined ? {} : { agent: agentID }),
+        action: "papercuts",
+        resources: ["*"],
+        ...(context?.messageID !== undefined && context?.id !== undefined
+          ? { source: { type: "tool" as const, messageID: context.messageID, id: context.id } }
+          : {}),
       }),
     );
+    if (permitted._tag === "Success") return true;
+    const failure = permitted.failure;
+    if (isPermissionDecisionError(failure)) return yield* Effect.fail(failure);
+    yield* Effect.logWarning("nocturna papercuts permission check failed", {
+      cause:
+        typeof failure.error === "object" &&
+        failure.error !== null &&
+        "_tag" in failure.error &&
+        typeof failure.error._tag === "string"
+          ? failure.error._tag
+          : "Tool.Error",
+    });
+    return false;
   });
 
 const isExcludedSession = (info: Session.Info, caller: CallerFilter): boolean => {
@@ -1013,24 +1020,28 @@ export const NocturnaPayload = Schema.Struct({
   now: Schema.Number,
 });
 
-export type NocturnaResult = {
+type NocturnaResult = {
   readonly output: typeof NocturnaOutput.Type;
   readonly content: string;
 };
 
-/**
- * A direct call can carry a non-finite number that the collect clamp reads as
- * "use the default". JSON has no NaN or Infinity, so drop those before the
- * payload is encoded and let the same clamp choose the fallback.
- */
 export const payloadInput = (input: typeof NocturnaInput.Type): typeof NocturnaInput.Type => {
-  if (input.action === "inspect" || input.action === "mark") return input;
-  const { days, limit, offset, ...rest } = input;
+  if (input.action === "inspect") {
+    const { maxChars, ...rest } = input;
+    return {
+      ...rest,
+      ...(maxChars !== undefined && Number.isFinite(maxChars) ? { maxChars } : {}),
+    };
+  }
+  if (input.action === "mark") return input;
+  const { action, days, limit, offset, includeAnalyzed, ...rest } = input;
   return {
     ...rest,
+    ...(action !== undefined ? { action } : {}),
     ...(days !== undefined && Number.isFinite(days) ? { days } : {}),
     ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
     ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
+    ...(includeAnalyzed !== undefined ? { includeAnalyzed } : {}),
   };
 };
 
@@ -1044,7 +1055,7 @@ const runNocturna = (
   return collectNocturna(ctx, payload.input, context, payload.now);
 };
 
-export interface NocturnaInterface {
+interface NocturnaInterface {
   readonly collect: (
     options: NocturnaCollectOptions,
     context: Tool.Context | undefined,
@@ -1066,6 +1077,8 @@ const layerFor = (ctx: Plugin.Context) =>
     collect: (options, context, now) => collectNocturna(ctx, options, context, now),
     run: (payload, context) => runNocturna(ctx, payload, context),
   });
+
+export const nocturnaLayer = (ctx: Plugin.Context) => layerFor(ctx);
 
 export const appLayer = (ctx: Plugin.Context) => layerFor(ctx);
 

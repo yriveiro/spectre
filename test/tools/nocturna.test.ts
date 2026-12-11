@@ -1,11 +1,25 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { DateTime, Effect, Schema } from "effect";
+import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect";
 import { renderCatalog } from "../../skills/catalog";
 import { definitions } from "../../skills/definitions";
 import { NAMESPACE_DESCRIPTION } from "../../tools";
 import { NocturnaInput, NocturnaOutput, nocturnaTool } from "../../tools/definitions/nocturna";
-import { telemetryStorageKey } from "../../tools/definitions/nocturna/telemetry-store";
+import {
+  InspectedCallSchema,
+  InspectedEventSchema,
+  InspectedSessionSchema,
+  Nocturna,
+  NocturnaPayload,
+  payloadInput,
+  SessionDigestSchema,
+  ToolStatSchema,
+} from "../../tools/definitions/nocturna/service";
+import {
+  readSessionTelemetry,
+  StoredAttributedStepSchema,
+  telemetryStorageKey,
+} from "../../tools/definitions/nocturna/telemetry-store";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const NOW = 1_800_000_000_000;
@@ -91,6 +105,7 @@ interface MockHostOptions {
     readonly action: string;
     readonly resources: ReadonlyArray<string>;
   }) => Effect.Effect<void, Tool.Error>;
+  readonly agentGetDies?: boolean;
   readonly agentPermissions?: Readonly<
     Record<
       string,
@@ -107,11 +122,12 @@ const makeOptionalAccessDomains = (options: MockHostOptions) => ({
   ...(options.permissionAssert === undefined
     ? {}
     : { permission: { assert: options.permissionAssert } }),
-  ...(options.agentPermissions === undefined
+  ...(options.agentPermissions === undefined && options.agentGetDies !== true
     ? {}
     : {
         agent: {
           get: ({ agentID }: { readonly agentID: string }) => {
+            if (options.agentGetDies === true) return Effect.die(new Error("agent lookup crashed"));
             const permissions = options.agentPermissions?.[agentID];
             return permissions === undefined
               ? Effect.fail(new Error(`Agent not found: ${agentID}`))
@@ -1299,5 +1315,175 @@ describe("optionalKey wire boundary", () => {
         sessions: [{ id: "ses_x", updatedAt: 1, events: [], parentID: undefined }],
       } as never),
     ).toThrow();
+  });
+});
+
+describe("optionalKey boundary for output and stored schemas", () => {
+  const pin = (
+    label: string,
+    schema: unknown,
+    minimal: Record<string, unknown>,
+    optionals: ReadonlyArray<string>,
+  ) => {
+    test(label, () => {
+      expect(Schema.decodeUnknownOption(schema as never)(minimal)._tag).toBe("Some");
+      for (const field of optionals) {
+        expect(
+          Schema.decodeUnknownOption(schema as never)({ ...minimal, [field]: undefined })._tag,
+        ).toBe("None");
+      }
+      const encoded = Schema.encodeSync(schema as never)(minimal as never) as Record<
+        string,
+        unknown
+      >;
+      for (const field of optionals) expect(field in encoded).toBe(false);
+      for (const field of optionals) {
+        expect(() =>
+          Schema.encodeSync(schema as never)({ ...minimal, [field]: undefined } as never),
+        ).toThrow();
+      }
+    });
+  };
+
+  pin("tool stat sampleError", ToolStatSchema, { name: "x", calls: 1, errors: 0 }, ["sampleError"]);
+
+  pin(
+    "session digest optionals",
+    SessionDigestSchema,
+    {
+      id: "ses_x",
+      createdAt: 1,
+      updatedAt: 2,
+      cost: 0,
+      tokens: { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 },
+      compacted: false,
+      userTurns: 0,
+      assistantSteps: 0,
+      compactions: 0,
+      retries: 0,
+      subagentsSpawned: 0,
+      shellFailed: 0,
+      skillsLoaded: [],
+      tools: [],
+      anomalyScore: 0,
+      telemetryCoverage: "none",
+    },
+    ["parentID", "agent", "model", "title", "outcome", "telemetryPartial"],
+  );
+
+  pin(
+    "inspected call optionals",
+    InspectedCallSchema,
+    { id: "c1", name: "read", status: "completed", inputPreview: "" },
+    ["outputPreview", "error"],
+  );
+
+  pin(
+    "inspected event calls",
+    InspectedEventSchema,
+    { messageID: "m1", kind: "user", summary: "" },
+    ["calls"],
+  );
+
+  pin(
+    "inspected session optionals",
+    InspectedSessionSchema,
+    { id: "ses_x", updatedAt: 1, events: [] },
+    ["parentID", "agent", "title"],
+  );
+
+  pin(
+    "stored attributed step optionals",
+    StoredAttributedStepSchema,
+    { assistantMessageID: "a1", turnID: "t1", skills: [], postLoadErrors: 0 },
+    ["cost", "tokens"],
+  );
+
+  test("payloadInput drops undefined and non-finite optionals on every branch so the codec encodes", () => {
+    const codec = Schema.toCodecJson(NocturnaPayload);
+    const round = (input: never) =>
+      Schema.encodeSync(codec)({ input: payloadInput(input), now: 1 });
+    const inputs: Array<never> = [
+      {} as never,
+      { action: undefined, days: 7 } as never,
+      { days: Number.NaN } as never,
+      { days: Number.POSITIVE_INFINITY } as never,
+      { limit: undefined } as never,
+      { offset: Number.NaN } as never,
+      { includeAnalyzed: undefined } as never,
+      { action: "inspect", sessions: [], maxChars: Number.NaN } as never,
+      { action: "inspect", sessions: [], maxChars: undefined } as never,
+      { action: "inspect", sessions: [], maxChars: 500 } as never,
+    ];
+    for (const input of inputs) expect(() => round(input)).not.toThrow();
+    const finite = round({ days: 7, limit: 3 } as never) as unknown as {
+      input: { days?: number; limit?: number };
+    };
+    expect(finite.input.days).toBe(7);
+    expect(finite.input.limit).toBe(3);
+    const nan = round({ days: Number.NaN } as never) as unknown as {
+      input: Record<string, unknown>;
+    };
+    expect("days" in nan.input).toBe(false);
+    const inspectFinite = round({
+      action: "inspect",
+      sessions: [],
+      maxChars: 500,
+    } as never) as unknown as {
+      input: { maxChars?: number };
+    };
+    expect(inspectFinite.input.maxChars).toBe(500);
+  });
+});
+
+describe("auxiliary defect isolation", () => {
+  test("an agent permission lookup die degrades the gate instead of failing collect", async () => {
+    const { ctx } = makeHost(
+      [{ id: "ses_recent_root", agent: "spectre", title: "Root", updatedAt: NOW - DAY_MS }],
+      { agentGetDies: true },
+    );
+    const tool = nocturnaTool(ctx, () => NOW);
+    const res = await Effect.runPromise(tool.execute({ action: "collect" }, callContext()));
+    expect(res.output?.status).toBe("collected");
+  });
+
+  test("readSessionTelemetry degrades storage defects to undefined but propagates interrupts", async () => {
+    const dying = { get: () => Effect.die(new Error("storage crashed")) } as never;
+    expect(await Effect.runPromise(readSessionTelemetry(dying, "ses_x"))).toBeUndefined();
+    const interrupting = { get: () => Effect.interrupt } as never;
+    const exit = await Effect.runPromiseExit(readSessionTelemetry(interrupting, "ses_x"));
+    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
+  });
+
+  test("nocturnaTool serves work through a stubbed built Nocturna context", async () => {
+    const { ctx } = makeHost([]);
+    const sentinel = {
+      output: {
+        status: "marked" as const,
+        project: "proj_spectre",
+        marked: 1,
+        updated: 0,
+        missing: [],
+        trackedInStorage: 1,
+      },
+      content: "sentinel-marked",
+    };
+    const stub = Layer.succeed(Nocturna)({
+      collect: () => Effect.die(new Error("collect must not run in this test")),
+      run: () => Effect.succeed(sentinel),
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(stub);
+        }),
+      ),
+    );
+    const tool = nocturnaTool(ctx, () => NOW, built);
+    const res = await Effect.runPromise(
+      tool.execute({ action: "mark", sessions: ["ses_x"] }, callContext()),
+    );
+    expect(res.output).toEqual(sentinel.output);
+    expect(res.content).toBe("sentinel-marked");
   });
 });
