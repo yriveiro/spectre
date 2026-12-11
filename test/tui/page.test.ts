@@ -1957,6 +1957,8 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/controls.tsx",
       "routing/data.ts",
       "routing/controller.tsx",
+      "routing/badges.tsx",
+      "routing/focus.ts",
       "tools/index.tsx",
     ]) {
       delete require.cache[Bun.resolveSync(`${path}/${file}`, import.meta.dir)];

@@ -10,6 +10,7 @@ import {
   KNOWN_ORDER,
 } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, type Palette, palette, show, trimPrefix } from "../render.ts";
+import { infoBadge, moveBadges, removeBadge } from "./badges.tsx";
 import {
   addProfilePrompt,
   applied,
@@ -380,81 +381,7 @@ const selectControl = (input: {
   );
 };
 
-const infoBadge = (input: {
-  readonly colors: Palette;
-  readonly width: number;
-  readonly onOpen: () => void;
-}): JSX.Element => {
-  const [hovered, setHovered] = createSignal(false);
-  return h(
-    "box",
-    {
-      width: input.width,
-      flexShrink: 0,
-      flexDirection: "row",
-      justifyContent: "center",
-      backgroundColor: () => (hovered() ? input.colors.selectHoverBg : undefined),
-      onMouseOver: () => setHovered(true),
-      onMouseOut: () => setHovered(false),
-      onMouseUp: input.onOpen,
-    },
-    h(
-      "text",
-      {
-        fg: () => (hovered() ? input.colors.cyan : input.colors.teal),
-        attributes: TextAttributes.BOLD,
-        wrapMode: "none",
-      },
-      "ⓘ",
-    ),
-  );
-};
 
-const removeBadge = (input: {
-  readonly colors: Palette;
-  readonly width: number;
-  readonly onRemove: () => void;
-}): JSX.Element => {
-  const [hovered, setHovered] = createSignal(false);
-  return h(
-    "box",
-    {
-      width: input.width,
-      flexShrink: 0,
-      flexDirection: "row",
-      justifyContent: "center",
-      backgroundColor: () => (hovered() ? input.colors.selectHoverBg : undefined),
-      onMouseOver: () => setHovered(true),
-      onMouseOut: () => setHovered(false),
-      onMouseUp: input.onRemove,
-    },
-    h(
-      "text",
-      {
-        fg: () => (hovered() ? input.colors.red : input.colors.muted),
-        attributes: TextAttributes.BOLD,
-        wrapMode: "none",
-      },
-      "✕",
-    ),
-  );
-};
-
-const moveBadges = (input: {
-  readonly colors: Palette;
-  readonly onUp: () => void;
-  readonly onDown: () => void;
-}): JSX.Element =>
-  h(
-    "box",
-    {
-      flexShrink: 0,
-      flexDirection: "row",
-      columnGap: 1,
-    },
-    h("text", { fg: input.colors.muted, wrapMode: "none", onMouseUp: input.onUp }, "↑"),
-    h("text", { fg: input.colors.muted, wrapMode: "none", onMouseUp: input.onDown }, "↓"),
-  );
 
 const providerBar = (input: {
   readonly colors: Palette;
