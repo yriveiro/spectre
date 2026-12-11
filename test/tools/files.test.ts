@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { files } from "../../tools/definitions/files";
+import { allowPermission } from "../permission";
+import { toolContext } from "../tool-context";
 
 /**
  * `files` is the only Spectre tool that turns a path list into text for a Code
@@ -21,17 +24,22 @@ const scratch = async (): Promise<string> => {
   return dir;
 };
 
-const call = async (dir: string, input: Parameters<ReturnType<typeof files>["execute"]>[0]) => {
-  const tool = files(dir as never);
-  const result = await Effect.runPromise(
-    tool.execute(input, {
-      sessionID: "ses_test" as never,
-      agent: "build" as never,
-      messageID: "msg_test" as never,
-      id: "call_test" as never,
-      progress: () => Effect.void,
-    } as never),
-  );
+const ctxFor = (
+  dir: string,
+  permission: Plugin.Context["permission"] = allowPermission(),
+): Plugin.Context =>
+  ({
+    location: { directory: dir },
+    permission,
+  }) as unknown as Plugin.Context;
+
+const call = async (
+  dir: string,
+  input: Parameters<ReturnType<typeof files>["execute"]>[0],
+  permission: Plugin.Context["permission"] = allowPermission(),
+) => {
+  const tool = files(ctxFor(dir, permission));
+  const result = await Effect.runPromise(tool.execute(input, toolContext("ses_test")));
   if (result.output === undefined) throw new Error("the tool returned no output");
   return result.output;
 };
@@ -82,6 +90,51 @@ describe("the byte budget", () => {
     if (out.status !== "ok") throw new Error(`refused: ${out.problems}`);
     expect(out.files.map((file) => file.path)).toEqual(["notes.md"]);
     expect(out.skipped).toEqual([{ path: "state.json", reason: "budget" }]);
+  });
+});
+
+describe("the read gate", () => {
+  test("asks the host for read on the resolved targets and fails when denied", async () => {
+    const dir = await scratch();
+    const calls: Array<{ action: string; resources: ReadonlyArray<string> }> = [];
+    const deny = {
+      assert: (input: { action: string; resources: ReadonlyArray<string> }) => {
+        calls.push({ action: input.action, resources: input.resources });
+        return Effect.fail(new Tool.Error({ message: "denied by policy" }));
+      },
+    } as unknown as Plugin.Context["permission"];
+
+    const exit = await Effect.runPromiseExit(
+      files(ctxFor(dir, deny)).execute({ paths: ["a.json"] }, toolContext("ses_test")),
+    );
+
+    expect(exit._tag).toBe("Failure");
+    expect(calls).toEqual([{ action: "read", resources: [`${dir}/a.json`] }]);
+  });
+});
+
+describe("the real path", () => {
+  test("skips a symlink that leaves the project and returns none of its text", async () => {
+    const dir = await scratch();
+    const outside = `${dir}-outside`;
+    await Bun.$`mkdir -p ${outside}`.quiet();
+    await Bun.write(`${outside}/credentials.json`, `{"token":"secret"}`);
+    await Bun.$`ln -s ${outside}/credentials.json ${dir}/link.json`.quiet();
+
+    const out = await call(dir, { paths: ["link.json"] });
+    if (out.status !== "ok") throw new Error(`refused: ${out.problems}`);
+    expect(out.files).toEqual([]);
+    expect(out.skipped).toEqual([{ path: "link.json", reason: "outside-project" }]);
+    expect(JSON.stringify(out)).not.toContain("secret");
+  });
+
+  test("reads an absolute path that is inside the project", async () => {
+    const dir = await scratch();
+    const out = await call(dir, { paths: [`${dir}/state.json`] });
+    if (out.status !== "ok") throw new Error(`refused: ${out.problems}`);
+    expect(out.files.map((file) => file.path)).toEqual(["state.json"]);
+    expect(out.files[0]?.text).toBe(`{"count":3}`);
+    expect(out.skipped).toEqual([]);
   });
 });
 
