@@ -12,7 +12,7 @@ import { papercuts } from "./definitions/papercuts";
 import { pr } from "./definitions/pr";
 import { prose } from "./definitions/prose";
 import { attachRoutingGuard, dictionaryPath, routing } from "./definitions/routing";
-import { attachSearch, ripwire, search } from "./definitions/search";
+import { attachSearch, ripwire, search, searchAppLayer } from "./definitions/search";
 import { skillsTool } from "./definitions/skills";
 import { solidjs } from "./definitions/solidjs";
 import { stack } from "./definitions/stack";
@@ -25,6 +25,7 @@ export const NAMESPACE_DESCRIPTION =
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
     const brainContext = yield* Layer.build(brainAppLayer(ctx));
+    const searchContext = yield* Layer.build(searchAppLayer(ctx));
     const listed = comments(ctx);
     const snapshot = files(ctx);
     const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
@@ -39,7 +40,7 @@ const register = (ctx: Plugin.Context) =>
     const memory = brain(ctx, brainContext);
     const loop = goal(ctx);
     const solid = solidjs(ctx.location.directory);
-    const found = search(ctx);
+    const found = search(ctx, searchContext);
     const checked = ripwire(ctx);
     const catalog = skillsTool();
     const audits = nocturnaTool(ctx);
@@ -97,7 +98,7 @@ const register = (ctx: Plugin.Context) =>
 
     yield* sessionReturn(ctx);
     yield* attach(ctx, brainContext);
-    yield* attachSearch(ctx);
+    yield* attachSearch(ctx, searchContext);
     yield* attachRoutingGuard(ctx);
     yield* attachSkillTelemetry(ctx);
   });

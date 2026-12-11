@@ -2,6 +2,7 @@ import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Effect } from "effect";
 import { assertPermission } from "#tools/guard";
 import type { Process } from "#tools/process";
+import { provideWith } from "#tools/result";
 import { Action, Answered } from "./contract";
 import { appLayer, Brain, type BrainInterface } from "./service";
 
@@ -43,11 +44,6 @@ export const brain = (
   ctx: Plugin.Context,
   context?: Context.Context<Brain | Process>,
 ): Tool.Info<typeof Action, typeof Answered> => {
-  const provide = <A, E>(program: Effect.Effect<A, E, Brain | Process>) =>
-    context === undefined
-      ? program.pipe(Effect.provide(appLayer(ctx)))
-      : program.pipe(Effect.provideContext(context));
-
   return {
     name: "brain",
     description: DESCRIPTION,
@@ -55,7 +51,9 @@ export const brain = (
     output: Answered,
     options: { namespace: "spectre", codemode: true, permission: "read" },
     execute: (input, toolContext) =>
-      provide(
+      provideWith(
+        appLayer(ctx),
+        context,
         Effect.gen(function* () {
           const trees = yield* Brain;
           const write =

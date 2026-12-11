@@ -1,5 +1,7 @@
 import { join } from "node:path";
 import type { Plugin } from "@opencode/plugin/effect";
+import { Duration, Effect } from "effect";
+import { Process } from "#tools/process";
 import { scopedState } from "#tools/scoped";
 
 const MAX_SESSIONS = 64;
@@ -33,37 +35,35 @@ export const legendSeenFile = (ctx: Plugin.Context, sessionID: string): string |
   return entry.file;
 };
 
-const extractHashes = async (
+const extractHashes = Effect.fn("spectre.search.legend.extract")(function* (
   binary: string,
   xml: string,
-): Promise<ReadonlyArray<string> | undefined> => {
+) {
   if (!xml.includes("<!--")) return [];
-  const signal = AbortSignal.timeout(EXTRACT_TIMEOUT_MS);
-  try {
-    const proc = Bun.spawn([binary, "--legend-dict=seen"], {
-      stdin: new Blob([xml]),
-      stdout: "pipe",
-      stderr: "pipe",
-      signal,
-    });
-    const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-    if (code !== 0 || signal.aborted) return undefined;
-    return out
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => HASH_LINE.test(line));
-  } catch {
+  const process = yield* Process;
+  const raced = yield* Effect.result(
+    process.run({ command: binary, args: ["--legend-dict=seen"], cwd: ".", stdin: xml }).pipe(
+      Effect.timeoutOrElse({
+        duration: Duration.millis(EXTRACT_TIMEOUT_MS),
+        orElse: () => Effect.succeed(undefined),
+      }),
+    ),
+  );
+  if (raced._tag === "Failure" || raced.success === undefined || raced.success.code !== 0)
     return undefined;
-  }
-};
+  return raced.success.out
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => HASH_LINE.test(line));
+});
 
-export const recordLegendSeen = async (
+export const recordLegendSeen = Effect.fn("spectre.search.legend.record")(function* (
   ctx: Plugin.Context,
   binary: string,
   sessionID: string,
   xml: string,
-): Promise<boolean> => {
-  const fresh = await extractHashes(binary, xml);
+) {
+  const fresh = yield* extractHashes(binary, xml);
   if (fresh === undefined || fresh.length === 0) return false;
 
   const sessions = sessionsOf(ctx);
@@ -74,17 +74,16 @@ export const recordLegendSeen = async (
   for (const hash of fresh) merged.add(hash);
   if (merged.size === before) return false;
 
-  try {
-    const body = `${[...merged].sort().join("\n")}\n`;
-    await Bun.write(file, body);
-  } catch {
-    return false;
-  }
+  const body = `${[...merged].sort().join("\n")}\n`;
+  const wrote = yield* Effect.result(
+    Effect.tryPromise({ try: () => Bun.write(file, body), catch: (cause) => cause }),
+  );
+  if (wrote._tag === "Failure") return false;
 
   if (existing === undefined) evictIfFull(sessions);
   sessions.set(sessionID, { file, hashes: merged });
   return true;
-};
+});
 
 export const clearLegendSeen = (ctx: Plugin.Context, sessionID?: string): void => {
   const sessions = sessionsOf(ctx);

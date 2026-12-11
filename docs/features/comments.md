@@ -24,7 +24,7 @@ issues: 196
 | | |
 | --- | --- |
 | Status | built. Read-only, with no config, no cache, and no state |
-| OpenCode surface | `ctx.location.directory` supplies the project root, and `ctx.tool.transform` registers the tool (tools/index.ts:24, tools/index.ts:47) |
+| OpenCode surface | `ctx.location.directory` supplies the project root, and `ctx.tool.transform` registers the tool (tools/index.ts:24, tools/index.ts:48) |
 | Entry points | `tools.spectre.comments` inside Code Mode, and the `code-hygiene` skill and `playbook-refactoring` playbook that call it |
 | Configuration | none. The page size default is `DEFAULT_LIMIT = 400` (tools/definitions/comments/index.ts:14) |
 | Tests | test/comments/inventory.test.ts |
@@ -73,7 +73,7 @@ flowchart LR
   Output -->|"return"| Execute
 ```
 
-The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:47). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/index.ts:186). The `execute` edge carries the input object, and `inventory` resolves each target against the directory bound at registration (tools/definitions/comments/index.ts:144). A directory target crosses `walk` to `filesIn`, which globs a fixed extension list, drops the skip set, and sorts the result (tools/definitions/comments/index.ts:110-126). Each file crosses `read` and `scanFile`, where one regular expression tokenizes comments and string literals together (tools/definitions/comments/index.ts:54-58). `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/index.ts:60-65). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/index.ts:169). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
+The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:48). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/index.ts:186). The `execute` edge carries the input object, and `inventory` resolves each target against the directory bound at registration (tools/definitions/comments/index.ts:144). A directory target crosses `walk` to `filesIn`, which globs a fixed extension list, drops the skip set, and sorts the result (tools/definitions/comments/index.ts:110-126). Each file crosses `read` and `scanFile`, where one regular expression tokenizes comments and string literals together (tools/definitions/comments/index.ts:54-58). `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/index.ts:60-65). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/index.ts:169). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
 
 ## 3. How it integrates with OpenCode
 
@@ -265,7 +265,7 @@ The seven gap-lens checks return pass for primitive, registration, scope, permis
 
 - **Entry points:** tools/definitions/comments/index.ts:190, tools/definitions/comments/index.ts:130
 - **Internals:** tools/definitions/comments/index.ts:70, tools/definitions/comments/index.ts:60, tools/definitions/comments/index.ts:110, tools/definitions/comments/index.ts:14, tools/definitions/comments/index.ts:16, tools/definitions/comments/index.ts:29
-- **Registration:** tools/index.ts:24, tools/index.ts:47, tools/index.ts:63
+- **Registration:** tools/index.ts:24, tools/index.ts:48, tools/index.ts:64
 - **Tests:** test/comments/inventory.test.ts
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:28`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:80`, `packages/schema/src/tool.ts:147`, `packages/schema/src/location.ts:20`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/runtime.ts:384`, `packages/core/src/codemode/tool.ts:1411`, `packages/codemode/src/codemode/tool-runtime.ts:126`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Tool registration and Code Mode](./tools-system.md), [Skills system](./skills-system.md), [Agents](./agent-registry.md)

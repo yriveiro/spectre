@@ -2,6 +2,18 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
+
+const record = (
+  ctx: Parameters<typeof recordLegendSeen>[0],
+  binary: string,
+  sessionID: string,
+  xml: string,
+) =>
+  Effect.runPromise(
+    recordLegendSeen(ctx, binary, sessionID, xml).pipe(Effect.provide(Process.layer)),
+  );
+
 import { search } from "../../tools/definitions/search";
 import {
   clearLegendSeen,
@@ -57,17 +69,17 @@ exit 1
       const ctx = track(hostContext(PROJECT, dir));
       expect(legendSeenFile(ctx, sessionID)).toBeUndefined();
 
-      expect(await recordLegendSeen(ctx, bin, sessionID, "<for>no comment</for>")).toBe(false);
+      expect(await record(ctx, bin, sessionID, "<for>no comment</for>")).toBe(false);
       expect(legendSeenFile(ctx, sessionID)).toBeUndefined();
 
-      expect(await recordLegendSeen(ctx, bin, sessionID, "<!-- first --><for/>")).toBe(true);
+      expect(await record(ctx, bin, sessionID, "<!-- first --><for/>")).toBe(true);
       const file = legendSeenFile(ctx, sessionID);
       expect(file).toBe(`${dir}/spectre-ripwire-seen/${sessionID}.txt`);
       expect(await Bun.file(file!).text()).toBe("0123456789abcdef\nfedcba9876543210\n");
 
-      expect(await recordLegendSeen(ctx, bin, sessionID, "<!-- first --><for/>")).toBe(false);
+      expect(await record(ctx, bin, sessionID, "<!-- first --><for/>")).toBe(false);
 
-      expect(await recordLegendSeen(ctx, bin, sessionID, "<!-- second --><for/>")).toBe(true);
+      expect(await record(ctx, bin, sessionID, "<!-- second --><for/>")).toBe(true);
       expect(await Bun.file(file!).text()).toBe(
         "0123456789abcdef\naabbccddeeff0011\nfedcba9876543210\n",
       );
@@ -94,14 +106,10 @@ exit 1
 printf 'short\nZZZZZZZZZZZZZZZZ\n0123456789abcdef0\n'
 exit 0
 `);
-      expect(await recordLegendSeen(ctx, failingBin, "ses_legend_fail", "<!-- x --><for/>")).toBe(
-        false,
-      );
+      expect(await record(ctx, failingBin, "ses_legend_fail", "<!-- x --><for/>")).toBe(false);
       expect(legendSeenFile(ctx, "ses_legend_fail")).toBeUndefined();
 
-      expect(await recordLegendSeen(ctx, badOutputBin, "ses_legend_bad", "<!-- x --><for/>")).toBe(
-        false,
-      );
+      expect(await record(ctx, badOutputBin, "ses_legend_bad", "<!-- x --><for/>")).toBe(false);
       expect(legendSeenFile(ctx, "ses_legend_bad")).toBeUndefined();
     } finally {
       if (prevTmp === undefined) delete Bun.env.TMPDIR;
@@ -167,7 +175,7 @@ exit 1
 `);
       const sessionID = "ses_legend_write_fail";
       const ctx = track(hostContext(PROJECT, dir));
-      expect(await recordLegendSeen(ctx, bin, sessionID, "<!-- x --><for/>")).toBe(false);
+      expect(await record(ctx, bin, sessionID, "<!-- x --><for/>")).toBe(false);
       expect(legendSeenFile(ctx, sessionID)).toBeUndefined();
     } finally {
       if (prevTmp === undefined) delete Bun.env.TMPDIR;

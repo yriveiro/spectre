@@ -1,3 +1,5 @@
+import { Schema } from "effect";
+
 export interface Contract {
   readonly rule: string;
   readonly search: string;
@@ -47,3 +49,73 @@ export const shellReadRefusal = (path: string, ready: boolean): string => {
     : `\`read({ path: "${path}", offset, limit })\``;
   return `\`${path}\` is a large file; avoid dumping it whole through the shell. Use ${alternatives} to inspect only the lines or symbols you need. This gate refuses once per file, then lets the second call through.`;
 };
+
+export const SearchInput = Schema.Struct({
+  query: Schema.optionalKey(Schema.String).annotate({
+    description: "A code question in words, answered with the enclosing symbol.",
+  }),
+  pattern: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "A symbol, literal, or regex already in hand. `ripgrep`'s own field name, kept so a rerouted call decodes.",
+  }),
+  expand: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Symbol selector (such as path:name or path::scope::name) to fetch a symbol body via ripwire --expand. A long body comes as its first window; the answer's `next=` serves the rest and `full_next=` the whole body.",
+  }),
+  kind: Schema.optionalKey(Schema.Literals(["task", "literal", "regex"])).annotate({
+    description: "How to read `pattern`. `query` is always a task. Omit for a literal.",
+  }),
+  path: Schema.optionalKey(Schema.String).annotate({
+    description: "Scope the search to this path, relative to the project directory or absolute.",
+  }),
+  budget: Schema.optionalKey(Schema.Number).annotate({
+    description:
+      "Optional token budget for a task answer. Omit for ripwire's answer-first page 1, capped at 7,000 B for a lookup or 10,000 B for an exploratory question, with inline key bodies and <act read=.../>.",
+  }),
+  page: Schema.optionalKey(Schema.Number).annotate({
+    description:
+      "1-based page number to continue a paged task answer (maps to --page-bytes=12000:<page>).",
+  }),
+  fresh: Schema.optionalKey(Schema.Boolean).annotate({
+    description: "Re-read the index instead of using the cache.",
+  }),
+  include: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored: the code index does not filter by it.",
+  }),
+  literal: Schema.optionalKey(Schema.Boolean).annotate({
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored here: a direct call already chose the instrument.",
+  }),
+  caseSensitive: Schema.optionalKey(Schema.Boolean).annotate({
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored: the code index decides case handling.",
+  }),
+  limit: Schema.optionalKey(Schema.Number).annotate({
+    description:
+      "Declared so a rerouted `ripgrep` payload decodes. Ignored: the answer carries what the index ranked.",
+  }),
+});
+
+export const SearchOutput = Schema.Struct({
+  tool: Schema.Literals(["spectre_search"]),
+  verb: Schema.Literals(["for", "grep", "regex", "expand"]).annotate({
+    description:
+      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body.",
+  }),
+  status: Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
+  command: Schema.String.annotate({
+    description: "The argv that ran, joined. Empty when nothing ran.",
+  }),
+  answer: Schema.String.annotate({
+    description:
+      "What the index said, prefixed with the sentinel when a rerouted `ripgrep` call was answered.",
+  }),
+  rerouted: Schema.optionalKey(Schema.Boolean).annotate({
+    description: "True when this answer settled a `ripgrep` call the guard renamed.",
+  }),
+  reason: Schema.String,
+  note: Schema.optionalKey(Schema.String),
+});
+
+export type SearchInputValue = typeof SearchInput.Type;

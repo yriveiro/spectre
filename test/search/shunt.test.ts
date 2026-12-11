@@ -14,6 +14,9 @@ import {
   utf8Bytes,
 } from "../../tools/definitions/search/shunt";
 
+const summarize = (params: Parameters<typeof summarizeFile>[0]) =>
+  Effect.runPromise(summarizeFile(params).pipe(Effect.provide(Process.layer)));
+
 const ctx = {} as Plugin.Context;
 
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
@@ -109,7 +112,7 @@ describe("summarizeFile", () => {
     const calls: Array<{ root: string; argv: readonly string[] }> = [];
     const rawText = "export function foo() {}\n".repeat(400);
     const rawBytes = utf8Bytes(rawText);
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/src/foo.ts",
       displayPath: "src/foo.ts",
@@ -119,14 +122,15 @@ describe("summarizeFile", () => {
       lines: 400,
       health: ready,
       legendSeenFile: "/tmp/seen.txt",
-      runRipwire: async (root, argv) => {
-        calls.push({ root, argv });
-        return {
-          status: "answered",
-          command: "ripwire",
-          answer: "<legend>L1</legend>\nfn foo()",
-        };
-      },
+      runRipwire: (root: string, argv: readonly string[]) =>
+        Effect.sync(() => {
+          calls.push({ root, argv });
+          return {
+            status: "answered" as const,
+            command: "ripwire",
+            answer: "<legend>L1</legend>\nfn foo()",
+          };
+        }),
     });
 
     expect(calls).toEqual([
@@ -151,7 +155,7 @@ describe("summarizeFile", () => {
   test("code huge: invokes --pack-signatures --max-tokens=1200 with --legend-seen", async () => {
     const calls: Array<readonly string[]> = [];
     const rawText = "export function bar() {}\n".repeat(1600);
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/src/bar.ts",
       displayPath: "src/bar.ts",
@@ -161,10 +165,15 @@ describe("summarizeFile", () => {
       lines: 1600,
       health: ready,
       legendSeenFile: "/tmp/seen-huge.txt",
-      runRipwire: async (_root, argv) => {
-        calls.push(argv);
-        return { status: "answered", command: "ripwire", answer: "<legend>L2</legend>\nfn bar()" };
-      },
+      runRipwire: (_root: string, argv: readonly string[]) =>
+        Effect.sync(() => {
+          calls.push(argv);
+          return {
+            status: "answered" as const,
+            command: "ripwire",
+            answer: "<legend>L2</legend>\nfn bar()",
+          };
+        }),
     });
 
     expect(calls).toEqual([
@@ -184,7 +193,7 @@ describe("summarizeFile", () => {
 
   test("code: fails open when ripwire is not ready or fails", async () => {
     const rawText = "const x = 1;\n".repeat(400);
-    const notReady = await summarizeFile({
+    const notReady = await summarize({
       root: "/repo",
       resolvedPath: "/repo/src/x.ts",
       displayPath: "src/x.ts",
@@ -196,7 +205,7 @@ describe("summarizeFile", () => {
     });
     expect(notReady).toEqual({ kind: "fail-open", reason: "ripwire-not-ready" });
 
-    const failed = await summarizeFile({
+    const failed = await summarize({
       root: "/repo",
       resolvedPath: "/repo/src/x.ts",
       displayPath: "src/x.ts",
@@ -205,7 +214,8 @@ describe("summarizeFile", () => {
       rawBytes: utf8Bytes(rawText),
       lines: 400,
       health: ready,
-      runRipwire: async () => ({ status: "refused", command: "ripwire", answer: "", note: "err" }),
+      runRipwire: () =>
+        Effect.succeed({ status: "refused" as const, command: "ripwire", answer: "", note: "err" }),
     });
     expect(failed).toEqual({ kind: "fail-open", reason: "ripwire-refused" });
   });
@@ -223,7 +233,7 @@ describe("summarizeFile", () => {
     const rawText = lines.join("\n") + "\n";
     const total = countLines(rawText);
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/README.md",
       displayPath: "README.md",
@@ -255,7 +265,7 @@ describe("summarizeFile", () => {
       "}",
     ].join("\n");
 
-    const jsonRes = await summarizeFile({
+    const jsonRes = await summarize({
       root: "/repo",
       resolvedPath: "/repo/config.jsonc",
       displayPath: "config.jsonc",
@@ -283,7 +293,7 @@ describe("summarizeFile", () => {
       ...Array.from({ length: 400 }, (_, i) => `extra_${i} = ${i}`),
     ];
     const tomlText = tomlLines.join("\n");
-    const tomlRes = await summarizeFile({
+    const tomlRes = await summarize({
       root: "/repo",
       resolvedPath: "/repo/cfg.toml",
       displayPath: "cfg.toml",
@@ -300,7 +310,7 @@ describe("summarizeFile", () => {
       expect(tomlRes.text).toContain("server @L3: object(402)");
     }
 
-    const badJson = await summarizeFile({
+    const badJson = await summarize({
       root: "/repo",
       resolvedPath: "/repo/bad.json",
       displayPath: "bad.json",
@@ -320,7 +330,7 @@ describe("summarizeFile", () => {
     ];
     const rawText = rows.join("\n") + "\n";
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/users.csv",
       displayPath: "users.csv",
@@ -348,7 +358,7 @@ describe("summarizeFile", () => {
     });
     const rawText = lines.join("\n") + "\n";
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/app.log",
       displayPath: "app.log",
@@ -371,7 +381,7 @@ describe("summarizeFile", () => {
 
   test("guard: fails open with no-savings when summary is not smaller than rawText", async () => {
     const tinyLog = "line 1\nline 2\nline 3\n";
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/tiny.log",
       displayPath: "tiny.log",
@@ -390,7 +400,7 @@ describe("summarizeFile", () => {
     const rawBytes = utf8Bytes(rawText);
     const lines = countLines(rawText);
 
-    const noSavings = await summarizeFile({
+    const noSavings = await summarize({
       root: "/repo",
       resolvedPath: "/repo/big.log",
       displayPath: "big.log",
@@ -403,7 +413,7 @@ describe("summarizeFile", () => {
     });
     expect(noSavings).toEqual({ kind: "fail-open", reason: "no-savings" });
 
-    const saved = await summarizeFile({
+    const saved = await summarize({
       root: "/repo",
       resolvedPath: "/repo/big.log",
       displayPath: "big.log",
@@ -439,7 +449,7 @@ describe("summarizeFile", () => {
     const rawText = lines.join("\n") + "\n";
     const total = countLines(rawText);
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/fences.md",
       displayPath: "fences.md",
@@ -481,7 +491,7 @@ describe("summarizeFile", () => {
     ];
     const rawText = lines.join("\n") + "\n";
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/pyproject.toml",
       displayPath: "pyproject.toml",
@@ -510,7 +520,7 @@ describe("summarizeFile", () => {
       `{"alpha": 1, "beta": {"inner": 2}, "a\\"b": 3, "u\\u0041": 4, ${filler}}`,
     ].join("\n");
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/compact.json",
       displayPath: "compact.json",
@@ -541,7 +551,7 @@ describe("summarizeFile", () => {
     });
     const rawText = lines.join("\n") + "\n";
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root: "/repo",
       resolvedPath: "/repo/service.log",
       displayPath: "service.log",
@@ -570,7 +580,7 @@ describe("summarizeFile", () => {
       ...Array.from({ length: 400 }, (_, i) => `${i + 1},User${i + 1},member`),
     ];
     const csvRaw = csvRows.join("\r\n") + "\r\n";
-    const csvRes = await summarizeFile({
+    const csvRes = await summarize({
       root: "/repo",
       resolvedPath: "/repo/crlf.csv",
       displayPath: "crlf.csv",
@@ -591,7 +601,7 @@ describe("summarizeFile", () => {
       i === 60 ? "2026-01-01 WARNING crlf line" : `2026-01-01 INFO ok ${i}`,
     );
     const logRaw = logLines.join("\r\n") + "\r\n";
-    const logRes = await summarizeFile({
+    const logRes = await summarize({
       root: "/repo",
       resolvedPath: "/repo/crlf.log",
       displayPath: "crlf.log",
@@ -621,7 +631,7 @@ describe("summarizeFile", () => {
     const rawBytes = utf8Bytes(rawText);
     const lines = countLines(rawText);
 
-    const res = await summarizeFile({
+    const res = await summarize({
       root,
       resolvedPath,
       displayPath: "tools/definitions/search/policy.ts",

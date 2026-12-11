@@ -1,6 +1,6 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import type { Session } from "@opencode/schema/session";
-import { scopedState } from "#tools/scoped";
+import { memoIn, scopedState } from "#tools/scoped";
 import type { Memory } from "./policy";
 
 /**
@@ -64,12 +64,8 @@ const fresh = (): Memory => ({
 /** The session's `Memory`, created on first use, evicting the oldest at the cap. */
 export const memoryOf = (ctx: Plugin.Context, sessionID: Session.ID): Memory => {
   const memories = memoriesOf(ctx);
-  const hit = memories.get(sessionID);
-  if (hit !== undefined) return hit;
-  evictOldest(memories, MAX_SESSIONS);
-  const created = fresh();
-  memories.set(sessionID, created);
-  return created;
+  if (!memories.has(sessionID)) evictOldest(memories, MAX_SESSIONS);
+  return memoIn(memories, sessionID, fresh);
 };
 
 export const remember = (ctx: Plugin.Context, sessionID: Session.ID, next: Memory): void => {

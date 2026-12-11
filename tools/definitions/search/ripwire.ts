@@ -491,13 +491,14 @@ const executeCheckSpawns = Effect.fn("spectre.search.ripwire.executeCheck")(func
     return fail("refused", failureMessage("ripwire --quality-delta", delta));
   if (affected !== undefined && (!affected.ok || affected.code !== 0))
     return fail("refused", failureMessage("ripwire --affected", affected));
-  yield* Effect.promise(() =>
-    Promise.all([
+  yield* Effect.all(
+    [
       recordLegendSeen(ctx, binary, sessionID, delta.stdout),
       ...(affected === undefined
         ? []
         : [recordLegendSeen(ctx, binary, sessionID, affected.stdout)]),
-    ]),
+    ],
+    { concurrency: "unbounded", discard: true },
   );
   return {
     ok: true,

@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { Health } from "./policy";
 import { run } from "./run";
 import { codePath } from "./signals";
@@ -457,13 +458,13 @@ const summarizeStructured = (
   rawText: string,
   flavor: "json" | "jsonc" | "toml",
 ):
-  | { readonly ok: true; readonly body: string }
+  | { readonly ok: true; readonly body: string; readonly legendXml?: string }
   | { readonly ok: false; readonly reason: string } => {
   let parsed: unknown;
   try {
     parsed = flavor === "toml" ? Bun.TOML.parse(rawText) : Bun.JSONC.parse(rawText);
   } catch {
-    return { ok: false, reason: "parse-error" };
+    return { ok: false as const, reason: "parse-error" };
   }
 
   const topLines =
@@ -474,7 +475,11 @@ const summarizeStructured = (
   if (out.length >= MAX_SCHEMA_LINES) {
     out.push(`... (truncated at ${MAX_SCHEMA_LINES} schema lines)`);
   }
-  return { ok: true, body: out.length === 0 ? "(empty)" : out.join("\n") };
+  return {
+    ok: true as const,
+    body: out.length === 0 ? "(empty)" : out.join("\n"),
+    legendXml: undefined,
+  };
 };
 
 const splitDelimited = (line: string, delimiter: "," | "\t"): string[] => {
@@ -577,72 +582,69 @@ const summarizePlain = (rawText: string, rawBytes: number): string => {
 const isRipwireSuccess = (status: string, answer: string): boolean =>
   (status === "answered" || status === "partial") && answer.trim() !== "";
 
-const summarizeWithRipwire = async (params: {
+const summarizeWithRipwire = Effect.fn("spectre.search.shunt.ripwire")(function* (params: {
   readonly root: string;
   readonly resolvedPath: string;
   readonly huge: boolean;
   readonly legendSeenFile?: string;
   readonly runner: typeof run;
-}): Promise<
-  | { readonly ok: true; readonly body: string; readonly legendXml: string }
-  | { readonly ok: false; readonly reason: string }
-> => {
+}) {
   const legendArgs =
     params.legendSeenFile !== undefined && params.legendSeenFile !== ""
       ? [`--legend-seen=${params.legendSeenFile}`]
       : [];
   const maxTokens = params.huge ? "--max-tokens=1200" : "--max-tokens=2000";
-  const res = await params.runner(params.root, [
+  const res = yield* params.runner(params.root, [
     params.resolvedPath,
     "--pack-signatures",
     maxTokens,
     ...legendArgs,
   ]);
   if (!isRipwireSuccess(res.status, res.answer)) {
-    return { ok: false, reason: `ripwire-${res.status}` };
+    return { ok: false as const, reason: `ripwire-${res.status}` };
   }
-  return { ok: true, body: res.answer.trim(), legendXml: res.answer };
-};
+  return { ok: true as const, body: res.answer.trim(), legendXml: res.answer };
+});
 
-const summarizeCodeOrMarkdown = async (params: {
-  readonly root: string;
-  readonly resolvedPath: string;
-  readonly format: Extract<ShuntFormat, { readonly kind: "code" | "markdown" }>;
-  readonly rawText: string;
-  readonly lines: number;
-  readonly health: Health;
-  readonly legendSeenFile?: string;
-  readonly runRipwire?: typeof run;
-}): Promise<
-  | { readonly ok: true; readonly body: string; readonly legendXml?: string }
-  | { readonly ok: false; readonly reason: string }
-> => {
-  if (params.health.kind !== "ready") {
-    if (params.format.kind === "code") {
-      return { ok: false, reason: "ripwire-not-ready" };
+const summarizeCodeOrMarkdown = Effect.fn("spectre.search.shunt.codeOrMarkdown")(
+  function* (params: {
+    readonly root: string;
+    readonly resolvedPath: string;
+    readonly format: Extract<ShuntFormat, { readonly kind: "code" | "markdown" }>;
+    readonly rawText: string;
+    readonly lines: number;
+    readonly health: Health;
+    readonly legendSeenFile?: string;
+    readonly runRipwire?: typeof run;
+  }) {
+    if (params.health.kind !== "ready") {
+      if (params.format.kind === "code") {
+        return { ok: false as const, reason: "ripwire-not-ready" };
+      }
+      const headings = extractMarkdownHeadings(params.rawText, params.lines);
+      return headings === undefined
+        ? { ok: false as const, reason: "no-markdown-headings" }
+        : { ok: true as const, body: headings, legendXml: undefined };
     }
-    const headings = extractMarkdownHeadings(params.rawText, params.lines);
-    return headings === undefined
-      ? { ok: false, reason: "no-markdown-headings" }
-      : { ok: true, body: headings };
-  }
 
-  const ripwireRes = await summarizeWithRipwire({
-    root: params.root,
-    resolvedPath: params.resolvedPath,
-    huge: params.format.huge,
-    legendSeenFile: params.legendSeenFile,
-    runner: params.runRipwire ?? run,
-  });
+    const ripwireRes = yield* summarizeWithRipwire({
+      root: params.root,
+      resolvedPath: params.resolvedPath,
+      huge: params.format.huge,
+      legendSeenFile: params.legendSeenFile,
+      runner: params.runRipwire ?? run,
+    });
 
-  if (ripwireRes.ok) return ripwireRes;
+    if (ripwireRes.ok) return ripwireRes;
 
-  if (params.format.kind === "markdown") {
-    const headings = extractMarkdownHeadings(params.rawText, params.lines);
-    if (headings !== undefined) return { ok: true, body: headings };
-  }
-  return ripwireRes;
-};
+    if (params.format.kind === "markdown") {
+      const headings = extractMarkdownHeadings(params.rawText, params.lines);
+      if (headings !== undefined)
+        return { ok: true as const, body: headings, legendXml: undefined };
+    }
+    return ripwireRes;
+  },
+);
 
 type SummarizeParams = {
   readonly root: string;
@@ -658,16 +660,13 @@ type SummarizeParams = {
   readonly runRipwire?: typeof run;
 };
 
-const extractBody = async (
+const extractBody = Effect.fn("spectre.search.shunt.extractBody")(function* (
   params: SummarizeParams,
-): Promise<
-  | { readonly ok: true; readonly body: string; readonly legendXml?: string }
-  | { readonly ok: false; readonly reason: string }
-> => {
+) {
   switch (params.format.kind) {
     case "code":
     case "markdown":
-      return summarizeCodeOrMarkdown({
+      return yield* summarizeCodeOrMarkdown({
         root: params.root,
         resolvedPath: params.resolvedPath,
         format: params.format,
@@ -680,15 +679,25 @@ const extractBody = async (
     case "structured":
       return summarizeStructured(params.rawText, params.format.flavor);
     case "tabular":
-      return { ok: true, body: summarizeTabular(params.rawText, params.format.delimiter) };
+      return {
+        ok: true as const,
+        body: summarizeTabular(params.rawText, params.format.delimiter),
+        legendXml: undefined,
+      };
     case "plain":
-      return { ok: true, body: summarizePlain(params.rawText, params.rawBytes) };
+      return {
+        ok: true as const,
+        body: summarizePlain(params.rawText, params.rawBytes),
+        legendXml: undefined,
+      };
   }
-};
+});
 
-export const summarizeFile = async (params: SummarizeParams): Promise<SummaryAttempt> => {
-  const extracted = await extractBody(params);
-  if (!extracted.ok) return { kind: "fail-open", reason: extracted.reason };
+export const summarizeFile = Effect.fn("spectre.search.shunt.summarizeFile")(function* (
+  params: SummarizeParams,
+) {
+  const extracted = yield* extractBody(params);
+  if (!extracted.ok) return { kind: "fail-open" as const, reason: extracted.reason };
 
   const text = formatShuntEnvelope({
     displayPath: params.displayPath,
@@ -701,14 +710,14 @@ export const summarizeFile = async (params: SummarizeParams): Promise<SummaryAtt
   const pageBytes = params.pageBytes ?? params.rawBytes;
 
   if (servedBytes >= pageBytes) {
-    return { kind: "fail-open", reason: "no-savings" };
+    return { kind: "fail-open" as const, reason: "no-savings" };
   }
 
   return {
-    kind: "summarized",
+    kind: "summarized" as const,
     text,
     rawBytes: pageBytes,
     servedBytes,
     ...(extracted.legendXml === undefined ? {} : { legendXml: extracted.legendXml }),
   };
-};
+});

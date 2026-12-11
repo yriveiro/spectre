@@ -5,6 +5,7 @@ interface ProcessRun {
   readonly args: ReadonlyArray<string>;
   readonly cwd: string;
   readonly env?: Record<string, string | undefined>;
+  readonly stdin?: string;
 }
 
 interface ProcessResult {
@@ -29,9 +30,14 @@ const runProcess = Effect.fn("Process.run")(function* (input: ProcessRun) {
         stdout: "pipe",
         stderr: "pipe",
         ...(input.env === undefined ? {} : { env: input.env }),
+        ...(input.stdin === undefined ? {} : { stdin: "pipe" as const }),
       }),
     catch: spawnFailure,
   });
+  if (input.stdin !== undefined) {
+    proc.stdin.write(input.stdin);
+    proc.stdin.end();
+  }
   const collected = Effect.tryPromise({
     try: async (): Promise<ProcessResult> => {
       const [out, err, code] = await Promise.all([

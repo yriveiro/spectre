@@ -1,7 +1,7 @@
 import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
-import { Effect, Option, Schema, type Scope, Semaphore } from "effect";
-import { Process } from "#tools/process";
+import { type Context, Effect, Option, Schema, type Scope, Semaphore } from "effect";
+import type { Process } from "#tools/process";
 import { isSpectre } from "./agents";
 import {
   envOf,
@@ -12,13 +12,12 @@ import {
   syncEndOfWorkFromMemory,
   type ToolAfter,
 } from "./apply";
-import { recordLegendSeen } from "./legend";
 import { decide, type Health, type Outcome, type SurfaceAsk } from "./policy";
-import { probe } from "./probe";
 import { sessionScopeOf } from "./root";
 import { scope } from "./run";
+import { provideSearch, Search } from "./service";
 import { mutateAsk, readAsk, shellAsk, subagentAsk } from "./signals";
-import { memoriesOf, memoryOf, remember } from "./state";
+import { memoriesOf } from "./state";
 
 /**
  * The usage record: one small row per session, written on `tool.execute.after`
@@ -337,11 +336,14 @@ const readEvent = (event: ToolAfter, root: string): Observation | undefined => {
   }
 };
 
-const probeHealth = (ctx: Plugin.Context): Effect.Effect<Health> =>
-  probe(ctx).pipe(
-    Effect.provide(Process.layer),
-    Effect.catchCause(() => Effect.succeed<Health>({ kind: "absent", why: "probe-failed" })),
-  );
+const probeHealth = (): Effect.Effect<Health, never, Search | Process> =>
+  Effect.gen(function* () {
+    const svc = yield* Search;
+    const outcome = yield* Effect.result(svc.probe());
+    return outcome._tag === "Success"
+      ? outcome.success
+      : ({ kind: "absent", why: "probe-failed" } satisfies Health);
+  });
 
 const writeChanges = (
   storage: Plugin.Context["storage"],
@@ -370,7 +372,7 @@ const applyObservation = (
   observation: Observation,
   health: Extract<Health, { readonly kind: "ready" }>,
   base: ReadonlyArray<Change>,
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, Search | Process> =>
   Effect.gen(function* () {
     if (
       event.status === "completed" &&
@@ -379,13 +381,14 @@ const applyObservation = (
     ) {
       const text = shellTextOf(event);
       if (text !== "") {
-        yield* Effect.promise(() => recordLegendSeen(ctx, health.binary, event.sessionID, text));
+        yield* (yield* Search).recordLegendSeen(health.binary, event.sessionID, text);
       }
     }
 
     if (observation.ask !== undefined) {
-      const decision = decide(observation.ask, memoryOf(ctx, event.sessionID), envOf(health));
-      remember(ctx, event.sessionID, decision.next);
+      const svc = yield* Search;
+      const decision = decide(observation.ask, yield* svc.memoryOf(event.sessionID), envOf(health));
+      yield* svc.remember(event.sessionID, decision.next);
     }
 
     yield* writeChanges(
@@ -406,7 +409,7 @@ const observe = (
   ctx: Plugin.Context,
   event: ToolAfter,
   context: ObserveContext,
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, Search | Process> =>
   Effect.gen(function* () {
     const base: ReadonlyArray<Change> =
       context.shuntChange === undefined ? [] : [context.shuntChange];
@@ -423,11 +426,14 @@ const observe = (
     yield* applyObservation(ctx, event, observation, context.health, base);
   });
 
-const observeFiltered = (ctx: Plugin.Context, event: ToolAfter): Effect.Effect<void> =>
+const observeFiltered = (
+  ctx: Plugin.Context,
+  event: ToolAfter,
+): Effect.Effect<void, never, Search | Process> =>
   Effect.gen(function* () {
     if (!isShuntAgent(event.agent)) return;
     const sessionScope = yield* sessionScopeOf(ctx, event.sessionID);
-    const health = yield* probeHealth(ctx);
+    const health = yield* probeHealth();
     const shuntEvent = yield* shuntAfter(ctx, event, health, sessionScope.directory);
     const shuntChange: Change | undefined =
       shuntEvent === undefined ? undefined : { kind: "shunt", ...shuntEvent };
@@ -448,10 +454,13 @@ const observeFiltered = (ctx: Plugin.Context, event: ToolAfter): Effect.Effect<v
     });
   });
 
-export const attachMeasure = (ctx: Plugin.Context): Effect.Effect<void, never, Scope.Scope> =>
+export const attachMeasure = (
+  ctx: Plugin.Context,
+  context?: Context.Context<Search | Process>,
+): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     yield* ctx.tool.hook("execute.after", (event) =>
-      observeFiltered(ctx, event).pipe(
+      provideSearch(ctx, context, observeFiltered(ctx, event)).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("search measurement failed", { cause }).pipe(Effect.asVoid),
         ),
