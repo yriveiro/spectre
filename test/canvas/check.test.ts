@@ -73,6 +73,63 @@ describe("externalLoads", () => {
     ]);
     expect(externalLoads('<link rel="canonical" href="https://x.test/a">', {})).toEqual([]);
   });
+
+  test("an @import url(…) stylesheet is external", () => {
+    expect(externalLoads("<style>@import url(https://x.test/a.css);</style>", {})).toEqual([
+      { target: "https://x.test/a.css", kind: "remote" },
+    ]);
+  });
+
+  test("an @import string stylesheet is external", () => {
+    expect(externalLoads('<style>@import "https://x.test/b.css";</style>', {})).toEqual([
+      { target: "https://x.test/b.css", kind: "remote" },
+    ]);
+    expect(externalLoads("<style>@import 'local.css';</style>", { "index.html": "" })).toEqual([
+      { target: "local.css", kind: "missing" },
+    ]);
+  });
+
+  test("a meta refresh target is external", () => {
+    expect(
+      externalLoads('<meta http-equiv="refresh" content="0; url=https://x.test/page">', {}),
+    ).toEqual([{ target: "https://x.test/page", kind: "remote" }]);
+    expect(
+      externalLoads(
+        "<meta http-equiv=\"Refresh\" content=\"0; URL='https://x.test/quoted'\">",
+        {},
+      ),
+    ).toEqual([{ target: "https://x.test/quoted", kind: "remote" }]);
+  });
+
+  test("an object data target is external", () => {
+    expect(externalLoads('<object data="https://x.test/a.swf"></object>', {})).toEqual([
+      { target: "https://x.test/a.swf", kind: "remote" },
+    ]);
+  });
+
+  test("an embed src target is external", () => {
+    expect(externalLoads('<embed src="https://x.test/b.swf">', {})).toEqual([
+      { target: "https://x.test/b.swf", kind: "remote" },
+    ]);
+  });
+
+  test("a video src target is external", () => {
+    expect(externalLoads('<video src="https://x.test/c.mp4"></video>', {})).toEqual([
+      { target: "https://x.test/c.mp4", kind: "remote" },
+    ]);
+    expect(externalLoads('<video src="media/c.mp4"></video>', { "index.html": "" })).toEqual([
+      { target: "media/c.mp4", kind: "missing" },
+    ]);
+  });
+
+  test("one target reached through two tags is reported once", () => {
+    expect(
+      externalLoads(
+        '<video src="https://x.test/d.mp4"></video><embed src="https://x.test/d.mp4">',
+        {},
+      ),
+    ).toEqual([{ target: "https://x.test/d.mp4", kind: "remote" }]);
+  });
 });
 
 describe("link scans", () => {
