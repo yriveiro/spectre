@@ -78,6 +78,33 @@ describe("sanitize keeps local evidence local", () => {
     expect(sanitize("src/home/page.ts")).toBe("src/home/page.ts");
     expect(sanitize("skills/definitions/home/index.ts")).toBe("skills/definitions/home/index.ts");
   });
+
+  test("the whole home path is redacted, not only the user segment", () => {
+    const cases: ReadonlyArray<readonly [string, string, string]> = [
+      ["path /Users/alice/secret/project/file.ts", "path ", ""],
+      ["/Users/alice/file.ts", "", ""],
+      ["/home/alice/client/acme/src/index.ts", "", ""],
+      [String.raw`C:\Users\alice\secret\file.ts`, "", ""],
+      ["see /Users/alice/acme/src/index.ts for details", "see ", " for details"],
+    ];
+
+    for (const [input, prefix, suffix] of cases) {
+      const out = sanitize(input);
+      expect(out.startsWith(prefix)).toBe(true);
+      expect(out.endsWith(suffix)).toBe(true);
+      expect(out).not.toContain("alice");
+      expect(out).not.toContain("secret");
+      expect(out).not.toContain("project");
+      expect(out).not.toContain("client");
+      expect(out).not.toContain("acme");
+      expect(out).toContain("[REDACTED_PATH]");
+    }
+  });
+
+  test("an absolute path outside a home directory stays readable", () => {
+    expect(sanitize("/var/log/spectre.log")).toBe("/var/log/spectre.log");
+    expect(sanitize("/opt/homebrew/bin/bun")).toBe("/opt/homebrew/bin/bun");
+  });
 });
 
 describe("a key is stable across runs", () => {
