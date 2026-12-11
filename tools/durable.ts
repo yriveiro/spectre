@@ -163,9 +163,13 @@ export const waitJob = async <I extends Schema.Json, O>(
 ): Promise<O> => {
   const pending = jobs.get(data.job);
   if (pending !== undefined) {
-    const settled = await pending.promise;
-    if (!settled.ok) throw settled.error;
-    return settled.value as O;
+    try {
+      const settled = await pending.promise;
+      if (!settled.ok) throw settled.error;
+      return settled.value as O;
+    } finally {
+      jobs.delete(data.job);
+    }
   }
 
   const marked = await readMarker(data.job);

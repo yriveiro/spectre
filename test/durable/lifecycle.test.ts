@@ -209,6 +209,71 @@ describe("a durable job never runs its work twice", () => {
   });
 });
 
+describe("a settled job does not stay in the live map", () => {
+  test("a successful start then wait returns the map to its baseline", async () => {
+    const before = jobCount();
+    const data = startJob({ n: 1 }, async (input) => ({ n: input.n }));
+    expect(jobCount()).toBe(before + 1);
+
+    const value = await waitJob(data, async () => ({ n: -1 }));
+
+    expect(value).toEqual({ n: 1 });
+    expect(jobCount()).toBe(before);
+  });
+
+  test("a failing start then wait returns the map to its baseline", async () => {
+    const before = jobCount();
+    const data = startJob({ n: 2 }, async () => {
+      throw new Error("the work failed");
+    });
+
+    const outcome = await waitJob(data, async () => -1).catch((error: unknown) => error);
+
+    expect(outcome).toBeInstanceOf(Error);
+    expect((outcome as Error).message).toBe("the work failed");
+    expect(jobCount()).toBe(before);
+  });
+
+  test("a pending job keeps its entry until it settles", async () => {
+    const before = jobCount();
+    const data = startJob(
+      { n: 3 },
+      (_input, signal) =>
+        new Promise<number>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        }),
+    );
+
+    expect(jobCount()).toBe(before + 1);
+
+    await cancelJob(data);
+    expect(jobCount()).toBe(before);
+  });
+
+  test("a second wait returns the value from the marker and never re-runs the work", async () => {
+    const before = jobCount();
+    let spawns = 0;
+    const data = startJob({ n: 4 }, async (input) => {
+      spawns += 1;
+      return input.n * 3;
+    });
+
+    const first = await waitJob(data, async () => {
+      spawns += 1;
+      return -1;
+    });
+    expect(first).toBe(12);
+    expect(jobCount()).toBe(before);
+
+    const second = await waitJob(data, async () => {
+      spawns += 1;
+      return -1;
+    });
+    expect(second).toBe(12);
+    expect(spawns).toBe(1);
+  });
+});
+
 describe("cancel kills the child the consumer spawned", () => {
   test("a cancelled ripwire check kills its running child", async () => {
     const dir = tempDir();
