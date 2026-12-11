@@ -54,7 +54,10 @@ describe("externalLoads", () => {
 
   test("entity-quoted inline style url(…) values are decoded once while style blocks stay raw", () => {
     expect(
-      externalLoads('<div style="background: url(&quot;data:image/svg+xml,<svg/>&quot;)"></div>', {}),
+      externalLoads(
+        '<div style="background: url(&quot;data:image/svg+xml,<svg/>&quot;)"></div>',
+        {},
+      ),
     ).toEqual([]);
     expect(
       externalLoads(
@@ -79,6 +82,33 @@ describe("link scans", () => {
     expect(unsafeLinks('<a href="vbscript:msgbox(1)">x</a>')).toEqual(["vbscript:msgbox(1)"]);
     expect(unsafeLinks('<a href="data:text/html,<script>x</script>">x</a>')).toEqual([
       "data:text/html,<script>x</script>",
+    ]);
+  });
+
+  test("a named-entity spelling of a dangerous scheme is unsafe", () => {
+    expect(unsafeLinks('<a href="javascript&colon;alert(1)">x</a>')).toEqual([
+      "javascript:alert(1)",
+    ]);
+    expect(unsafeLinks('<a href="java&Tab;script:alert(1)">x</a>')).toEqual([
+      "java\tscript:alert(1)",
+    ]);
+    expect(unsafeLinks('<a href="java&NewLine;script:alert(1)">x</a>')).toEqual([
+      "java\nscript:alert(1)",
+    ]);
+    expect(unsafeLinks('<a href="data&colon;text&sol;html;base64,xx">x</a>')).toEqual([
+      "data:text/html;base64,xx",
+    ]);
+  });
+
+  test("an ordinary link stays allowed", () => {
+    for (const href of ["#anchor", "./relative", "https://example.com", "mailto:a@b"])
+      expect(unsafeLinks(`<a href="${href}">x</a>`)).toEqual([]);
+  });
+
+  test("a plain and a numeric-entity javascript: link is unsafe", () => {
+    expect(unsafeLinks('<a href="javascript:alert(1)">x</a>')).toEqual(["javascript:alert(1)"]);
+    expect(unsafeLinks('<a href="java&#x73;cript:alert(1)">x</a>')).toEqual([
+      "javascript:alert(1)",
     ]);
   });
 

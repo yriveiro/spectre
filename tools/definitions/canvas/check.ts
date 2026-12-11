@@ -70,6 +70,32 @@ const decode = (text: string): string =>
         return "'";
       case "nbsp":
         return " ";
+      case "colon":
+        return ":";
+      case "sol":
+        return "/";
+      case "bsol":
+        return "\\";
+      case "tab":
+        return "\t";
+      case "newline":
+        return "\n";
+      case "lpar":
+        return "(";
+      case "rpar":
+        return ")";
+      case "period":
+        return ".";
+      case "comma":
+        return ",";
+      case "percnt":
+        return "%";
+      case "quest":
+        return "?";
+      case "equals":
+        return "=";
+      case "num":
+        return "#";
       default:
         return match;
     }
