@@ -634,26 +634,40 @@ const gitWords = (words: ReadonlyArray<string>): ReadonlyArray<string> => {
   return ["git", ...words.slice(index)];
 };
 
-const isSpectreTarget = (raw: string): boolean => {
-  let clean = raw.replace(/\/+/g, "/");
-  while (clean.startsWith("./")) clean = clean.slice(2);
-  while (clean.length > 1 && clean.endsWith("/")) clean = clean.slice(0, -1);
-  if (clean === ".spectre" || clean.endsWith("/.spectre")) return true;
-  if (clean === ".spectre/*" || clean.endsWith("/.spectre/*")) return true;
+const normalized = (raw: string): string => {
+  const parts: Array<string> = [];
+  for (const part of raw.replace(/\/+/g, "/").split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  return parts.join("/");
+};
+
+const matchesSpectreTarget = (clean: string): boolean => {
+  let stripped = clean;
+  while (stripped.startsWith("./")) stripped = stripped.slice(2);
+  while (stripped.length > 1 && stripped.endsWith("/")) stripped = stripped.slice(0, -1);
+  if (stripped === ".spectre" || stripped.endsWith("/.spectre")) return true;
+  if (stripped === ".spectre/*" || stripped.endsWith("/.spectre/*")) return true;
   return (
-    clean === ".spectre/brain" ||
-    clean.endsWith("/.spectre/brain") ||
-    clean.startsWith(".spectre/brain/") ||
-    clean.includes("/.spectre/brain/")
+    stripped === ".spectre/brain" ||
+    stripped.endsWith("/.spectre/brain") ||
+    stripped.startsWith(".spectre/brain/") ||
+    stripped.includes("/.spectre/brain/")
   );
 };
+
+const isSpectreTarget = (raw: string): boolean =>
+  matchesSpectreTarget(raw.replace(/\/+/g, "/")) || matchesSpectreTarget(normalized(raw));
 
 const isRecursiveRmFlag = (word: string): boolean =>
   word === "--recursive" ||
   (word.startsWith("-") && !word.startsWith("--") && (word.includes("r") || word.includes("R")));
 
-const isSpectreDelete = (words: ReadonlyArray<string>): boolean => {
-  if (baseName(words[0] ?? "") !== "rm") return false;
+type RmScan = { readonly recursive: boolean; readonly targets: ReadonlyArray<string> };
+
+const rmScan = (words: ReadonlyArray<string>): RmScan => {
   let recursive = false;
   let flagsDone = false;
   const targets: Array<string> = [];
@@ -668,7 +682,25 @@ const isSpectreDelete = (words: ReadonlyArray<string>): boolean => {
     }
     targets.push(word);
   }
-  return recursive && targets.some(isSpectreTarget);
+  return { recursive, targets };
+};
+
+const isFindSpectreDelete = (rest: ReadonlyArray<string>): boolean =>
+  rest.includes("-delete") &&
+  rest.some((word) => word !== "-delete" && !word.startsWith("-") && isSpectreTarget(word));
+
+const isSpectreDelete = (words: ReadonlyArray<string>): boolean => {
+  const name = baseName(words[0] ?? "");
+  if (name === "find") return isFindSpectreDelete(words.slice(1));
+  if (name !== "rm") return false;
+  const scan = rmScan(words);
+  return scan.recursive && scan.targets.some(isSpectreTarget);
+};
+
+const isDeleteSegment = (words: ReadonlyArray<string>): boolean => {
+  const name = baseName(words[0] ?? "");
+  if (name === "rm") return rmScan(words).recursive;
+  return name === "find" && words.includes("-delete");
 };
 
 const parseSearchTokens = (
@@ -703,16 +735,9 @@ const searchKindOf = (
   return undefined;
 };
 
-const SHELL_READ_BINARIES: ReadonlySet<string> = new Set([
-  "cat",
-  "head",
-  "tail",
-  "less",
-  "more",
-]);
+const SHELL_READ_BINARIES: ReadonlySet<string> = new Set(["cat", "head", "tail", "less", "more"]);
 
-const isShellReadBinary = (name: string): name is ShellReadBinary =>
-  SHELL_READ_BINARIES.has(name);
+const isShellReadBinary = (name: string): name is ShellReadBinary => SHELL_READ_BINARIES.has(name);
 
 const SMALL_BOUND_LINES = 200;
 const SMALL_BOUND_BYTES = 8_192;
@@ -995,6 +1020,19 @@ const mergeRipwireSegments = (
   fanout: items.some((one) => one.fanout),
 });
 
+const segmentWords = (segment: string): ReadonlyArray<string> | undefined => {
+  const lexed = lex(segment);
+  return "broken" in lexed ? undefined : stripLeadingEnv(lexed.tokens);
+};
+
+const composedDelete = (segments: ReadonlyArray<string>): boolean => {
+  if (segments.length < 2) return false;
+  const words = segments.map(segmentWords);
+  const namesSpectre = words.some((one) => one?.some(isSpectreTarget) === true);
+  const erases = words.some((one) => one !== undefined && isDeleteSegment(one));
+  return namesSpectre && erases;
+};
+
 export const shellParse = (command: string): ShellAsk => {
   const segments = splitSegments(command);
   if (segments === undefined) {
@@ -1007,6 +1045,7 @@ export const shellParse = (command: string): ShellAsk => {
   const classified = segments.map((segment) => classifySegment(segment, command, single));
   const destructive = classified.find((one) => one.kind === "destructive");
   if (destructive !== undefined) return destructive;
+  if (composedDelete(segments)) return { kind: "destructive", command };
   const landing = classified.find((one) => one.kind === "landing");
   if (landing !== undefined) return landing;
   const ripwires = classified.filter(
@@ -1033,7 +1072,7 @@ const NATIVE =
   "ripwire is not on PATH, so this session is native: `spectre_search` answers `absent` with the install line, and the native tools complete the task.";
 
 const MOMENTS = [
-  "- Task / symbol / call-site lookup: `spectre_search({ query })` returns an answer-first page with `<act read=\"path:l-e,...\"/>` for parallel ranged Reads; ripwire routes the question (`where is \\`sym\\` defined` to defs, `who calls \\`sym\\`` to callers, a quoted text to grep) and an exact or tiny answer says `stop=`; `name@lang` disambiguates multi-language repos.",
+  '- Task / symbol / call-site lookup: `spectre_search({ query })` returns an answer-first page with `<act read="path:l-e,..."/>` for parallel ranged Reads; ripwire routes the question (`where is \\`sym\\` defined` to defs, `who calls \\`sym\\`` to callers, a quoted text to grep) and an exact or tiny answer says `stop=`; `name@lang` disambiguates multi-language repos.',
   "- New symbol: `ripwire . --exemplar=<task>` or `--lego=<iface>`.",
   "- Contract edit: `ripwire . --impact=<sym> --uses=<sym>`, then `--edit-check=<file:sym>`.",
   "- Subagent fan-out: `ripwire . --pack-task=<task> --partition=<n>`.",
