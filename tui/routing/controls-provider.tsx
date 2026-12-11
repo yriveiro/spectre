@@ -16,8 +16,8 @@ import {
   type Draft,
   type Model,
 } from "./data.ts";
-import type { Edit } from "./controls.tsx";
-import { availableProviders, DEFAULT_PROVIDER, matches } from "./controls-models.tsx";
+import { type Edit, matches } from "./controls.tsx";
+import { availableProviders, DEFAULT_PROVIDER } from "./controls-models.tsx";
 import { costLabelOf } from "./controls-models.tsx";
 import { listModal } from "./list-modal.tsx";
 

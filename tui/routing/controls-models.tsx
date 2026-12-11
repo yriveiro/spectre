@@ -22,7 +22,7 @@ import {
   type Profile,
   resolve as resolveDraft,
 } from "./data.ts";
-import type { Edit } from "./controls.tsx";
+import { type Edit, matches } from "./controls.tsx";
 
 export const DEFAULT_PROVIDER = "opencode-go";
 
@@ -47,18 +47,6 @@ export const isProviderAvailable = (
   return providers.includes(provider);
 };
 
-
-
-export const matches = (
-  query: string,
-  options: readonly DialogSelectOption<string>[],
-): readonly DialogSelectOption<string>[] => {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return options;
-  return options.filter((one) =>
-    `${one.title} ${one.description ?? ""} ${one.category ?? ""}`.toLowerCase().includes(needle),
-  );
-};
 
 
 export const refOf = (one: Model): string => `${one.providerID}/${one.id}`;
