@@ -575,10 +575,6 @@ export const registerRouting = (
     const atSession = context.data.location.model.list(location);
     if (atSession !== undefined) return atSession;
     void context.data.location.model.sync?.(location)?.catch(() => undefined);
-    if (location !== context.location) {
-      const atDefault = context.data.location.model.list(context.location);
-      if (atDefault !== undefined) return atDefault;
-    }
     return undefined;
   };
 
