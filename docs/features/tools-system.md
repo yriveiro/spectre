@@ -180,7 +180,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `issues` | `true` | `issues` | File deduplicated agent findings, search issues, and list labels on GitHub and GitLab. | `tools/definitions/issues/index.ts:60` |
 | `nocturna` | `true` | `read` | Collect and watermark past sessions for audits. | `tools/definitions/nocturna/index.ts:1017` |
 | `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:1105` |
-| `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:108` |
+| `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:11` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:272` |
 | `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:597` |
 | `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:9` |

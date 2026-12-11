@@ -29,6 +29,8 @@ files:
   - tools/definitions/canvas/brain.ts
   - tools/definitions/canvas/session.ts
   - tools/definitions/canvas/publish.ts
+  - tools/definitions/pr/service.ts
+  - tools/definitions/pr/read.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

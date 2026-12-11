@@ -9,7 +9,7 @@ import { historyTool } from "./definitions/history";
 import { issues } from "./definitions/issues";
 import { attachSkillTelemetry, nocturnaTool } from "./definitions/nocturna";
 import { papercuts } from "./definitions/papercuts";
-import { pr } from "./definitions/pr";
+import { pr, prAppLayer } from "./definitions/pr";
 import { prose } from "./definitions/prose";
 import { attachRoutingGuard, dictionaryPath, routing } from "./definitions/routing";
 import { attachSearch, ripwire, search, searchAppLayer } from "./definitions/search";
@@ -34,7 +34,7 @@ const register = (ctx: Plugin.Context) =>
     const trees = worktrees(ctx);
     const prs = stack(ctx.location.directory);
     const profile = stackProfile(ctx.location.directory);
-    const opening = pr(ctx);
+    const opening = pr(ctx, yield* Layer.build(prAppLayer(ctx)));
     const filed = issues(ctx);
     const why = historyTool(ctx.location.directory);
     const pages = canvases(ctx, canvasContext);

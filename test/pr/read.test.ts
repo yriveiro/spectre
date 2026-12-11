@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { pr } from "#tools/definitions/pr";
 import {
   branchOk,
@@ -8,11 +8,37 @@ import {
   needsPush,
   push,
   type Run,
-  type Spawn,
   sshRemoteHost,
   write,
 } from "#tools/definitions/pr/read";
+import { Process, SpawnError } from "#tools/process";
 import { allowPermission } from "../permission";
+
+type FakeSpawn = (program: string, args: ReadonlyArray<string>, stdin?: string) => Promise<Run>;
+
+const stubProcess = (fake: FakeSpawn) =>
+  Layer.succeed(Process)({
+    run: (input) =>
+      Effect.tryPromise({
+        try: async () => {
+          const ran = await fake(input.command, input.args, input.stdin);
+          if (!ran.ran) throw new SpawnError({ message: ran.err });
+          return { out: ran.out, err: ran.err, code: ran.code };
+        },
+        catch: (cause) =>
+          cause instanceof SpawnError
+            ? cause
+            : new SpawnError({
+                message: cause instanceof Error ? cause.message : String(cause),
+              }),
+      }),
+  });
+
+const ask = <A>(program: Effect.Effect<A, never, Process>, fake: FakeSpawn) =>
+  Effect.runPromise(program.pipe(Effect.provide(stubProcess(fake))));
+
+const askReal = <A>(program: Effect.Effect<A, never, Process>) =>
+  Effect.runPromise(program.pipe(Effect.provide(Process.layer)));
 
 const facts = (over: Partial<Extract<Facts, { readonly ok: true }>> = {}) => ({
   ok: true as const,
@@ -81,7 +107,7 @@ describe("SSH remote fallback and REST PR updates", () => {
 
   test("push retries over gh HTTPS credentials when ED25519-SK SSH signing fails", async () => {
     const calls: Array<{ program: string; args: ReadonlyArray<string> }> = [];
-    const fake: Spawn = async (_cwd, program, args): Promise<Run> => {
+    const fake: FakeSpawn = async (program, args) => {
       calls.push({ program, args });
       if (program === "git" && args[0] === "push") {
         return {
@@ -108,7 +134,7 @@ describe("SSH remote fallback and REST PR updates", () => {
       return { ran: false, err: "unexpected call" };
     };
 
-    const res = await push("/repo", facts({ branch: "fix-tier" }), fake);
+    const res = await ask(push("/repo", facts({ branch: "fix-tier" })), fake);
     expect(res).toEqual({ pushed: true, problems: "" });
     expect(calls.find((c) => c.program === "git" && c.args[0] === "-c")?.args).toEqual([
       "-c",
@@ -126,7 +152,7 @@ describe("SSH remote fallback and REST PR updates", () => {
     const calls: Array<{ program: string; args: ReadonlyArray<string>; stdin?: string }> = [];
     let updated = false;
     const draft = { title: "fix(pr): update via rest", body: "Literal `{owner}/{repo}` stays." };
-    const fake: Spawn = async (_cwd, program, args, stdin): Promise<Run> => {
+    const fake: FakeSpawn = async (program, args, stdin) => {
       calls.push({ program, args, stdin });
       if (program === "gh" && args[0] === "pr" && args[1] === "view") {
         return {
@@ -149,11 +175,13 @@ describe("SSH remote fallback and REST PR updates", () => {
       return { ran: false, err: "unexpected" };
     };
 
-    const res = await write(
-      "/repo",
-      draft,
-      "main",
-      { kind: "open", number: 124, title: "old title", body: "old body" },
+    const res = await ask(
+      write("/repo", draft, "main", {
+        kind: "open",
+        number: 124,
+        title: "old title",
+        body: "old body",
+      }),
       fake,
     );
     expect(res).toEqual({
@@ -199,7 +227,7 @@ describe("SSH remote fallback and REST PR updates", () => {
     };
     const calls: Array<{ program: string; args: ReadonlyArray<string>; stdin?: string }> = [];
     let live = { title: "old title", body: "old body" };
-    const fake: Spawn = async (_cwd, program, args, stdin): Promise<Run> => {
+    const fake: FakeSpawn = async (program, args, stdin) => {
       calls.push({ program, args, stdin });
       if (program === "gh" && args[0] === "pr" && args[1] === "view") {
         return {
@@ -223,11 +251,13 @@ describe("SSH remote fallback and REST PR updates", () => {
       return { ran: false, err: "unexpected" };
     };
 
-    const first = await write(
-      "/repo",
-      draft,
-      "main",
-      { kind: "open", number: 257, title: "old title", body: "old body" },
+    const first = await ask(
+      write("/repo", draft, "main", {
+        kind: "open",
+        number: 257,
+        title: "old title",
+        body: "old body",
+      }),
       fake,
     );
     expect(first).toEqual({
@@ -242,11 +272,13 @@ describe("SSH remote fallback and REST PR updates", () => {
     expect(JSON.parse(patch?.stdin ?? "{}").body).toContain("## Closes\n\nFixes #255");
     expect(JSON.parse(patch?.stdin ?? "{}").base).toBe("main");
 
-    const second = await write(
-      "/repo",
-      draft,
-      "main",
-      { kind: "open", number: 257, title: draft.title, body: draft.body },
+    const second = await ask(
+      write("/repo", draft, "main", {
+        kind: "open",
+        number: 257,
+        title: draft.title,
+        body: draft.body,
+      }),
       fake,
     );
     expect(second).toEqual({
@@ -291,13 +323,13 @@ describe("convergent commit staging and session directory resolution", () => {
       "- update tracked.txt",
     ].join("\n");
 
-    const first = await commitChanges(dir, msg, ["tracked.txt"]);
+    const first = await askReal(commitChanges(dir, msg, ["tracked.txt"]));
     expect(first).toEqual({ ok: true, committed: true });
 
     const untracked = (await Bun.$`git -C ${dir} status --porcelain`.text()).trim();
     expect(untracked).toBe("?? spectre.json");
 
-    const second = await commitChanges(dir, msg, ["tracked.txt"]);
+    const second = await askReal(commitChanges(dir, msg, ["tracked.txt"]));
     expect(second).toEqual({ ok: true, committed: false });
   });
 

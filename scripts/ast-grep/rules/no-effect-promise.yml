@@ -13,5 +13,6 @@ files:
   - tools/definitions/routing/**/*.ts
   - tools/definitions/search/**/*.ts
   - tools/definitions/canvas/**/*.ts
+  - tools/definitions/pr/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)

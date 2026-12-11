@@ -1,41 +1,35 @@
+import { Effect } from "effect";
+import { Process } from "#tools/process";
 import type { Finding } from "./fields";
 
 export type Run =
   | { readonly ran: true; readonly out: string; readonly err: string; readonly code: number }
   | { readonly ran: false; readonly err: string };
 
-export type Spawn = (
+const spawn = Effect.fn("spectre.pr.spawn")(function* (
   cwd: string,
   program: string,
   args: ReadonlyArray<string>,
   stdin?: string,
-) => Promise<Run>;
-
-/** One `Spawn` bound to a job's abort signal, so a cancelled call kills its git or gh child. */
-export const spawnWith =
-  (signal?: AbortSignal): Spawn =>
-  async (cwd, program, args, stdin) => {
-    try {
-      const proc = Bun.spawn([program, ...args], {
-        cwd,
-        stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
-        stdout: "pipe",
-        stderr: "pipe",
-        env: { ...Bun.env, GIT_TERMINAL_PROMPT: "0" },
-        ...(signal === undefined ? {} : { signal }),
-      });
-      const [out, err, code] = await Promise.all([
-        new Response(proc.stdout).text(),
-        new Response(proc.stderr).text(),
-        proc.exited,
-      ]);
-      return { ran: true, out: out.trim(), err: err.trim(), code };
-    } catch (cause) {
-      return { ran: false, err: cause instanceof Error ? cause.message : String(cause) };
-    }
+) {
+  const process = yield* Process;
+  const ran = yield* Effect.result(
+    process.run({
+      command: program,
+      args,
+      cwd,
+      env: { ...Bun.env, GIT_TERMINAL_PROMPT: "0" },
+      ...(stdin === undefined ? {} : { stdin }),
+    }),
+  );
+  if (ran._tag === "Failure") return { ran: false as const, err: ran.failure.message };
+  return {
+    ran: true as const,
+    out: ran.success.out.trim(),
+    err: ran.success.err.trim(),
+    code: ran.success.code,
   };
-
-const spawn: Spawn = spawnWith();
+});
 
 const answered = (run: Run): run is Extract<Run, { readonly ran: true }> =>
   run.ran && run.code === 0;
@@ -59,41 +53,39 @@ export type Facts =
 
 const DEFAULT_BRANCH = "main";
 
-type Named =
-  | { readonly kind: "named"; readonly branch: string }
-  | { readonly kind: "unreadable"; readonly why: string };
-
-const branchOf = async (cwd: string, run: Spawn): Promise<Named> => {
-  const named = await run(cwd, "git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+const branchOf = Effect.fn("spectre.pr.read.branch")(function* (cwd: string) {
+  const named = yield* spawn(cwd, "git", ["rev-parse", "--abbrev-ref", "HEAD"]);
   if (!answered(named))
-    return { kind: "unreadable", why: `${cwd} is not a git repository, or has no commit yet` };
+    return {
+      kind: "unreadable" as const,
+      why: `${cwd} is not a git repository, or has no commit yet`,
+    };
   if (named.out === "" || named.out === "HEAD")
     return {
-      kind: "unreadable",
+      kind: "unreadable" as const,
       why: `${cwd} is on a detached HEAD, so no branch names this pull request`,
     };
-  return { kind: "named", branch: named.out };
-};
+  return { kind: "named" as const, branch: named.out };
+});
 
-const remoteOf = async (cwd: string, branch: string, run: Spawn): Promise<string | undefined> => {
-  const remote = await run(cwd, "git", ["config", "--get", `branch.${branch}.remote`]);
+const remoteOf = Effect.fn("spectre.pr.read.remote")(function* (cwd: string, branch: string) {
+  const remote = yield* spawn(cwd, "git", ["config", "--get", `branch.${branch}.remote`]);
   return answered(remote) && remote.out !== "" ? remote.out : undefined;
-};
+});
 
-const aheadOf = async (
+const aheadOf = Effect.fn("spectre.pr.read.ahead")(function* (
   cwd: string,
   branch: string,
   upstream: string | undefined,
-  run: Spawn,
-): Promise<number> => {
+) {
   if (upstream === undefined) return Number.NaN;
-  const counted = await run(cwd, "git", ["rev-list", "--count", `${upstream}/${branch}..HEAD`]);
+  const counted = yield* spawn(cwd, "git", ["rev-list", "--count", `${upstream}/${branch}..HEAD`]);
   return answered(counted) ? Number(counted.out) : Number.NaN;
-};
+});
 
-const baseOf = async (cwd: string, base: string | undefined, run: Spawn): Promise<string> => {
+const baseOf = Effect.fn("spectre.pr.read.base")(function* (cwd: string, base: string | undefined) {
   if (base !== undefined) return base;
-  const found = await run(cwd, "gh", [
+  const found = yield* spawn(cwd, "gh", [
     "repo",
     "view",
     "--json",
@@ -102,37 +94,40 @@ const baseOf = async (cwd: string, base: string | undefined, run: Spawn): Promis
     ".defaultBranchRef.name",
   ]);
   return answered(found) && found.out !== "" ? found.out : DEFAULT_BRANCH;
-};
+});
 
-export const read = async (cwd: string, base?: string, run: Spawn = spawn): Promise<Facts> => {
-  if (run === spawn && Bun.which("gh") === null)
-    return { ok: false, problems: "`gh` is not on PATH" };
+export const read = Effect.fn("spectre.pr.read.facts")(function* (cwd: string, base?: string) {
+  if (Bun.which("gh") === null) return { ok: false as const, problems: "`gh` is not on PATH" };
 
-  const named = await branchOf(cwd, run);
-  if (named.kind !== "named") return { ok: false, problems: named.why };
+  const named = yield* branchOf(cwd);
+  if (named.kind !== "named") return { ok: false as const, problems: named.why };
 
   if (base !== undefined && !branchOk(base))
     return {
-      ok: false,
+      ok: false as const,
       problems: `\`base\` is not a branch name this tool will pass to git: ${base}`,
     };
 
-  const [[upstream, ahead], target] = await Promise.all([
-    remoteOf(cwd, named.branch, run).then(
-      async (foundUpstream) =>
-        [foundUpstream, await aheadOf(cwd, named.branch, foundUpstream, run)] as const,
-    ),
-    baseOf(cwd, base, run),
-  ]);
+  const [[upstream, ahead], target] = yield* Effect.all(
+    [
+      Effect.gen(function* () {
+        const foundUpstream = yield* remoteOf(cwd, named.branch);
+        const count = yield* aheadOf(cwd, named.branch, foundUpstream);
+        return [foundUpstream, count] as const;
+      }),
+      baseOf(cwd, base),
+    ],
+    { concurrency: "unbounded" },
+  );
 
   return {
-    ok: true,
+    ok: true as const,
     branch: named.branch,
     base: target,
     ahead,
     ...(upstream === undefined ? {} : { upstream }),
   };
-};
+});
 
 export type CommitOutcome =
   | { readonly ok: true; readonly committed: boolean }
@@ -140,16 +135,18 @@ export type CommitOutcome =
 
 const SIGNING_ERROR = /gpg failed to sign|signing failed|secret key not available|No pinentry/i;
 
-export const commitChanges = async (
+export const commitChanges = Effect.fn("spectre.pr.read.commit")(function* (
   cwd: string,
   commitMessage: string,
   files: ReadonlyArray<string>,
-  run: Spawn = spawn,
-): Promise<CommitOutcome> => {
-  const [headMsg, dirty] = await Promise.all([
-    run(cwd, "git", ["log", "-1", "--format=%B", "HEAD"]),
-    run(cwd, "git", ["status", "--porcelain", "--", ...files]),
-  ]);
+) {
+  const [headMsg, dirty] = yield* Effect.all(
+    [
+      spawn(cwd, "git", ["log", "-1", "--format=%B", "HEAD"]),
+      spawn(cwd, "git", ["status", "--porcelain", "--", ...files]),
+    ],
+    { concurrency: "unbounded" },
+  );
 
   if (
     answered(headMsg) &&
@@ -157,30 +154,31 @@ export const commitChanges = async (
     headMsg.out.trim() === commitMessage.trim() &&
     dirty.out === ""
   ) {
-    return { ok: true, committed: false };
+    return { ok: true as const, committed: false };
   }
 
-  const added = await run(cwd, "git", ["add", "--", ...files]);
-  if (!answered(added)) return { ok: false, problems: `\`git add\` failed: ${why(added)}` };
+  const added = yield* spawn(cwd, "git", ["add", "--", ...files]);
+  if (!answered(added))
+    return { ok: false as const, problems: `\`git add\` failed: ${why(added)}` };
 
-  const staged = await run(cwd, "git", ["diff", "--cached", "--name-only"]);
+  const staged = yield* spawn(cwd, "git", ["diff", "--cached", "--name-only"]);
   if (answered(staged) && staged.out === "")
     return {
-      ok: false,
+      ok: false as const,
       problems: "nothing is staged after `git add --`: none of `commit.files` had changes",
     };
 
-  const committed = await run(cwd, "git", ["commit", "-m", commitMessage]);
-  if (answered(committed)) return { ok: true, committed: true };
+  const committed = yield* spawn(cwd, "git", ["commit", "-m", commitMessage]);
+  if (answered(committed)) return { ok: true as const, committed: true };
 
   const detail = why(committed);
   if (SIGNING_ERROR.test(detail))
     return {
-      ok: false,
+      ok: false as const,
       problems: `\`git commit\` signing failed (${detail}). Call \`yubikey_unlock\` once to cache your PIN in gpg-agent, then re-run \`tools.spectre.pr\`.`,
     };
-  return { ok: false, problems: `\`git commit\` failed: ${detail}` };
-};
+  return { ok: false as const, problems: `\`git commit\` failed: ${detail}` };
+});
 
 export const needsPush = (facts: Extract<Facts, { readonly ok: true }>) =>
   facts.upstream === undefined || Number.isNaN(facts.ahead) || facts.ahead > 0;
@@ -203,11 +201,10 @@ const SSH_AUTH_REFUSAL =
 
 export type Pushed = { readonly pushed: boolean; readonly problems: string };
 
-export const push = async (
+export const push = Effect.fn("spectre.pr.read.push")(function* (
   cwd: string,
   facts: Extract<Facts, { readonly ok: true }>,
-  run: Spawn = spawn,
-): Promise<Pushed> => {
+) {
   if (!needsPush(facts)) return { pushed: false, problems: "" };
 
   const remoteName = facts.upstream ?? "origin";
@@ -216,17 +213,17 @@ export const push = async (
       ? ["push", "--set-upstream", "origin", `HEAD:refs/heads/${facts.branch}`]
       : ["push", facts.upstream, `HEAD:refs/heads/${facts.branch}`];
 
-  const result = await run(cwd, "git", args);
+  const result = yield* spawn(cwd, "git", args);
   if (answered(result)) return { pushed: true, problems: "" };
 
   const firstProblem = why(result);
   if (SSH_AUTH_REFUSAL.test(firstProblem)) {
-    const urlRun = await run(cwd, "git", ["remote", "get-url", remoteName]);
+    const urlRun = yield* spawn(cwd, "git", ["remote", "get-url", remoteName]);
     const ssh = answered(urlRun) ? sshRemoteHost(urlRun.out) : undefined;
     if (ssh !== undefined) {
-      const auth = await run(cwd, "gh", ["auth", "status", "--hostname", ssh.host]);
+      const auth = yield* spawn(cwd, "gh", ["auth", "status", "--hostname", ssh.host]);
       if (answered(auth)) {
-        const retry = await run(cwd, "git", [
+        const retry = yield* spawn(cwd, "git", [
           "-c",
           `url.https://${ssh.host}/.insteadOf=${ssh.prefix}`,
           "-c",
@@ -239,7 +236,7 @@ export const push = async (
   }
 
   return { pushed: false, problems: `\`git push\` was refused: ${firstProblem}` };
-};
+});
 
 export type Existing =
   | {
@@ -253,12 +250,11 @@ export type Existing =
 
 type Row = { readonly number?: unknown; readonly title?: unknown; readonly body?: unknown };
 
-export const openPullRequest = async (
+export const openPullRequest = Effect.fn("spectre.pr.read.open")(function* (
   cwd: string,
   branch: string,
-  run: Spawn = spawn,
-): Promise<Existing> => {
-  const found = await run(cwd, "gh", [
+) {
+  const found = yield* spawn(cwd, "gh", [
     "pr",
     "list",
     "--head",
@@ -271,29 +267,35 @@ export const openPullRequest = async (
     "number,title,body",
   ]);
   if (!answered(found))
-    return { kind: "unreadable", problems: `\`gh pr list\` failed: ${why(found)}` };
+    return { kind: "unreadable" as const, problems: `\`gh pr list\` failed: ${why(found)}` };
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(found.out === "" ? "[]" : found.out);
   } catch {
-    return { kind: "unreadable", problems: "`gh pr list` returned output that is not JSON" };
+    return {
+      kind: "unreadable" as const,
+      problems: "`gh pr list` returned output that is not JSON",
+    };
   }
   if (!Array.isArray(parsed))
-    return { kind: "unreadable", problems: "`gh pr list` returned JSON that is not a list" };
+    return {
+      kind: "unreadable" as const,
+      problems: "`gh pr list` returned JSON that is not a list",
+    };
 
   const first = parsed[0] as Row | undefined;
-  if (first === undefined) return { kind: "none" };
+  if (first === undefined) return { kind: "none" as const };
   if (typeof first.number !== "number")
-    return { kind: "unreadable", problems: "`gh pr list` returned a row with no number" };
+    return { kind: "unreadable" as const, problems: "`gh pr list` returned a row with no number" };
 
   return {
-    kind: "open",
+    kind: "open" as const,
     number: first.number,
     title: typeof first.title === "string" ? first.title : "",
     body: typeof first.body === "string" ? first.body : "",
   };
-};
+});
 
 export type Written =
   | {
@@ -319,8 +321,8 @@ type Confirmed = {
 const carries = (row: Confirmed, draft: Draft) =>
   row.title === draft.title && row.body === draft.body;
 
-const confirm = async (cwd: string, selector: string, run: Spawn): Promise<Confirmed | string> => {
-  const view = await run(cwd, "gh", [
+const confirm = Effect.fn("spectre.pr.read.confirm")(function* (cwd: string, selector: string) {
+  const view = yield* spawn(cwd, "gh", [
     "pr",
     "view",
     selector,
@@ -351,10 +353,14 @@ const confirm = async (cwd: string, selector: string, run: Spawn): Promise<Confi
     body: typeof row.body === "string" ? row.body : "",
     isDraft: row.isDraft === true,
   };
-};
+});
 
-const create = async (cwd: string, draft: Draft, base: string, run: Spawn): Promise<Written> => {
-  const made = await run(cwd, "gh", [
+const create = Effect.fn("spectre.pr.read.create")(function* (
+  cwd: string,
+  draft: Draft,
+  base: string,
+) {
+  const made = yield* spawn(cwd, "gh", [
     "pr",
     "create",
     "--title",
@@ -364,64 +370,70 @@ const create = async (cwd: string, draft: Draft, base: string, run: Spawn): Prom
     "--base",
     base,
   ]);
-  if (!answered(made)) return { ok: false, problems: `\`gh pr create\` failed: ${why(made)}` };
+  if (!answered(made))
+    return { ok: false as const, problems: `\`gh pr create\` failed: ${why(made)}` };
 
   const url = made.out.match(/https:\/\/\S+/)?.[0];
   if (url === undefined)
     return {
-      ok: false,
+      ok: false as const,
       problems:
         "`gh pr create` reported success without a URL, so the pull request could not be identified",
     };
 
-  const readBack = await confirm(cwd, url, run);
+  const readBack = yield* confirm(cwd, url);
   if (typeof readBack === "string")
-    return { ok: false, problems: `the pull request was created but ${readBack}` };
+    return { ok: false as const, problems: `the pull request was created but ${readBack}` };
 
   return {
-    ok: true,
+    ok: true as const,
     number: readBack.number,
     url: readBack.url,
     draft: readBack.isDraft,
     changed: true,
     problems: "",
   };
-};
+});
 
 // REST PATCH via `--input -` avoids `gh pr edit`'s `read:org` GraphQL query and `gh api -f`'s `{owner}`/`@file` interpolation.
-const edit = async (
+const edit = Effect.fn("spectre.pr.read.edit")(function* (
   cwd: string,
   number: number,
   draft: Draft,
   base: string,
-  run: Spawn,
-): Promise<Written> => {
-  const before = await confirm(cwd, String(number), run);
+) {
+  const before = yield* confirm(cwd, String(number));
   if (typeof before === "string")
     return {
-      ok: false,
+      ok: false as const,
       problems: `#${number} could not be read, so nothing was edited: ${before}`,
     };
 
   if (!carries(before, draft)) {
     const payload = JSON.stringify({ title: draft.title, body: draft.body, base });
-    const edited = await run(
+    const edited = yield* spawn(
       cwd,
       "gh",
       ["api", `repos/{owner}/{repo}/pulls/${number}`, "-X", "PATCH", "--input", "-"],
       payload,
     );
     if (!answered(edited))
-      return { ok: false, problems: `updating PR #${number} failed: ${why(edited)}` };
+      return { ok: false as const, problems: `updating PR #${number} failed: ${why(edited)}` };
 
-    const after = await confirm(cwd, String(number), run);
+    const after = yield* confirm(cwd, String(number));
     if (typeof after === "string")
-      return { ok: false, problems: `#${number} was edited but could not be read back: ${after}` };
+      return {
+        ok: false as const,
+        problems: `#${number} was edited but could not be read back: ${after}`,
+      };
     if (!carries(after, draft))
-      return { ok: false, problems: `#${after.number} does not carry the composed title and body` };
+      return {
+        ok: false as const,
+        problems: `#${after.number} does not carry the composed title and body`,
+      };
 
     return {
-      ok: true,
+      ok: true as const,
       number: after.number,
       url: after.url,
       draft: after.isDraft,
@@ -431,25 +443,25 @@ const edit = async (
   }
 
   return {
-    ok: true,
+    ok: true as const,
     number: before.number,
     url: before.url,
     draft: before.isDraft,
     changed: false,
     problems: "",
   };
-};
+});
 
-export const write = async (
+export const write = Effect.fn("spectre.pr.read.write")(function* (
   cwd: string,
   draft: Draft,
   base: string,
   existing: Existing,
-  run: Spawn = spawn,
-): Promise<Written> =>
-  existing.kind === "open"
-    ? edit(cwd, existing.number, draft, base, run)
-    : create(cwd, draft, base, run);
+) {
+  return existing.kind === "open"
+    ? yield* edit(cwd, existing.number, draft, base)
+    : yield* create(cwd, draft, base);
+});
 
 export const findingsText = (found: ReadonlyArray<Finding>) =>
   found.map((one) => `${one.rule}: ${one.detail}`).join("\n");

@@ -434,7 +434,8 @@ describe("the closes field crosses the tool boundary", () => {
     Schema.decodeUnknownOption(Input)({ ...minimal, closes })._tag === "Some";
 
   test("positive integer lists decode, and the field is optional", () => {
-    expect(decodes(undefined)).toBe(true);
+    expect(Schema.decodeUnknownOption(Input)(minimal)._tag).toBe("Some");
+    expect(decodes(undefined)).toBe(false);
     expect(decodes([])).toBe(true);
     expect(decodes([255])).toBe(true);
     expect(decodes([255, 256])).toBe(true);
