@@ -5,15 +5,26 @@ import { agentIds, update } from "#agents";
 
 type Rule = { action: string; resource: string; effect: string };
 type Agent = { id: string; permissions: Rule[] } & Record<string, unknown>;
+type Evaluation = {
+  sessionID: string;
+  agent?: string;
+  action: string;
+  resources: string[];
+  effect: string;
+  message?: string;
+};
+type Hook = (event: Evaluation) => Effect.Effect<void>;
 
 const HOME = Bun.env.HOME ?? Bun.env.USERPROFILE ?? "";
 const ROOT = `${HOME}/.local/share/spectre`;
 const BRAIN = ".spectre/brain/*";
+const PROJECT = "/tmp/spectre-agent-guard";
 
 /** Mirrors `Agent.State`'s editor at v2.1.1: `get(id) ?? fresh`, then the mutation runs. */
-const register = async (): Promise<Map<string, Agent>> => {
+const harness = async () => {
   const agents = new Map<string, Agent>();
   agents.set("build", { id: "build", permissions: [] });
+  const hooks = new Map<string, Hook>();
   const ctx = {
     agent: {
       transform: (callback: (editor: unknown) => void) =>
@@ -29,11 +40,41 @@ const register = async (): Promise<Map<string, Agent>> => {
           return { dispose: Effect.void };
         }),
     },
-  } as unknown as Pick<Plugin.Context, "agent">;
+    permission: {
+      hook: (name: string, callback: Hook) =>
+        Effect.sync(() => {
+          hooks.set(name, callback);
+          return { dispose: Effect.void };
+        }),
+    },
+    location: { directory: PROJECT },
+    session: {
+      get: ({ sessionID }: { sessionID: string }) =>
+        Effect.succeed({ id: sessionID, location: { directory: PROJECT } }),
+    },
+  } as unknown as Pick<Plugin.Context, "agent" | "permission" | "location" | "session">;
 
   await Effect.runPromise(Effect.scoped(update(ctx)));
-  return agents;
+  return { agents, hooks };
 };
+
+const register = async (): Promise<Map<string, Agent>> => (await harness()).agents;
+
+const evaluate = async (hooks: Map<string, Hook>, event: Evaluation): Promise<Evaluation> => {
+  const hook = hooks.get("evaluate");
+  if (hook !== undefined) await Effect.runPromise(hook(event));
+  return event;
+};
+
+/** The rules a config-defined agent carries when no `agent` block in `opencode.json` narrows them. */
+const defaultRules: Rule[] = [
+  { action: "*", resource: "*", effect: "allow" },
+  { action: "read", resource: "*.env", effect: "ask" },
+  { action: "read", resource: "*.env.*", effect: "ask" },
+  { action: "read", resource: "*.env.example", effect: "allow" },
+];
+
+const configured = (id: string): Agent => ({ id, permissions: [...defaultRules] });
 
 describe("data root permissions", () => {
   test("every registered agent gets external_directory, read and edit on the data root", async () => {
@@ -185,5 +226,84 @@ describe("data root permissions", () => {
     const requested = `${ROOT}/main/arenas/playbook-tools/seat-1/*`;
     const rules = agents.get("spectre")?.permissions ?? [];
     expect(rules.some((rule) => requested.startsWith(rule.resource.slice(0, -1)))).toBe(true);
+  });
+});
+
+describe("config-defined agents", () => {
+  test("an agent registered after the agent transform still cannot edit the brain", async () => {
+    const { agents, hooks } = await harness();
+    // A `post` transform registers a config-defined agent after `update` has run,
+    // so the rules pushed onto `editor.list()` never reached it.
+    const agent = configured("config-agent");
+    agents.set(agent.id, agent);
+
+    const event = await evaluate(hooks, {
+      sessionID: "ses_config_edit",
+      agent: agent.id,
+      action: "edit",
+      resources: [".spectre/brain/neuron.md"],
+      effect: "allow",
+    });
+
+    expect(event.effect).toBe("deny");
+    expect(hooks.has("evaluate")).toBe(true);
+  });
+
+  test("the same agent still cannot call the brain tool's writes", async () => {
+    const { agents, hooks } = await harness();
+    const agent = configured("config-brain-tool");
+    agents.set(agent.id, agent);
+
+    const event = await evaluate(hooks, {
+      sessionID: "ses_config_brain",
+      agent: agent.id,
+      action: "brain",
+      resources: [".spectre/brain/synapses.ndjson"],
+      effect: "allow",
+    });
+
+    expect(event.effect).toBe("deny");
+  });
+
+  test("mnemonic keeps the effect it was granted", async () => {
+    const { hooks } = await harness();
+
+    const event = await evaluate(hooks, {
+      sessionID: "ses_mnemonic",
+      agent: "mnemonic",
+      action: "edit",
+      resources: [".spectre/brain/neuron.md"],
+      effect: "allow",
+    });
+
+    expect(event.effect).toBe("allow");
+  });
+
+  test("an edit outside the brain keeps its effect", async () => {
+    const { hooks } = await harness();
+
+    const event = await evaluate(hooks, {
+      sessionID: "ses_config_elsewhere",
+      agent: "config-elsewhere",
+      action: "edit",
+      resources: ["src/index.ts"],
+      effect: "allow",
+    });
+
+    expect(event.effect).toBe("allow");
+  });
+
+  test("a resource in the session's own directory is measured against that root", async () => {
+    const { hooks } = await harness();
+
+    const event = await evaluate(hooks, {
+      sessionID: "ses_worktree",
+      agent: "config-worktree",
+      action: "edit",
+      resources: [`${PROJECT}/.spectre/brain/neuron.md`],
+      effect: "allow",
+    });
+
+    expect(event.effect).toBe("deny");
   });
 });
