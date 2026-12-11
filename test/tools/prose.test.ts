@@ -190,6 +190,41 @@ describe("markdown structure is not prose", () => {
     expect(lint("- \n1. \n* ")).toEqual([]);
   });
 
+  test("bold prose is linted, not treated as structure", () => {
+    expect(rules("**This is seamless; robust.**")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+  });
+
+  test("italic prose is linted, not treated as structure", () => {
+    expect(rules("*This is seamless; robust.*")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+    expect(rules("_This is seamless; robust._")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+  });
+
+  test("an emphasized continuation inside a list item is linted", () => {
+    expect(rules("- The tool reads:\n  **This is seamless; robust.**")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+  });
+
+  test("a real list item and a heading are still skipped", () => {
+    expect(lint("- item\n* item\n+ item\n1. item")).toEqual([]);
+    expect(lint("# This is seamless; robust.")).toEqual([]);
+    expect(lint("###### This is seamless; robust.")).toEqual([]);
+  });
+
   test("a code span that wraps a line break is one span", () => {
     // The semicolon is inside a TypeScript discriminant, not in prose.
     const text = ['`{ kind: "open" } | { kind: "done";', "at: Date }` cannot be built wrong."].join(
