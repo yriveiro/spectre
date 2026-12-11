@@ -1,7 +1,7 @@
 import { rename } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { decode } from "./load";
 import type { File, Known } from "./types";
 
@@ -65,12 +65,27 @@ const platform = (path: string, cause: unknown): Tool.Error =>
     error: cause,
   });
 
-export const writeConfig = (path: string, config: File): Effect.Effect<void, string | Tool.Error> =>
+export class DecodeRefused extends Schema.TaggedError<DecodeRefused>()("Routing.DecodeRefused", {
+  message: Schema.String,
+}) {}
+
+export const writeConfig = (
+  path: string,
+  config: File,
+): Effect.Effect<void, DecodeRefused | Tool.Error> =>
   Effect.gen(function* () {
     const target = Bun.file(path);
-    if (yield* Effect.promise(() => target.exists())) {
-      const problem = decodes(path, yield* Effect.promise(() => target.text()));
-      if (problem !== undefined) return yield* Effect.fail(problem);
+    const present = yield* Effect.tryPromise({
+      try: () => target.exists(),
+      catch: (cause) => platform(path, cause),
+    });
+    if (present) {
+      const text = yield* Effect.tryPromise({
+        try: () => target.text(),
+        catch: (cause) => platform(path, cause),
+      });
+      const problem = decodes(path, text);
+      if (problem !== undefined) return yield* Effect.fail(new DecodeRefused({ message: problem }));
     }
     const temp = join(dirname(path), `.${basename(path)}.${Bun.randomUUIDv7()}.tmp`);
     yield* Effect.tryPromise({

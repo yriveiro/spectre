@@ -1,5 +1,7 @@
 import { join } from "node:path";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
+import { orUndefined } from "#tools/result";
 
 /** The canonical name. The reader writes this and takes it first. */
 export const FILE_NAME = "spectre.json";
@@ -45,24 +47,37 @@ const globalConfigDir: Effect.Effect<string | undefined> = Effect.sync(() =>
   globalConfigDirFrom(Bun.env),
 );
 
+export const fileExists = Effect.fn("spectre.routing.locate.exists")(function* (path: string) {
+  const found = yield* Effect.result(
+    Effect.tryPromise({ try: () => Bun.file(path).exists(), catch: (cause) => cause }),
+  );
+  return found._tag === "Success" ? found.success : false;
+});
+
+export const readText = Effect.fn("spectre.routing.locate.readText")(function* (path: string) {
+  const found = yield* Effect.result(
+    Effect.tryPromise({ try: () => Bun.file(path).text(), catch: (cause) => cause }),
+  );
+  return found._tag === "Success" ? found.success : "";
+});
+
 const oneFile = (directory: string): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
     const canonical = join(directory, FILE_NAME);
-    if (yield* Effect.promise(() => Bun.file(canonical).exists())) return canonical;
+    if (yield* fileExists(canonical)) return canonical;
     const legacy = join(directory, LEGACY_NAME);
-    return (yield* Effect.promise(() => Bun.file(legacy).exists())) ? legacy : undefined;
+    return (yield* fileExists(legacy)) ? legacy : undefined;
   });
 
-const gitOut = async (cwd: string, args: ReadonlyArray<string>): Promise<string | undefined> => {
-  let proc: Bun.Subprocess<"pipe", "pipe", "pipe">;
-  try {
-    proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-  } catch {
-    return undefined;
-  }
-  const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-  return code === 0 ? out.trim() : undefined;
-};
+const gitOut = Effect.fn("spectre.routing.locate.gitOut")(function* (
+  cwd: string,
+  args: ReadonlyArray<string>,
+) {
+  const process = yield* Process;
+  const ran = yield* orUndefined(process.run({ command: "git", args, cwd }));
+  if (ran === undefined || ran.code !== 0) return undefined;
+  return ran.out.trim();
+});
 
 const parseWorktreeBlock = (block: string) => {
   let directory: string | undefined;
@@ -90,41 +105,54 @@ const parseMainWorktree = (porcelain: string): string | undefined => {
   );
 };
 
-const linkedWorktreeMain = async (directory: string): Promise<string | undefined> => {
-  if (!(await Bun.file(join(directory, ".git")).exists())) return undefined;
-  const [top, porcelain] = await Promise.all([
-    gitOut(directory, ["rev-parse", "--path-format=absolute", "--show-toplevel"]),
-    gitOut(directory, ["worktree", "list", "--porcelain"]),
-  ]);
+const linkedWorktreeMain = Effect.fn("spectre.routing.locate.linkedWorktreeMain")(function* (
+  directory: string,
+) {
+  if (!(yield* fileExists(join(directory, ".git")))) return undefined;
+  const [top, porcelain] = yield* Effect.all(
+    [
+      gitOut(directory, ["rev-parse", "--path-format=absolute", "--show-toplevel"]),
+      gitOut(directory, ["worktree", "list", "--porcelain"]),
+    ],
+    { concurrency: "unbounded" },
+  );
   if (top === undefined || porcelain === undefined) return undefined;
   const mainDir = parseMainWorktree(porcelain);
   return mainDir === undefined || mainDir === top ? undefined : mainDir;
-};
+});
 
-const hasLocalConfigChanges = async (directory: string): Promise<boolean> => {
-  const status = await gitOut(directory, ["status", "--porcelain", "--", FILE_NAME, LEGACY_NAME]);
+const hasLocalConfigChanges = Effect.fn("spectre.routing.locate.dirty")(function* (
+  directory: string,
+) {
+  const status = yield* gitOut(directory, ["status", "--porcelain", "--", FILE_NAME, LEGACY_NAME]);
   return status !== undefined && status !== "";
-};
+});
 
 export type HostFacts = {
   readonly canonical?: string;
   readonly dirtyConfig?: boolean;
 };
 
-const mainWorktree = (directory: string, facts?: HostFacts): Effect.Effect<string | undefined> =>
+const mainWorktree = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<string | undefined, never, Process> =>
   facts?.canonical === undefined
-    ? Effect.promise(() => linkedWorktreeMain(directory))
+    ? linkedWorktreeMain(directory)
     : Effect.succeed(facts.canonical === directory ? undefined : facts.canonical);
 
-const dirtyConfig = (directory: string, facts?: HostFacts): Effect.Effect<boolean> =>
+const dirtyConfig = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<boolean, never, Process> =>
   facts?.dirtyConfig === undefined
-    ? Effect.promise(() => hasLocalConfigChanges(directory))
+    ? hasLocalConfigChanges(directory)
     : Effect.succeed(facts.dirtyConfig);
 
 const resolveProjectFile = (
   directory: string,
   facts?: HostFacts,
-): Effect.Effect<string | undefined> =>
+): Effect.Effect<string | undefined, never, Process> =>
   Effect.gen(function* () {
     const mainDir = yield* mainWorktree(directory, facts);
     if (mainDir === undefined) return yield* oneFile(directory);
@@ -136,7 +164,10 @@ const resolveProjectFile = (
     return mainFile ?? localFile;
   });
 
-export const writePath = (directory: string, facts?: HostFacts): Effect.Effect<string> =>
+export const writePath = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<string, never, Process> =>
   Effect.gen(function* () {
     const mainDir = yield* mainWorktree(directory, facts);
     if (mainDir === undefined) return join(directory, FILE_NAME);
@@ -149,12 +180,12 @@ export const writePath = (directory: string, facts?: HostFacts): Effect.Effect<s
 export const inheritedConfigPath = (
   directory: string,
   facts?: HostFacts,
-): Effect.Effect<string | undefined> => resolveProjectFile(directory, facts);
+): Effect.Effect<string | undefined, never, Process> => resolveProjectFile(directory, facts);
 
 export const configPaths = (
   directory: string,
   facts?: HostFacts,
-): Effect.Effect<ReadonlyArray<string>> =>
+): Effect.Effect<ReadonlyArray<string>, never, Process> =>
   Effect.gen(function* () {
     const global = yield* globalConfigDir;
     const paths: Array<string | undefined> = [

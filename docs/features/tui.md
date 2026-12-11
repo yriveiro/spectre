@@ -220,7 +220,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `columns` | `Column<RoutingCall>[]` | yes | none | `time`, `task`, `judge`, `spent` |
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`. No `enter`, because the spec passes no `expand` |
 
-- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:283`, `tui/routing/data.ts:455`).
+- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:321`, `tui/routing/data.ts:470`).
 - **Errors:** a config that will not read shows the toast `The config could not be read: <message>` and leaves an empty draft (`tui/routing/controller-snapshot.ts:99-103`). A failed write shows the toast with the thrown message (`tui/routing/controller-modal.tsx:75-82`).
 
 ### `spectre.savings`
@@ -253,7 +253,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `left`/`right` for the nested selection |
 
 - **Returns / effects:** two sections, the main agent first and then profiles, unrouted runs, and compaction. A child run is booked on the profile whose resolved ref it spent; the run's own agent breaks a tie between profiles that share that ref. The model column is a measured range with `min: 12`. The model sync fires when `model.list` is empty (`tui/subagents/index.tsx:41`). Each sidebar row shows new tokens as `+`, cached tokens as `↺`, and its cost, so a cache-heavy session does not read as raw spend. In the sidebar, an unrouted agent is marked `?`.
-- **Errors:** a config the routing tool would refuse returns no profiles (`tui/subagents/routing.ts:81`), so its runs land in unrouted rows instead of under a ref the tool would never spend. The read config paths are watched (`tui/subagents/routing.ts:28`), so an edit or a fix refreshes the panel on its next render.
+- **Errors:** a config the routing tool would refuse returns no profiles (`tui/subagents/routing.ts:86`), so its runs land in unrouted rows instead of under a ref the tool would never spend. The read config paths are watched (`tui/subagents/routing.ts:30`), so an edit or a fix refreshes the panel on its next render.
 
 ### `spectre.tools`
 

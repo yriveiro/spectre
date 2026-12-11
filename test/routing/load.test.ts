@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
 import { decode, load, loadProject } from "../../tools/definitions/routing/load";
 import { writePath } from "../../tools/definitions/routing/locate";
 import { DEFAULT_PROFILES } from "../../tools/definitions/routing/types";
 import { useScratch } from "./fixture";
 
 const scratch = useScratch();
-const run = (directory: string) => Effect.runPromise(load(directory));
+const run = (directory: string) =>
+  Effect.runPromise(load(directory).pipe(Effect.provide(Process.layer)));
 
 describe("load", () => {
   test("the repository's own spectre.json decodes", async () => {
@@ -366,7 +368,8 @@ describe("the dictionary path", () => {
 });
 
 describe("loadProject", () => {
-  const projectOf = (directory: string) => Effect.runPromise(loadProject(directory));
+  const projectOf = (directory: string) =>
+    Effect.runPromise(loadProject(directory).pipe(Effect.provide(Process.layer)));
 
   test("the project's own file is read without the global models or profiles", async () => {
     await scratch.writeGlobal(
@@ -464,21 +467,33 @@ describe("linked git worktree inheritance", () => {
     await Bun.write(`${linkedDir}/.git`, "gitdir: nowhere\n");
 
     const clean = await Effect.runPromise(
-      load(linkedDir, { canonical: mainDir, dirtyConfig: false }),
+      load(linkedDir, { canonical: mainDir, dirtyConfig: false }).pipe(
+        Effect.provide(Process.layer),
+      ),
     );
     expect(clean.sources).toEqual([`${mainDir}/spectre.json`]);
     expect(clean.tables.models).toEqual({ main: "acme/falcon-mini" });
     expect(
-      await Effect.runPromise(writePath(linkedDir, { canonical: mainDir, dirtyConfig: false })),
+      await Effect.runPromise(
+        writePath(linkedDir, { canonical: mainDir, dirtyConfig: false }).pipe(
+          Effect.provide(Process.layer),
+        ),
+      ),
     ).toBe(`${mainDir}/spectre.json`);
 
     const dirty = await Effect.runPromise(
-      load(linkedDir, { canonical: mainDir, dirtyConfig: true }),
+      load(linkedDir, { canonical: mainDir, dirtyConfig: true }).pipe(
+        Effect.provide(Process.layer),
+      ),
     );
     expect(dirty.sources).toEqual([`${linkedDir}/spectre.json`]);
     expect(dirty.tables.models).toEqual({ linked: "acme/falcon-max" });
     expect(
-      await Effect.runPromise(writePath(linkedDir, { canonical: mainDir, dirtyConfig: true })),
+      await Effect.runPromise(
+        writePath(linkedDir, { canonical: mainDir, dirtyConfig: true }).pipe(
+          Effect.provide(Process.layer),
+        ),
+      ),
     ).toBe(`${linkedDir}/spectre.json`);
   });
 

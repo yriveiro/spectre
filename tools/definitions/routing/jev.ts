@@ -121,36 +121,42 @@ export const jevJudge = (
       ? quiet('The profiles carry no "match" text, so the question has no choices.')
       : undefined;
 
-  const judge = (task: string): Effect.Effect<Verdict> => {
-    if (refused !== undefined) return Effect.succeed(refused);
-    if (ref.kind === "refused") return Effect.succeed(quiet(ref.why));
-    return decide({
-      model: ref.model,
-      input: [{ type: "text", text: task }],
-      questions: [
-        {
-          type: "choice",
-          name: QUESTION_ID,
-          instructions: QUESTION_INSTRUCTIONS,
-          choices: Object.entries(criteria).map(([value, description]) => ({ value, description })),
-        },
-      ],
-    }).pipe(
-      Effect.map((decision) =>
-        read(
-          decision.answers.find((one) => one.name === QUESTION_ID),
-          criteria,
+  const judge = (task: string): Effect.Effect<Verdict> =>
+    Effect.gen(function* () {
+      if (refused !== undefined) return refused;
+      if (ref.kind === "refused") return quiet(ref.why);
+      const outcome = yield* Effect.result(
+        decide({
+          model: ref.model,
+          input: [{ type: "text", text: task }],
+          questions: [
+            {
+              type: "choice",
+              name: QUESTION_ID,
+              instructions: QUESTION_INSTRUCTIONS,
+              choices: Object.entries(criteria).map(([value, description]) => ({
+                value,
+                description,
+              })),
+            },
+          ],
+        }).pipe(
+          Effect.map((decision) =>
+            read(
+              decision.answers.find((one) => one.name === QUESTION_ID),
+              criteria,
+            ),
+          ),
+          Effect.timeoutOrElse({
+            duration: budget,
+            orElse: () => Effect.succeed(quiet(`The judge made no answer within ${budget} ms.`)),
+          }),
         ),
-      ),
-      Effect.catch((error) =>
-        Effect.succeed(quiet(`The host could not ask ${ref.text}: ${textOf(error)}`)),
-      ),
-      Effect.timeoutOrElse({
-        duration: budget,
-        orElse: () => Effect.succeed(quiet(`The judge made no answer within ${budget} ms.`)),
-      }),
-    );
-  };
+      );
+      return outcome._tag === "Failure"
+        ? quiet(`The host could not ask ${ref.text}: ${textOf(outcome.failure)}`)
+        : outcome.success;
+    });
 
   return { judge };
 };

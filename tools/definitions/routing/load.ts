@@ -1,6 +1,7 @@
 import { dirname, resolve } from "node:path";
 import { Effect, Schema } from "effect";
-import { configPaths, type HostFacts, inheritedConfigPath } from "./locate";
+import type { Process } from "#tools/process";
+import { configPaths, fileExists, type HostFacts, inheritedConfigPath, readText } from "./locate";
 import { Config, DEFAULT_PROFILES, type File, type ProfileEntry, type Tables } from "./types";
 
 /**
@@ -40,12 +41,10 @@ export const decode = (path: string, text: string): { file?: File; problem?: str
   }
 };
 
-const read = (path: string) =>
-  Effect.gen(function* () {
-    const file = Bun.file(path);
-    if (!(yield* Effect.promise(() => file.exists()))) return undefined;
-    return { path, text: yield* Effect.promise(() => file.text()) };
-  });
+const read = Effect.fn("spectre.routing.load.read")(function* (path: string) {
+  if (!(yield* fileExists(path))) return undefined;
+  return { path, text: yield* readText(path) };
+});
 
 const one = (entry: ProfileEntry) => ({
   ...entry,
@@ -99,7 +98,7 @@ export type Loaded = {
  * result would copy the global config into the repository, which is a change
  * nobody asked for.
  */
-export const loadProject = (directory: string): Effect.Effect<Loaded> =>
+export const loadProject = (directory: string): Effect.Effect<Loaded, never, Process> =>
   Effect.gen(function* () {
     const path = yield* inheritedConfigPath(directory);
     if (path === undefined) return empty();
@@ -137,7 +136,7 @@ export const loadProject = (directory: string): Effect.Effect<Loaded> =>
   });
 
 /** Lowest precedence first. A later entry replaces the earlier one whole. */
-export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded> =>
+export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded, never, Process> =>
   Effect.gen(function* () {
     const found = yield* Effect.forEach(yield* configPaths(directory, facts), read);
 
@@ -166,38 +165,38 @@ export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded
     for (const source of found) {
       if (source === undefined) continue;
       paths.push(source.path);
-      const read = decode(source.path, source.text);
-      if (read.problem !== undefined) {
-        problems.push(read.problem);
+      const decoded = decode(source.path, source.text);
+      if (decoded.problem !== undefined) {
+        problems.push(decoded.problem);
         continue;
       }
-      if (read.file === undefined) continue;
+      if (decoded.file === undefined) continue;
       sources.push(source.path);
-      models = { ...models, ...read.file.models };
+      models = { ...models, ...decoded.file.models };
       // The priority list is a whole value. A later file that states one
       // replaces the earlier order, and a file that says nothing leaves it
       // standing, the same rule `provider` and `judge` follow.
-      if (read.file.priority !== undefined) priority = [...read.file.priority];
-      if (read.file.crosscheck !== undefined) crosscheck = [...read.file.crosscheck];
-      profiles = { ...profiles, ...read.file.profiles };
-      if (read.file.profiles !== undefined && Object.keys(read.file.profiles).length > 0) {
+      if (decoded.file.priority !== undefined) priority = [...decoded.file.priority];
+      if (decoded.file.crosscheck !== undefined) crosscheck = [...decoded.file.crosscheck];
+      profiles = { ...profiles, ...decoded.file.profiles };
+      if (decoded.file.profiles !== undefined && Object.keys(decoded.file.profiles).length > 0) {
         configuredProfiles = true;
       }
-      if (read.file.provider !== undefined) provider = read.file.provider;
-      if (read.file.judge !== undefined)
-        judge = read.file.judge === null ? undefined : read.file.judge;
+      if (decoded.file.provider !== undefined) provider = decoded.file.provider;
+      if (decoded.file.judge !== undefined)
+        judge = decoded.file.judge === null ? undefined : decoded.file.judge;
       // Each file answers the setup question for itself. A later file with no
       // answer clears an earlier one, so a project config over a global decline
       // routes rather than staying silent.
-      setup = read.file.setup === undefined ? undefined : { from: source.path };
+      setup = decoded.file.setup === undefined ? undefined : { from: source.path };
 
       // `null` removes a path an earlier file set, and `undefined` leaves the
       // earlier one standing. A key the reader did not write must not clear it.
-      if (read.file.dictionary !== undefined) {
+      if (decoded.file.dictionary !== undefined) {
         dictionary =
-          read.file.dictionary === null
+          decoded.file.dictionary === null
             ? undefined
-            : { path: resolve(dirname(source.path), read.file.dictionary), from: source.path };
+            : { path: resolve(dirname(source.path), decoded.file.dictionary), from: source.path };
       }
     }
 

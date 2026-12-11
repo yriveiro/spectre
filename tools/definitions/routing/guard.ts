@@ -1,5 +1,7 @@
 import { type Model, type Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
+import type { Process } from "#tools/process";
+import { orUndefined } from "#tools/result";
 import { agentIds } from "../../../agents";
 import { known } from "./catalogue";
 import {
@@ -12,8 +14,8 @@ import {
   shapeEscalationMessages,
   type TurnDriftState,
 } from "./delegation";
-import { configFacts, hostCatalogue } from "./host";
-import { load } from "./load";
+import { configFacts } from "./host";
+import { appLayer, Routing, type RoutingInterface } from "./service";
 import type { Known } from "./types";
 
 export const SUBAGENT_MODEL_DESCRIPTION =
@@ -85,7 +87,7 @@ const pickDifferentFamilyModel = (
 };
 
 const checkCrossFamilyReview = (
-  ctx: Plugin.Context,
+  routingSvc: RoutingInterface,
   args: {
     readonly agent: string;
     readonly description: unknown;
@@ -100,8 +102,7 @@ const checkCrossFamilyReview = (
     if (typeof args.description !== "string" || !CROSS_FAMILY_REVIEW_RE.test(args.description)) {
       return;
     }
-    if (typeof ctx.model?.list !== "function") return;
-    const listed = yield* hostCatalogue(ctx);
+    const listed = yield* routingSvc.catalogue();
     if (listed.problem !== undefined) return;
 
     const catalogue = listed.models.map(known);
@@ -128,16 +129,16 @@ const checkCrossFamilyReview = (
   });
 
 const listSpendableCheck = (
-  ctx: Plugin.Context,
+  routingSvc: RoutingInterface,
   allowedModels: ReadonlyArray<string>,
-): Effect.Effect<boolean> => {
-  if (typeof ctx.model?.list !== "function") return Effect.succeed(true);
-  return hostCatalogue(ctx).pipe(
-    Effect.map((listed) =>
-      listed.problem !== undefined ? true : anySpendableInCatalogue(allowedModels, listed.models),
-    ),
-  );
-};
+): Effect.Effect<boolean> =>
+  routingSvc
+    .catalogue()
+    .pipe(
+      Effect.map((listed) =>
+        listed.problem !== undefined ? true : anySpendableInCatalogue(allowedModels, listed.models),
+      ),
+    );
 
 const foreignAgentError = (agent: unknown): Tool.Error =>
   new Tool.Error({
@@ -164,8 +165,9 @@ const checkSubagentModel = (
     readonly sessionID: Parameters<Plugin.Context["session"]["get"]>[0]["sessionID"];
     readonly input: unknown;
   },
-) =>
+): Effect.Effect<void, Tool.Error, Routing | Process> =>
   Effect.gen(function* () {
+    const routingSvc = yield* Routing;
     if (event.tool !== "subagent") return;
     if (!agentIds.some((id) => id === event.agent)) return;
     if (typeof event.input !== "object" || event.input === null || Array.isArray(event.input)) {
@@ -180,13 +182,11 @@ const checkSubagentModel = (
 
     const session =
       typeof ctx.session?.get === "function"
-        ? yield* ctx.session
-            .get({ sessionID: event.sessionID })
-            .pipe(Effect.catch(() => Effect.succeed(undefined)))
+        ? yield* orUndefined(ctx.session.get({ sessionID: event.sessionID }))
         : undefined;
     const directory = session?.location.directory ?? ctx.location.directory;
     const facts = yield* configFacts(ctx, directory);
-    const configured = yield* load(directory, facts);
+    const configured = yield* routingSvc.tables(directory, facts);
     const allowedModels = Object.values(configured.tables.models);
     if (
       configured.tables.setup !== undefined ||
@@ -197,7 +197,7 @@ const checkSubagentModel = (
     }
 
     if (allowedModels.some((entry) => matchesAllowedEntry(rawModel, entry))) {
-      yield* checkCrossFamilyReview(ctx, {
+      yield* checkCrossFamilyReview(routingSvc, {
         agent: event.agent,
         description: input.description,
         rawModel,
@@ -208,7 +208,7 @@ const checkSubagentModel = (
       return;
     }
 
-    const hasSpendable = yield* listSpendableCheck(ctx, allowedModels);
+    const hasSpendable = yield* listSpendableCheck(routingSvc, allowedModels);
     if (!hasSpendable) return;
 
     yield* Effect.fail(
@@ -276,9 +276,7 @@ const resolveSessionScope = (
     const existing = sessionCache.get(sessionID);
     if (existing !== undefined) return existing;
     if (typeof ctx.session?.get !== "function") return undefined;
-    const session = yield* ctx.session
-      .get({ sessionID })
-      .pipe(Effect.catch(() => Effect.succeed(undefined)));
+    const session = yield* orUndefined(ctx.session.get({ sessionID }));
     if (session === undefined) return undefined;
     const cached: CachedSession = {
       isRoot: session.parentID === undefined,
@@ -316,7 +314,7 @@ const resetSessionDrift = (
   setBounded(driftStates, sessionID, state);
   const remove = ctx.session?.instructions?.entry?.remove;
   if (verdict.action !== "clear" || typeof remove !== "function") return Effect.void;
-  return remove({ sessionID, key: DELEGATION_KEY }).pipe(Effect.catch(() => Effect.void));
+  return Effect.ignore(remove({ sessionID, key: DELEGATION_KEY }));
 };
 
 const syncDriftAfterTool = (
@@ -330,7 +328,7 @@ const syncDriftAfterTool = (
     readonly sessionID: Parameters<Plugin.Context["session"]["get"]>[0]["sessionID"];
     readonly input: unknown;
   },
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, Routing | Process> =>
   Effect.gen(function* () {
     if (event.agent !== "spectre" || event.status !== "completed") return;
     const entry = ctx.session?.instructions?.entry;
@@ -339,23 +337,22 @@ const syncDriftAfterTool = (
     if (signal === undefined) return;
     const cached = yield* resolveSessionScope(ctx, sessionCache, event.sessionID);
     if (cached === undefined || !cached.isRoot) return;
+    const routingSvc = yield* Routing;
 
     const prev = driftStates.get(event.sessionID) ?? emptyDriftState();
     const { state, verdict } = advanceDrift(prev, signal);
     setBounded(driftStates, event.sessionID, state);
 
     if (verdict.action === "put") {
-      const configured = yield* load(cached.directory);
+      const configured = yield* routingSvc.tables(cached.directory);
       if (configured.tables.setup !== undefined) return;
-      yield* entry
-        .put({ sessionID: event.sessionID, key: DELEGATION_KEY, value: verdict.text })
-        .pipe(Effect.catch(() => Effect.void));
+      yield* Effect.ignore(
+        entry.put({ sessionID: event.sessionID, key: DELEGATION_KEY, value: verdict.text }),
+      );
       return;
     }
     if (verdict.action === "clear" && typeof entry.remove === "function") {
-      yield* entry
-        .remove({ sessionID: event.sessionID, key: DELEGATION_KEY })
-        .pipe(Effect.catch(() => Effect.void));
+      yield* Effect.ignore(entry.remove({ sessionID: event.sessionID, key: DELEGATION_KEY }));
     }
   });
 
@@ -391,6 +388,7 @@ const filterYubiKeyOtpPrompt = (event: PromptFilterEvent): boolean => {
 
 export const attachRoutingGuard = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
+    const built = yield* Layer.build(appLayer(ctx));
     const driftStates = new Map<string, TurnDriftState>();
     const sessionCache = new Map<string, CachedSession>();
 
@@ -406,9 +404,13 @@ export const attachRoutingGuard = (ctx: Plugin.Context) =>
     }
 
     if (typeof ctx.tool?.hook === "function") {
-      yield* ctx.tool.hook("execute.before", (event) => checkSubagentModel(ctx, event));
+      yield* ctx.tool.hook("execute.before", (event) =>
+        checkSubagentModel(ctx, event).pipe(Effect.provideContext(built)),
+      );
       yield* ctx.tool.hook("execute.after", (event) =>
-        syncDriftAfterTool(ctx, driftStates, sessionCache, event),
+        syncDriftAfterTool(ctx, driftStates, sessionCache, event).pipe(
+          Effect.provideContext(built),
+        ),
       );
     }
   });

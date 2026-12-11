@@ -7,5 +7,6 @@ files:
   - tools/git.ts
   - tools/definitions/worktrees/**/*.ts
   - tools/definitions/brain/**/*.ts
+  - tools/definitions/routing/**/*.ts
 rule:
   pattern: Effect.catch($$$ARGS)

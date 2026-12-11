@@ -1,4 +1,6 @@
 import { Effect } from "effect";
+import { Process } from "#tools/process";
+import { orUndefined } from "#tools/result";
 import {
   candidates,
   configWatchPaths,
@@ -63,10 +65,13 @@ export const profileRouting = async (
   directory: string,
   models: ReadonlyArray<unknown>,
 ): Promise<ProfileCatalog> => {
-  const [found, writeTarget] = await Promise.all([
-    Effect.runPromise(load(directory)).catch(() => undefined),
-    Effect.runPromise(writePath(directory)).catch(() => undefined),
-  ]);
+  const { found, writeTarget } = await Effect.runPromise(
+    Effect.gen(function* () {
+      const found = yield* orUndefined(load(directory));
+      const writeTarget = yield* orUndefined(writePath(directory));
+      return { found, writeTarget };
+    }).pipe(Effect.provide(Process.layer)),
+  );
   const targets = writeTarget === undefined ? [] : [writeTarget];
   if (found === undefined)
     return { profiles: [], watchPaths: configWatchPaths(directory, targets) };

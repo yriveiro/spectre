@@ -277,7 +277,7 @@ bun run /tmp/probe-search.ts
 # { "verb": "for", "status": "answered", "reason": "query",
 #   "command": "/Users/yriveiro/.local/bin/ripwire <root> --for=where is the routing guard attached",
 #   "answerHead": "<ctx task=\"where is the routing guard attached\" route=\"subtoken+body\" ... <sigs shown=\"40\" ...
-#   tools/definitions/routing/guard.ts:370-392 attachRoutingGuard cx=4 ccx=4 in=3 churn=2 amp=3 tested=1" }
+#   tools/definitions/routing/guard.ts:367 attachRoutingGuard cx=4 ccx=4 in=3 churn=2 amp=3 tested=1" }
 # { "verb": "grep", "status": "answered", "reason": "pattern",
 #   "command": "<root>/tools/index.ts --grep=attachSearch --limit=50 --legend-seen=<tmp>/ses_probe.txt" }
 # { "verb": "expand", "status": "answered", "reason": "expand",

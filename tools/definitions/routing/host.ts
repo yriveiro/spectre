@@ -1,6 +1,8 @@
 import type { Model, Plugin } from "@opencode/plugin/effect";
 import type { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
+import { orUndefined } from "#tools/result";
 import { load } from "./load";
 import { FILE_NAME, type HostFacts, LEGACY_NAME } from "./locate";
 
@@ -18,9 +20,7 @@ const rootModelRef = (
     while (current.parentID !== undefined && !seen.has(current.parentID)) {
       const parentID = current.parentID;
       seen.add(parentID);
-      const parent = yield* ctx.session
-        .get({ sessionID: parentID })
-        .pipe(Effect.catch(() => Effect.succeed(undefined)));
+      const parent = yield* orUndefined(ctx.session.get({ sessionID: parentID }));
       if (parent === undefined) break;
       current = parent;
     }
@@ -36,17 +36,13 @@ export const sessionState = (
   readonly modelRef: string | undefined;
 }> =>
   Effect.gen(function* () {
-    const session = yield* ctx.session
-      .get({ sessionID })
-      .pipe(Effect.catch(() => Effect.succeed(undefined)));
+    const session = yield* orUndefined(ctx.session.get({ sessionID }));
     if (session === undefined) return { directory: undefined, modelRef: undefined };
     const directory = session.location.directory;
     const fromMain = yield* rootModelRef(ctx, session);
     if (fromMain !== undefined) return { directory, modelRef: fromMain };
     if (typeof ctx.model?.default === "function") {
-      const out = yield* ctx.model
-        .default({ location: { directory } })
-        .pipe(Effect.catch(() => Effect.succeed(undefined)));
+      const out = yield* orUndefined(ctx.model.default({ location: { directory } }));
       if (out?.data !== undefined)
         return { directory, modelRef: `${out.data.providerID}/${out.data.id}` };
     }
@@ -58,9 +54,7 @@ export const configFacts = (ctx: Plugin.Context, directory: string): Effect.Effe
     const canonical = ctx.location.project?.canonical;
     const status =
       typeof ctx.vcs?.status === "function"
-        ? yield* ctx.vcs
-            .status({ location: { directory } })
-            .pipe(Effect.catch(() => Effect.succeed(undefined)))
+        ? yield* orUndefined(ctx.vcs.status({ location: { directory } }))
         : undefined;
     const dirtyConfig =
       status === undefined
@@ -80,15 +74,16 @@ export const dictionaryPath = (
     const facts = yield* configFacts(ctx, directory);
     const configured = yield* load(directory, facts);
     return configured.tables.dictionary?.path;
-  });
+  }).pipe(Effect.provide(Process.layer));
 
 export const hostCatalogue = (ctx: Plugin.Context) =>
-  ctx.model.list().pipe(
-    Effect.map((out) => ({ models: out.data, problem: undefined }) as const),
-    Effect.catch(() =>
-      Effect.succeed({
-        models: [] as ReadonlyArray<Model.Info>,
-        problem: `the model catalogue could not be read, so no model was checked`,
-      } as const),
+  Effect.result(ctx.model.list()).pipe(
+    Effect.map((out) =>
+      out._tag === "Success"
+        ? ({ models: out.success.data, problem: undefined } as const)
+        : {
+            models: [] as ReadonlyArray<Model.Info>,
+            problem: "the model catalogue could not be read, so no model was checked",
+          },
     ),
   );

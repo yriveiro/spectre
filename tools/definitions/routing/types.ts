@@ -107,22 +107,8 @@ export const Config = Schema.Struct({
 
 export type File = typeof Config.Type;
 
-/** A profile as the tables hold it: one model list, and the requirement beside it. */
-export type Profile = {
-  /** The thinking this task needs. */
-  readonly effort?: string | undefined;
-  /** A pinned model, as a list so the shape matches the file. */
+export type SettledProfile = Omit<ProfileEntry, "model"> & {
   readonly model?: ReadonlyArray<string> | undefined;
-  /** The second opinion, stated as a requirement. */
-  readonly crosscheck?: Crosscheck | undefined;
-  /** The routing surface. */
-  readonly match?: string | undefined;
-  /** The rationale, for the human. */
-  readonly why?: string | undefined;
-  /** The agent the run happens under. */
-  readonly agent?: string | undefined;
-  /** Absent means enabled; false keeps the profile in the file without routing to it. */
-  readonly enabled?: boolean | undefined;
 };
 
 export type Tables = {
@@ -141,7 +127,7 @@ export type Tables = {
   readonly priority: ReadonlyArray<string> | undefined;
   /** The models that may serve as a crosscheck, in fallback order. */
   readonly crosscheck: ReadonlyArray<string> | undefined;
-  readonly profiles: Readonly<Record<string, Profile>>;
+  readonly profiles: Readonly<Record<string, SettledProfile>>;
   /** The configured path, resolved against the config file that set it, or absent. */
   readonly dictionary?: { readonly path: string; readonly from: string };
 };
@@ -237,7 +223,7 @@ const OPERATOR_PROFILES = new Set(["mechanical", "search", "worker"]);
 export const defaultAgentFor = (profile: string, fallback: string = DEFAULT_AGENT): string =>
   fallback === DEFAULT_AGENT && OPERATOR_PROFILES.has(profile) ? OPERATOR_AGENT : fallback;
 
-export const DEFAULT_PROFILES: Readonly<Record<string, Profile>> = {
+export const DEFAULT_PROFILES: Readonly<Record<string, SettledProfile>> = {
   mechanical: {
     effort: "low",
     agent: OPERATOR_AGENT,

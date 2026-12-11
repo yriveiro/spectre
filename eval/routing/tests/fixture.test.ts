@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
 import { decode, load } from "../../../tools/definitions/routing/load";
 import { DEFAULT_PROFILES } from "../../../tools/definitions/routing/types";
 import { offences } from "../../bar";
@@ -21,7 +22,7 @@ const PROJECT = new URL("../../../", import.meta.url).pathname;
 
 describe("the routing corpus", () => {
   test("no blind row quotes the match line of the profile it names", async () => {
-    const found = await Effect.runPromise(load(PROJECT));
+    const found = await Effect.runPromise(load(PROJECT).pipe(Effect.provide(Process.layer)));
     const descriptions = new Map<string, string>(
       Object.entries(found.tables.profiles).map(([name, entry]) => [name, entry.match ?? ""]),
     );
@@ -34,7 +35,7 @@ describe("the routing corpus", () => {
   });
 
   test("every judged row names a profile the config carries, and a negative row names none", async () => {
-    const found = await Effect.runPromise(load(PROJECT));
+    const found = await Effect.runPromise(load(PROJECT).pipe(Effect.provide(Process.layer)));
     const known = new Set(Object.keys(found.tables.profiles));
 
     const unknown = [...tuned, ...blind]
