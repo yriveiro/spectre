@@ -100,6 +100,31 @@ export type JudgeInput = {
   readonly health: Health;
 };
 
+/**
+ * One plain-text decision for a text search on both surfaces. A pattern that
+ * names a plain-text file counts as plain text, like a plain-text path or
+ * include, so `README.md` stays on the native text tool wherever it is asked.
+ * The shell surface already answered this way; the text surface now gives the
+ * same answer. The task/literal/regex routing below this gate is unchanged.
+ */
+const textVerdict = (
+  pattern: string,
+  path: string | undefined,
+  include: string | undefined,
+): { readonly kind: "allow"; readonly why: "plain-text" } | { readonly kind: "route" } => {
+  if (
+    (path !== undefined && hasPlainExtension(path)) ||
+    (include !== undefined && hasPlainExtension(include)) ||
+    hasPlainExtension(pattern)
+  ) {
+    return { kind: "allow", why: "plain-text" };
+  }
+  if (pattern.includes("\n") || pattern.includes("\r")) {
+    return { kind: "allow", why: "plain-text" };
+  }
+  return { kind: "route" };
+};
+
 /** The text-surface rows. Every verdict here is a `pass` or a `reroute` in `decide`. */
 export const judge = ({ ask, seen, health }: JudgeInput): JudgeVerdict => {
   if (ask.literal === true) {
@@ -111,14 +136,9 @@ export const judge = ({ ask, seen, health }: JudgeInput): JudgeVerdict => {
   if (ask.pattern.trim().length < 3) {
     return { kind: "allow", why: "too-broad" };
   }
-  if (
-    (ask.path !== undefined && hasPlainExtension(ask.path)) ||
-    (ask.include !== undefined && hasPlainExtension(ask.include))
-  ) {
-    return { kind: "allow", why: "plain-text" };
-  }
-  if (ask.pattern.includes("\n") || ask.pattern.includes("\r")) {
-    return { kind: "allow", why: "plain-text" };
+  const plain = textVerdict(ask.pattern, ask.path, ask.include);
+  if (plain.kind === "allow") {
+    return plain;
   }
   if (seen.has(ask.pattern)) {
     return { kind: "allow", why: "already-asked" };
@@ -1145,15 +1165,10 @@ const onShellSearch = (
   memory: Memory,
 ): Decision => {
   if (parsed.pattern.trim().length < 3) return passed("too-broad", memory);
-  if (
-    (parsed.path !== undefined && hasPlainExtension(parsed.path)) ||
-    (parsed.include !== undefined && hasPlainExtension(parsed.include)) ||
-    hasPlainExtension(parsed.pattern)
-  ) {
-    return passed("plain-text", memory);
+  const plain = textVerdict(parsed.pattern, parsed.path, parsed.include);
+  if (plain.kind === "allow") {
+    return passed(plain.why, memory);
   }
-  if (parsed.pattern.includes("\n") || parsed.pattern.includes("\r"))
-    return passed("plain-text", memory);
   if (memory.asked.has(parsed.pattern)) return passed("already-asked", memory);
   if (!memory.search) return passed("search-unavailable", memory);
   const route =
@@ -1183,7 +1198,11 @@ const onLanding = (memory: Memory): Decision => {
   };
 };
 
-const onShell = (parsed: ShellAsk, memory: Memory): Decision => {
+const onShell = (
+  parsed: Exclude<ShellAsk, { readonly kind: "destructive" }>,
+  memory: Memory,
+): Decision => {
+  // A destructive shell never reaches this switch: `decide` refuses it above.
   switch (parsed.kind) {
     case "other":
       return passed("not-a-search", memory);
@@ -1191,11 +1210,6 @@ const onShell = (parsed: ShellAsk, memory: Memory): Decision => {
       return passed("unmappable", memory);
     case "search":
       return onShellSearch(parsed, memory);
-    case "destructive":
-      return {
-        verdict: { kind: "refuse", gate: "spectre", message: SPECTRE_DELETE_REFUSAL },
-        next: memory,
-      };
     case "ripwire": {
       if (!parsed.lookup) return passed("not-a-search", memory);
       const code = codeMutationOf(memory);
@@ -1268,18 +1282,20 @@ const onComplete = (ask: SurfaceAsk<"complete">, memory: Memory): Decision => {
  */
 export const decide = (ask: Ask, memory: Memory, env: Env): Decision => {
   if (ask.surface === "context") return onContext(ask.tools, memory, env.health);
-  if (ask.surface === "shell" && ask.parsed.kind === "destructive") {
-    return {
-      verdict: { kind: "refuse", gate: "spectre", message: SPECTRE_DELETE_REFUSAL },
-      next: memory,
-    };
+  if (ask.surface === "shell") {
+    if (ask.parsed.kind === "destructive") {
+      return {
+        verdict: { kind: "refuse", gate: "spectre", message: SPECTRE_DELETE_REFUSAL },
+        next: memory,
+      };
+    }
+    if (env.health.kind !== "ready") return passed("no-instrument", memory);
+    return onShell(ask.parsed, memory);
   }
   if (env.health.kind !== "ready") return passed("no-instrument", memory);
   switch (ask.surface) {
     case "text":
       return onText(ask.ask, memory, env.health);
-    case "shell":
-      return onShell(ask.parsed, memory);
     case "read":
       return onRead(ask, memory);
     case "mutate":
