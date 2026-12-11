@@ -161,12 +161,10 @@ describe("nocturna across a suspend", () => {
       "ses_target",
     ]);
 
-    const fresh = await run(
-      found.wait(
-        { job: "job_absent_nocturna", input: (data as { input: unknown }).input } as never,
-        nocturnaContext,
-      ),
+    const wire = JSON.parse(
+      JSON.stringify({ job: "job_absent_nocturna", input: (data as { input: unknown }).input }),
     );
+    const fresh = await run(found.wait(wire as never, nocturnaContext));
     expect(fresh.output).toEqual(first.output);
 
     const markOne = await run(
@@ -232,12 +230,10 @@ exit 1
       expect(row?.lookups).toBe(1);
 
       memoriesOf(ctx).delete(session);
-      const fresh = await run(
-        found.wait(
-          { job: "job_absent_ripwire", input: (data as { input: unknown }).input } as never,
-          checkContext,
-        ),
+      const wire = JSON.parse(
+        JSON.stringify({ job: "job_absent_ripwire", input: (data as { input: unknown }).input }),
       );
+      const fresh = await run(found.wait(wire as never, checkContext));
       expect(fresh.output).toEqual(first.output);
 
       const after = await Effect.runPromise(recordsOf(makeStorage(values), PROJECT));
@@ -270,7 +266,8 @@ describe("canvas across a suspend", () => {
     expect(first.output).toMatchObject({ status: "published", id: "art_durable" });
     expect(calls).toEqual(["artifact_create"]);
 
-    const fresh = await run(found.wait(data, host.context));
+    const wire = JSON.parse(JSON.stringify(data));
+    const fresh = await run(found.wait(wire as never, host.context));
     expect(fresh.output).toEqual(first.output);
     expect(calls).toEqual(["artifact_create"]);
   });
