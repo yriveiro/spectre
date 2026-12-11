@@ -83,7 +83,24 @@ export const repo = async (cwd: string): Promise<string | undefined> => {
   return found.code === 0 ? found.out : undefined;
 };
 
-type Threads = { readonly count: number } | { readonly problem: string };
+type Threads =
+  | { readonly count: number; readonly truncated: boolean }
+  | { readonly problem: string };
+
+type ThreadsReply = {
+  readonly pageInfo?: { readonly hasNextPage?: boolean; readonly endCursor?: string | null };
+  readonly nodes?: ReadonlyArray<{ isResolved: boolean }>;
+};
+
+const REVIEW_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved}}}}}`;
+
+/**
+ * `first:100` answers one page, so a busy PR hides its later unresolved threads.
+ * The loop keeps asking, and stops after a fixed number of pages rather than
+ * trusting an unbounded reply; a capped read is reported as truncated, never as
+ * a complete count.
+ */
+const THREAD_PAGES = 20;
 
 const reviewThreads = async (
   cwd: string,
@@ -91,35 +108,74 @@ const reviewThreads = async (
   name: string,
   number: number,
 ): Promise<Threads> => {
-  const query = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved}}}}}`;
-  const found = await run(cwd, [
-    "api",
-    "graphql",
-    "-F",
-    `owner=${owner}`,
-    "-F",
-    `name=${name}`,
-    "-F",
-    `number=${number}`,
-    "-f",
-    `query=${query}`,
-  ]);
+  let after: string | null = null;
+  let unresolved = 0;
 
-  if (found.code !== 0) return { problem: found.err.split("\n")[0] ?? `exit ${found.code}` };
+  for (let page = 0; page < THREAD_PAGES; page++) {
+    const args: Array<string> = [
+      "api",
+      "graphql",
+      "-F",
+      `owner=${owner}`,
+      "-F",
+      `name=${name}`,
+      "-F",
+      `number=${number}`,
+      "-f",
+      `query=${REVIEW_THREADS_QUERY}`,
+    ];
+    if (after !== null) args.push("-F", `after=${after}`);
 
-  const parsed: unknown = JSON.parse(found.out);
-  const nodes = (
-    parsed as {
-      data?: {
-        repository?: {
-          pullRequest?: { reviewThreads?: { nodes?: ReadonlyArray<{ isResolved: boolean }> } };
+    const found = await run(cwd, args);
+    if (found.code !== 0) return { problem: found.err.split("\n")[0] ?? `exit ${found.code}` };
+
+    const parsed: unknown = JSON.parse(found.out);
+    const reply = (
+      parsed as {
+        data?: {
+          repository?: {
+            pullRequest?: { reviewThreads?: ThreadsReply };
+          };
         };
-      };
-    }
-  ).data?.repository?.pullRequest?.reviewThreads?.nodes;
+      }
+    ).data?.repository?.pullRequest?.reviewThreads;
 
-  if (nodes === undefined) return { problem: "the GraphQL reply had no reviewThreads" };
-  return { count: nodes.filter((one) => !one.isResolved).length };
+    if (reply?.nodes === undefined) return { problem: "the GraphQL reply had no reviewThreads" };
+
+    unresolved += reply.nodes.filter((one) => !one.isResolved).length;
+
+    if (reply.pageInfo?.hasNextPage !== true) return { count: unresolved, truncated: false };
+    after = reply.pageInfo.endCursor ?? null;
+    if (after === null)
+      return { problem: "the GraphQL reply promised another page but sent no cursor" };
+  }
+
+  return { count: unresolved, truncated: true };
+};
+
+type ThreadFacts = { readonly threads: number; readonly problem?: string };
+
+const threadFacts = async (
+  cwd: string,
+  slug: string | undefined,
+  number: number,
+): Promise<ThreadFacts> => {
+  if (slug === undefined)
+    return {
+      threads: -1,
+      problem: `#${number}: could not resolve the repository, so review threads were not read`,
+    };
+
+  const [owner, name] = slug.split("/");
+  const read = await reviewThreads(cwd, owner ?? "", name ?? "", number);
+  if ("problem" in read)
+    return { threads: -1, problem: `#${number}: review threads unreadable, ${read.problem}` };
+  if (read.truncated)
+    return {
+      threads: read.count,
+      problem: `#${number}: review threads truncated after ${THREAD_PAGES} pages, so ${read.count} unresolved is a lower bound`,
+    };
+  return { threads: read.count };
 };
 
 export type Read = {
@@ -162,19 +218,8 @@ export const readPr = async (
     return unreadable(number, found.err.split("\n")[0] ?? `gh exited ${found.code}`);
 
   const facts = JSON.parse(found.out) as Facts;
-  let threads = -1;
-
-  if (slug === undefined) {
-    problems.push(`#${number}: could not resolve the repository, so review threads were not read`);
-  } else {
-    const [owner, name] = slug.split("/");
-    const read = await reviewThreads(cwd, owner ?? "", name ?? "", number);
-    if ("problem" in read) {
-      problems.push(`#${number}: review threads unreadable, ${read.problem}`);
-    } else {
-      threads = read.count;
-    }
-  }
+  const thread = await threadFacts(cwd, slug, number);
+  if (thread.problem !== undefined) problems.push(thread.problem);
 
   const kind =
     facts.state === "MERGED" || facts.mergedAt !== null
@@ -192,7 +237,7 @@ export const readPr = async (
       isDraft: facts.isDraft,
       reviewDecision: facts.reviewDecision ?? "NONE",
       ci: ci(facts.statusCheckRollup, facts.mergeStateStatus),
-      threads,
+      threads: thread.threads,
       mergedAt: facts.mergedAt,
     },
     problems,
