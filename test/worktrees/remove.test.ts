@@ -27,19 +27,21 @@ const git = async (cwd: string, args: ReadonlyArray<string>) => {
 };
 
 /**
- * This project's own shape: a bare repository, `main` cut from it, and one feature
+ * This project's own shape: a bare repository, the trunk cut from it, and one feature
  * worktree beside. Two sessions' worth of directories, because the question this file
  * asks is what happens to the caller when the directory it is standing in goes away.
+ *
+ * `branch` is the trunk's name, because a project's trunk is not reliably `main`.
  */
-const layout = async () => {
+const layout = async (branch = "main") => {
   const base = `${TMP}/spectre-remove-${process.pid}-${seq++}`;
   roots.push(base);
   const bare = `${base}/spectre`;
-  const main = `${base}/spectre-worktrees/main`;
+  const main = `${base}/spectre-worktrees/${branch}`;
   const other = `${base}/spectre-worktrees/other`;
 
   await Bun.write(`${base}/.keep`, "");
-  await git(base, ["init", "-q", "--bare", "--initial-branch=main", bare]);
+  await git(base, ["init", "-q", "--bare", `--initial-branch=${branch}`, bare]);
   await git(base, ["clone", "-q", bare, `${base}/seed`]);
   await Bun.write(`${base}/seed/a.txt`, "one\n");
   await git(`${base}/seed`, ["add", "."]);
@@ -53,8 +55,8 @@ const layout = async () => {
     "-m",
     "first",
   ]);
-  await git(`${base}/seed`, ["push", "-q", bare, "HEAD:refs/heads/main"]);
-  await git(bare, ["worktree", "add", "-q", main, "main"]);
+  await git(`${base}/seed`, ["push", "-q", bare, `HEAD:refs/heads/${branch}`]);
+  await git(bare, ["worktree", "add", "-q", main, branch]);
   await git(bare, ["worktree", "add", "-q", "-b", "fix-login", other]);
   await Bun.$`rm -rf ${`${base}/seed`}`.quiet();
 
@@ -196,6 +198,18 @@ describe("removing the worktree the session is standing in", () => {
     expect(fake.session.where).toBe(main);
     // The place it landed has to be a place. A session moved onto a path that is not
     // there has been moved nowhere.
+    expect(await isDirectory(fake.session.where)).toBe(true);
+  });
+
+  test("a master trunk worktree receives the session when its own is removed", async () => {
+    const { bare, main: master, other } = await layout("master");
+    const fake = host(bare, other);
+
+    const outcome = await remove(fake, other);
+
+    // The trunk is the branch git reports, not a row whose branch is exactly `main`.
+    expect(outcome.status).toBe("removed");
+    expect(fake.session.where).toBe(master);
     expect(await isDirectory(fake.session.where)).toBe(true);
   });
 
