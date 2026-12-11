@@ -20,6 +20,20 @@ describe("opencode version is in sync across the repo", () => {
     expect(HOST_VERSION).toBe(await pinned());
   });
 
+  test("skills/catalog.ts names the pinned host version", async () => {
+    const [major, minor] = (await pinned()).split(".");
+    if (major === undefined || minor === undefined)
+      throw new Error(`package.json pin is not a dotted version: ${await pinned()}`);
+    const host = `${major}.${minor}`;
+    const text = await read("skills/catalog.ts");
+    const cited = [...text.matchAll(/OpenCode (\d+\.\d+)/g)].flatMap((match) =>
+      match[1] === undefined ? [] : [match[1]],
+    );
+
+    expect(cited.length).toBeGreaterThan(0);
+    expect(cited.filter((version) => version !== host)).toEqual([]);
+  });
+
   test("Makefile derives the version from package.json", async () => {
     const version = await pinned();
     const text = await read("Makefile");
