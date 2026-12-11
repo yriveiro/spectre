@@ -54,7 +54,10 @@ describe("externalLoads", () => {
 
   test("entity-quoted inline style url(…) values are decoded once while style blocks stay raw", () => {
     expect(
-      externalLoads('<div style="background: url(&quot;data:image/svg+xml,<svg/>&quot;)"></div>', {}),
+      externalLoads(
+        '<div style="background: url(&quot;data:image/svg+xml,<svg/>&quot;)"></div>',
+        {},
+      ),
     ).toEqual([]);
     expect(
       externalLoads(
