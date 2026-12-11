@@ -466,6 +466,69 @@ describe("the page writes through the writer", () => {
   });
 });
 
+describe("a disabled profile survives a save", () => {
+  const projectWith = async (profiles: Record<string, unknown>) => {
+    const at = scratch();
+    await Bun.write(
+      `${at}/spectre.json`,
+      JSON.stringify({
+        models: { first: "opencode-go/deepseek-v4.1-flash" },
+        priority: ["first"],
+        profiles,
+      }),
+    );
+    return at;
+  };
+
+  test("a disabled custom profile survives a save", async () => {
+    const at = await projectWith({
+      "custom-keep": { effort: "high", match: "custom surface", why: "keep this one" },
+      worker: { effort: "high" },
+    });
+    const draft = await read(at);
+    await save({
+      ...draft,
+      profiles: draft.profiles.map((one) =>
+        one.name === "custom-keep" ? { ...one, enabled: false } : one,
+      ),
+    });
+
+    const written = (await Bun.file(`${at}/spectre.json`).json()) as {
+      profiles: Record<string, { enabled?: boolean }>;
+    };
+    expect(written.profiles["custom-keep"]).toBeDefined();
+    expect(written.profiles["custom-keep"]?.enabled).toBe(false);
+
+    const again = await read(at);
+    const kept = again.profiles.find((one) => one.name === "custom-keep");
+    expect(kept?.enabled).toBe(false);
+    expect(kept?.effort).toBe("high");
+    expect(kept?.match).toBe("custom surface");
+  });
+
+  test("disabling the last profile does not re-enable the defaults", async () => {
+    const at = await projectWith({
+      "custom-keep": { effort: "high", match: "custom surface" },
+    });
+    const draft = await read(at);
+    expect(draft.profiles.filter((one) => one.enabled !== false).map((one) => one.name)).toEqual([
+      "custom-keep",
+    ]);
+
+    await save({
+      ...draft,
+      profiles: draft.profiles.map((one) =>
+        one.name === "custom-keep" ? { ...one, enabled: false } : one,
+      ),
+    });
+
+    const again = await read(at);
+    const kept = again.profiles.find((one) => one.name === "custom-keep");
+    expect(kept?.enabled).toBe(false);
+    expect(again.profiles.every((one) => one.enabled === false)).toBe(true);
+  });
+});
+
 describe("sessionDefaultDraft seeds unconfigured directories from the session model", () => {
   const catalog = catalogue([
     {

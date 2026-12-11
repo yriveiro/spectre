@@ -266,7 +266,11 @@ const judged = (verdict: Verdict): typeof Judged.Type =>
 
 /** The profiles an arm can pick, as the criteria a System One question carries. */
 const criteria = (profiles: Tables["profiles"]): Record<string, string> =>
-  Object.fromEntries(surface(profiles).map((one) => [one.profile, one.text]));
+  Object.fromEntries(
+    surface(profiles)
+      .filter((one) => profiles[one.profile]?.enabled !== false)
+      .map((one) => [one.profile, one.text]),
+  );
 
 const judgeFor = (ctx: Plugin.Context, tables: Tables): Judge | undefined => {
   const settings = tables.judge;
