@@ -1,14 +1,44 @@
 import { describe, expect, test } from "bun:test";
+import { Effect, Layer } from "effect";
 import type { Fields } from "#tools/definitions/issues/fields";
 import {
   bodyFor,
-  fileIssues,
+  fileIssues as fileIssuesEffect,
   fingerprint,
   labelsFor,
+  type Options,
   sanitize,
   titleFor,
 } from "#tools/definitions/issues/file";
-import type { Spawn } from "#tools/definitions/issues/spawn";
+import type { Run } from "#tools/definitions/issues/spawn";
+import { Process, SpawnError } from "#tools/process";
+
+type FakeSpawn = (program: string, args: ReadonlyArray<string>, stdin?: string) => Promise<Run>;
+
+const stubProcess = (fake: FakeSpawn) =>
+  Layer.succeed(Process)({
+    available: () => Effect.succeed(true),
+    run: (input) =>
+      Effect.tryPromise({
+        try: async () => {
+          const ran = await fake(input.command, input.args, input.stdin);
+          if (!ran.ran) throw new SpawnError({ message: ran.err });
+          return { out: ran.out, err: ran.err, code: ran.code };
+        },
+        catch: (cause) =>
+          cause instanceof SpawnError
+            ? cause
+            : new SpawnError({
+                message: cause instanceof Error ? cause.message : String(cause),
+              }),
+      }),
+  });
+
+const ask = <A>(program: Effect.Effect<A, never, Process>, fake: FakeSpawn) =>
+  Effect.runPromise(program.pipe(Effect.provide(stubProcess(fake))));
+
+const fileIssues = (cwd: string, input: Fields, run: FakeSpawn, options: Options = {}) =>
+  ask(fileIssuesEffect(cwd, input, options), run);
 
 type Finding = NonNullable<Fields["issues"]>[number];
 
@@ -30,7 +60,7 @@ const scripted = (
   table: ReadonlyArray<readonly [(program: string, args: ReadonlyArray<string>) => boolean, Reply]>,
 ) => {
   const calls: Array<{ readonly program: string; readonly args: ReadonlyArray<string> }> = [];
-  const run: Spawn = async (_cwd, program, args) => {
+  const run: FakeSpawn = async (program, args) => {
     calls.push({ program, args });
     for (const [matches, reply] of table) {
       if (!matches(program, args)) continue;
@@ -429,7 +459,7 @@ describe("filing", () => {
 
   test("a mid-run failure keeps the URLs created before it", async () => {
     let made = 0;
-    const run: Spawn = async (_cwd, program, args) => {
+    const run: FakeSpawn = async (program, args) => {
       if (program !== "gh") return { ran: false, err: `unexpected ${program}` };
       if (args[0] === "repo") return { ran: true, out: "yriveiro/spectre", err: "", code: 0 };
       if (args[0] === "label") return { ran: true, out: labels, err: "", code: 0 };

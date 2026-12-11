@@ -14,5 +14,6 @@ files:
   - tools/definitions/search/**/*.ts
   - tools/definitions/canvas/**/*.ts
   - tools/definitions/pr/**/*.ts
+  - tools/definitions/issues/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)

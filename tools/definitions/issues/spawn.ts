@@ -1,33 +1,34 @@
+import { Effect } from "effect";
+import { Process } from "#tools/process";
+
 export type Run =
   | { readonly ran: true; readonly out: string; readonly err: string; readonly code: number }
   | { readonly ran: false; readonly err: string };
 
-export type Spawn = (
+export const spawn = Effect.fn("spectre.issues.spawn")(function* (
   cwd: string,
   program: string,
   args: ReadonlyArray<string>,
   stdin?: string,
-) => Promise<Run>;
-
-export const spawn: Spawn = async (cwd, program, args, stdin) => {
-  try {
-    const proc = Bun.spawn([program, ...args], {
+) {
+  const process = yield* Process;
+  const ran = yield* Effect.result(
+    process.run({
+      command: program,
+      args,
       cwd,
-      stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
-      stdout: "pipe",
-      stderr: "pipe",
       env: { ...Bun.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" },
-    });
-    const [out, err, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
-    return { ran: true, out: out.trim(), err: err.trim(), code };
-  } catch (cause) {
-    return { ran: false, err: cause instanceof Error ? cause.message : String(cause) };
-  }
-};
+      stdin: stdin ?? "",
+    }),
+  );
+  if (ran._tag === "Failure") return { ran: false as const, err: ran.failure.message };
+  return {
+    ran: true as const,
+    out: ran.success.out.trim(),
+    err: ran.success.err.trim(),
+    code: ran.success.code,
+  };
+});
 
 export const answered = (run: Run): run is Extract<Run, { readonly ran: true }> =>
   run.ran && run.code === 0;

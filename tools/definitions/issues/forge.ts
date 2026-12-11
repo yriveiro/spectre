@@ -1,4 +1,5 @@
-import { answered, type Spawn, spawn, why } from "./spawn";
+import { Effect } from "effect";
+import { answered, spawn, why } from "./spawn";
 
 export type Forge = "github" | "gitlab";
 
@@ -51,31 +52,30 @@ export const parseRemote = (remote: string): Target | undefined => {
   return valid ? { forge, repo } : undefined;
 };
 
-export const resolveTarget = async (
+export const resolveTarget = Effect.fn("spectre.issues.resolveTarget")(function* (
   cwd: string,
   repo: string | undefined,
-  run: Spawn = spawn,
-): Promise<Resolved> => {
-  const read = await run(cwd, "git", ["remote", "get-url", "origin"]);
+) {
+  const read = yield* spawn(cwd, "git", ["remote", "get-url", "origin"]);
   if (!answered(read)) {
-    return { ok: false, problems: `\`git remote get-url origin\` failed: ${why(read)}` };
+    return { ok: false as const, problems: `\`git remote get-url origin\` failed: ${why(read)}` };
   }
 
   const origin = parseRemote(read.out);
   if (origin === undefined) {
-    return { ok: false, problems: `origin is not GitHub or GitLab: ${redact(read.out)}` };
+    return { ok: false as const, problems: `origin is not GitHub or GitLab: ${redact(read.out)}` };
   }
 
   const explicit = slug(repo?.trim() ?? "");
-  if (explicit === "") return { ok: true, target: origin };
+  if (explicit === "") return { ok: true as const, target: origin };
 
   const valid = origin.forge === "github" ? GITHUB_SLUG.test(explicit) : GITLAB_SLUG.test(explicit);
   if (!valid) {
     return {
-      ok: false,
+      ok: false as const,
       problems: `"${explicit}" is not a ${origin.forge === "github" ? "GitHub owner/name" : "GitLab group/namespace/project"} repository`,
     };
   }
 
-  return { ok: true, target: { forge: origin.forge, repo: explicit } };
-};
+  return { ok: true as const, target: { forge: origin.forge, repo: explicit } };
+});

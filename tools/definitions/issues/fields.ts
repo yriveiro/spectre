@@ -37,14 +37,14 @@ export const Finding = Schema.Struct({
   rootCause: Text(
     "The exact repo-relative file path, symbol, tool schema, hook, or SKILL.md rule responsible.",
   ),
-  required: Schema.optional(
+  required: Schema.optionalKey(
     Text("The contract that must hold: the expected behavior, type, or invariant."),
   ),
   fix: Text("The concrete change that fixes the root cause or restores the contract."),
-  proof: Schema.optional(
+  proof: Schema.optionalKey(
     Text("How to prove the fix works: the test, command, oracle, or validation evidence."),
   ),
-  evidence: Schema.optional(
+  evidence: Schema.optionalKey(
     Schema.Array(Schema.String.check(Schema.isMaxLength(1_000))).annotate({
       description:
         "Optional measurements or source references. No session IDs, local paths, or transcript excerpts.",
@@ -55,36 +55,36 @@ export const Finding = Schema.Struct({
 export type Finding = typeof Finding.Type & { readonly source?: string };
 
 export const Input = Schema.Struct({
-  action: Schema.optional(Schema.Literals(["file", "dry-run", "search", "labels"])).annotate({
+  action: Schema.optionalKey(Schema.Literals(["file", "dry-run", "search", "labels"])).annotate({
     description:
       'Defaults to "file". "dry-run" renders without creating. "search" finds tracker issues. "labels" lists the labels that exist.',
   }),
-  repo: Schema.optional(Schema.String).annotate({
+  repo: Schema.optionalKey(Schema.String).annotate({
     description:
       "For search or labels: GitHub owner/name or GitLab group/namespace/project. For file or dry-run: GitHub owner/name. Defaults to the origin remote.",
   }),
-  cwd: Schema.optional(Schema.String).annotate({
+  cwd: Schema.optionalKey(Schema.String).annotate({
     description: "Repository directory. Defaults to the calling session's directory.",
   }),
-  source: Schema.optional(
+  source: Schema.optionalKey(
     Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32)),
   ).annotate({
     description:
       'Agent or audit that files the finding. Defaults to "nocturna". Sets the title prefix, source label, dedup marker, and artifact folder.',
   }),
-  query: Schema.optional(Schema.String.check(Schema.isMaxLength(500))).annotate({
+  query: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))).annotate({
     description: 'Search text for action "search": a package, symbol, or error phrase.',
   }),
-  state: Schema.optional(Schema.Literals(["open", "closed", "all"])).annotate({
+  state: Schema.optionalKey(Schema.Literals(["open", "closed", "all"])).annotate({
     description: 'Issue state for action "search". Defaults to "all".',
   }),
-  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))).annotate(
-    {
-      description:
-        'Rows to return for "search" or "labels". Defaults to 30 for search and 100 for labels.',
-    },
-  ),
-  issues: Schema.optional(Schema.Array(Finding)).annotate({
+  limit: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
+  ).annotate({
+    description:
+      'Rows to return for "search" or "labels". Defaults to 30 for search and 100 for labels.',
+  }),
+  issues: Schema.optionalKey(Schema.Array(Finding)).annotate({
     description:
       'Findings to file for "file" or "dry-run". The tool drops duplicate keys, files at most five issues per call, and skips a key already present in an open or closed issue for the same source.',
   }),
@@ -115,9 +115,9 @@ export const FileOutput = Schema.Struct({
   repo: Schema.String,
   created: Schema.Array(Created),
   skipped: Schema.Array(Skipped),
-  rendered: Schema.optional(Schema.Array(Rendered)),
-  artifact: Schema.optional(Schema.String),
-  problems: Schema.optional(Schema.String),
+  rendered: Schema.optionalKey(Schema.Array(Rendered)),
+  artifact: Schema.optionalKey(Schema.String),
+  problems: Schema.optionalKey(Schema.String),
 });
 
 export const SearchRow = Schema.Struct({
@@ -132,7 +132,7 @@ export const SearchOutput = Schema.Struct({
   status: Schema.Literal("searched"),
   repo: Schema.String,
   rows: Schema.Array(SearchRow),
-  problems: Schema.optional(Schema.String),
+  problems: Schema.optionalKey(Schema.String),
 });
 
 export const LabelRow = Schema.Struct({
@@ -145,7 +145,7 @@ export const LabelOutput = Schema.Struct({
   status: Schema.Literal("listed"),
   repo: Schema.String,
   labels: Schema.Array(LabelRow),
-  problems: Schema.optional(Schema.String),
+  problems: Schema.optionalKey(Schema.String),
 });
 
 export const Output = Schema.Union([FileOutput, SearchOutput, LabelOutput]);

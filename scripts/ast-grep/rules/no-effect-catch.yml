@@ -14,6 +14,7 @@ files:
   - tools/definitions/search/**/*.ts
   - tools/definitions/canvas/**/*.ts
   - tools/definitions/pr/**/*.ts
+  - tools/definitions/issues/**/*.ts
   - commands/definitions/brain/**/*.ts
 rule:
   pattern: Effect.catch($$$ARGS)

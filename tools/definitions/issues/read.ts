@@ -1,6 +1,7 @@
-import type { Fields, LabelOutput, LabelRow, SearchOutput, SearchRow } from "./fields";
+import { Effect } from "effect";
+import type { Fields, LabelRow, SearchRow } from "./fields";
 import { type Forge, resolveTarget } from "./forge";
-import { answered, type Spawn, spawn, why } from "./spawn";
+import { answered, spawn, why } from "./spawn";
 
 const DEFAULT_LIMIT = 30;
 const LABEL_LIMIT = 100;
@@ -146,21 +147,20 @@ const searchArgs = (
         "json",
       ];
 
-export const searchIssues = async (
+export const searchIssues = Effect.fn("spectre.issues.search")(function* (
   cwd: string,
   input: SearchRequest,
-  run: Spawn = spawn,
-): Promise<Result<SearchOutput>> => {
+) {
   const query = input.query?.trim();
   if (query === undefined || query === "") {
-    return { ok: false, problems: "`search` needs a non-empty `query`" };
+    return { ok: false as const, problems: "`search` needs a non-empty `query`" };
   }
 
-  const target = await resolveTarget(cwd, input.repo, run);
+  const target = yield* resolveTarget(cwd, input.repo);
   if (!target.ok) return target;
 
   const command = cli(target.target.forge);
-  const listed = await run(
+  const listed = yield* spawn(
     cwd,
     command,
     searchArgs(
@@ -172,14 +172,17 @@ export const searchIssues = async (
     ),
   );
   if (!answered(listed)) {
-    return { ok: false, problems: `\`${command} issue list\` failed: ${why(listed)}` };
+    return { ok: false as const, problems: `\`${command} issue list\` failed: ${why(listed)}` };
   }
 
   const rows = parseRows(listed.out, target.target.forge);
-  if (typeof rows === "string") return { ok: false, problems: rows };
+  if (typeof rows === "string") return { ok: false as const, problems: rows };
 
-  return { ok: true, output: { status: "searched", repo: target.target.repo, rows } };
-};
+  return {
+    ok: true as const,
+    output: { status: "searched" as const, repo: target.target.repo, rows },
+  };
+});
 
 const labelArgs = (forge: Forge, repo: string, limit: number): ReadonlyArray<string> =>
   forge === "github"
@@ -195,26 +198,28 @@ const labelArgs = (forge: Forge, repo: string, limit: number): ReadonlyArray<str
       ]
     : ["label", "list", "--repo", repo, "--per-page", String(limit), "--output", "json"];
 
-export const listLabels = async (
+export const listLabels = Effect.fn("spectre.issues.labels")(function* (
   cwd: string,
   input: LabelRequest,
-  run: Spawn = spawn,
-): Promise<Result<LabelOutput>> => {
-  const target = await resolveTarget(cwd, input.repo, run);
+) {
+  const target = yield* resolveTarget(cwd, input.repo);
   if (!target.ok) return target;
 
   const command = cli(target.target.forge);
-  const listed = await run(
+  const listed = yield* spawn(
     cwd,
     command,
     labelArgs(target.target.forge, target.target.repo, input.limit ?? LABEL_LIMIT),
   );
   if (!answered(listed)) {
-    return { ok: false, problems: `\`${command} label list\` failed: ${why(listed)}` };
+    return { ok: false as const, problems: `\`${command} label list\` failed: ${why(listed)}` };
   }
 
   const labels = parseLabels(listed.out);
-  if (typeof labels === "string") return { ok: false, problems: labels };
+  if (typeof labels === "string") return { ok: false as const, problems: labels };
 
-  return { ok: true, output: { status: "listed", repo: target.target.repo, labels } };
-};
+  return {
+    ok: true as const,
+    output: { status: "listed" as const, repo: target.target.repo, labels },
+  };
+});

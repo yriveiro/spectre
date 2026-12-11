@@ -31,6 +31,12 @@ files:
   - tools/definitions/canvas/publish.ts
   - tools/definitions/pr/service.ts
   - tools/definitions/pr/read.ts
+  - tools/definitions/issues/service.ts
+  - tools/definitions/issues/spawn.ts
+  - tools/definitions/issues/forge.ts
+  - tools/definitions/issues/repo.ts
+  - tools/definitions/issues/read.ts
+  - tools/definitions/issues/file.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

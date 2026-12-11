@@ -1,7 +1,46 @@
 import { describe, expect, test } from "bun:test";
-import { parseRemote, resolveTarget } from "#tools/definitions/issues/forge";
-import { listLabels, searchIssues } from "#tools/definitions/issues/read";
-import type { Spawn } from "#tools/definitions/issues/spawn";
+import { Effect, Layer } from "effect";
+import { parseRemote, resolveTarget as resolveTargetEffect } from "#tools/definitions/issues/forge";
+import {
+  listLabels as listLabelsEffect,
+  searchIssues as searchIssuesEffect,
+} from "#tools/definitions/issues/read";
+import type { Run } from "#tools/definitions/issues/spawn";
+import { Process, SpawnError } from "#tools/process";
+
+type FakeSpawn = (program: string, args: ReadonlyArray<string>, stdin?: string) => Promise<Run>;
+
+const stubProcess = (fake: FakeSpawn) =>
+  Layer.succeed(Process)({
+    available: () => Effect.succeed(true),
+    run: (input) =>
+      Effect.tryPromise({
+        try: async () => {
+          const ran = await fake(input.command, input.args, input.stdin);
+          if (!ran.ran) throw new SpawnError({ message: ran.err });
+          return { out: ran.out, err: ran.err, code: ran.code };
+        },
+        catch: (cause) =>
+          cause instanceof SpawnError
+            ? cause
+            : new SpawnError({
+                message: cause instanceof Error ? cause.message : String(cause),
+              }),
+      }),
+  });
+
+const ask = <A>(program: Effect.Effect<A, never, Process>, fake: FakeSpawn) =>
+  Effect.runPromise(program.pipe(Effect.provide(stubProcess(fake))));
+
+const resolveTarget = (cwd: string, repo: string | undefined, run: FakeSpawn) =>
+  ask(resolveTargetEffect(cwd, repo), run);
+const searchIssues = (
+  cwd: string,
+  input: Parameters<typeof searchIssuesEffect>[1],
+  run: FakeSpawn,
+) => ask(searchIssuesEffect(cwd, input), run);
+const listLabels = (cwd: string, input: Parameters<typeof listLabelsEffect>[1], run: FakeSpawn) =>
+  ask(listLabelsEffect(cwd, input), run);
 
 type Reply = { readonly out?: string; readonly err?: string; readonly code?: number };
 
@@ -9,7 +48,7 @@ const scripted = (
   table: ReadonlyArray<readonly [(program: string, args: ReadonlyArray<string>) => boolean, Reply]>,
 ) => {
   const calls: Array<{ readonly program: string; readonly args: ReadonlyArray<string> }> = [];
-  const run: Spawn = async (_cwd, program, args) => {
+  const run: FakeSpawn = async (program, args) => {
     calls.push({ program, args });
     for (const [matches, reply] of table) {
       if (!matches(program, args)) continue;

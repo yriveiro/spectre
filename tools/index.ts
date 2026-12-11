@@ -6,7 +6,7 @@ import { comments } from "./definitions/comments";
 import { files } from "./definitions/files";
 import { goal } from "./definitions/goal";
 import { historyTool } from "./definitions/history";
-import { issues } from "./definitions/issues";
+import { issues, issuesAppLayer } from "./definitions/issues";
 import { attachSkillTelemetry, nocturnaTool } from "./definitions/nocturna";
 import { papercuts } from "./definitions/papercuts";
 import { pr, prAppLayer } from "./definitions/pr";
@@ -35,7 +35,7 @@ const register = (ctx: Plugin.Context) =>
     const prs = stack(ctx.location.directory);
     const profile = stackProfile(ctx.location.directory);
     const opening = pr(ctx, yield* Layer.build(prAppLayer(ctx)));
-    const filed = issues(ctx);
+    const filed = issues(ctx, yield* Layer.build(issuesAppLayer(ctx)));
     const why = historyTool(ctx.location.directory);
     const pages = canvases(ctx, canvasContext);
     const memory = brain(ctx, brainContext);
