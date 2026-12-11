@@ -13,7 +13,9 @@ const ROOT = "/project";
 
 describe("grepAsk reads the ripgrep payload", () => {
   test("a full payload reads", () => {
-    expect(grepAsk({ pattern: "x", path: "src", include: "*.ts", literal: false }, "ripgrep")).toEqual({
+    expect(
+      grepAsk({ pattern: "x", path: "src", include: "*.ts", literal: false }, "ripgrep"),
+    ).toEqual({
       surface: "text",
       id: "ripgrep",
       ask: { pattern: "x", path: "src", include: "*.ts", literal: false },

@@ -1,4 +1,4 @@
-import { promptCommand, type CommandContext } from "../../definition";
+import { type CommandContext, promptCommand } from "../../definition";
 
 /**
  * `/drive` is the generic on-ramp to the built-in `/goal` loop.

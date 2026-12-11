@@ -20,11 +20,11 @@ export const shape = (draft: Draft, contract: Contract = CONTRACT): void => {
   }
 
   if ("grep" in draft.tools) {
-    const grep = draft.tools["grep"];
-    delete draft.tools["grep"];
+    const grep = draft.tools.grep;
+    delete draft.tools.grep;
     if (grep !== undefined && !("ripgrep" in draft.tools)) {
       grep.description = contract.ripgrep;
-      draft.tools["ripgrep"] = grep;
+      draft.tools.ripgrep = grep;
     }
   }
 };

@@ -26,7 +26,7 @@ const pinned = async () => {
   // what a published plugin must declare, and the dev entry is the exact build the typecheck
   // and this suite resolve. Reading `peerDependencies` here would compare a range to a
   // version and pass on a bump that moved only the range.
-  return (JSON.parse(text) as { devDependencies: Record<string, string> }).devDependencies["effect"];
+  return (JSON.parse(text) as { devDependencies: Record<string, string> }).devDependencies.effect;
 };
 
 const installed = async () => {
@@ -73,9 +73,10 @@ type OpenCodeManifest = {
 };
 
 const openCodePins = (manifest: OpenCodeManifest): ReadonlyArray<readonly [string, string]> =>
-  [...Object.entries(manifest.dependencies ?? {}), ...Object.entries(manifest.devDependencies ?? {})].filter(
-    ([name]) => name.startsWith("@opencode/"),
-  );
+  [
+    ...Object.entries(manifest.dependencies ?? {}),
+    ...Object.entries(manifest.devDependencies ?? {}),
+  ].filter(([name]) => name.startsWith("@opencode/"));
 
 const openCodeFindings = (
   manifest: OpenCodeManifest,
@@ -86,16 +87,21 @@ const openCodeFindings = (
     .filter(([, version]) => version !== stamp)
     .map(([name, version]) => `${name} is ${version}, stamp is ${stamp}`);
   if (manifest.engines?.opencode !== `>=${stamp}`) {
-    findings.push(`engines.opencode is ${manifest.engines?.opencode ?? "absent"}, floor is >=${stamp}`);
+    findings.push(
+      `engines.opencode is ${manifest.engines?.opencode ?? "absent"}, floor is >=${stamp}`,
+    );
   }
-  if (installed !== stamp) findings.push(`installed @opencode/plugin is ${installed}, stamp is ${stamp}`);
+  if (installed !== stamp)
+    findings.push(`installed @opencode/plugin is ${installed}, stamp is ${stamp}`);
   return findings;
 };
 
 describe("effect-best-practices is aligned with the installed OpenCode", () => {
   test("the real manifest and installed plugin agree with the stamp", async () => {
     const manifest = (await Bun.file(PIN).json()) as OpenCodeManifest;
-    const installedPlugin = (await Bun.file("node_modules/@opencode/plugin/package.json").json()) as {
+    const installedPlugin = (await Bun.file(
+      "node_modules/@opencode/plugin/package.json",
+    ).json()) as {
       version: string;
     };
     expect(openCodeFindings(manifest, VERIFIED.opencode, installedPlugin.version)).toEqual([]);

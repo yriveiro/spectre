@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
-import { type Health, type Memory, decide } from "../../tools/definitions/search/policy";
+import { decide, type Health, type Memory } from "../../tools/definitions/search/policy";
 import {
   markRerouted,
   memoriesOf,

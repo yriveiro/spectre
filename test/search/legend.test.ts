@@ -94,14 +94,14 @@ exit 1
 printf 'short\nZZZZZZZZZZZZZZZZ\n0123456789abcdef0\n'
 exit 0
 `);
-      expect(
-        await recordLegendSeen(ctx, failingBin, "ses_legend_fail", "<!-- x --><for/>"),
-      ).toBe(false);
+      expect(await recordLegendSeen(ctx, failingBin, "ses_legend_fail", "<!-- x --><for/>")).toBe(
+        false,
+      );
       expect(legendSeenFile(ctx, "ses_legend_fail")).toBeUndefined();
 
-      expect(
-        await recordLegendSeen(ctx, badOutputBin, "ses_legend_bad", "<!-- x --><for/>"),
-      ).toBe(false);
+      expect(await recordLegendSeen(ctx, badOutputBin, "ses_legend_bad", "<!-- x --><for/>")).toBe(
+        false,
+      );
       expect(legendSeenFile(ctx, "ses_legend_bad")).toBeUndefined();
     } finally {
       if (prevTmp === undefined) delete Bun.env.TMPDIR;
@@ -124,7 +124,7 @@ if [ "$1" = "--legend-dict=seen" ]; then
   printf '0011223344556677\n'
   exit 0
 fi
-printf '%s' "args:$*|<!-- legend --><for task=\"q\" coverage=\"80\"><d n=\"x\" p=\"a.ts\"/></for>"
+printf '%s' "args:$*|<!-- legend --><for task="q" coverage="80"><d n="x" p="a.ts"/></for>"
 exit 0
 `);
       await withBinary(bin, async () => {

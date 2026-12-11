@@ -10,7 +10,8 @@ export const principleBoundaryDiscipline: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "parsing CLI, config, route, file, or API input at the edge; a hotfix outside your scope",
+    trigger:
+      "parsing CLI, config, route, file, or API input at the edge; a hotfix outside your scope",
   },
   path: anchor(import.meta.dir),
 };

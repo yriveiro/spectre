@@ -10,7 +10,8 @@ export const bro: Definition = {
   catalog: {
     tier: "pull",
     category: "writing",
-    summary: "Restate a dense or misfired technical explanation in plain direct person-to-person language",
+    summary:
+      "Restate a dense or misfired technical explanation in plain direct person-to-person language",
   },
   path: anchor(import.meta.dir),
 };

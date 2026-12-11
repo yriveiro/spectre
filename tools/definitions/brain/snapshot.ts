@@ -345,7 +345,13 @@ export const snapshot = (directory: string): Effect.Effect<BrainSnapshot, Error>
     return {
       projectName: directory.split(/[\\/]/).filter(Boolean).at(-1) ?? "project",
       directory,
-      totals: buildTotals(neurons, state.active.length, state.validEdges.length, allSubjects.length, ev.missing.length),
+      totals: buildTotals(
+        neurons,
+        state.active.length,
+        state.validEdges.length,
+        allSubjects.length,
+        ev.missing.length,
+      ),
       cortex: {
         budget: CORTEX_CAP,
         usedTokens: cortex.usedTokens,

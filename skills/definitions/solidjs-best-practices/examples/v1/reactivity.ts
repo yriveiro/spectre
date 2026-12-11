@@ -60,16 +60,15 @@ export function todoStore() {
   });
 
   // Path setter: the 1.9 form.
-  setState("todos", (todos) => [
-    ...todos,
-    { id: "1", title: "Write the example", done: false },
-  ]);
+  setState("todos", (todos) => [...todos, { id: "1", title: "Write the example", done: false }]);
   setState("todos", 0, "done", true);
 
   // produce for a multi-write draft.
-  setState(produce((draft) => {
-    draft.todos.push({ id: "2", title: "Review it", done: false });
-  }));
+  setState(
+    produce((draft) => {
+      draft.todos.push({ id: "2", title: "Review it", done: false });
+    }),
+  );
 
   // reconcile for a server payload.
   setState(reconcile({ todos: [], filter: "all" }));

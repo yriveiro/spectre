@@ -26,8 +26,7 @@ const host = (
 
 const failing = (canonical: string) => host(canonical, {}, true);
 
-const at = (ctx: unknown, directory: string) =>
-  Effect.runPromise(place(ctx as never, directory));
+const at = (ctx: unknown, directory: string) => Effect.runPromise(place(ctx as never, directory));
 
 describe("the place a goal may arm", () => {
   test("the canonical main checkout is refused from the host's canonical directory", async () => {

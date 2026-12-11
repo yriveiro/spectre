@@ -6,20 +6,20 @@
  * context provider with a narrowed consumer.
  */
 import {
+  type Component,
   children,
   createContext,
   createSignal,
   For,
   Index,
+  type JSX,
   Match,
   mergeProps,
   onCleanup,
   Show,
-  splitProps,
   Switch,
+  splitProps,
   useContext,
-  type Component,
-  type JSX,
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
@@ -65,11 +65,7 @@ export function ThemeProvider(props: { children?: JSX.Element }) {
     setTheme: setName,
   };
 
-  return (
-    <ThemeContext.Provider value={value}>
-      {props.children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{props.children}</ThemeContext.Provider>;
 }
 
 export function ThemeLabel() {

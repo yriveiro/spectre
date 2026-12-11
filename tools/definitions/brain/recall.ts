@@ -19,11 +19,7 @@ const DAMPING = 0.85;
 const HOPS = 2;
 const ROUNDS = 20;
 
-const ASSOCIATIVE: ReadonlySet<Edge["kind"]> = new Set([
-  "relates",
-  "contradicts",
-  "derived-from",
-]);
+const ASSOCIATIVE: ReadonlySet<Edge["kind"]> = new Set(["relates", "contradicts", "derived-from"]);
 
 const tokenize = (text: string): ReadonlyArray<string> =>
   text
@@ -73,11 +69,13 @@ const projectRelevance = (
 const expandEdge = (edge: Edge, state: Standing): ReadonlyArray<Edge> => {
   if (!ASSOCIATIVE.has(edge.kind) || edge.to === null) return [];
   const rights = state.resolve(edge.to);
-  return state.resolve(edge.from).flatMap((from) =>
-    rights
-      .filter((to) => from !== to)
-      .map((to) => (from === edge.from && to === edge.to ? edge : { ...edge, from, to })),
-  );
+  return state
+    .resolve(edge.from)
+    .flatMap((from) =>
+      rights
+        .filter((to) => from !== to)
+        .map((to) => (from === edge.from && to === edge.to ? edge : { ...edge, from, to })),
+    );
 };
 
 const projectEdges = (edges: ReadonlyArray<Edge>, state: Standing): ReadonlyArray<Edge> => {
@@ -92,9 +90,7 @@ const projectEdges = (edges: ReadonlyArray<Edge>, state: Standing): ReadonlyArra
   return projected;
 };
 
-const buildNeighbours = (
-  edges: ReadonlyArray<Edge>,
-): ReadonlyMap<string, ReadonlySet<string>> => {
+const buildNeighbours = (edges: ReadonlyArray<Edge>): ReadonlyMap<string, ReadonlySet<string>> => {
   const neighbours = new Map<string, Set<string>>();
   const link = (from: string, to: string): void => {
     const ends = neighbours.get(from) ?? new Set<string>();
@@ -134,10 +130,7 @@ const subgraphOf = (
   neighbours: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, ReadonlyArray<string>> =>
   new Map(
-    [...within].map((id) => [
-      id,
-      [...(neighbours.get(id) ?? [])].filter((end) => within.has(end)),
-    ]),
+    [...within].map((id) => [id, [...(neighbours.get(id) ?? [])].filter((end) => within.has(end))]),
   );
 
 const inflowOf = (
@@ -168,7 +161,10 @@ const pageRank = (
   for (let round = 0; round < ROUNDS; round += 1) {
     const next = new Map<string, number>();
     for (const [id, peers] of withinPeers) {
-      next.set(id, (1 - DAMPING) * (prior.get(id) ?? 0) + DAMPING * inflowOf(peers, withinPeers, rank));
+      next.set(
+        id,
+        (1 - DAMPING) * (prior.get(id) ?? 0) + DAMPING * inflowOf(peers, withinPeers, rank),
+      );
     }
     rank = next;
   }

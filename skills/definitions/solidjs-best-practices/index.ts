@@ -11,7 +11,11 @@ import { anchor, type Definition, type PreloadOutcome, type SkillPreload } from 
 
 const MAX_EVIDENCE_ITEMS = 10;
 
-const pushBulletSection = (lines: Array<string>, label: string, items: ReadonlyArray<string>): void => {
+const pushBulletSection = (
+  lines: Array<string>,
+  label: string,
+  items: ReadonlyArray<string>,
+): void => {
   if (items.length === 0) return;
   lines.push(`${label}:`);
   for (const item of items) lines.push(`- ${item}`);
@@ -33,7 +37,9 @@ const pushEvidenceSection = (
 };
 
 const pushOptionalPackages = (lines: Array<string>, report: SolidDetectReport): void => {
-  const entries: ReadonlyArray<readonly [string, { readonly declared?: string; readonly line: string } | undefined]> = [
+  const entries: ReadonlyArray<
+    readonly [string, { readonly declared?: string; readonly line: string } | undefined]
+  > = [
     ["start", report.start],
     ["router", report.router],
     ["meta", report.meta],

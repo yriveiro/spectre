@@ -1,4 +1,9 @@
-import { codeToTokens, isSupportedLanguage, type Theme, type ThemedToken } from "@pierre/highlights";
+import {
+  codeToTokens,
+  isSupportedLanguage,
+  type Theme,
+  type ThemedToken,
+} from "@pierre/highlights";
 
 export type TokenKind = "k" | "s" | "c" | "n" | "t" | "f" | "p";
 
@@ -80,7 +85,11 @@ const ALIAS_MAP: Readonly<Record<string, string>> = {
 
 export const resolveLanguage = (raw: string | undefined): string => {
   if (raw === undefined) return "text";
-  const cleaned = raw.trim().toLowerCase().replace(/^language-/, "").replace(/[^\w#+.-]/g, "");
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^language-/, "")
+    .replace(/[^\w#+.-]/g, "");
   if (cleaned === "") return "text";
   const candidate = ALIAS_MAP[cleaned] ?? cleaned;
   return isSupportedLanguage(candidate) ? candidate : "text";

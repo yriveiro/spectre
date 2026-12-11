@@ -92,7 +92,11 @@ export const writeAblationArtifacts = async (input: {
   readonly summary: AblationSummary;
   readonly metadata: ReportMetadata;
   readonly payload: Readonly<Record<string, unknown>>;
-}): Promise<{ readonly markdownPath: string; readonly jsonPath: string; readonly markdown: string }> => {
+}): Promise<{
+  readonly markdownPath: string;
+  readonly jsonPath: string;
+  readonly markdown: string;
+}> => {
   await mkdir(input.runsDir, { recursive: true });
   const markdown = formatAblationReport(input.summary, {
     ...input.metadata,

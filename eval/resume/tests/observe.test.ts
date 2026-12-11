@@ -4,7 +4,13 @@ import type {
   SessionMessageAssistant,
   SessionMessageAssistantTool,
 } from "@opencode/client";
-import { assertScenario, observed, type SubagentCall, sessionUsage, subagentCalls } from "../observe";
+import {
+  assertScenario,
+  observed,
+  type SubagentCall,
+  sessionUsage,
+  subagentCalls,
+} from "../observe";
 import { loadScenario } from "../scenario";
 
 const correction = await loadScenario(`${import.meta.dir}/../scenarios/correction.json`);
@@ -61,7 +67,9 @@ describe("the parent transcript yields the subagent calls", () => {
   });
 
   test("a resumed call carries the child id in its input", () => {
-    const calls = subagentCalls(transcript([part({ output: "ses_a" }), part({ sessionID: "ses_a", output: "ses_a" })]));
+    const calls = subagentCalls(
+      transcript([part({ output: "ses_a" }), part({ sessionID: "ses_a", output: "ses_a" })]),
+    );
     expect(calls[1]?.sessionID).toBe("ses_a");
     expect(calls[1]?.outputSessionID).toBe("ses_a");
   });
@@ -93,7 +101,10 @@ describe("the correction assertion can pass and fail", () => {
 
   test("a second call on a different child fails", () => {
     const run = runOf(
-      [passing[0]!, { agent: "spectre", sessionID: "ses_b", outputSessionID: "ses_b", status: "completed" }],
+      [
+        passing[0]!,
+        { agent: "spectre", sessionID: "ses_b", outputSessionID: "ses_b", status: "completed" },
+      ],
       { "notes.txt": "alpha\nBETA-42\ngamma\nORCHID-42" },
     );
     expect(assertScenario(correction, run)).toContain(
@@ -129,7 +140,10 @@ describe("the new-unit assertion can pass and fail", () => {
       scenario: newUnit,
       mode: "mock",
       model: "mock/resume",
-      calls: [first, { agent: "spectre", sessionID: "ses_a", outputSessionID: "ses_a", status: "completed" }],
+      calls: [
+        first,
+        { agent: "spectre", sessionID: "ses_a", outputSessionID: "ses_a", status: "completed" },
+      ],
       files,
     });
     const findings = assertScenario(newUnit, run);

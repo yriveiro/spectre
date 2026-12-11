@@ -10,7 +10,8 @@ export const principleHygiene: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "dead helpers, stale flags, or leftover cleanup nearby; changing a multi-file decision",
+    trigger:
+      "dead helpers, stale flags, or leftover cleanup nearby; changing a multi-file decision",
   },
   path: anchor(import.meta.dir),
 };

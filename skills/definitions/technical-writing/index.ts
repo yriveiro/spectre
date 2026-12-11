@@ -10,7 +10,8 @@ export const technicalWriting: Definition = {
   catalog: {
     tier: "pull",
     category: "writing",
-    summary: "Structure engineering docs by mode with one idea per sentence for fast first-pass reading",
+    summary:
+      "Structure engineering docs by mode with one idea per sentence for fast first-pass reading",
   },
   path: anchor(import.meta.dir),
 };

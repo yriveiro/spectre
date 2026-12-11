@@ -276,12 +276,13 @@ export const goal = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output
       if (sessionID === undefined)
         return { output: failed("This call carries no session, so no goal can be armed or read.") };
 
-      if (input.action === "arm")
-        yield* assertPermission(ctx, context, "goal", [sessionID]);
+      if (input.action === "arm") yield* assertPermission(ctx, context, "goal", [sessionID]);
 
       return yield* Effect.gen(function* () {
         const output =
-          input.action === "arm" ? yield* arm(ctx, sessionID, input) : yield* status(ctx, sessionID);
+          input.action === "arm"
+            ? yield* arm(ctx, sessionID, input)
+            : yield* status(ctx, sessionID);
         return { output };
       }).pipe(
         Effect.catchCause((cause) =>

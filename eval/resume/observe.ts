@@ -88,7 +88,8 @@ export const readFiles = async (
   expected: Readonly<Record<WorkspacePath, string>>,
 ): Promise<Readonly<Record<string, string>>> => {
   const files: Record<string, string> = {};
-  for (const key of Object.keys(expected) as WorkspacePath[]) files[key] = await readIn(workspace, key);
+  for (const key of Object.keys(expected) as WorkspacePath[])
+    files[key] = await readIn(workspace, key);
   return files;
 };
 
@@ -107,7 +108,9 @@ export const observed = (input: {
 }): Observed => {
   const first = input.calls[0]?.outputSessionID;
   const children = new Set(
-    input.calls.flatMap((call) => (call.outputSessionID === undefined ? [] : [call.outputSessionID])),
+    input.calls.flatMap((call) =>
+      call.outputSessionID === undefined ? [] : [call.outputSessionID],
+    ),
   );
   const nonZeroUsage =
     input.usage !== undefined && (input.usage.total > 0 || input.usage.cost > 0)
@@ -122,7 +125,10 @@ export const observed = (input: {
       hasSessionID: call.sessionID !== undefined,
       hasOutputSessionID: call.outputSessionID !== undefined,
       continuesFirst:
-        index > 0 && call.sessionID !== undefined && first !== undefined && call.sessionID === first,
+        index > 0 &&
+        call.sessionID !== undefined &&
+        first !== undefined &&
+        call.sessionID === first,
       status: call.status,
     })),
     childSessions: children.size,
@@ -170,7 +176,9 @@ export const assertScenario = (scenario: Scenario, run: Observed): ReadonlyArray
     const actual = run.files[file];
     if (actual === undefined) findings.push(`${file}: not read`);
     else if (actual !== expected)
-      findings.push(`${file}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(short(actual))}`);
+      findings.push(
+        `${file}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(short(actual))}`,
+      );
   }
 
   return findings;

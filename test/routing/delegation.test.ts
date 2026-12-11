@@ -155,7 +155,7 @@ Missing fixture.
     });
   });
 
-  test("parses <background-result kind=\"subagent\"> reports", () => {
+  test('parses <background-result kind="subagent"> reports', () => {
     const done = `<background-result kind="subagent" sessionID="ses_bg_done" state="completed" description="Update guard">
 STATUS: DONE
 TOUCHED: tools/definitions/routing/guard.ts
@@ -282,7 +282,7 @@ OUTCOME: All good.
     expect(shapeEscalationMessages(messages)).toBe(0);
   });
 
-  test("decorates <background-result kind=\"subagent\"> escalation without metadata", () => {
+  test('decorates <background-result kind="subagent"> escalation without metadata', () => {
     const messages: Array<MutableContextMessage> = [
       {
         role: "user",

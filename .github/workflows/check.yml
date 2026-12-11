@@ -42,7 +42,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       - name: Check
-        run: bun run check
+        run: bun run check:all
         env:
           SPECTRE_OPENCODE_REPO: ${{ runner.temp }}/opencode
           SPECTRE_REQUIRE_RIPWIRE: "1"

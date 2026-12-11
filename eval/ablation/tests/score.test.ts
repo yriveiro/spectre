@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { JudgePairResult } from "../judge";
 import {
   buildTrialSchedule,
   deriveValidityGates,

@@ -1,3 +1,3 @@
-import type { User } from "./api"
+import type { User } from "./api";
 
-export const profileName = (user: User): string => user.fullName
+export const profileName = (user: User): string => user.fullName;

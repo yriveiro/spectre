@@ -16,8 +16,8 @@ import { shellAsk } from "../../tools/definitions/search/signals";
 import { memoriesOf } from "../../tools/definitions/search/state";
 import {
   captureGuard,
-  hostContext,
   cleanupDirs,
+  hostContext,
   makeBin,
   PROJECT,
   READY_BIN,
@@ -301,7 +301,6 @@ const readCtx = (
   Object.assign(ctx as object, readingContext(project, values, directory, moved) as object);
   return ctx;
 };
-
 
 describe("the landing gate on the host", () => {
   test("an edit raises the mutation, a commit refuses once, and the second commit passes", async () => {

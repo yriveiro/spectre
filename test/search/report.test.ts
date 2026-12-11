@@ -4,16 +4,13 @@ import type { Schema } from "effect";
 import { Effect } from "effect";
 import { ripwire } from "../../tools/definitions/search";
 import { decide, shellParse } from "../../tools/definitions/search/policy";
-import {
-  memoriesOf,
-  memoryOf as stateMemoryOf,
-} from "../../tools/definitions/search/state";
+import { memoriesOf, memoryOf as stateMemoryOf } from "../../tools/definitions/search/state";
 import {
   afterEvent,
   captureAfter,
   captureGuard,
-  hostContext,
   cleanupDirs,
+  hostContext,
   makeBin,
   PROJECT,
   READY_BIN,
@@ -75,7 +72,6 @@ const guardOn = (
   assert?: Parameters<typeof captureGuard>[0],
   read?: Parameters<typeof captureGuard>[1],
 ) => captureGuard(assert, read, host);
-
 
 describe("tools.spectre.ripwire declaration and report arm", () => {
   test("it is an unpinned code-mode tool in the spectre namespace", () => {
@@ -347,10 +343,7 @@ describe("the check arm runs quality-delta and affected, parses XML, and clears 
     const dir = tempDir();
     await withBinary(`${dir}/missing-ripwire`, async () => {
       const absentRes = await Effect.runPromise(
-        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
-          {},
-          toolContext("ses_check_absent"),
-        ),
+        ripwire(readCtx(PROJECT, new Map(), dir)).execute({}, toolContext("ses_check_absent")),
       );
       expect(absentRes.output).toMatchObject({ action: "check", status: "absent" });
       expect(absentRes.output?.summary).toContain("Install it:");
@@ -602,10 +595,7 @@ exit 1
       expect((await readReport(after.values, "prj_check_subset")).output.findings).toEqual([]);
 
       const full = await Effect.runPromise(
-        ripwire(readCtx("prj_check_subset", after.values, dir)).execute(
-          {},
-          toolContext(name),
-        ),
+        ripwire(readCtx("prj_check_subset", after.values, dir)).execute({}, toolContext(name)),
       );
       expect(full.output).toMatchObject({
         action: "check",
@@ -833,8 +823,12 @@ exit 1
       const after = await afterOn("prj_check_partial");
       const name = "ses_check_partial";
 
-      await Effect.runPromise(guard.callback(toolEvent("edit", { path: "src/one.ts" }, name, "call_p_b")));
-      await Effect.runPromise(after.callback(afterEvent("edit", { path: "src/one.ts" }, name, "call_p_a")));
+      await Effect.runPromise(
+        guard.callback(toolEvent("edit", { path: "src/one.ts" }, name, "call_p_b")),
+      );
+      await Effect.runPromise(
+        after.callback(afterEvent("edit", { path: "src/one.ts" }, name, "call_p_a")),
+      );
 
       const res = await Effect.runPromise(
         ripwire(readCtx("prj_check_partial", after.values, dir)).execute(
@@ -857,7 +851,9 @@ exit 1
       expect(res.output?.summary).toContain("ingest_scope=changed-files");
       expect(res.output?.summary).toContain("memory_need=9G");
       expect(res.output?.summary).toContain("churn=unavailable");
-      expect(res.output?.summary).toContain("next=ripwire . --quality-delta --kinds=clones,hotspots");
+      expect(res.output?.summary).toContain(
+        "next=ripwire . --quality-delta --kinds=clones,hotspots",
+      );
 
       expect(memoryOf(Session.ID.make(name)).measured).toEqual({});
       const landing = decide(

@@ -1,3 +1,3 @@
-import type { User } from "./api"
+import type { User } from "./api";
 
-export const toRow = (user: User) => ({ id: user.id, full_name: user.fullName })
+export const toRow = (user: User) => ({ id: user.id, full_name: user.fullName });

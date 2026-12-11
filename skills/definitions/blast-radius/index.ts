@@ -10,7 +10,8 @@ export const blastRadius: Definition = {
   catalog: {
     tier: "pull",
     category: "verification",
-    summary: "Trace callers, callees, and transitive impact of a change and prove safety on real code",
+    summary:
+      "Trace callers, callees, and transitive impact of a change and prove safety on real code",
   },
   path: anchor(import.meta.dir),
 };

@@ -11,9 +11,10 @@
  * profiles in its own text, and this process reads the config through the
  * tool's own loader, so nothing the run measures depends on the plugin.
  */
+
+import { join } from "node:path";
 import { Model } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
-import { join } from "node:path";
 import {
   candidates,
   DEFAULT_AGENT,

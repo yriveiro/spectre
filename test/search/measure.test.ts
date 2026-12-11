@@ -14,9 +14,9 @@ import {
   afterEvent,
   captureAfter,
   captureGuard,
-  hostContext,
   cleanupDirs,
   failedEvent,
+  hostContext,
   locationOf,
   makeBin,
   makeStorage,
@@ -46,16 +46,12 @@ const search = (after: After, session: string, id: string, status: string) =>
 afterEach(cleanupDirs);
 const ctx = hostContext();
 const memories = memoriesOf(ctx);
-const endOfWorkSynced = endOfWorkSyncedOf(ctx);
 const memoryOf = (id: Session.ID) => stateMemoryOf(ctx, id);
-const remember = (id: Session.ID, next: ReturnType<typeof stateMemoryOf>) =>
-  stateRemember(ctx, id, next);
 
 const afterOn = (
   project?: Parameters<typeof captureAfter>[0],
   values?: Parameters<typeof captureAfter>[1],
 ) => captureAfter(project, values, ctx);
-
 
 describe("the record is written on execute.after", () => {
   test("an edit and a write count, and a command that is neither writes nothing", async () => {

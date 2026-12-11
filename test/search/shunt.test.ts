@@ -3,9 +3,9 @@ import type { Plugin } from "@opencode/plugin/effect";
 import type { Health } from "../../tools/definitions/search/policy";
 import { probe } from "../../tools/definitions/search/probe";
 import {
-  DEFAULT_SHUNT_CONFIG,
   classifyFormat,
   countLines,
+  DEFAULT_SHUNT_CONFIG,
   formatShuntEnvelope,
   readShuntConfig,
   summarizeFile,
@@ -58,10 +58,19 @@ describe("classifyFormat", () => {
   test("classifies markdown, structured, tabular, code, and plain", () => {
     expect(classifyFormat("docs/guide.md", 400, 5000)).toEqual({ kind: "markdown", huge: false });
     expect(classifyFormat("docs/guide.MDX", 1600, 5000)).toEqual({ kind: "markdown", huge: true });
-    expect(classifyFormat("README.markdown", 400, 70_000)).toEqual({ kind: "markdown", huge: true });
+    expect(classifyFormat("README.markdown", 400, 70_000)).toEqual({
+      kind: "markdown",
+      huge: true,
+    });
 
-    expect(classifyFormat("package.json", 400, 5000)).toEqual({ kind: "structured", flavor: "json" });
-    expect(classifyFormat("opencode.jsonc", 400, 5000)).toEqual({ kind: "structured", flavor: "jsonc" });
+    expect(classifyFormat("package.json", 400, 5000)).toEqual({
+      kind: "structured",
+      flavor: "json",
+    });
+    expect(classifyFormat("opencode.jsonc", 400, 5000)).toEqual({
+      kind: "structured",
+      flavor: "jsonc",
+    });
     expect(classifyFormat("Cargo.toml", 400, 5000)).toEqual({ kind: "structured", flavor: "toml" });
 
     expect(classifyFormat("data.csv", 400, 5000)).toEqual({ kind: "tabular", delimiter: "," });
@@ -121,7 +130,12 @@ describe("summarizeFile", () => {
     expect(calls).toEqual([
       {
         root: "/repo",
-        argv: ["/repo/src/foo.ts", "--pack-signatures", "--max-tokens=2000", "--legend-seen=/tmp/seen.txt"],
+        argv: [
+          "/repo/src/foo.ts",
+          "--pack-signatures",
+          "--max-tokens=2000",
+          "--legend-seen=/tmp/seen.txt",
+        ],
       },
     ]);
     expect(res.kind).toBe("summarized");

@@ -5,12 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { AbsolutePath } from "@opencode/schema/schema";
 import type { Session } from "@opencode/schema/session";
-import {
-  home,
-  type Return,
-  type Standing,
-  say,
-} from "../../tools/definitions/worktrees/return/home";
+import { home, type Standing, say } from "../../tools/definitions/worktrees/return/home";
 
 const SESSION = "ses_test" as Session.ID;
 const LOST = AbsolutePath.make("/Users/x/dev/spectre-worktrees/fix-login");

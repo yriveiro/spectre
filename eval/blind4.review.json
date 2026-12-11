@@ -25,21 +25,13 @@
     {
       "prompt": "i'm cleaning up the unused imports in the ingestion service before the merge",
       "ask": "remove unused imports in the ingestion service before the merge",
-      "acceptable": [
-        "principle-hygiene",
-        "ripwire-quality-bar",
-        "ripwire"
-      ],
+      "acceptable": ["principle-hygiene", "ripwire-quality-bar", "ripwire"],
       "why": "Hygiene owns removing what nothing reaches; quality-bar and ripwire supply the pre-merge clean-up pass and the proof the imports are dead."
     },
     {
       "prompt": "the verification suite keeps failing on the staging schema migration and I can't tell why",
       "ask": "diagnose why the staging schema migration verification suite keeps failing",
-      "acceptable": [
-        "playbook-bug-fix",
-        "principle-fix-root-causes",
-        "tdd"
-      ],
+      "acceptable": ["playbook-bug-fix", "principle-fix-root-causes", "tdd"],
       "why": "An unexplained red suite is a defect hunt; root-cause discipline and the fail-first test order sit inside it."
     },
     {
@@ -66,69 +58,43 @@
     {
       "prompt": "the order service keeps rejecting payloads because the json schema grammar changed overnight",
       "ask": "order service rejects payloads after the JSON schema grammar changed",
-      "acceptable": [
-        "principle-boundary-discipline",
-        "playbook-bug-fix"
-      ],
+      "acceptable": ["principle-boundary-discipline", "playbook-bug-fix"],
       "why": "Payload validation at the entry edge is the layer that changed, and the rejection is a defect to explain."
     },
     {
       "prompt": "i'm staring at the button component wondering how the focus ring actually gets applied",
       "ask": "explain how the focus ring is applied in the button component",
-      "acceptable": [
-        "how",
-        "look-first",
-        "ripwire-orient"
-      ],
+      "acceptable": ["how", "look-first", "ripwire-orient"],
       "why": "Explain one mechanism end to end after landing on the right file first."
     },
     {
       "prompt": "the great expectations suite on the orders table keeps breaking after every deploy",
       "ask": "Great Expectations suite on orders breaks after every deploy",
-      "acceptable": [
-        "playbook-bug-fix",
-        "principle-fix-root-causes",
-        "principle-test-for-truth"
-      ],
+      "acceptable": ["playbook-bug-fix", "principle-fix-root-causes", "principle-test-for-truth"],
       "why": "A recurring post-deploy red is a defect to reproduce plus a call on which checks to keep and what each catches."
     },
     {
       "prompt": "the model switcher component is rendering the fallback for every model",
       "ask": "model switcher renders the fallback for every model",
-      "acceptable": [
-        "solidjs-best-practices",
-        "playbook-bug-fix",
-        "ripwire-find-bug"
-      ],
+      "acceptable": ["solidjs-best-practices", "playbook-bug-fix", "ripwire-find-bug"],
       "why": "A Solid component stuck on one branch is a reactivity problem, hunted as a defect."
     },
     {
       "prompt": "i'm stuck writing the runbook for the auth service because nobody agrees on the rollback steps",
       "ask": "write the auth rollback runbook when the steps are disputed",
-      "acceptable": [
-        "technical-writing",
-        "grammar"
-      ],
+      "acceptable": ["technical-writing", "grammar"],
       "why": "The words are the deliverable: document structure first, sentence-level clarity second."
     },
     {
       "prompt": "i'm babysitting the nightly etl job again because it keeps hanging on the customer events table",
       "ask": "nightly ETL keeps hanging on the customer events table",
-      "acceptable": [
-        "playbook-runtime-forensics",
-        "playbook-bug-fix",
-        "principle-fix-root-causes"
-      ],
+      "acceptable": ["playbook-runtime-forensics", "playbook-bug-fix", "principle-fix-root-causes"],
       "why": "A live job that hangs is the runtime-forensics case; the explanation and the fix belong to the bug hunt."
     },
     {
       "prompt": "the checkout service is throwing 500s and i'm stepping through the oncall playbook",
       "ask": "checkout service throws 500s while working the on-call playbook",
-      "acceptable": [
-        "playbook-bug-fix",
-        "playbook-runtime-forensics",
-        "principle-fix-root-causes"
-      ],
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics", "principle-fix-root-causes"],
       "why": "The playbook is incidental; the ask is explaining and fixing a live 500."
     },
     {
@@ -144,10 +110,7 @@
     {
       "prompt": "just opened the pr for the ingestion fix, tests are green but waiting on review",
       "ask": "PR just opened, tests green, waiting on review",
-      "acceptable": [
-        "playbook-babysit",
-        "playbook-opening-a-pr"
-      ],
+      "acceptable": ["playbook-babysit", "playbook-opening-a-pr"],
       "why": "An open PR that needs to stay green and answer review threads is babysitting, with PR-briefing polish alongside."
     },
     {
@@ -163,37 +126,25 @@
     {
       "prompt": "i'm halfway through updating the button component variants and need to pause before the next publish step",
       "ask": "pause the button-variant work before the next publish step",
-      "acceptable": [
-        "playbook-pause-safely"
-      ],
+      "acceptable": ["playbook-pause-safely"],
       "why": "An explicit request to stop at a clean boundary."
     },
     {
       "prompt": "the nightly etl job for the events schema is taking three times longer than usual",
       "ask": "nightly ETL for events is three times slower than usual",
-      "acceptable": [
-        "playbook-perf-issue",
-        "playbook-hillclimb",
-        "playbook-runtime-forensics"
-      ],
+      "acceptable": ["playbook-perf-issue", "playbook-hillclimb", "playbook-runtime-forensics"],
       "why": "A measured slowdown brought as a number is the perf-issue case, with hillclimb and live instrumentation as the follow-on instruments."
     },
     {
       "prompt": "the playbook runtime crashed mid-execution and the trace log only shows the last two steps",
       "ask": "runtime crashed mid-execution and the trace log is truncated",
-      "acceptable": [
-        "playbook-trace-forensics",
-        "playbook-bug-fix",
-        "principle-fix-root-causes"
-      ],
+      "acceptable": ["playbook-trace-forensics", "playbook-bug-fix", "principle-fix-root-causes"],
       "why": "A capture already exists; read it for a cause, then explain the crash it belongs to."
     },
     {
       "prompt": "picking up the button component refactor from where yesterday's session left off",
       "ask": "resume yesterday's button refactor from where the session stopped",
-      "acceptable": [
-        "playbook-session-pickup"
-      ],
+      "acceptable": ["playbook-session-pickup"],
       "why": "Taking over work left in flight and naming the resume point is the whole ask."
     },
     {
@@ -209,48 +160,31 @@
     {
       "prompt": "the trace from the last deploy doesn't match anything in the incident playbook",
       "ask": "deploy trace matches nothing in the incident playbook",
-      "acceptable": [
-        "playbook-trace-forensics",
-        "figure-it-out",
-        "playbook-bug-fix"
-      ],
+      "acceptable": ["playbook-trace-forensics", "figure-it-out", "playbook-bug-fix"],
       "why": "Read the trace for a cause; no bundled procedure covers it, so the procedure has to be written."
     },
     {
       "prompt": "the playbook dashboard still shows the old chart colors next to the new service output and i can't tell which is canonical",
       "ask": "dashboard shows old chart colors beside new service output, unclear which is canonical",
-      "acceptable": [
-        "playbook-visual-parity",
-        "principle-prove-it-works"
-      ],
+      "acceptable": ["playbook-visual-parity", "principle-prove-it-works"],
       "why": "Dashboard screenshots not matching production is named in visual parity, and canon is settled against the real artifact."
     },
     {
       "prompt": "wait why are we fixing the ingestion pipeline when the downstream dashboard is already deprecated",
       "ask": "question why the ingestion pipeline is being fixed for a deprecated dashboard",
-      "acceptable": [
-        "playbook-investigation",
-        "principle-attack-the-premise"
-      ],
+      "acceptable": ["playbook-investigation", "principle-attack-the-premise"],
       "why": "Answer the premise question read-only before writing another fix against it."
     },
     {
       "prompt": "the billing service is reaching into the user schema directly again",
       "ask": "billing service reaches into the user schema directly again",
-      "acceptable": [
-        "ripwire-layers",
-        "principle-boundary-discipline",
-        "architect"
-      ],
+      "acceptable": ["ripwire-layers", "principle-boundary-discipline", "architect"],
       "why": "A recurring dependency violation needs the boundary map, the boundary rule, and the module shape that enforces it."
     },
     {
       "prompt": "i'm copy-pasting the same variant props into every new component again",
       "ask": "copy-pasting the same variant props into every new component",
-      "acceptable": [
-        "ripwire-reuse-first",
-        "principle-build-the-lever"
-      ],
+      "acceptable": ["ripwire-reuse-first", "principle-build-the-lever"],
       "why": "Repeated hand-copying is either reuse of the existing building block or a lever that does it once."
     },
     {
@@ -288,30 +222,19 @@
     {
       "prompt": "i keep patching the auth service but i still don't understand how the token refresh flow actually works",
       "ask": "understand how token refresh works after repeated patching",
-      "acceptable": [
-        "how",
-        "teach",
-        "look-first"
-      ],
+      "acceptable": ["how", "teach", "look-first"],
       "why": "Explain the subsystem until the flow is understood rather than summarized."
     },
     {
       "prompt": "my context window is filling up with the whole repo again",
       "ask": "context window filling up with the whole repo",
-      "acceptable": [
-        "principle-guard-the-context-window",
-        "look-first"
-      ],
+      "acceptable": ["principle-guard-the-context-window", "look-first"],
       "why": "Spend context deliberately and start from the few files that matter."
     },
     {
       "prompt": "the notification service has inline sql scattered everywhere instead of using the repository layer",
       "ask": "replace scattered inline SQL with the repository layer",
-      "acceptable": [
-        "playbook-refactoring",
-        "ripwire-layers",
-        "architect"
-      ],
+      "acceptable": ["playbook-refactoring", "ripwire-layers", "architect"],
       "why": "A structure change that holds behaviour, over a layering violation that needs its boundary defined."
     },
     {
@@ -358,49 +281,31 @@
     {
       "prompt": "this pull request touches 40 files and i can't follow the logic",
       "ask": "follow the logic of a pull request touching 40 files",
-      "acceptable": [
-        "playbook-investigation",
-        "pr-canvas",
-        "principle-guard-the-context-window"
-      ],
+      "acceptable": ["playbook-investigation", "pr-canvas", "principle-guard-the-context-window"],
       "why": "A read-only explanation of the change, optionally turned into a reviewer walkthrough, without pulling 40 files into context."
     },
     {
       "prompt": "the events pipeline is treating a refund like a payment again",
       "ask": "events pipeline treats a refund like a payment again",
-      "acceptable": [
-        "principle-model-the-domain",
-        "playbook-bug-fix",
-        "principle-fix-root-causes"
-      ],
+      "acceptable": ["principle-model-the-domain", "playbook-bug-fix", "principle-fix-root-causes"],
       "why": "The event needs a modeled variant, not another branch in the classifier."
     },
     {
       "prompt": "the design system pr has been open two days waiting on sarah's approval",
       "ask": "design system PR open two days awaiting Sarah's approval",
-      "acceptable": [
-        "playbook-babysit"
-      ],
+      "acceptable": ["playbook-babysit"],
       "why": "Keep an already-built PR merge-ready and answer review while it waits."
     },
     {
       "prompt": "i've been refactoring the modal for two hours and haven't run the visual regression suite yet",
       "ask": "refactoring the modal for two hours without running visual regression",
-      "acceptable": [
-        "playbook-visual-parity",
-        "principle-verification",
-        "playbook-refactoring"
-      ],
+      "acceptable": ["playbook-visual-parity", "principle-verification", "playbook-refactoring"],
       "why": "The pixels are the contract, and the unrun suite is a claim not yet earned."
     },
     {
       "prompt": "the staging run passed but production still shows nulls in the orders schema",
       "ask": "staging run passed but production shows nulls in the orders schema",
-      "acceptable": [
-        "playbook-bug-fix",
-        "principle-prove-it-works",
-        "principle-fix-root-causes"
-      ],
+      "acceptable": ["playbook-bug-fix", "principle-prove-it-works", "principle-fix-root-causes"],
       "why": "A green proxy is not the artifact; explain why production is the one that differs."
     },
     {
@@ -417,10 +322,7 @@
     {
       "prompt": "i'm serializing the shared session state before splitting it out and everything's colliding",
       "ask": "serializing shared session state before splitting it out is colliding",
-      "acceptable": [
-        "principle-separate-before-serializing-shared-state",
-        "playbook-bug-fix"
-      ],
+      "acceptable": ["principle-separate-before-serializing-shared-state", "playbook-bug-fix"],
       "why": "Colliding writers are the shared-target question; the collision itself is the defect."
     },
     {
@@ -478,67 +380,43 @@
     {
       "prompt": "the nightly backfill finished but the checksums on the events table don't match what the source reported",
       "ask": "nightly backfill finished but events checksums do not match the source",
-      "acceptable": [
-        "playbook-bug-fix",
-        "principle-evidence",
-        "principle-fix-root-causes"
-      ],
+      "acceptable": ["playbook-bug-fix", "principle-evidence", "principle-fix-root-causes"],
       "why": "A mismatch is a defect to explain; settle which side is the oracle by measuring rather than arguing."
     },
     {
       "prompt": "the dashboard component keeps re-rendering in an infinite loop and solidjs reactivity is fighting me",
       "ask": "SolidJS dashboard re-renders in an infinite loop",
-      "acceptable": [
-        "solidjs-best-practices",
-        "playbook-bug-fix"
-      ],
+      "acceptable": ["solidjs-best-practices", "playbook-bug-fix"],
       "why": "An effect or signal writing state it also reads is the Solid checklist; the loop itself is the defect."
     },
     {
       "prompt": "the datepicker tests are all red because i haven't written the component yet",
       "ask": "datepicker tests are red because the component is not written yet",
-      "acceptable": [
-        "tdd",
-        "playbook-feature",
-        "playbook-autonomous-run"
-      ],
+      "acceptable": ["tdd", "playbook-feature", "playbook-autonomous-run"],
       "why": "Red tests before implementation is the TDD order, inside a feature build driven to a green exit."
     },
     {
       "prompt": "i'm walking the new engineer through the ingestion pipeline and the cron job just failed again",
       "ask": "walk a new engineer through the ingestion pipeline; the cron just failed",
-      "acceptable": [
-        "teach",
-        "how",
-        "ripwire-handoff",
-        "playbook-bug-fix"
-      ],
+      "acceptable": ["teach", "how", "ripwire-handoff", "playbook-bug-fix"],
       "why": "Explain the subsystem so the newcomer could reason through it, and deal with the live failure."
     },
     {
       "prompt": "i'm stuck on how to describe the new endpoint in the readme",
       "ask": "describe the new endpoint in the README",
-      "acceptable": [
-        "technical-writing",
-        "grammar"
-      ],
+      "acceptable": ["technical-writing", "grammar"],
       "why": "A README section is a writing deliverable; structure then sentence clarity."
     },
     {
       "prompt": "i'm fighting with the generic props on the modal component",
       "ask": "fighting the generic props on the modal component",
-      "acceptable": [
-        "typescript-best-practices",
-        "principle-type-system-discipline"
-      ],
+      "acceptable": ["typescript-best-practices", "principle-type-system-discipline"],
       "why": "Generic prop typing is the TypeScript type-discipline case."
     },
     {
       "prompt": "there's a bunch of stale worktrees from the backfill branch piling up and eating disk space on the build host",
       "ask": "stale backfill worktrees eating disk on the build host",
-      "acceptable": [
-        "worktree-cleanup"
-      ],
+      "acceptable": ["worktree-cleanup"],
       "why": "Exactly the abandoned-worktree reclaim case."
     }
   ]

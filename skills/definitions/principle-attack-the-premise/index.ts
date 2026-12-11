@@ -10,7 +10,8 @@ export const principleAttackThePremise: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "who asked for this — question the premise before building, not after two failed fixes",
+    trigger:
+      "who asked for this — question the premise before building, not after two failed fixes",
   },
   path: anchor(import.meta.dir),
 };

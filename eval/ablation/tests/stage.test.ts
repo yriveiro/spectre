@@ -2,12 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { REPO } from "../../container";
-import {
-  assertExactSkillSet,
-  auditStagedPlugin,
-  sourceSkillIds,
-  stagePluginArm,
-} from "../stage";
+import { assertExactSkillSet, auditStagedPlugin, sourceSkillIds, stagePluginArm } from "../stage";
 
 const scratchRoots: Array<string> = [];
 
@@ -70,12 +65,12 @@ describe("staged plugin stripping and leakage closure", () => {
     expect(stripped.expectedIds.length).toBe(allIds.length - 1);
     expect(stripped.expectedIds).not.toContain("tdd");
     expect(basename(stripped.bundleDir)).not.toMatch(/present|stripped|replicate|ablation|tdd/i);
-    expect(await Bun.file(join(stripped.pluginDir, "skills/definitions/tdd/SKILL.md")).exists()).toBe(
-      false,
-    );
-    expect(await Bun.file(join(stripped.pluginDir, "skills/definitions/tdd/index.ts")).exists()).toBe(
-      true,
-    );
+    expect(
+      await Bun.file(join(stripped.pluginDir, "skills/definitions/tdd/SKILL.md")).exists(),
+    ).toBe(false);
+    expect(
+      await Bun.file(join(stripped.pluginDir, "skills/definitions/tdd/index.ts")).exists(),
+    ).toBe(true);
 
     const strippedAudit = await auditStagedPlugin(stripped);
     expect(strippedAudit.ok).toBe(true);

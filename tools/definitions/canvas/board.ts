@@ -37,7 +37,9 @@ const verifyCitation = async (
   project: string,
   at: Citation | undefined,
   where: string,
-): Promise<{ readonly ok: true; readonly html: string } | { readonly ok: false; readonly problem: string }> => {
+): Promise<
+  { readonly ok: true; readonly html: string } | { readonly ok: false; readonly problem: string }
+> => {
   if (at === undefined) return { ok: true, html: "" };
   const clean = at.path.trim().replace(/^\.\//, "");
   if (clean === "" || clean.startsWith("/") || clean.includes("..")) {
@@ -72,7 +74,8 @@ const verifyCitation = async (
     }
   }
   const linePart = at.line === undefined ? "" : `:${at.line}`;
-  const symPart = at.symbol === undefined || at.symbol.trim() === "" ? "" : ` · ${at.symbol.trim()}`;
+  const symPart =
+    at.symbol === undefined || at.symbol.trim() === "" ? "" : ` · ${at.symbol.trim()}`;
   return {
     ok: true,
     html: `<p><span class="citation-badge">${esc(clean)}${linePart}${esc(symPart)}</span></p>`,
@@ -185,15 +188,16 @@ const renderTableHtml = (
   note?: string,
 ): string => {
   const ths = columns
-    .map((col, idx) => `<th scope="col" data-col="${idx}" title="Sort by ${esc(col)}">${esc(col)}</th>`)
+    .map(
+      (col, idx) =>
+        `<th scope="col" data-col="${idx}" title="Sort by ${esc(col)}">${esc(col)}</th>`,
+    )
     .join("");
   const trs = rows
-    .map(
-      (row) =>
-        `<tr>${columns.map((_, idx) => `<td>${esc(row[idx] ?? "")}</td>`).join("")}</tr>`,
-    )
+    .map((row) => `<tr>${columns.map((_, idx) => `<td>${esc(row[idx] ?? "")}</td>`).join("")}</tr>`)
     .join("\n");
-  const noteHtml = note === undefined || note.trim() === "" ? "" : `<p class="note">${esc(note)}</p>`;
+  const noteHtml =
+    note === undefined || note.trim() === "" ? "" : `<p class="note">${esc(note)}</p>`;
   return `<section class="board-section" id="${esc(id)}">
 <h2 id="${esc(id)}-h">${esc(heading)}</h2>
 ${noteHtml}
@@ -284,7 +288,10 @@ ${rendered.value.html}
   };
 };
 
-const runRipwireXml = async (project: string, args: ReadonlyArray<string>): Promise<string | undefined> => {
+const runRipwireXml = async (
+  project: string,
+  args: ReadonlyArray<string>,
+): Promise<string | undefined> => {
   const bin = Bun.env.SPECTRE_RIPWIRE ?? Bun.which("ripwire");
   if (!bin) return undefined;
   try {
@@ -312,24 +319,15 @@ const collectBrainEvidence = async (
 ): Promise<SectionOutcome> => {
   const loaded = await Effect.runPromise(brainLedger(AbsolutePath.make(project)).read());
   const limit = section.limit ?? 25;
-  const rows = loaded.claims.slice(0, limit).map((claim) => [
-    claim.kind,
-    claim.claim,
-    claim.subject.join(", "),
-    claim.id.slice(0, 8),
-  ]);
+  const rows = loaded.claims
+    .slice(0, limit)
+    .map((claim) => [claim.kind, claim.claim, claim.subject.join(", "), claim.id.slice(0, 8)]);
   const note =
     section.note ??
     `${loaded.claims.length} active claims and ${loaded.edges.length} live synapses in .spectre/brain`;
   return {
     ok: true,
-    html: renderTableHtml(
-      section.heading,
-      id,
-      ["Kind", "Claim", "Subjects", "ID"],
-      rows,
-      note,
-    ),
+    html: renderTableHtml(section.heading, id, ["Kind", "Claim", "Subjects", "ID"], rows, note),
     warnings: [],
   };
 };
@@ -363,7 +361,10 @@ const collectHotspotsEvidence = async (
 ): Promise<SectionOutcome> => {
   const xml = await runRipwireXml(project, ["--hotspots", `--limit=${limit}`]);
   if (xml === undefined) {
-    return { ok: false, problem: `Evidence section "${section.heading}" could not run ripwire --hotspots` };
+    return {
+      ok: false,
+      problem: `Evidence section "${section.heading}" could not run ripwire --hotspots`,
+    };
   }
   const rows = [...xml.matchAll(/<f\b[^>]*>/g)].map((m) => [
     attrOf(m[0], "p"),
@@ -430,20 +431,27 @@ const collectRipwireEvidence = async (
   id: string,
 ): Promise<SectionOutcome> => {
   const limit = Math.max(1, Math.min(50, section.limit ?? 10));
-  if (section.source === "ripwire-hotspots") return collectHotspotsEvidence(project, section, id, limit);
-  if (section.source === "ripwire-impact") return collectImpactEvidence(project, section, id, limit);
+  if (section.source === "ripwire-hotspots")
+    return collectHotspotsEvidence(project, section, id, limit);
+  if (section.source === "ripwire-impact")
+    return collectImpactEvidence(project, section, id, limit);
   const xml = await runRipwireXml(project, ["--quality-delta"]);
   if (xml === undefined) {
-    return { ok: false, problem: `Evidence section "${section.heading}" could not run ripwire --quality-delta` };
+    return {
+      ok: false,
+      problem: `Evidence section "${section.heading}" could not run ripwire --quality-delta`,
+    };
   }
-  const rows = [...xml.matchAll(/<r\b[^>]*>/g)].slice(0, limit).map((m) => [
-    attrOf(m[0], "kind"),
-    attrOf(m[0], "sym") || attrOf(m[0], "members"),
-    attrOf(m[0], "was"),
-    attrOf(m[0], "now"),
-    attrOf(m[0], "origin"),
-    attrOf(m[0], "p"),
-  ]);
+  const rows = [...xml.matchAll(/<r\b[^>]*>/g)]
+    .slice(0, limit)
+    .map((m) => [
+      attrOf(m[0], "kind"),
+      attrOf(m[0], "sym") || attrOf(m[0], "members"),
+      attrOf(m[0], "was"),
+      attrOf(m[0], "now"),
+      attrOf(m[0], "origin"),
+      attrOf(m[0], "p"),
+    ]);
   return {
     ok: true,
     html: renderTableHtml(
@@ -462,7 +470,10 @@ const renderSection = async (
   section: BoardSection,
   index: number,
 ): Promise<SectionOutcome> => {
-  const id = section.id !== undefined && section.id.trim() !== "" ? section.id.trim() : slugOf(section.heading, index);
+  const id =
+    section.id !== undefined && section.id.trim() !== ""
+      ? section.id.trim()
+      : slugOf(section.heading, index);
   switch (section.kind) {
     case "kpi":
       return renderKpiSection(section, id);
@@ -527,7 +538,10 @@ export const board = async (project: string, content: BoardContent): Promise<Com
   }
   const unsafe = unsafeLinks(html);
   if (unsafe.length > 0) {
-    return { ok: false, problem: `the generated board page has an unsafe link: ${unsafe.join(", ")}` };
+    return {
+      ok: false,
+      problem: `the generated board page has an unsafe link: ${unsafe.join(", ")}`,
+    };
   }
   const dead = deadAnchors(html);
   if (dead.length > 0) {

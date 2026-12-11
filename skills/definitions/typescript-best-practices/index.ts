@@ -10,7 +10,8 @@ export const typescriptBestPractices: Definition = {
   catalog: {
     tier: "pull",
     category: "stack",
-    summary: "Discriminated unions, branded primitives, boundary parsing, satisfies, and cast elimination",
+    summary:
+      "Discriminated unions, branded primitives, boundary parsing, satisfies, and cast elimination",
   },
   path: anchor(import.meta.dir),
 };

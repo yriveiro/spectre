@@ -43,7 +43,9 @@ describe("the /brain command", () => {
     const text = await Bun.file(body).text();
     expect(text).toContain("tools.spectre.canvas");
     expect(accepts({ action: "publish", content: { kind: "brain" } })).toBe(true);
-    expect(accepts({ action: "publish", content: { kind: "brain", focus: "01a1e50e" } })).toBe(true);
+    expect(accepts({ action: "publish", content: { kind: "brain", focus: "01a1e50e" } })).toBe(
+      true,
+    );
     expect(accepts({ action: "update", id: "art_123", content: { kind: "brain" } })).toBe(true);
     expect(accepts({ action: "publish", content: { kind: "unknown-arm" } })).toBe(false);
   });

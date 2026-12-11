@@ -52,7 +52,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const string = (value: unknown, path: string): string => {
-  if (typeof value !== "string" || value === "") throw new Error(`${path}: expected a non-empty string`);
+  if (typeof value !== "string" || value === "")
+    throw new Error(`${path}: expected a non-empty string`);
   return value;
 };
 
@@ -74,10 +75,7 @@ const workspacePath = (value: unknown, path: string): WorkspacePath => {
   return text as WorkspacePath;
 };
 
-const workspacePaths = (
-  value: unknown,
-  path: string,
-): Readonly<Record<WorkspacePath, string>> => {
+const workspacePaths = (value: unknown, path: string): Readonly<Record<WorkspacePath, string>> => {
   if (!record(value)) throw new Error(`${path}: expected an object of strings`);
   return Object.fromEntries(
     Object.entries(value).map(([key, one]) => {

@@ -1,5 +1,5 @@
 import type { Scenario } from "./scenario";
-import { firstChild, pickStep, resolveInput, type Message } from "./script";
+import { firstChild, type Message, pickStep, resolveInput } from "./script";
 
 export type Mock = {
   /** The base URL the container reaches, through `host.docker.internal`. */

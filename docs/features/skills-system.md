@@ -367,7 +367,7 @@ The feature reaches the host through `ctx.skill.transform`, `ctx.agent.transform
 ## 10. References
 
 - **Entry points:** `skills/index.ts:12`, `skills/definitions/index.ts:224`, `skills/catalog.ts:39`, `skills/catalog.ts:119`, `skills/preload.ts:892`
-- **Internals:** `skills/definitions/definition.ts:17-31`, `skills/definitions/definition.ts:65-69`, `skills/definitions/definition.ts:78-85`, `skills/definitions/index.ts:98`, `skills/catalog.ts:5`, `skills/preload.ts:11-21`, `agents/definitions/spectre.ts:14`, `agents/definitions/spectre.ts:26`, `skills/definitions/spectre-mode/SKILL.md:11-35`
+- **Internals:** `skills/definitions/definition.ts:17-31`, `skills/definitions/definition.ts:65-69`, `skills/definitions/definition.ts:72-79`, `skills/definitions/index.ts:98`, `skills/catalog.ts:5`, `skills/preload.ts:11-21`, `agents/definitions/spectre.ts:14`, `agents/definitions/spectre.ts:26`, `skills/definitions/spectre-mode/SKILL.md:11-35`
 - **Tests:** `test/skills/catalog.test.ts`, `test/skills/preload.test.ts`, `test/skills/ripwire-autoinvoke.test.ts`, `test/skills/playbook-hygiene.test.ts`, `test/skills/routing.test.ts`, `test/tools/skills.test.ts`, `test/tools/catalog-routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/skill.ts:6`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:36`, `packages/schema/src/skill.ts:26`, `packages/core/src/skill/instructions.ts:64`, `packages/core/src/tool/plugin/skill.ts:12`
 - **Related:** [skill-catalog](./skill-catalog.md), [agents](./agent-registry.md), [lifecycle-hooks](./lifecycle-hooks.md)

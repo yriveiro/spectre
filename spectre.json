@@ -6,18 +6,8 @@
     "ds41f": "opencode-go/deepseek-v4.1-flash",
     "beam": "opencode-go/beam-contributor"
   },
-  "priority": [
-    "subq-savant",
-    "muse13",
-    "ds41f",
-    "beam"
-  ],
-  "crosscheck": [
-    "muse13",
-    "ds41f",
-    "beam",
-    "subq-savant"
-  ],
+  "priority": ["subq-savant", "muse13", "ds41f", "beam"],
+  "crosscheck": ["muse13", "ds41f", "beam", "subq-savant"],
   "profiles": {
     "mechanical": {
       "effort": "low",

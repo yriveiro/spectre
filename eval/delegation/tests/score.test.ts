@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { SessionMessageAssistant } from "@opencode/client";
-import type { Transcript } from "../../opencode";
 import { REPO } from "../../container";
+import type { Transcript } from "../../opencode";
 import { materializeBaselinePlugin, resolveConfigOverride } from "../ab";
 import { estimateProxyCost, isModelUpgrade, observeRun, observeTranscript } from "../observe";
 import {

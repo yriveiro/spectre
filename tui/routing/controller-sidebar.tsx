@@ -8,13 +8,7 @@ import { TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { FILE_NAME } from "../../tools/definitions/routing/index.ts";
 import { h, show } from "../render.ts";
-import {
-  type Draft,
-  effortDots,
-  type FallbackReason,
-  type Resolution,
-  type SelectionMethod,
-} from "./data.ts";
+import { effortDots, type FallbackReason, type Resolution, type SelectionMethod } from "./data.ts";
 
 const collapsedSummary = (
   theme: Plugin.Context["theme"],

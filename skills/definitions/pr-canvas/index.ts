@@ -10,7 +10,8 @@ export const prCanvas: Definition = {
   catalog: {
     tier: "pull",
     category: "visual",
-    summary: "Build an interactive side-by-side pull request diff walkthrough page via tools.spectre.canvas",
+    summary:
+      "Build an interactive side-by-side pull request diff walkthrough page via tools.spectre.canvas",
   },
   path: anchor(import.meta.dir),
 };

@@ -24,7 +24,11 @@ describe("composeBrain", () => {
     );
 
     const snap = await Effect.runPromise(snapshot(dir));
-    const built = await composeBrain(snap, { kind: "brain", focus: hostile.id.slice(0, 8) }, bundle);
+    const built = await composeBrain(
+      snap,
+      { kind: "brain", focus: hostile.id.slice(0, 8) },
+      bundle,
+    );
     expect(built.ok).toBe(true);
     if (!built.ok) return;
 

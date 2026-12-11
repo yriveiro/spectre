@@ -1,10 +1,6 @@
 import type { JudgePairResult } from "./judge";
 import type { AblationArm } from "./stage";
-import type {
-  ActivationMetrics,
-  CausalTrajectoryMetrics,
-  HostCostMetrics,
-} from "./trajectory";
+import type { ActivationMetrics, CausalTrajectoryMetrics, HostCostMetrics } from "./trajectory";
 import type { WorkspaceVerification } from "./verify";
 
 export type TrialCompletionStatus =
@@ -263,7 +259,9 @@ const comparePairedBinary = (
 const summarizeNoiseSpread = (
   pairs: ReadonlyArray<{ readonly left: TrialRecord; readonly right: TrialRecord }>,
 ): DescriptiveNoiseSpread => {
-  const tokenDeltas = pairs.map((p) => Math.abs(p.left.cost.usage.total - p.right.cost.usage.total));
+  const tokenDeltas = pairs.map((p) =>
+    Math.abs(p.left.cost.usage.total - p.right.cost.usage.total),
+  );
   const turnDeltas = pairs.map((p) =>
     Math.abs(p.left.trajectory.assistantTurns - p.right.trajectory.assistantTurns),
   );
@@ -352,7 +350,11 @@ export const summarizeAblation = (input: {
 
   const blockers: Array<string> = [];
   if (!input.validity.allPassed) blockers.push("validity_gate_failed");
-  if (arms.present.incomplete > 0 || arms.stripped.incomplete > 0 || arms.replicate.incomplete > 0) {
+  if (
+    arms.present.incomplete > 0 ||
+    arms.stripped.incomplete > 0 ||
+    arms.replicate.incomplete > 0
+  ) {
     blockers.push("incomplete_trials");
   }
   if (arms.stripped.activatedCount > 0) blockers.push("stripped_arm_loaded_target_skill");

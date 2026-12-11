@@ -18,7 +18,9 @@ export type Ownership = {
  * predictor in the defect literature: many small hands mean the file's meaning
  * sits in no one's head.
  */
-export const ownershipOf = (commits: ReadonlyArray<{ readonly author: string }>): Ownership | null => {
+export const ownershipOf = (
+  commits: ReadonlyArray<{ readonly author: string }>,
+): Ownership | null => {
   if (commits.length === 0) return null;
   const byAuthor = new Map<string, number>();
   for (const commit of commits) byAuthor.set(commit.author, (byAuthor.get(commit.author) ?? 0) + 1);
@@ -124,7 +126,9 @@ const truncateBody = (body: string, maxChars: number): string =>
   body.length <= maxChars ? body : `${body.slice(0, maxChars)}… [truncated]`;
 
 const withBoundedBody = (commit: Commit, maxChars: number): Commit =>
-  commit.body.length <= maxChars ? commit : { ...commit, body: truncateBody(commit.body, maxChars) };
+  commit.body.length <= maxChars
+    ? commit
+    : { ...commit, body: truncateBody(commit.body, maxChars) };
 
 export const history = async (
   directory: string,
@@ -165,7 +169,12 @@ export const history = async (
   const filter: Array<string> = [];
   if (input.contains !== undefined) filter.push(`--grep=${input.contains}`, "--fixed-strings");
   if (input.matches !== undefined) filter.push(`-S${input.matches}`);
-  const rawCommits = await log(directory, input.path, [`--max-count=${limit}`, ...filter], problems);
+  const rawCommits = await log(
+    directory,
+    input.path,
+    [`--max-count=${limit}`, ...filter],
+    problems,
+  );
   const commits = rawCommits.map((one) => withBoundedBody(one, maxBodyChars));
 
   const added = await log(directory, input.path, ["--diff-filter=A", "--max-count=1"]);

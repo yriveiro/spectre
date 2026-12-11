@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { firstChild, pickStep, resolveInput, type Message } from "../script";
 import { loadScenario } from "../scenario";
+import { firstChild, type Message, pickStep, resolveInput } from "../script";
 
 const correction = await loadScenario(`${import.meta.dir}/../scenarios/correction.json`);
 const newUnit = await loadScenario(`${import.meta.dir}/../scenarios/new-unit.json`);

@@ -1,4 +1,4 @@
-import { promptCommand, type CommandContext } from "../../definition";
+import { type CommandContext, promptCommand } from "../../definition";
 
 /**
  * `/wt` opens a worktree for a named unit of work, through `tools.spectre.worktrees`.

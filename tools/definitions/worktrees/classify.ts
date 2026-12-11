@@ -143,7 +143,10 @@ export const bucket = (evidence: Evidence): Bucket => {
 
 export const count = (worktrees: ReadonlyArray<{ readonly bucket: Bucket }>) =>
   worktrees.reduce(
-    (tally, one) => ({ ...tally, [one.bucket]: tally[one.bucket] + 1 }),
+    (tally, one) => {
+      tally[one.bucket] += 1;
+      return tally;
+    },
     Object.fromEntries(BUCKETS.map((name) => [name, 0])) as Record<Bucket, number>,
   );
 

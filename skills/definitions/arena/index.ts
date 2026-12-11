@@ -10,7 +10,8 @@ export const arena: Definition = {
   catalog: {
     tier: "pull",
     category: "design",
-    summary: "Fan out one design task to multiple models, cross-judge against a rubric, and graft the winner",
+    summary:
+      "Fan out one design task to multiple models, cross-judge against a rubric, and graft the winner",
   },
   path: anchor(import.meta.dir),
 };

@@ -223,10 +223,22 @@ describe("recall", () => {
       at,
       path: `/brain/neurons/${id}.md`,
     });
-    const v1 = mk("0199b6000000000000000000s1", "ripwire worktree rule v1", "2026-10-01T00:00:00.000Z");
+    const v1 = mk(
+      "0199b6000000000000000000s1",
+      "ripwire worktree rule v1",
+      "2026-10-01T00:00:00.000Z",
+    );
     const v2 = mk("0199b6000000000000000000s2", "spectre mode rule v2", "2026-10-02T00:00:00.000Z");
-    const v3 = mk("0199b6000000000000000000s3", "fenced block check v3", "2026-10-03T00:00:00.000Z");
-    const v4 = mk("0199b6000000000000000000s4", "branch pickup decision v4", "2026-10-04T00:00:00.000Z");
+    const v3 = mk(
+      "0199b6000000000000000000s3",
+      "fenced block check v3",
+      "2026-10-03T00:00:00.000Z",
+    );
+    const v4 = mk(
+      "0199b6000000000000000000s4",
+      "branch pickup decision v4",
+      "2026-10-04T00:00:00.000Z",
+    );
 
     const answer = await run({
       claims: [v1, v2, v3, v4],

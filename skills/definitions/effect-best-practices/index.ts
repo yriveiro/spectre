@@ -20,7 +20,10 @@ const readBoundedJson = async (
   filePath: string,
   signal: AbortSignal,
   canRead: (absolutePath: string) => Promise<boolean>,
-): Promise<{ readonly kind: "ok"; readonly value: ManifestRecord } | { readonly kind: "missing" | "oversized" | "invalid" }> => {
+): Promise<
+  | { readonly kind: "ok"; readonly value: ManifestRecord }
+  | { readonly kind: "missing" | "oversized" | "invalid" }
+> => {
   if (signal.aborted) return { kind: "missing" };
   if (!(await canRead(filePath))) return { kind: "missing" };
   if (signal.aborted) return { kind: "missing" };
@@ -157,7 +160,8 @@ export const effectBestPractices: Definition = {
   catalog: {
     tier: "pull",
     category: "stack",
-    summary: "Effect 4.1.0 schemas, branded types, TaggedError, Context.Service, Layer, and Config patterns",
+    summary:
+      "Effect 4.1.0 schemas, branded types, TaggedError, Context.Service, Layer, and Config patterns",
   },
   path: anchor(import.meta.dir),
   preload: effectPreload,

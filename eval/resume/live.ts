@@ -19,7 +19,8 @@ const VERSION_LINE = /\bv?(\d+)\.(\d+)\.(\d+)\s*$/;
 
 const parsed = (raw: string): readonly [number, number, number] | undefined => {
   const match = VERSION.exec(raw);
-  if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) return undefined;
+  if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined)
+    return undefined;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 };
 
@@ -33,9 +34,7 @@ const atLeast = (
       ? minor > wantedMinor
       : patch >= wantedPatch;
 
-const outputVersion = (
-  raw: string,
-): readonly [number, number, number] | undefined => {
+const outputVersion = (raw: string): readonly [number, number, number] | undefined => {
   for (const line of raw.split(/\r?\n/)) {
     const match = VERSION_LINE.exec(line);
     if (match?.[1] !== undefined && match[2] !== undefined && match[3] !== undefined)
@@ -72,9 +71,7 @@ export class LiveVersionError extends Error {
   }
 }
 
-export const checkOpencodeVersion = async (
-  opencode = "opencode",
-): Promise<OpencodeCheck> => {
+export const checkOpencodeVersion = async (opencode = "opencode"): Promise<OpencodeCheck> => {
   const minimum = await pinnedVersion();
   let stdout = "";
   let detail = "";
@@ -303,9 +300,7 @@ export const copyHostAuth = async (input: {
 
 const removeAuth = async (root: string): Promise<void> => {
   const target = join(root, "data", "opencode");
-  await Bun.$`rm -f ${join(target, "auth.json")} ${join(target, "account.json")}`
-    .nothrow()
-    .quiet();
+  await Bun.$`rm -f ${join(target, "auth.json")} ${join(target, "account.json")}`.nothrow().quiet();
 };
 
 type LiveModelEntry = {
@@ -314,10 +309,7 @@ type LiveModelEntry = {
   readonly variants: ReadonlyArray<{ readonly id: string }>;
 };
 
-export const hasModel = (
-  models: ReadonlyArray<LiveModelEntry>,
-  targetModel: string,
-): boolean => {
+export const hasModel = (models: ReadonlyArray<LiveModelEntry>, targetModel: string): boolean => {
   const slash = targetModel.indexOf("/");
   if (slash === -1) return false;
   const providerID = targetModel.slice(0, slash);
@@ -425,10 +417,7 @@ type Launched = {
   readonly registered: () => ReadonlyArray<string> | undefined;
 };
 
-const modelProblem = async (
-  client: Opencode,
-  model: string,
-): Promise<string | undefined> => {
+const modelProblem = async (client: Opencode, model: string): Promise<string | undefined> => {
   const ready = await waitForLiveModel({ fetchModels: () => client.models(), model });
   if (ready.ok) return undefined;
   if (ready.reason === "unreachable")

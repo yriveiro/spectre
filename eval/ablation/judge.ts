@@ -263,10 +263,8 @@ export const reconcileSwappedPasses = (
   forwardWinner: "A" | "B" | "TIE",
   swappedWinner: "A" | "B" | "TIE",
 ): "left" | "right" | "tie" | "unresolved" => {
-  const forwardMapped =
-    forwardWinner === "A" ? "left" : forwardWinner === "B" ? "right" : "tie";
-  const swappedMapped =
-    swappedWinner === "A" ? "right" : swappedWinner === "B" ? "left" : "tie";
+  const forwardMapped = forwardWinner === "A" ? "left" : forwardWinner === "B" ? "right" : "tie";
+  const swappedMapped = swappedWinner === "A" ? "right" : swappedWinner === "B" ? "left" : "tie";
   return forwardMapped === swappedMapped ? forwardMapped : "unresolved";
 };
 
@@ -280,10 +278,7 @@ const extractJsonObject = (raw: string): string => {
   return body.slice(start, end + 1);
 };
 
-const decodeJudgePass = (
-  raw: string,
-  criteria: ReadonlyArray<JudgeCriterion>,
-): JudgePassOutput => {
+const decodeJudgePass = (raw: string, criteria: ReadonlyArray<JudgeCriterion>): JudgePassOutput => {
   const parsed = JSON.parse(extractJsonObject(raw)) as unknown;
   const decoded = Schema.decodeUnknownSync(JudgePassSchema)(parsed);
   for (const criterion of criteria) {
@@ -414,13 +409,20 @@ export const judgePairSwapped = async (input: {
   };
 };
 
-const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> => {
+const withTimeout = async <T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string,
+): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
+        timer = setTimeout(
+          () => reject(new Error(`${label} timed out after ${timeoutMs}ms`)),
+          timeoutMs,
+        );
       }),
     ]);
   } finally {

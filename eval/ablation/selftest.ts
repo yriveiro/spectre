@@ -199,23 +199,22 @@ const makeEditFirstTranscript = (tokens: number): Transcript => ({
   ],
 });
 
-const makeScriptedJudgeTransport = (
-  winner: "A" | "TIE",
-  rationale: string,
-): JudgeTransport => async () => ({
-  text: JSON.stringify({
-    winner,
-    scoresA: { boundary_correctness: 5, regression_coverage: 5, minimal_diff: 5 },
-    scoresB: {
-      boundary_correctness: winner === "TIE" ? 5 : 4,
-      regression_coverage: winner === "TIE" ? 5 : 4,
-      minimal_diff: winner === "TIE" ? 5 : 4,
-    },
-    rationale,
-  }),
-  tokens: { input: 200, output: 50, reasoning: 0, cache: { read: 0, write: 0 } },
-  hostRecordedUsd: 0,
-});
+const makeScriptedJudgeTransport =
+  (winner: "A" | "TIE", rationale: string): JudgeTransport =>
+  async () => ({
+    text: JSON.stringify({
+      winner,
+      scoresA: { boundary_correctness: 5, regression_coverage: 5, minimal_diff: 5 },
+      scoresB: {
+        boundary_correctness: winner === "TIE" ? 5 : 4,
+        regression_coverage: winner === "TIE" ? 5 : 4,
+        minimal_diff: winner === "TIE" ? 5 : 4,
+      },
+      rationale,
+    }),
+    tokens: { input: 200, output: 50, reasoning: 0, cache: { read: 0, write: 0 } },
+    hostRecordedUsd: 0,
+  });
 
 const verifyFixedFixtureWorkspace = async (
   scenario: AblationScenario,
@@ -244,7 +243,9 @@ const verifyFixedFixtureWorkspace = async (
   await Bun.write(join(fixedWorkspace, "spec/limiter.spec.ts"), fixedSpec);
   const verified = await verifyTrialWorkspace({ scenario, workspaceDir: fixedWorkspace });
   if (!verified.passed) {
-    throw new Error(`self-test fixed workspace verification failed: ${verified.failureReasons.join("; ")}`);
+    throw new Error(
+      `self-test fixed workspace verification failed: ${verified.failureReasons.join("; ")}`,
+    );
   }
   return verified;
 };
