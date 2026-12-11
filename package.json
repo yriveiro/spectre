@@ -85,6 +85,7 @@
     "#scripts/host-version": "./scripts/host-version.ts",
     "#tools/durable": "./tools/durable.ts",
     "#tools/guard": "./tools/guard.ts",
+    "#tools/paths": "./tools/paths.ts",
     "#tools/scoped": "./tools/scoped.ts",
     "#tools/definitions/brain": "./tools/definitions/brain/index.ts",
     "#tools/definitions/canvas": "./tools/definitions/canvas/index.ts",

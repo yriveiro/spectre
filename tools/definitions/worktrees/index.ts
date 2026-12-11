@@ -5,6 +5,7 @@ import { AbsolutePath } from "@opencode/schema/schema";
 import type { Session } from "@opencode/schema/session";
 import { Effect, Schema } from "effect";
 import { assertPermission } from "#tools/guard";
+import { canonicalPath } from "#tools/paths";
 import {
   BASES,
   BUCKETS,
@@ -32,6 +33,7 @@ import {
   isWorktree,
   type ListedWorktree,
   listed,
+  mainOf,
   resolves,
   rootFor,
   statusPorcelain,
@@ -668,6 +670,7 @@ const runRemove = (ctx: Plugin.Context) =>
     sessionID: Session.ID | undefined,
   ) {
     const projectDirectory = ctx.location.project.directory;
+    const target = yield* Effect.promise(() => canonicalPath(input.directory));
     const listing = yield* Effect.promise(() => listed(projectDirectory));
     if (listing.kind === "no-repository") return rejected(listing.why);
 
@@ -676,15 +679,15 @@ const runRemove = (ctx: Plugin.Context) =>
       return rejected(`${projectDirectory} is not a git repository, or has no worktrees`);
 
     const trunk = trunkOf(rows);
-    if (trunk?.directory === input.directory)
+    if (trunk?.directory === target)
       return rejected(
-        `${input.directory} is the ${trunk.branch ?? "trunk"} worktree, and it is never removed here`,
+        `${target} is the ${trunk.branch ?? "trunk"} worktree, and it is never removed here`,
       );
 
-    const standing = yield* runStanding(input.directory, rows);
+    const standing = yield* runStanding(target, rows);
 
     if (standing.onDisk) {
-      const holding = yield* goalHolding(ctx)(sessionID, input.directory);
+      const holding = yield* goalHolding(ctx)(sessionID, target);
       if (holding !== undefined) return rejected(holding);
     }
 
@@ -700,11 +703,11 @@ const runRemove = (ctx: Plugin.Context) =>
       };
 
     if (standing.branch === undefined) {
-      const refusal = yield* detachedRefusal(input.directory, rows);
+      const refusal = yield* detachedRefusal(target, rows);
       if (refusal !== undefined) return rejected(refusal);
     }
 
-    const escorted = yield* runEscort(ctx)(sessionID, input.directory, rows);
+    const escorted = yield* runEscort(ctx)(sessionID, target, rows);
     if (escorted.kind === "refused") return rejected(escorted.problems);
 
     // One tail for both outcomes below: the branch that was kept, and this session's new
@@ -714,7 +717,7 @@ const runRemove = (ctx: Plugin.Context) =>
       ...(escorted.kind === "moved" ? { moved: escorted.to } : {}),
     };
 
-    return yield* removeDirectoryWithLedgerRollback(ctx, input.directory, kept);
+    return yield* removeDirectoryWithLedgerRollback(ctx, target, kept);
   });
 
 const Input = Schema.Union([List, Start, Remove]);

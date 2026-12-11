@@ -1,7 +1,6 @@
-import { realpath } from "node:fs/promises";
-import { resolve } from "node:path";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Cause, Effect } from "effect";
+import { canonicalPath } from "#tools/paths";
 import type { Place } from "./contract";
 
 /**
@@ -117,21 +116,13 @@ const fromGit = async (directory: string): Promise<Place> => {
 
 export type PlaceContext = Pick<Plugin.Context, "vcs" | "location">;
 
-const absolute = async (path: string): Promise<string> => {
-  try {
-    return await realpath(path);
-  } catch {
-    return resolve(path);
-  }
-};
-
 const fromHost = (ctx: PlaceContext, directory: string): Effect.Effect<Place | undefined> =>
   Effect.gen(function* () {
     const canonical = ctx.location?.project?.canonical;
     if (canonical === undefined) return undefined;
     const branch = (yield* ctx.vcs.get({ location: { directory } })).data.branch;
     const [at, main] = yield* Effect.promise(() =>
-      Promise.all([absolute(directory), absolute(canonical)]),
+      Promise.all([canonicalPath(directory), canonicalPath(canonical)]),
     );
     if (at === main) return { kind: "main-worktree" as const, directory: at };
     const current = branch.current;
