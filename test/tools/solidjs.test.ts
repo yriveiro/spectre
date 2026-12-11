@@ -198,7 +198,58 @@ describe("the solidjs tool is the agent surface", () => {
   });
 });
 
+const tempProject = async (files: Record<string, string>): Promise<string> => {
+  const tree = await mkdtemp(join(tmpdir(), "spectre-solidjs-strings-"));
+  await Bun.write(
+    join(tree, "package.json"),
+    JSON.stringify({ name: "temp", private: true, dependencies: { "solid-js": "1.9.17" } }),
+  );
+  for (const [name, body] of Object.entries(files)) await Bun.write(join(tree, name), body);
+  return tree;
+};
+
 describe("solidjs audits the API that the detector named", () => {
+  test("React names inside string and template literals are not findings", async () => {
+    const tree = await tempProject({
+      "src/App.tsx": [
+        "const a = 'className= useEffect()';",
+        'const b = "React.Component";',
+        "const c = `useState(0)`;",
+        'export const App = () => <div class="ok">ok</div>;',
+        "",
+      ].join("\n"),
+    });
+    try {
+      const result = await audit(tree);
+      expect(result.findings).toHaveLength(0);
+      expect(result.errors).toBe(0);
+      expect(result.warnings).toBe(0);
+    } finally {
+      await rm(tree, { recursive: true, force: true });
+    }
+  });
+
+  test("real React hooks and props in code still produce findings", async () => {
+    const tree = await tempProject({
+      "src/App.tsx": [
+        "export const App = () => {",
+        "  useEffect(() => {});",
+        '  return <div className="ok">ok</div>;',
+        "};",
+        "",
+      ].join("\n"),
+    });
+    try {
+      const result = await audit(tree);
+      const rules = new Set(result.findings.map((finding) => finding.rule));
+      expect(rules.has("react-hook")).toBe(true);
+      expect(rules.has("react-prop")).toBe(true);
+      expect(result.errors).toBeGreaterThan(0);
+    } finally {
+      await rm(tree, { recursive: true, force: true });
+    }
+  });
+
   test("a clean v1 project has no findings", async () => {
     const result = await audit(fixture("v1"));
     expect(result.errors).toBe(0);
