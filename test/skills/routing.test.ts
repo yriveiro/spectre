@@ -5,6 +5,12 @@ import { rivalIds, writeMirror } from "../../eval/mirror";
 import { load } from "../../skills/definitions";
 
 const RIPWIRE = Bun.which("ripwire");
+
+if (RIPWIRE === null && Bun.env.SPECTRE_REQUIRE_RIPWIRE === "1")
+  throw new Error(
+    "ripwire is required in CI: SPECTRE_REQUIRE_RIPWIRE=1 is set and ripwire is not on PATH",
+  );
+
 const TMP = Bun.env.TMPDIR ?? "/tmp";
 const CHANCE = 0.5;
 

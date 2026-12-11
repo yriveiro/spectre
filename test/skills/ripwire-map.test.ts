@@ -14,6 +14,12 @@ import { load, notALeaf } from "../../skills/definitions/index";
 const DIR = "skills/definitions";
 const MAP = `${DIR}/ripwire/SKILL.md`;
 const HUB = `${DIR}/spectre-mode/SKILL.md`;
+const RIPWIRE = Bun.which("ripwire");
+
+if (RIPWIRE === null && Bun.env.SPECTRE_REQUIRE_RIPWIRE === "1")
+  throw new Error(
+    "ripwire is required in CI: SPECTRE_REQUIRE_RIPWIRE=1 is set and ripwire is not on PATH",
+  );
 
 const rows = async () => {
   const text = await Bun.file(MAP).text();
@@ -101,8 +107,6 @@ describe("the none count agrees with the hub", () => {
  * help concluded the flag was gone. Nothing in the set was watching.
  */
 describe("every flag the map names is a flag ripwire has", () => {
-  const RIPWIRE = Bun.which("ripwire");
-
   // `ripwire <dir> --flag` is the shape of a flag, not one.
   const SHAPE = new Set(["flag"]);
 
@@ -125,7 +129,6 @@ describe("every flag the map names is a flag ripwire has", () => {
 
 describe("the map names the minimum ripwire version", () => {
   const PROBE = "tools/definitions/search/probe.ts";
-  const RIPWIRE = Bun.which("ripwire");
 
   test("the map and the probe gate name the same version", async () => {
     const claim = (await body()).match(/checked against ripwire (\d+\.\d+\.\d+)/);
@@ -181,7 +184,6 @@ describe("the closing sentence counts the table", () => {
  * two tests read the live numbers and fail on a difference.
  */
 describe("the counts the map states are the counts ripwire has", () => {
-  const RIPWIRE = Bun.which("ripwire");
   const SKILLS = join(Bun.env.HOME ?? "", ".local", "share", "ripwire", "skills");
 
   /** "Thirty-three" -> 33, "sixteen" -> 16. The map spells its counts. */
