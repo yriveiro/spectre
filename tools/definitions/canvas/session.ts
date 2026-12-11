@@ -1,15 +1,8 @@
 import { generated } from "./compose";
 import type { Composed } from "./content";
 import type { D3Resolver } from "./d3";
+import { safeJson } from "./json";
 import type { SessionDagPayload } from "./session-graph";
-
-const safeJson = (value: SessionDagPayload): string =>
-  JSON.stringify(value)
-    .replaceAll("<", "\\u003c")
-    .replaceAll(">", "\\u003e")
-    .replaceAll("&", "\\u0026")
-    .replaceAll("\u2028", "\\u2028")
-    .replaceAll("\u2029", "\\u2029");
 
 const STYLES = `
 :root {

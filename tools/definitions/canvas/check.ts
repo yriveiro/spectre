@@ -1,3 +1,5 @@
+import { decodeSchemeEntities } from "./entities";
+
 export type ExternalLoad = {
   readonly target: string;
   readonly kind: "remote" | "missing";
@@ -50,62 +52,7 @@ const attrValues = (attrs: string, name: string): ReadonlyArray<string> => {
 
 const attr = (attrs: string, name: string): string | undefined => attrValues(attrs, name)[0];
 
-const decode = (text: string): string =>
-  text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi, (match, body: string) => {
-    const lower = body.toLowerCase();
-    if (lower.startsWith("#x")) {
-      const point = Number.parseInt(lower.slice(2), 16);
-      return Number.isFinite(point) ? String.fromCodePoint(point) : match;
-    }
-    if (lower.startsWith("#")) {
-      const point = Number.parseInt(lower.slice(1), 10);
-      return Number.isFinite(point) ? String.fromCodePoint(point) : match;
-    }
-    switch (lower) {
-      case "amp":
-        return "&";
-      case "lt":
-        return "<";
-      case "gt":
-        return ">";
-      case "quot":
-        return '"';
-      case "apos":
-        return "'";
-      case "nbsp":
-        return " ";
-      case "colon":
-        return ":";
-      case "sol":
-        return "/";
-      case "bsol":
-        return "\\";
-      case "tab":
-        return "\t";
-      case "newline":
-        return "\n";
-      case "lpar":
-        return "(";
-      case "rpar":
-        return ")";
-      case "period":
-        return ".";
-      case "comma":
-        return ",";
-      case "percnt":
-        return "%";
-      case "quest":
-        return "?";
-      case "equals":
-        return "=";
-      case "num":
-        return "#";
-      default:
-        return match;
-    }
-  });
-
-const clean = (raw: string): string => decode(raw).trim();
+const clean = (raw: string): string => decodeSchemeEntities(raw).trim();
 
 const unique = (values: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(values)];
 
@@ -132,7 +79,8 @@ const cssTexts = (html: string): ReadonlyArray<string> => {
   const found: Array<string> = [];
   for (const match of html.matchAll(STYLE_BLOCK)) found.push(match[1] ?? "");
   for (const match of html.matchAll(START_TAG)) {
-    for (const value of attrValues(match[1] ?? "", "style")) found.push(decode(value));
+    for (const value of attrValues(match[1] ?? "", "style"))
+      found.push(decodeSchemeEntities(value));
   }
   return found;
 };
@@ -211,12 +159,12 @@ export const deadAnchors = (html: string): ReadonlyArray<string> => {
   const ids = new Set<string>();
   for (const match of html.matchAll(ID)) {
     const value = match[1] ?? match[2] ?? match[3];
-    if (value !== undefined) ids.add(decode(value));
+    if (value !== undefined) ids.add(decodeSchemeEntities(value));
   }
   const dead = new Set<string>();
   for (const href of hrefs(html)) {
     if (!href.startsWith("#")) continue;
-    const anchor = decode(href.slice(1));
+    const anchor = decodeSchemeEntities(href.slice(1));
     if (anchor === "" || anchor === "top") continue;
     if (!ids.has(anchor)) dead.add(anchor);
   }

@@ -2,6 +2,7 @@ import type { BrainSnapshot, NeuronNode } from "../brain";
 import { generated } from "./compose";
 import type { BrainContent, Composed } from "./content";
 import type { D3Resolver } from "./d3";
+import { safeJson } from "./json";
 import { render as renderMarkdown } from "./markdown";
 
 type ClientNeuron = Omit<NeuronNode, "body"> & {
@@ -12,14 +13,6 @@ type ClientPayload = Omit<BrainSnapshot, "neurons"> & {
   readonly focusId: string | null;
   readonly neurons: ReadonlyArray<ClientNeuron>;
 };
-
-const safeJson = (value: unknown): string =>
-  JSON.stringify(value)
-    .replaceAll("<", "\\u003c")
-    .replaceAll(">", "\\u003e")
-    .replaceAll("&", "\\u0026")
-    .replaceAll("\u2028", "\\u2028")
-    .replaceAll("\u2029", "\\u2029");
 
 const resolveFocus = (
   neurons: ReadonlyArray<NeuronNode>,

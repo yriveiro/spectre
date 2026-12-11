@@ -1,4 +1,5 @@
 import { PeleError, render as renderPele } from "pele";
+import { decodeEntities } from "./entities";
 import { highlightBlock } from "./highlight";
 
 /**
@@ -217,8 +218,7 @@ export const render = (source: string): RenderResult => {
   return { ok: true, value: { html: highlightCodeBlocks(placed.value), warnings: [] } };
 };
 
-const CODE_BLOCK =
-  /<pre><code(?:\s+class="language-([^"]*)")?>([\s\S]*?)<\/code><\/pre>/gi;
+const CODE_BLOCK = /<pre><code(?:\s+class="language-([^"]*)")?>([\s\S]*?)<\/code><\/pre>/gi;
 
 const highlightCodeBlocks = (html: string): string =>
   html.replace(CODE_BLOCK, (_match, rawLang: string | undefined, encodedBody: string) => {
@@ -229,35 +229,6 @@ const highlightCodeBlocks = (html: string): string =>
         : "";
     const copyBtn = `<button type="button" class="code-copy" data-code-copy aria-label="Copy code">Copy</button>`;
     return `<pre>${copyBtn}<code${langAttr}>${highlightBlock(rawCode, rawLang)}</code></pre>`;
-  });
-
-const decodeEntities = (text: string): string =>
-  text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi, (match, body: string) => {
-    const lower = body.toLowerCase();
-    if (lower.startsWith("#x")) {
-      const point = Number.parseInt(lower.slice(2), 16);
-      return Number.isFinite(point) ? String.fromCodePoint(point) : match;
-    }
-    if (lower.startsWith("#")) {
-      const point = Number.parseInt(lower.slice(1), 10);
-      return Number.isFinite(point) ? String.fromCodePoint(point) : match;
-    }
-    switch (lower) {
-      case "amp":
-        return "&";
-      case "lt":
-        return "<";
-      case "gt":
-        return ">";
-      case "quot":
-        return '"';
-      case "apos":
-        return "'";
-      case "nbsp":
-        return " ";
-      default:
-        return match;
-    }
   });
 
 const HEADING = /<h([23])(\s[^>]*)?>([\s\S]*?)<\/h\1>/gi;
