@@ -1968,6 +1968,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/list-modal.tsx",
       "routing/page-modal.tsx",
       "routing/page-bands.tsx",
+      "routing/page-sections.tsx",
       "tools/index.tsx",
     ]) {
       delete require.cache[Bun.resolveSync(`${path}/${file}`, import.meta.dir)];
