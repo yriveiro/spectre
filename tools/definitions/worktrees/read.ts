@@ -42,6 +42,7 @@ const Listed = Schema.Struct({
   branch: Schema.optional(Schema.String),
   head: Schema.optional(Schema.String),
   bare: Schema.optional(Schema.Boolean),
+  trunk: Schema.optional(Schema.Boolean),
 });
 
 export type ListedWorktree = typeof Listed.Type;
@@ -85,11 +86,38 @@ export const listed = async (cwd: string): Promise<Listing> => {
   if (!result.ran) return { kind: "no-repository", why: result.err };
   if (result.code !== 0)
     return { kind: "no-repository", why: result.err || `git worktree list exited ${result.code}` };
-  return { kind: "listed", rows: parse(result.out) };
+
+  const rows = parse(result.out);
+  // `origin/HEAD` is git's own answer to which branch the remote considers the trunk,
+  // and it is the only one that survives a project calling it something else. A
+  // repository with no remote exits non-zero here, and then nothing is marked rather
+  // than a guess being promoted to the trunk.
+  const remote = await git(cwd, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
+  if (!answered(remote)) return { kind: "listed", rows };
+  const branch = remote.out.startsWith("origin/") ? remote.out.slice("origin/".length) : remote.out;
+  return {
+    kind: "listed",
+    rows: rows.map((one) => (one.branch === branch ? { ...one, trunk: true } : one)),
+  };
 };
 
-export const mainOf = (rows: ReadonlyArray<ListedWorktree>) =>
-  rows.find((one) => one.branch === "main")?.directory;
+/**
+ * The one row the guards treat as the trunk. `trunk` is `origin/HEAD`'s answer, and
+ * the two names after it are the convention git itself falls back to. The last line is
+ * an ordinary repository with no remote: its single checkout is the trunk by being the
+ * only non-bare row, which is how a `develop`-default or `trunk`-named project works.
+ */
+export const trunkOf = (rows: ReadonlyArray<ListedWorktree>): ListedWorktree | undefined =>
+  rows.find((one) => one.trunk === true) ??
+  rows.find((one) => one.branch === "main") ??
+  rows.find((one) => one.branch === "master") ??
+  rows.find((one) => one.bare !== true);
+
+/**
+ * The session-return read still speaks of "the main worktree"; it gets the same row the
+ * guards resolve rather than a second branch-name lookup that only knows `main`.
+ */
+export const mainOf = (rows: ReadonlyArray<ListedWorktree>) => trunkOf(rows)?.directory;
 
 export const bareOf = (rows: ReadonlyArray<ListedWorktree>) =>
   rows.find((one) => one.bare === true)?.directory;

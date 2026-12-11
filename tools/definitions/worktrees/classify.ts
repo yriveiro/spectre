@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { ListedWorktree } from "./read";
+import { type ListedWorktree, trunkOf } from "./read";
 
 export const BUCKETS = ["hold-wip", "hold-unpushed", "safe", "review"] as const;
 
@@ -109,10 +109,10 @@ export const dirtyOf = (tracked: Tracked): string => {
 
 export type Evidence = {
   readonly dirty: Tracked;
-  /** HEAD is an ancestor of `origin/main`. `unknown` when the ref does not resolve. */
+  /** HEAD is an ancestor of the trunk's remote ref. `unknown` when the ref does not resolve. */
   readonly merged: boolean | "unknown";
   /**
-   * The `git cherry origin/main <branch>` verdict. Measured: an N-into-1 squash reads
+   * The `git cherry <trunk> <branch>` verdict. Measured: an N-into-1 squash reads
    * `unlanded` because the patch was rewritten, so ancestry can miss landed work and
    * this is the other half of the answer.
    */
@@ -169,7 +169,7 @@ export type PullRequest = {
  * --porcelain` plus three independent lookups.
  *
  * `rows` is the parse itself rather than two booleans derived from it, because "which
- * directory is main" and "is this name taken" must come from the same reading.
+ * directory is the trunk" and "is this name taken" must come from the same reading.
  */
 export type Start = {
   readonly name: string;
@@ -223,17 +223,14 @@ export type Refusal =
   | { readonly kind: "already-taken"; readonly why: string }
   | { readonly kind: "no-base"; readonly why: string };
 
-const mainOf = (rows: ReadonlyArray<ListedWorktree>) =>
-  rows.find((one) => one.branch === "main")?.directory;
-
 /**
  * Ordered, and the order is the contract: a session that cannot be placed is told that
  * before anything about the repository is consulted, because "you are nested" is the
  * fact the caller has to act on, and a second refusal about a taken name would only
  * obscure it.
  *
- * A session in the main worktree is the only place a start may happen from. The
- * no-main case is a refusal too: without a main row there is no "the main worktree"
+ * A session in the trunk worktree is the only place a start may happen from. The
+ * no-trunk case is a refusal too: without a trunk row there is no "the trunk worktree"
  * to compare against, and proceeding is the one outcome that creates a worktree
  * inside a working tree.
  */
@@ -244,19 +241,19 @@ export const refusal = (start: Start): Refusal | undefined => {
   if (start.sessionDirectory === undefined)
     return {
       kind: "wrong-session",
-      why: "this call has no session, so there is nothing to move into the worktree. Open a session in the project's main worktree and call it again.",
+      why: "this call has no session, so there is nothing to move into the worktree. Open a session in the project's trunk worktree and call it again.",
     };
 
-  const main = mainOf(start.rows);
-  if (main === undefined)
+  const trunk = trunkOf(start.rows);
+  if (trunk === undefined)
     return {
       kind: "wrong-session",
-      why: `git lists no worktree on main, so this session at ${start.sessionDirectory} cannot be placed, and the new worktree would be created inside it. Get onto main and call again.`,
+      why: `git lists no trunk worktree, so this session at ${start.sessionDirectory} cannot be placed, and the new worktree would be created inside it. Get onto the trunk and call again.`,
     };
-  if (start.sessionDirectory !== main)
+  if (start.sessionDirectory !== trunk.directory)
     return {
       kind: "wrong-session",
-      why: `this session is already in ${start.sessionDirectory}, which is not the main worktree (${main}). One worktree per session: move back to ${main}, or work where you are.`,
+      why: `this session is already in ${start.sessionDirectory}, which is not the ${trunk.branch ?? "trunk"} worktree (${trunk.directory}). One worktree per session: move back to ${trunk.directory}, or work where you are.`,
     };
 
   const at = join(start.root, start.name);
@@ -321,7 +318,7 @@ export const mismatch = (reads: Reads): string | undefined => {
  * removal touches it. So a `removed` that leaves the caller where it was leaves it
  * somewhere with no inode, and the next call fails on a cwd that is not there.
  *
- * `main` is the only worktree a removal never takes, so it is where the caller goes.
+ * The trunk is the only worktree a removal never takes, so it is where the caller goes.
  */
 export type Escort =
   | { readonly kind: "stay" }
@@ -337,23 +334,23 @@ export type Removal = {
 
 /**
  * Ordered, and the order is the contract: a session that is not in the way is none of
- * this tool's business, and a removal that dragged the caller to main would cost the
- * caller the directory it was working in for nothing.
+ * this tool's business, and a removal that dragged the caller to the trunk would cost
+ * the caller the directory it was working in for nothing.
  *
- * The no-main case is a refusal rather than a removal, for the same reason it is one on
- * the start side: there is nowhere to put the session, and going ahead deletes the
+ * The no-trunk case is a refusal rather than a removal, for the same reason it is one
+ * on the start side: there is nowhere to put the session, and going ahead deletes the
  * directory out from under it.
  */
 export const escort = (removal: Removal): Escort => {
   if (removal.sessionDirectory === undefined) return { kind: "stay" };
   if (removal.sessionDirectory !== removal.target) return { kind: "stay" };
 
-  const main = mainOf(removal.rows);
-  if (main === undefined)
+  const trunk = trunkOf(removal.rows);
+  if (trunk === undefined)
     return {
       kind: "nowhere",
-      why: `this session is in ${removal.target}, which is the directory being removed, and git lists no worktree on main to send it to. Move this session to another worktree first, or remove ${removal.target} from a session that is not in it.`,
+      why: `this session is in ${removal.target}, which is the directory being removed, and git lists no trunk worktree to send it to. Move this session to another worktree first, or remove ${removal.target} from a session that is not in it.`,
     };
 
-  return { kind: "escort", to: main };
+  return { kind: "escort", to: trunk.directory };
 };
