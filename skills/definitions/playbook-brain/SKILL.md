@@ -4,8 +4,9 @@ Keep what the code cannot show: which surfaces are one feature, why a decision
 was made, what bit someone last month. The brain lives at `.spectre/brain/` as
 plain files, diffed and reviewed like everything else. A neuron is an immutable
 claim, a synapse is a dated relation with a reason, and neither is ever
-rewritten. Only `mnemonic` may write there. This owns the shape of the task
-from a session that may only read, assert and relate.
+rewritten. Only `mnemonic` may write there. A session reads and hands off,
+and `mnemonic` asserts and relates. This owns the shape of the task for a
+session that only reads.
 
 `ripwire` owns the code as it is: callers, blast radius, history, co-change.
 This owns what no index can answer, and the test is one line: would `ripwire`
@@ -62,9 +63,9 @@ sentence is a retirement you do not make.
 
 Hand a sweep to `mnemonic`. Seeding, reconciling and pruning are a scan of up
 to a few hundred notes. Doing that in the session that asked the question
-evicts the question. A session asserts and relates. `mnemonic` curates. Spawn
-it with the scope — seed, reconcile, or prune — and the outcome word it owes
-back: cold, seeded, or partial, with the refusals named.
+evicts the question. A session reads and hands off. `mnemonic` asserts and
+relates. Spawn it with the scope — seed, reconcile, or prune — and the outcome
+word it owes back: cold, seeded, or partial, with the refusals named.
 
 ## Phase F: Stop
 
