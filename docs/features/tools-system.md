@@ -23,11 +23,11 @@ issues: none
 
 | | |
 | --- | --- |
-| Status | built, all 19 tools register and pass the reachability and catalog tests |
+| Status | built, all 19 tools register and the catalog names each one |
 | OpenCode surface | `ctx.tool.transform` with `ToolEditor.add` and `ToolEditor.namespace`, plus `ctx.tool.hook("execute.before")` and `ctx.tool.hook("execute.after")` |
 | Entry points | `tools.spectre.brain` through `tools.spectre.worktrees` (18 Code Mode tools), `spectre_search` (1 direct tool) |
 | Configuration | none for the registry, `spectre.json` reaches two tools at call time |
-| Tests | `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts` |
+| Tests | `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts`, `test/docs/tools-inventory.test.ts` |
 
 ## 1. Problem
 
@@ -57,7 +57,7 @@ flowchart LR
   end
   subgraph Spectre["Spectre plugin"]
     update["tools.update(ctx)"]
-    add["editor.add x18"]
+    add["editor.add x19"]
     ns["editor.namespace({name: spectre})"]
   end
   update -->|"build(factory)"| add
@@ -77,12 +77,12 @@ flowchart LR
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
 | `ctx.tool.transform` | one transform that adds 19 tools and one namespace | `@opencode/plugin` `v2.5.1` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53` |
-| `ToolEditor.add` | 18 `Tool.Info` values, one per definition folder | `@opencode/plugin` `v2.5.1` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:15` |
+| `ToolEditor.add` | 19 `Tool.Info` values from the definition folders | `@opencode/plugin` `v2.5.1` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:15` |
 | `ToolEditor.namespace` | `{ name: "spectre", description: NAMESPACE_DESCRIPTION }` | `@opencode/plugin` `v2.5.1` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:14` |
 | `Tool.Options` | `namespace`, `permission`, `codemode`, and no `pinned` | `@opencode/schema` `v2.5.1` `node_modules/@opencode/schema/dist/tool.d.ts:65` |
 | `effectiveName` | the `spectre_<name>` direct name for every tool | OpenCode `v2.5.1` `packages/core/src/tool/runtime.ts:379` |
-| `defaultCodeMode` | `codemode !== false`, so 17 tools enter Code Mode | OpenCode `v2.5.1` `packages/core/src/tool/runtime.ts:384` |
-| `codeModeIdempotent` | the `idempotent: true` flag on six read tools | OpenCode `v2.5.1` `packages/core/src/codemode/tool.ts:1281` |
+| `defaultCodeMode` | `codemode !== false`, so 18 tools enter Code Mode | OpenCode `v2.5.1` `packages/core/src/tool/runtime.ts:384` |
+| `codeModeIdempotent` | the `idempotent: true` flag on eight read tools | OpenCode `v2.5.1` `packages/core/src/codemode/tool.ts:1281` |
 | `isPinned` | nothing, so the catalog lists no Spectre signature inline | OpenCode `v2.5.1` `packages/core/src/codemode/tool.ts:1173` |
 | `ctx.tool.hook` | `execute.before` and `execute.after` handlers owned by other features | `@opencode/plugin` `v2.5.1` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:21` |
 
@@ -114,7 +114,7 @@ A call with neither `query`, `pattern`, nor `expand` returns the `refused` statu
 
 ### Run two reads at once
 
-Six tools are idempotent, so two reads in one program are safe:
+Eight tools are idempotent, so two reads in one program are safe:
 
 ```js
 const [history, comments] = await Promise.allSettled([
@@ -145,7 +145,7 @@ return { history, comments }
 
 - **Kind:** config constant
 - **Signature:** `export const NAMESPACE_DESCRIPTION = "Direct code search: spectre_search. Tools: ..."` (`tools/index.ts:20`)
-- **Parameters / properties:** a 798-character string, 94 words, about 200 tokens at four characters per token.
+- **Parameters / properties:** a 1006-character string, 121 words, about 250 tokens at four characters per token.
 - **Returns / effects:** the only per-namespace text the model sees at `INLINE_BUDGET = 0`, because the catalog lists the namespace with `none shown` and its description (`packages/core/src/codemode/catalog.ts:53`, `packages/core/src/codemode/catalog.ts:158-168`).
 - **Errors:** none. `test/tools/catalog-routing.test.ts` fails when the text omits a tool name.
 
@@ -171,9 +171,10 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 
 | Tool | `codemode` | `permission` | Purpose | Declared at |
 | --- | --- | --- | --- | --- |
-| `brain` | `true` | `brain` | Query and record project memory in `.spectre/brain`. | `tools/definitions/brain/index.ts:432` |
+| `brain` | `true` | `read` | Query and record project memory in `.spectre/brain`. | `tools/definitions/brain/index.ts:432` |
 | `canvas` | `true` | `canvas` | Publish or patch HTML, diagram, and review artifacts. | `tools/definitions/canvas/index.ts:385` |
 | `comments` | `{ idempotent: true }` | `read` | Inventory comments, docblocks, and suppressions. | `tools/definitions/comments/index.ts:186` |
+| `files` | `{ idempotent: true }` | `read` | Read project files in one call under a byte budget. | `tools/definitions/files/index.ts` |
 | `goal` | `true` | `goal` | Arm or inspect the session `/goal` loop ledger. | `tools/definitions/goal/index.ts:271` |
 | `history` | `{ idempotent: true }` | `read` | Read git history, blame, and pickaxe origin. | `tools/definitions/history/index.ts:80` |
 | `issues` | `true` | `issues` | File deduplicated Nocturna findings, search issues, and list labels on GitHub and GitLab. | `tools/definitions/issues/index.ts:60` |
@@ -182,7 +183,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:90` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:272` |
 | `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:568` |
-| `routing` | `true` | `read` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:626` |
+| `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:626` |
 | `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/index.ts:274` |
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:240` |
 | `solidjs` | `{ idempotent: true }` | `read` | Detect Solid 1 or 2 and audit JSX reactivity. | `tools/definitions/solidjs/index.ts:148` |
@@ -236,7 +237,7 @@ sequenceDiagram
 
 The plugin effect runs once per project instance and `update` registers inside that scope. Registrations live for the scope and disappear when it ends. In-memory tool state follows the same lifetime. `tools/scoped.ts` keys a `WeakMap` by the `Plugin.Context`. Each attach that owns a cache registers a finalizer that empties it at scope close. A host flag change rebuilds the registry from the captured transforms (`packages/core/src/tool.ts:609`), so a reload needs no plugin code.
 
-A Code Mode call that reaches a suspend keeps its idempotency key. The host saves the before-hook outcome only for an idempotent call (`packages/core/src/tool.ts:382`). A resume runs that call again with the same key, and the tool runs a second time (`node_modules/@opencode/codemode/dist/codemode/tool.d.ts:53`). A call whose tool is not idempotent has no saved outcome, and a suspend during it fails instead of interrupting the call (`node_modules/psychoscript/dist/host-function.d.ts:46`). That is why six read tools carry the flag and every writer leaves it off.
+A Code Mode call that reaches a suspend keeps its idempotency key. The host saves the before-hook outcome only for an idempotent call (`packages/core/src/tool.ts:382`). A resume runs that call again with the same key, and the tool runs a second time (`node_modules/@opencode/codemode/dist/codemode/tool.d.ts:53`). A call whose tool is not idempotent has no saved outcome, and a suspend during it fails instead of interrupting the call (`node_modules/psychoscript/dist/host-function.d.ts:46`). That is why eight read tools carry the flag and every writer leaves it off.
 
 ## 7. Failure modes
 
@@ -254,14 +255,15 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 ## 8. Evidence
 
 ```sh
-cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e 'const d=process.cwd();const ctx={location:{directory:d,project:{id:"p",directory:d,canonical:d}}};const f={brain:"brain",canvas:"canvases",comments:"comments",goal:"goal",history:"historyTool",issues:"issues",nocturna:"nocturnaTool",papercuts:"papercuts",pr:"pr",prose:"prose",routing:"routing",search:"ripwire",skills:"skillsTool",solidjs:"solidjs",stack:"stack","stack-profile":"stackProfile",worktrees:"worktrees"};const ks=Object.keys(f);const mods=await Promise.all(ks.map(k=>import(`./tools/definitions/${k}/index.ts`)));const tools=mods.map((m,i)=>m[f[ks[i]]](ctx));tools.push((await import("./tools/definitions/search/index.ts")).search(ctx));for(const t of tools){const l=(t.description??"").split("\n")[0];console.log(`${t.name} | ${JSON.stringify(t.options)} | first-line ${l.length} | words ${t.description.trim().split(/\s+/).length}`)}console.log("count",tools.length);const {NAMESPACE_DESCRIPTION}=await import("./tools/index.ts");console.log(`namespace chars ${NAMESPACE_DESCRIPTION.length} words ${NAMESPACE_DESCRIPTION.trim().split(/\s+/).length}`)'
+cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e 'const d=process.cwd();const ctx={location:{directory:d,project:{id:"p",directory:d,canonical:d}}};const f={brain:"brain",canvas:"canvases",comments:"comments",files:"files",goal:"goal",history:"historyTool",issues:"issues",nocturna:"nocturnaTool",papercuts:"papercuts",pr:"pr",prose:"prose",routing:"routing",search:"ripwire",skills:"skillsTool",solidjs:"solidjs",stack:"stack","stack-profile":"stackProfile",worktrees:"worktrees"};const ks=Object.keys(f);const mods=await Promise.all(ks.map(k=>import(`./tools/definitions/${k}/index.ts`)));const tools=mods.map((m,i)=>m[f[ks[i]]](ctx));tools.push((await import("./tools/definitions/search/index.ts")).search(ctx));for(const t of tools){const l=(t.description??"").split("\n")[0];console.log(`${t.name} | ${JSON.stringify(t.options)} | first-line ${l.length} | words ${t.description.trim().split(/\s+/).length}`)}console.log("count",tools.length);const {NAMESPACE_DESCRIPTION}=await import("./tools/index.ts");console.log(`namespace chars ${NAMESPACE_DESCRIPTION.length} words ${NAMESPACE_DESCRIPTION.trim().split(/\s+/).length}`)'
 # brain | {"namespace":"spectre","codemode":true,"permission":"read"} | first-line 115 | words 66
 # comments | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 103 | words 51
+# files | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 81 | words 93
 # ripwire | {"namespace":"spectre","codemode":true} | first-line 95 | words 57
 # search | {"namespace":"spectre","codemode":false,"permission":"read"} | first-line 69 | words 52
 # stackProfile | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 79 | words 67
-# count 18
-# namespace chars 951 words 113
+# count 19
+# namespace chars 1006 words 121
 ```
 
 ```sh
@@ -298,7 +300,7 @@ bun run docs.check -- docs/features/tools-system.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
 ```
 
-One claim has no runtime probe. The catalog text at `INLINE_BUDGET = 0` comes from source only, because `CodeModeCatalog` lives in the OpenCode core tree and is not a published dependency. The constants and the `namespaceLine` renderer resolve at `v2.5.1`, and the 798-character description that fills that line has a probe above.
+One claim has no runtime probe. The catalog text at `INLINE_BUDGET = 0` comes from source only, because `CodeModeCatalog` lives in the OpenCode core tree and is not a published dependency. The constants and the `namespaceLine` renderer resolve at `v2.5.1`, and the 1006-character description that fills that line has a probe above.
 
 ## 9. Gaps and friction
 
