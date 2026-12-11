@@ -15,7 +15,7 @@ issues: 181
 
 **What you get**
 
-- Six agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands arrive from one install.
+- Seven agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands arrive from one install.
 - The plugin registers once per project instance, and its registrations end with that instance.
 - A registration problem reports one named failure and leaves no half-registered surface.
 
@@ -31,7 +31,7 @@ issues: 181
 
 ## 1. Problem
 
-OpenCode loads a plugin as a module and expects one definition back. Spectre ships six agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
+OpenCode loads a plugin as a module and expects one definition back. Spectre ships seven agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
 
 ## 2. Mental model
 
@@ -77,7 +77,7 @@ The host owns the registries. Spectre owns the callbacks. A callback that throws
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
 | `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
-| `ctx.agent.transform` | six agent definitions, patched by id | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` L15 |
+| `ctx.agent.transform` | seven agent definitions, patched by id | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` L15 |
 | `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/skill.ts` L15 |
 | `ctx.tool.transform` | nineteen tools under the `spectre` namespace | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts` L64 |
 | `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/command.ts` L25 |
@@ -105,7 +105,7 @@ A config edit triggers activation again, debounced by 100 ms (`packages/core/src
 
 ### Confirm the plugin registered
 
-The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:71`), skills (`skills/index.ts:28`), tools (`tools/index.ts:68`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
+The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:28`), tools (`tools/index.ts:68`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
 
 ### Add a registration step
 
@@ -141,9 +141,9 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 ### `agents.update(ctx)`
 
 - **Kind:** internal registration step, exported from `agents/index.ts`
-- **Signature:** `update(ctx: Pick<Plugin.Context, "agent">) => Effect.Effect<void, never, Scope.Scope>` (`agents/index.ts:59`)
-- **Parameters / properties:** `ctx.agent` only. The step reads the six definitions from `agents/index.ts:10`.
-- **Returns / effects:** registers one `ctx.agent.transform` callback (`agents/index.ts:61-69`). The callback calls `editor.update(id, ...)` for each definition, assigns the definition fields, and appends the data permissions plus the brain deny rule. It logs the registered ids (`agents/index.ts:71`).
+- **Signature:** `update(ctx: Pick<Plugin.Context, "agent" | "permission" | "location" | "session">) => Effect.Effect<void, never, Scope.Scope>` (`agents/index.ts:99`)
+- **Parameters / properties:** the agent domain, plus the permission, location, and session domains the brain write guard reads. The step reads the seven definitions from `agents/index.ts:12`.
+- **Returns / effects:** registers one `ctx.agent.transform` callback (`agents/index.ts:103-117`). The callback calls `editor.update(id, ...)` for each definition, assigns the definition fields, and appends the data permissions plus the brain and issues deny rules. It then registers the brain write guard and logs the registered ids (`agents/index.ts:119`, `agents/index.ts:121`).
 - **Errors:** none typed. The `Definition` type makes a missing `id` a compile error (`agents/definitions/definition.ts:3`). A throw inside the callback disables every registration of the plugin (`packages/core/src/state.ts` L63-75).
 
 ### `skills.update(ctx)`
@@ -304,7 +304,7 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
-- **Internals:** `agents/index.ts:59`, `skills/index.ts:12`, `tools/index.ts:96`, `commands/index.ts:13`, `skills/definitions/index.ts:224`
+- **Internals:** `agents/index.ts:99`, `skills/index.ts:12`, `tools/index.ts:96`, `commands/index.ts:13`, `skills/definitions/index.ts:224`
 - **Tests:** `test/barrel-imports.test.ts:26`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` L67, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L184, `packages/plugin/src/host.ts` L56
 - **Related:** [Architecture](../ARCHITECTURE.md)

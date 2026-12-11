@@ -152,7 +152,7 @@ Spectre declares agents in TypeScript.
 | Path                               | Purpose                                                       |
 | ---------------------------------- | ------------------------------------------------------------- |
 | `index.ts`                         | Plugin entrypoint: `id` plus the `effect` that runs.          |
-| `agents/definitions/<id>.ts`       | Six agents, each flat: id, description, mode, and prompt.     |
+| `agents/definitions/<id>.ts`       | Seven agents, each flat: id, description, mode, and prompt.   |
 | `agents/definitions/definition.ts` | The shared `Definition` type. It omits `permissions`.         |
 | `agents/index.ts`                  | Applies every definition and the pushed rules to the registry. |
 | `skills/definitions/<id>/`         | One skill per directory: `index.ts`, `SKILL.md`.              |

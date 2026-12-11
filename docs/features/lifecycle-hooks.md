@@ -167,7 +167,7 @@ Identity gate: `ask` returns undefined unless the session belongs to this projec
 - **Returns / effects:** shapes the `subagent` model description and escalation messages for `spectre`, resets drift on a prompt, refuses a non-Spectre agent and an unallowlisted subagent model, and records a drift signal after a tool.
 - **Errors:** a `Tool.Error` from `execute.before` for an agent outside `agentIds`, a model outside the allowlist, or a same-family crosscheck (`tools/definitions/routing/guard.ts:144`, `tools/definitions/routing/guard.ts:214-217`, `tools/definitions/routing/guard.ts:87-126`).
 
-Identity gates, per callback. `context` returns unless `event.agent === "spectre"` (`tools/definitions/routing/guard.ts:296`). `prompt` filters an accidental YubiKey one-time code for every agent, then resets drift (`tools/definitions/routing/guard.ts:402-405`). `execute.before` acts only on a `subagent` call from one of the six Spectre agents. That call carries an agent in `agentIds`, no resume id, and a non-empty model string (`tools/definitions/routing/guard.ts:162-179`). `execute.after` acts only for `spectre`, on a completed call, in a root session (`tools/definitions/routing/guard.ts:322-341`).
+Identity gates, per callback. `context` returns unless `event.agent === "spectre"` (`tools/definitions/routing/guard.ts:296`). `prompt` filters an accidental YubiKey one-time code for every agent, then resets drift (`tools/definitions/routing/guard.ts:402-405`). `execute.before` acts only on a `subagent` call from one of the seven Spectre agents. That call carries an agent in `agentIds`, no resume id, and a non-empty model string (`tools/definitions/routing/guard.ts:162-179`). `execute.after` acts only for `spectre`, on a completed call, in a root session (`tools/definitions/routing/guard.ts:322-341`).
 
 ### `attachSearch`
 
@@ -185,7 +185,7 @@ Identity gates, per callback. `context` returns unless `event.agent === "spectre
 - **Returns / effects:** appends the search rule to `event.system` and renames a `grep` tool to `ripgrep` (`tools/definitions/search/catalogue.ts:17-30`), then writes or removes the `spectre.end-of-work` instruction entry (`tools/definitions/search/apply.ts:730-761`).
 - **Errors:** never. A defect is logged as `search context failed`.
 
-Identity gate: `isSpectre(event.agent)`, which is the six ids in `agents/index.ts:13`. A non-Spectre session gets no shape at all (`tools/definitions/search/apply.ts:734`).
+Identity gate: `isSpectre(event.agent)`, which is the seven ids in `agents/index.ts:15`. A non-Spectre session gets no shape at all (`tools/definitions/search/apply.ts:734`).
 
 ### `attachGuard`
 
@@ -205,7 +205,7 @@ Identity gate: `isSpectre(event.agent)` (`tools/definitions/search/apply.ts:388`
 - **Returns / effects:** shunts a large read or edit result, writes a change record through `ctx.storage`, and advances the end-of-work sync (`tools/definitions/search/measure.ts:398-421`).
 - **Errors:** never. A defect is logged as `search measurement failed` (`tools/definitions/search/measure.ts:426-430`).
 
-Identity gate: `isShuntAgent`, which is the six ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:320-321`, `tools/definitions/search/measure.ts:400`).
+Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:320-321`, `tools/definitions/search/measure.ts:400`).
 
 ### `attach` (brain)
 
@@ -243,7 +243,7 @@ Identity gates: the prompt callback needs a non-empty `prompt.skills` and skips 
 - **Returns / effects:** rewrites the `skill` tool description and its `id` description for the asking agent (`skills/catalog.ts:104-138`).
 - **Errors:** never. The callback returns `Effect.void`.
 
-Identity gate: `spectre` gets the catalog-aware text. `spectre-lean`, `nocturna`, `operator`, and `sicko` get the subagent text. Every other agent keeps the host default (`skills/catalog.ts:122-130`).
+Identity gate: `spectre` gets the catalog-aware text. `spectre-lean`, `wraith`, `nocturna`, `operator`, and `sicko` get the subagent text. Every other agent keeps the host default (`skills/catalog.ts:122-130`).
 
 ### `attachSkillPreload`
 
@@ -349,7 +349,7 @@ That excerpt probes three claims: callbacks run in registration order, a finaliz
 
 ```sh
 bun -e 'import { agentIds } from "./agents"; console.log(JSON.stringify(agentIds))'
-# ["spectre","spectre-lean","operator","sicko","mnemonic","nocturna"]
+# ["spectre","spectre-lean","wraith","operator","sicko","mnemonic","nocturna"]
 ```
 
 That list is the identity set for `isSpectre` (`tools/definitions/search/agents.ts:3`). `isShuntAgent` removes `nocturna` and `sicko` from it.

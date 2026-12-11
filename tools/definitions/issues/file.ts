@@ -15,14 +15,19 @@ export const sanitize = (text: string): string =>
 export const fingerprint = (key: string): string =>
   new Bun.CryptoHasher("sha256").update(key.trim().toLowerCase()).digest("hex").slice(0, 16);
 
-const MARKER = /<!--\s*nocturna-key:\s*([0-9a-f]{16})\s*-->/g;
+const markerFor = (source: string): RegExp =>
+  new RegExp(`<!--\\s*${source}-key:\\s*([0-9a-f]{16})\\s*-->`, "g");
 
-export const LABELS = [
-  {
-    name: "nocturna",
-    color: "6f42c1",
-    description: "Finding from the rolling Nocturna session audit.",
-  },
+const sourceLabel = (source: string) => ({
+  name: source,
+  color: "6f42c1",
+  description:
+    source === "nocturna"
+      ? "Finding from the rolling Nocturna session audit."
+      : `Finding from the ${source} agent.`,
+});
+
+const severityLabels = [
   {
     name: "severity:high",
     color: "b60205",
@@ -38,32 +43,38 @@ export const LABELS = [
 const TITLE_MAX = 72;
 
 export const titleFor = (finding: Finding): string => {
-  const prefix = "[nocturna] ";
-  const body = finding.title.replace(/^\[nocturna\]\s*/i, "").trim();
+  const source = finding.source ?? "nocturna";
+  const prefix = `[${source}] `;
+  const body = finding.title.replace(/^\[[a-z][a-z0-9-]*\]\s*/i, "").trim();
   const clean = sanitize(body === "" ? "Untitled finding" : body);
   const room = TITLE_MAX - prefix.length;
   return `${prefix}${clean.length > room ? `${clean.slice(0, room - 1).trimEnd()}…` : clean}`;
 };
 
 export const labelsFor = (finding: Finding): ReadonlyArray<string> => [
-  "nocturna",
+  finding.source ?? "nocturna",
   `severity:${finding.severity}`,
 ];
 
 const section = (heading: string, text: string): string => `## ${heading}\n\n${sanitize(text)}\n`;
 
 export const bodyFor = (finding: Finding, hash: string, runAt: string): string => {
+  const source = finding.source ?? "nocturna";
   const evidence = (finding.evidence ?? [])
     .filter((line) => line.trim() !== "")
     .map((line) => `- ${sanitize(line.trim())}`)
     .join("\n");
+  const attribution =
+    source === "nocturna" ? "the Nocturna audit automation" : `the ${source} agent`;
   return [
     section("Symptom", finding.symptom),
+    ...(finding.required === undefined ? [] : [section("Required contract", finding.required)]),
     section("Root cause", finding.rootCause),
     section("Proposed fix", finding.fix),
+    ...(finding.proof === undefined ? [] : [section("Proof", finding.proof)]),
     ...(evidence === "" ? [] : [`## Evidence\n\n${evidence}\n`]),
-    `---\n<sub>Filed by the Nocturna audit automation on ${runAt}.</sub>\n`,
-    `<!-- nocturna-key: ${hash} -->\n`,
+    `---\n<sub>Filed by ${attribution} on ${runAt}.</sub>\n`,
+    `<!-- ${source}-key: ${hash} -->\n`,
   ].join("\n");
 };
 
@@ -80,7 +91,12 @@ type Rendered = {
 };
 type Existing = Map<string, { readonly state: string }>;
 
-const ensureLabels = async (cwd: string, repo: string, run: Spawn): Promise<string | undefined> => {
+const ensureLabels = async (
+  cwd: string,
+  repo: string,
+  source: string,
+  run: Spawn,
+): Promise<string | undefined> => {
   const listed = await run(cwd, "gh", [
     "label",
     "list",
@@ -108,7 +124,7 @@ const ensureLabels = async (cwd: string, repo: string, run: Spawn): Promise<stri
     }),
   );
 
-  for (const label of LABELS) {
+  for (const label of [sourceLabel(source), ...severityLabels]) {
     if (names.has(label.name)) continue;
     const made = await run(cwd, "gh", [
       "label",
@@ -130,7 +146,7 @@ const ensureLabels = async (cwd: string, repo: string, run: Spawn): Promise<stri
   return undefined;
 };
 
-const parseExisting = (rows: unknown): Existing | string => {
+const parseExisting = (rows: unknown, source = "nocturna"): Existing | string => {
   if (!Array.isArray(rows)) return "`gh issue list` returned JSON that is not a list";
 
   const found: Existing = new Map();
@@ -138,7 +154,7 @@ const parseExisting = (rows: unknown): Existing | string => {
     if (row === null || typeof row !== "object") continue;
     if (typeof row.body !== "string") continue;
     const state = typeof row.state === "string" ? row.state : "";
-    for (const match of row.body.matchAll(MARKER)) {
+    for (const match of row.body.matchAll(markerFor(source))) {
       const hash = match[1];
       if (hash !== undefined) found.set(hash, { state });
     }
@@ -146,7 +162,12 @@ const parseExisting = (rows: unknown): Existing | string => {
   return found;
 };
 
-const listExisting = async (cwd: string, repo: string, run: Spawn): Promise<Existing | string> => {
+const listExisting = async (
+  cwd: string,
+  repo: string,
+  source: string,
+  run: Spawn,
+): Promise<Existing | string> => {
   const listed = await run(cwd, "gh", [
     "issue",
     "list",
@@ -155,7 +176,7 @@ const listExisting = async (cwd: string, repo: string, run: Spawn): Promise<Exis
     "--state",
     "all",
     "--label",
-    "nocturna",
+    source,
     "--limit",
     "500",
     "--json",
@@ -164,7 +185,7 @@ const listExisting = async (cwd: string, repo: string, run: Spawn): Promise<Exis
   if (!answered(listed)) return `\`gh issue list\` failed: ${why(listed)}`;
 
   try {
-    return parseExisting(JSON.parse(listed.out));
+    return parseExisting(JSON.parse(listed.out), source);
   } catch {
     return "`gh issue list` returned output that is not JSON";
   }
@@ -172,10 +193,10 @@ const listExisting = async (cwd: string, repo: string, run: Spawn): Promise<Exis
 
 export const MAX_ISSUES = 5;
 
-const artifactRoot = (home: string | undefined): string | undefined => {
+const artifactRoot = (home: string | undefined, source: string): string | undefined => {
   const base = home ?? Bun.env.HOME ?? Bun.env.USERPROFILE;
   if (base === undefined || base === "") return undefined;
-  return join(base, ".local", "share", "spectre", "nocturna", "findings");
+  return join(base, ".local", "share", "spectre", source, "findings");
 };
 
 const writeArtifact = async (
@@ -183,11 +204,14 @@ const writeArtifact = async (
   cwd: string,
   runAt: string,
   findings: ReadonlyArray<Finding>,
+  source: string,
   home: string | undefined,
 ): Promise<{ readonly artifact?: string; readonly problems?: string }> => {
-  const directory = artifactRoot(home);
+  const directory = artifactRoot(home, source);
   if (directory === undefined)
-    return { problems: "HOME is not set, so the Nocturna findings artifact was not written." };
+    return {
+      problems: `HOME is not set, so the ${source} findings artifact was not written.`,
+    };
 
   try {
     await mkdir(directory, { recursive: true });
@@ -196,7 +220,7 @@ const writeArtifact = async (
     return { artifact };
   } catch (cause) {
     return {
-      problems: `The Nocturna findings artifact was not written: ${
+      problems: `The ${source} findings artifact was not written: ${
         cause instanceof Error ? cause.message : String(cause)
       }`,
     };
@@ -209,6 +233,7 @@ const createOne = async (
   finding: Finding,
   hash: string,
   runAt: string,
+  source: string,
   action: "file" | "dry-run",
   run: Spawn,
 ): Promise<
@@ -216,9 +241,10 @@ const createOne = async (
   | { readonly kind: "rendered"; readonly value: Rendered }
   | { readonly kind: "failed"; readonly problems: string }
 > => {
-  const title = titleFor(finding);
-  const labels = labelsFor(finding);
-  const body = bodyFor(finding, hash, runAt);
+  const rendered = { ...finding, source };
+  const title = titleFor(rendered);
+  const labels = labelsFor(rendered);
+  const body = bodyFor(rendered, hash, runAt);
 
   if (action === "dry-run")
     return { kind: "rendered", value: { key: finding.key, title, labels, body } };
@@ -274,29 +300,58 @@ const failure = (problems: string, created: ReadonlyArray<Created>): Filed => {
   };
 };
 
-export const fileIssues = async (
-  cwd: string,
-  input: Fields,
-  run: Spawn = spawn,
-  options: Options = {},
-): Promise<Filed> => {
+type Start =
+  | {
+      readonly ok: true;
+      readonly runAt: string;
+      readonly action: "file" | "dry-run";
+      readonly source: string;
+      readonly findings: ReadonlyArray<Finding>;
+    }
+  | { readonly ok: false; readonly problems: string };
+
+const startOf = (input: Fields, options: Options): Start => {
   const runAt = (options.now ?? new Date()).toISOString();
   const action: "file" | "dry-run" = input.action === "dry-run" ? "dry-run" : "file";
+  const source = input.source ?? "nocturna";
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(source))
+    return { ok: false, problems: '`source` must be a lowercase agent id (for example "wraith")' };
   const findings = input.issues ?? [];
-  if (findings.length === 0) {
+  if (findings.length === 0)
     return { ok: false, problems: `\`${action}\` needs at least one finding` };
-  }
+  return { ok: true, runAt, action, source, findings };
+};
+
+const prepare = async (
+  cwd: string,
+  repo: string,
+  source: string,
+  action: "file" | "dry-run",
+  run: Spawn,
+): Promise<
+  | { readonly ok: true; readonly existing: Existing }
+  | { readonly ok: false; readonly problems: string }
+> => {
+  const unlabeled = action === "dry-run" ? undefined : await ensureLabels(cwd, repo, source, run);
+  if (unlabeled !== undefined) return { ok: false, problems: unlabeled };
+  const existing = await listExisting(cwd, repo, source, run);
+  if (typeof existing === "string") return { ok: false, problems: existing };
+  return { ok: true, existing };
+};
+
+const file = async (cwd: string, input: Fields, run: Spawn, options: Options): Promise<Filed> => {
+  const start = startOf(input, options);
+  if (!start.ok) return failure(start.problems, []);
+  const { runAt, action, source, findings } = start;
 
   const repo = await resolveRepo(cwd, input.repo, run);
-  if (!repo.ok) return { ok: false, problems: repo.problems };
+  if (!repo.ok) return failure(repo.problems, []);
 
-  const unlabeled = action === "dry-run" ? undefined : await ensureLabels(cwd, repo.repo, run);
-  if (unlabeled !== undefined) return { ok: false, problems: unlabeled };
+  const prepared = await prepare(cwd, repo.repo, source, action, run);
+  if (!prepared.ok) return failure(prepared.problems, []);
+  const { existing } = prepared;
 
-  const existing = await listExisting(cwd, repo.repo, run);
-  if (typeof existing === "string") return { ok: false, problems: existing };
-
-  const artifact = await writeArtifact(repo.repo, cwd, runAt, findings, options.home);
+  const artifact = await writeArtifact(repo.repo, cwd, runAt, findings, source, options.home);
 
   const created: Created[] = [];
   const skipped: Skipped[] = [];
@@ -322,7 +377,7 @@ export const fileIssues = async (
       continue;
     }
 
-    const made = await createOne(cwd, repo.repo, finding, hash, runAt, action, run);
+    const made = await createOne(cwd, repo.repo, finding, hash, runAt, source, action, run);
     if (made.kind === "failed") return failure(made.problems, created);
     if (made.kind === "created") created.push(made.value);
     else rendered.push(made.value);
@@ -341,3 +396,10 @@ export const fileIssues = async (
     },
   };
 };
+
+export const fileIssues = (
+  cwd: string,
+  input: Fields,
+  run: Spawn = spawn,
+  options: Options = {},
+): Promise<Filed> => file(cwd, input, run, options);

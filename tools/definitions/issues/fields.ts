@@ -1,7 +1,14 @@
 import type { Tool } from "@opencode/plugin/effect";
 import { Schema } from "effect";
 
-export const CATEGORIES = ["tooling", "host", "playbook", "principle", "workaround"] as const;
+export const CATEGORIES = [
+  "tooling",
+  "host",
+  "playbook",
+  "principle",
+  "workaround",
+  "contract",
+] as const;
 export const SEVERITIES = ["high", "medium"] as const;
 
 const Text = (description: string) =>
@@ -14,7 +21,7 @@ export const Finding = Schema.Struct({
   }),
   title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(160)).annotate({
     description:
-      "One line naming the defect. The tool adds the [nocturna] prefix and caps it at 72 characters.",
+      "One line naming the defect. The tool adds the [source] prefix and caps it at 72 characters.",
   }),
   severity: Schema.Literals(SEVERITIES).annotate({
     description:
@@ -22,7 +29,7 @@ export const Finding = Schema.Struct({
   }),
   category: Schema.Literals(CATEGORIES).annotate({
     description:
-      "The Nocturna finding class: tooling, host contract, playbook, principle, or repeated workaround.",
+      "The finding class: tooling, host contract, playbook, principle, repeated workaround, or contract defect.",
   }),
   symptom: Text(
     "The observed failure or waste, with token, retry, or error counts. No session IDs or local paths.",
@@ -30,7 +37,13 @@ export const Finding = Schema.Struct({
   rootCause: Text(
     "The exact repo-relative file path, symbol, tool schema, hook, or SKILL.md rule responsible.",
   ),
-  fix: Text("The concrete change that fixes the root cause."),
+  required: Schema.optional(
+    Text("The contract that must hold: the expected behavior, type, or invariant."),
+  ),
+  fix: Text("The concrete change that fixes the root cause or restores the contract."),
+  proof: Schema.optional(
+    Text("How to prove the fix works: the test, command, oracle, or validation evidence."),
+  ),
   evidence: Schema.optional(
     Schema.Array(Schema.String.check(Schema.isMaxLength(1_000))).annotate({
       description:
@@ -39,7 +52,7 @@ export const Finding = Schema.Struct({
   ),
 });
 
-export type Finding = typeof Finding.Type;
+export type Finding = typeof Finding.Type & { readonly source?: string };
 
 export const Input = Schema.Struct({
   action: Schema.optional(Schema.Literals(["file", "dry-run", "search", "labels"])).annotate({
@@ -52,6 +65,12 @@ export const Input = Schema.Struct({
   }),
   cwd: Schema.optional(Schema.String).annotate({
     description: "Repository directory. Defaults to the calling session's directory.",
+  }),
+  source: Schema.optional(
+    Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32)),
+  ).annotate({
+    description:
+      'Agent or audit that files the finding. Defaults to "nocturna". Sets the title prefix, source label, dedup marker, and artifact folder.',
   }),
   query: Schema.optional(Schema.String.check(Schema.isMaxLength(500))).annotate({
     description: 'Search text for action "search": a package, symbol, or error phrase.',
@@ -67,7 +86,7 @@ export const Input = Schema.Struct({
   ),
   issues: Schema.optional(Schema.Array(Finding)).annotate({
     description:
-      'Findings to file for "file" or "dry-run". The tool drops duplicate keys, files at most five issues per call, and skips a key already present in an open or closed nocturna issue.',
+      'Findings to file for "file" or "dry-run". The tool drops duplicate keys, files at most five issues per call, and skips a key already present in an open or closed issue for the same source.',
   }),
 });
 
@@ -140,5 +159,5 @@ export type Output = typeof Output.Type;
 
 export type Info = Tool.Info<typeof Input, typeof Output>;
 
-export const DESCRIPTION = `File deduplicated Nocturna audit findings as GitHub issues, or search issues and list labels across GitHub and GitLab.
-Action "file" renders and creates up to five findings, ensures the nocturna and severity labels, and skips any key already present. Action "dry-run" renders without creating. Action "search" queries the origin tracker and returns number, title, state, labels, and URL. Action "labels" lists the labels so callers pick a type and a topic without inventing one. Search and labels read the forge from the origin remote.`;
+export const DESCRIPTION = `File deduplicated agent findings as GitHub issues, or search issues and list labels across GitHub and GitLab.
+Action "file" renders and creates up to five findings for the calling source, ensures the source and severity labels, and skips any key already present. Action "dry-run" renders without creating. Action "search" queries the origin tracker and returns number, title, state, labels, and URL. Action "labels" lists the labels so callers pick a type and a topic without inventing one. Search and labels read the forge from the origin remote.`;
