@@ -61,47 +61,134 @@ const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
 const DIFF_GIT = "diff --git ";
 
-const splitPaths = (rest: string): ReadonlyArray<string> => {
-  const parts: Array<string> = [];
-  let current = "";
-  let quoted = false;
-  for (const char of rest) {
-    if (char === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (char === " " && !quoted) {
-      if (current !== "") {
-        parts.push(current);
-        current = "";
-      }
-      continue;
-    }
-    current += char;
-  }
-  if (current !== "") parts.push(current);
-  return parts;
+const GIT_ESCAPES: Readonly<Record<string, number>> = {
+  a: 0x07,
+  b: 0x08,
+  f: 0x0c,
+  n: 0x0a,
+  r: 0x0d,
+  t: 0x09,
+  v: 0x0b,
+  '"': 0x22,
+  "\\": 0x5c,
 };
+
+const OCTAL = /^[0-7]{1,3}$/;
 
 const stripPrefix = (value: string): string =>
   value.startsWith("a/") || value.startsWith("b/") ? value.slice(2) : value;
 
+const decodeGitPath = (raw: string): string => {
+  const unquoted =
+    raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : raw;
+  if (!unquoted.includes("\\")) return stripPrefix(unquoted);
+
+  const encoder = new TextEncoder();
+  const bytes: Array<number> = [];
+  let literal = "";
+  const flush = (): void => {
+    if (literal === "") return;
+    for (const byte of encoder.encode(literal)) bytes.push(byte);
+    literal = "";
+  };
+
+  for (let at = 0; at < unquoted.length; at += 1) {
+    const char = unquoted[at] ?? "";
+    if (char !== "\\") {
+      literal += char;
+      continue;
+    }
+    const next = unquoted[at + 1];
+    if (next === undefined) {
+      literal += char;
+      continue;
+    }
+    if (next >= "0" && next <= "7") {
+      const octal = unquoted.slice(at + 1, at + 4);
+      if (!OCTAL.test(octal) || octal.length !== 3) {
+        literal += char;
+        continue;
+      }
+      flush();
+      bytes.push(Number.parseInt(octal, 8) & 0xff);
+      at += 3;
+      continue;
+    }
+    flush();
+    const code = GIT_ESCAPES[next];
+    if (code === undefined) literal += next;
+    else bytes.push(code);
+    at += 1;
+  }
+  flush();
+  return stripPrefix(new TextDecoder().decode(new Uint8Array(bytes)));
+};
+
+const headerTokens = (rest: string): ReadonlyArray<string> | null => {
+  const tokens: Array<string> = [];
+  let at = 0;
+  while (at < rest.length) {
+    while (rest[at] === " ") at += 1;
+    if (at >= rest.length) break;
+    const start = at;
+    if (rest[at] === '"') {
+      at += 1;
+      let closed = false;
+      while (at < rest.length) {
+        if (rest[at] === "\\") {
+          at += 2;
+          continue;
+        }
+        if (rest[at] === '"') {
+          at += 1;
+          closed = true;
+          break;
+        }
+        at += 1;
+      }
+      if (!closed) return null;
+      tokens.push(rest.slice(start, at));
+      continue;
+    }
+    while (at < rest.length && rest[at] !== " ") at += 1;
+    tokens.push(rest.slice(start, at));
+  }
+  return tokens;
+};
+
 const pathFromDiffGit = (line: string): string | null => {
-  const parts = splitPaths(line.slice(DIFF_GIT.length));
-  const first = parts[0];
-  const second = parts[1];
-  if (first === undefined || second === undefined || parts.length !== 2) return null;
-  if (second === "/dev/null") return stripPrefix(first);
-  return stripPrefix(second);
+  const tokens = headerTokens(line.slice(DIFF_GIT.length));
+  if (tokens === null || tokens.length !== 2) return null;
+  const first = tokens[0];
+  const second = tokens[1];
+  if (first === undefined || second === undefined) return null;
+  const to = decodeGitPath(second);
+  return to === "/dev/null" ? decodeGitPath(first) : to;
 };
 
 const pathFromPlusMinus = (line: string, marker: string): string | null => {
   const rest = line.slice(marker.length).trim();
   if (rest === "") return null;
   const file = (rest.split("\t")[0] ?? "").trim();
-  if (file === "" || file === "/dev/null") return null;
-  const unquoted = file.startsWith('"') && file.endsWith('"') ? file.slice(1, -1) : file;
-  return stripPrefix(unquoted);
+  if (file === "") return null;
+  const path = decodeGitPath(file);
+  if (path === "" || path === "/dev/null") return null;
+  return path;
+};
+
+const BINARY_FILES = /^Binary files (.+) and (.+) differ$/;
+
+const pathFromBinaryLine = (lines: ReadonlyArray<string>): string | null => {
+  for (const line of lines) {
+    const match = BINARY_FILES.exec(line);
+    if (match === null) continue;
+    const left = match[1];
+    const right = match[2];
+    if (left === undefined || right === undefined) continue;
+    const to = decodeGitPath(right);
+    return to === "/dev/null" ? decodeGitPath(left) : to;
+  }
+  return null;
 };
 
 const pathOfSection = (lines: ReadonlyArray<string>): string | null => {
@@ -118,7 +205,7 @@ const pathOfSection = (lines: ReadonlyArray<string>): string | null => {
       if (found !== null) minus = found;
     }
   }
-  return minus;
+  return minus ?? pathFromBinaryLine(lines);
 };
 
 type Body = {
