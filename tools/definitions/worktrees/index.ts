@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Goal } from "@opencode/schema/goal";
 import { AbsolutePath } from "@opencode/schema/schema";
@@ -15,6 +15,7 @@ import {
   mismatch,
   refusal as policyRefusal,
   type Reads,
+  startProblem,
 } from "./classify";
 import {
   answered,
@@ -277,6 +278,61 @@ const resumeCut = async (
   return at.value;
 };
 
+type Resume = {
+  readonly input: typeof Start.Type;
+  readonly sessionID: Session.ID | undefined;
+  readonly projectDirectory: string;
+  readonly root: string;
+  readonly main: string | undefined;
+  readonly rows: ReadonlyArray<ListedWorktree>;
+  readonly branch: string;
+  readonly detached: boolean;
+};
+
+/**
+ * The worktree this start is resuming, or `undefined` when this call is not a resume.
+ *
+ * Only a worktree this tool owns resumes: the main checkout is never a start target, the
+ * tool never creates outside its root, and a session already standing in a worktree is
+ * the one-worktree-per-session refusal rather than something to move again. `undefined`
+ * sends the caller on to `policyRefusal`, which names whichever of those it is.
+ */
+const resumeOwned = (ctx: Plugin.Context, resume: Resume) =>
+  Effect.gen(function* () {
+    const mine = resume.rows.find((one) => one.directory === join(resume.root, resume.input.name));
+    if (
+      mine === undefined ||
+      mine.directory === resume.main ||
+      !mine.directory.startsWith(`${resume.root}${sep}`)
+    )
+      return undefined;
+
+    const sessionDirectory = yield* whereIs(ctx, resume.sessionID);
+    if (resume.sessionID !== undefined && sessionDirectory !== resume.main) return undefined;
+
+    const on = yield* Effect.promise(() => currentBranch(mine.directory));
+    const where = on.kind === "read" ? on.value : undefined;
+    if (where !== "HEAD" && where !== resume.branch) return undefined;
+
+    const cut =
+      where === resume.branch
+        ? resume.branch
+        : yield* Effect.promise(() =>
+            resumeCut(resume.projectDirectory, mine.directory, resume.input.base),
+          );
+    const expected = yield* Effect.promise(() => commitOf(resume.projectDirectory, cut));
+    return {
+      kind: "start" as const,
+      input: resume.input as unknown as Schema.Json,
+      sessionID: resume.sessionID ?? null,
+      directory: mine.directory,
+      branch: resume.branch,
+      cut,
+      detached: resume.detached,
+      expected: expected.kind === "read" ? expected.value : "",
+    };
+  });
+
 const beginStart = (ctx: Plugin.Context) =>
   Effect.fn("spectre.worktrees.start")(function* (
     input: typeof Start.Type,
@@ -286,34 +342,29 @@ const beginStart = (ctx: Plugin.Context) =>
     const detached = input.detached === true;
     const branch = input.branch ?? input.name;
 
+    // The resume shortcut below answers on a path match alone, so the name and branch
+    // are checked before it can. The same check runs again inside `policyRefusal`, and
+    // this one is what keeps an invalid name from reaching the shortcut first.
+    const invalid = startProblem(input.name, branch);
+    if (invalid !== undefined) return answer(rejected(invalid));
+
     const listing = yield* Effect.promise(() => listed(projectDirectory));
     if (listing.kind === "no-repository") return answer(rejected(listing.why));
     const rows = listing.rows;
     const bare = bareOf(rows);
     const root = rootFor(bare ?? projectDirectory);
 
-    const mine = rows.find((one) => one.directory === join(root, input.name));
-    if (mine !== undefined) {
-      const on = yield* Effect.promise(() => currentBranch(mine.directory));
-      const where = on.kind === "read" ? on.value : undefined;
-      if (where === "HEAD" || where === branch) {
-        const cut =
-          where === branch
-            ? branch
-            : yield* Effect.promise(() => resumeCut(projectDirectory, mine.directory, input.base));
-        const expected = yield* Effect.promise(() => commitOf(projectDirectory, cut));
-        return {
-          kind: "start" as const,
-          input: input as unknown as Schema.Json,
-          sessionID: sessionID ?? null,
-          directory: mine.directory,
-          branch,
-          cut,
-          detached,
-          expected: expected.kind === "read" ? expected.value : "",
-        };
-      }
-    }
+    const resumed = yield* resumeOwned(ctx, {
+      input,
+      sessionID,
+      projectDirectory,
+      root,
+      main: mainOf(rows),
+      rows,
+      branch,
+      detached,
+    });
+    if (resumed !== undefined) return resumed;
 
     const [branchTaken, base, sessionDirectory] = yield* Effect.promise(async () => {
       const [exists, resolved, where] = await Promise.all([

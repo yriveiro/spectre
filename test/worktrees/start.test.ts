@@ -604,7 +604,7 @@ describe("start before the resume shortcut validates", () => {
   });
 
   test("a session in a third worktree naming that worktree is wrong-session", async () => {
-    const { resolved, bare, main } = await bareLayout();
+    const { resolved, bare } = await bareLayout();
     const third = `${resolved}/spectre-worktrees/third`;
     await git(bare, ["worktree", "add", "-q", third, "-b", "third", "main"]);
     const fake = host(bare, resolved);
