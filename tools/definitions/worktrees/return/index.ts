@@ -1,9 +1,8 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import type { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
-import { appLayer } from "../service";
+import { appLayer, Worktrees } from "../service";
 import { home, type Standing, say } from "./home";
-import { ask } from "./standing";
 
 /**
  * The move, or the reason there was not one. `undefined` is the silent path, which is
@@ -31,14 +30,16 @@ const rescue = (ctx: Plugin.Context, asked: Standing, sessionID: Session.ID) =>
  */
 export const update = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
+    const layer = appLayer(ctx);
     yield* ctx.session.hook("prompt", (event) =>
       Effect.gen(function* () {
-        const asked = yield* ask(ctx, event.sessionID);
+        const trees = yield* Worktrees;
+        const asked = yield* trees.standing(event.sessionID);
         if (asked === undefined) return;
         const line = yield* rescue(ctx, asked, event.sessionID);
         if (line !== undefined) event.prompt.text = `${line}\n\n${event.prompt.text}`;
       }).pipe(
-        Effect.provide(appLayer(ctx)),
+        Effect.provide(layer),
         // Session hooks are declared `NoFailures` (`packages/core/src/plugin/hooks.ts`
         // at v2.5.1), so this callback has to be total: a prompt must not fail
         // because a rescue could not be measured.
@@ -53,7 +54,8 @@ export const update = (ctx: Plugin.Context) =>
 
     yield* ctx.tool.hook("execute.before", (event) =>
       Effect.gen(function* () {
-        const asked = yield* ask(ctx, event.sessionID);
+        const trees = yield* Worktrees;
+        const asked = yield* trees.standing(event.sessionID);
         if (asked === undefined) return;
         const line = yield* rescue(ctx, asked, event.sessionID);
         if (line === undefined) return;
@@ -63,7 +65,7 @@ export const update = (ctx: Plugin.Context) =>
           }),
         );
       }).pipe(
-        Effect.provide(appLayer(ctx)),
+        Effect.provide(layer),
         // `catchDefect`, not `catchCause`: the rejection above is a typed
         // `Tool.Error` and is the whole point of this channel, so it has to reach the
         // caller. Only a defect — a measurement that blew up — is swallowed, because a

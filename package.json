@@ -87,7 +87,6 @@
   "imports": {
     "#scripts/host-version": "./scripts/host-version.ts",
     "#tools/durable": "./tools/durable.ts",
-    "#tools/git": "./tools/git.ts",
     "#tools/guard": "./tools/guard.ts",
     "#tools/paths": "./tools/paths.ts",
     "#tools/process": "./tools/process.ts",

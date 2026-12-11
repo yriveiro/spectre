@@ -95,11 +95,6 @@ export const Rejected = Schema.Struct({
   problems: Schema.String.annotate({ description: "Nothing was created." }),
 });
 
-/**
- * One field, one sentence, on both outcomes that can carry it. `start` never sets it,
- * because a start that reports a move is `opened`, and an `unverified` start is one
- * whose session was deliberately not moved.
- */
 const MovedTo = Schema.optionalKey(Schema.String).annotate({
   description: "Where this session was moved to, when this call moved it. Absent when it did not.",
 });
@@ -145,7 +140,6 @@ export const Output = Schema.Union([
 export type OutputValue = typeof Output.Type;
 export type StartInput = typeof Start.Type;
 export type RemoveInput = typeof Remove.Type;
-export type ListInput = typeof List.Type;
 
 export const rejected = (problems: string): OutputValue => ({ status: "rejected", problems });
 

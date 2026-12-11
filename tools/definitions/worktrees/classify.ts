@@ -72,14 +72,6 @@ export const trackedChanges = (
 export const dirtyLabel = (changes: { tracked: number; scratch: number }): string =>
   dirtyOf(trackedOf(changes));
 
-/**
- * A read that failed is its own value, never the reassuring one. `unknown` is not
- * `clean`, and `clean` is what the delete decision reads as a licence.
- *
- * `Tracked` is the one spelling of these four states: the survey counts them, the
- * buckets read them, and the session-return sentence formats them. A second union
- * carrying the same four would let the two disagree about what a clean tree is.
- */
 export type Tracked =
   | { readonly kind: "clean" }
   | { readonly kind: "wip"; readonly count: number }
@@ -150,18 +142,12 @@ export const count = (worktrees: ReadonlyArray<{ readonly bucket: Bucket }>) =>
     Object.fromEntries(BUCKETS.map((name) => [name, 0])) as Record<Bucket, number>,
   );
 
-/**
- * A branch name outlives its pull request, so one name can carry several. The match
- * that still holds somebody up wins: a closed request is proof the author let it go.
- */
 export const prFor = (branch: string, pulled: ReadonlyArray<PullRequest>): string => {
   const matching = pulled.filter((one) => one.headRefName === branch);
   const open = matching.find((one) => one.state === "OPEN");
   const found = open ?? matching[0];
   return found === undefined ? "-" : `#${found.number}/${found.state}`;
 };
-
-export type { PullRequest };
 
 /**
  * Everything a start needs to know, gathered by one read of `git worktree list

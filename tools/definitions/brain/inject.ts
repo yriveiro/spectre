@@ -2,14 +2,13 @@ import type { Plugin } from "@opencode/plugin/effect";
 import { InstructionEntry } from "@opencode/schema/instruction-entry";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { type Context, Effect } from "effect";
-import type { Git } from "#tools/git";
 import type { Process } from "#tools/process";
 import { renderIndex } from "./cortex";
 import { Brain } from "./service";
 
 const BRAIN_KEY = InstructionEntry.Key.make("spectre.brain");
 
-export const attach = (ctx: Plugin.Context, context: Context.Context<Brain | Git | Process>) =>
+export const attach = (ctx: Plugin.Context, context: Context.Context<Brain | Process>) =>
   Effect.gen(function* () {
     yield* ctx.session.hook("prompt", (event) =>
       Effect.gen(function* () {

@@ -1,20 +1,12 @@
 import { Effect } from "effect";
-import {
-  BUCKETS,
-  type Bucket,
-  bucket,
-  count,
-  dirtyOf,
-  type PullRequest,
-  prFor,
-  type Tracked,
-  trackedChanges,
-  trackedOf,
-} from "./classify";
+import { bucket, dirtyOf, prFor, type Tracked, trackedChanges, trackedOf } from "./classify";
+import type { Row as ContractRow } from "./contract";
 import {
   answered,
+  isAncestor,
   type ListedWorktree,
   listed,
+  type PullRequest,
   pullRequests,
   type Result,
   git as run,
@@ -22,17 +14,7 @@ import {
   trunkOf,
 } from "./read";
 
-export type Row = {
-  readonly path: string;
-  readonly branch: string;
-  readonly head: string;
-  readonly ageDays: number;
-  readonly merged: boolean | "unknown";
-  readonly dirty: string;
-  readonly remote: string;
-  readonly pr: string;
-  readonly bucket: Bucket;
-};
+export type Row = typeof ContractRow.Type;
 
 export type Report = {
   readonly worktrees: ReadonlyArray<Row>;
@@ -82,13 +64,13 @@ const landing = Effect.fn("worktrees.survey.landing")(function* (
   head: string,
 ) {
   const base = `origin/${trunkBranch}`;
-  const ancestor = yield* run(main, ["merge-base", "--is-ancestor", `${head}^{commit}`, base]);
-  if (answered(ancestor)) return { merged: true, patches: "landed" } as const;
+  const ancestor = yield* isAncestor(main, `${head}^{commit}`, base);
+  if (ancestor === true) return { merged: true, patches: "landed" } as const;
 
   const cherry = yield* run(main, ["cherry", base, branch]);
   if (!cherry.ran || cherry.code !== 0)
     return {
-      merged: ancestor.ran ? (false as const) : ("unknown" as const),
+      merged: ancestor === undefined ? ("unknown" as const) : (false as const),
       patches: "unknown",
     } as const;
   if (cherry.out === "") return { merged: false, patches: "landed" } as const;
@@ -222,5 +204,3 @@ export const audit = Effect.fn("worktrees.survey.audit")(function* (directory: s
 
   return { worktrees, problems } satisfies Report;
 });
-
-export { BUCKETS, count };

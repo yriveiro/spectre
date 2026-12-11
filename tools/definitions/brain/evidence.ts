@@ -1,4 +1,4 @@
-import { Cause, Duration, Effect } from "effect";
+import { Duration, Effect } from "effect";
 import { Process } from "#tools/process";
 
 /**
@@ -190,12 +190,13 @@ const measure = Effect.fn("spectre.brain.evidence.measure")(function* (
  * path comes back in `missing` rather than being skipped or counted as zero.
  */
 export const evidence = (directory: string, subject: ReadonlyArray<string>) =>
-  measure(directory, subject).pipe(
-    Effect.catchCause((cause) =>
-      Effect.succeed({
-        rows: [],
-        missing: [],
-        problems: [`evidence failed: ${String(Cause.squash(cause))}`],
-      } satisfies EvidenceReport),
-    ),
-  );
+  Effect.gen(function* () {
+    const outcome = yield* Effect.result(measure(directory, subject));
+    return outcome._tag === "Success"
+      ? outcome.success
+      : ({
+          rows: [],
+          missing: [],
+          problems: [`evidence failed: ${String(outcome.failure)}`],
+        } satisfies EvidenceReport);
+  });

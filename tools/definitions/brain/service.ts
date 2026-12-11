@@ -3,7 +3,6 @@ import type { Plugin } from "@opencode/plugin/effect";
 import type { PromptInput } from "@opencode/schema/prompt-input";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Context, Effect, Layer } from "effect";
-import { Git } from "#tools/git";
 import { Process } from "#tools/process";
 import { memoIn } from "#tools/scoped";
 import type {
@@ -282,5 +281,4 @@ const layerFor = (ctx: Plugin.Context) =>
     }),
   );
 
-export const appLayer = (ctx: Plugin.Context) =>
-  Layer.mergeAll(layerFor(ctx), Git.layer.pipe(Layer.provide(Process.layer)), Process.layer);
+export const appLayer = (ctx: Plugin.Context) => Layer.mergeAll(layerFor(ctx), Process.layer);

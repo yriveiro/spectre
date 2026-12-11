@@ -1,6 +1,5 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Effect } from "effect";
-import type { Git } from "#tools/git";
 import { assertPermission } from "#tools/guard";
 import type { Process } from "#tools/process";
 import { Action, Answered } from "./contract";
@@ -42,7 +41,7 @@ const dispatch = (trees: BrainInterface, input: typeof Action.Type) => {
 
 export const brain = (
   ctx: Plugin.Context,
-  context?: Context.Context<Brain | Git | Process>,
+  context?: Context.Context<Brain | Process>,
 ): Tool.Info<typeof Action, typeof Answered> => {
   const provide = <A, E>(program: Effect.Effect<A, E, Brain | Process>) =>
     context === undefined

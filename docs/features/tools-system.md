@@ -171,7 +171,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 
 | Tool | `codemode` | `permission` | Purpose | Declared at |
 | --- | --- | --- | --- | --- |
-| `brain` | `true` | `read` | Query and record project memory in `.spectre/brain`. | `tools/definitions/brain/index.ts:43` |
+| `brain` | `true` | `read` | Query and record project memory in `.spectre/brain`. | `tools/definitions/brain/index.ts:42` |
 | `canvas` | `true` | `canvas` | Publish or patch HTML, diagram, and review artifacts. | `tools/definitions/canvas/index.ts:384` |
 | `comments` | `{ idempotent: true }` | `read` | Inventory comments, docblocks, and suppressions. | `tools/definitions/comments/index.ts:186` |
 | `files` | `{ idempotent: true }` | `read` | Read project files in one call under a byte budget. | `tools/definitions/files/index.ts` |
@@ -189,7 +189,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `solidjs` | `{ idempotent: true }` | `read` | Detect Solid 1 or 2 and audit JSX reactivity. | `tools/definitions/solidjs/index.ts:152` |
 | `stack` | `{ idempotent: true }` | `read` | Evaluate stacked pull requests for merge order. | `tools/definitions/stack/index.ts:63` |
 | `stackProfile` | `{ idempotent: true }` | `read` | Resolve the workspace stack to skills, principles, and oracles. | `tools/definitions/stack-profile/index.ts:169` |
-| `worktrees` | `true` | `worktree` | List, open, remove, and enter git worktrees. | `tools/definitions/worktrees/index.ts:30` |
+| `worktrees` | `true` | `worktree` | List, open, remove, and enter git worktrees. | `tools/definitions/worktrees/index.ts:14` |
 
 Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent, 0 pinned. `ripwire` carries no `permission`, so the host filters it under the effective name (`packages/core/src/tool.ts:636`).
 

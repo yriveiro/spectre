@@ -299,8 +299,8 @@ None measured. The Brain service layer owns the `seen` index, and the plugin sco
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/brain/index.ts:43`, `commands/definitions/brain/index.ts:14`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
-- **Internals:** `tools/scoped.ts:27`, `tools/definitions/brain/ledger.ts:88`, `tools/definitions/brain/neuron.ts:40`, `tools/definitions/brain/standing.ts:95`, `tools/definitions/brain/recall.ts:174`, `tools/definitions/brain/evidence.ts:192`, `tools/definitions/brain/cortex.ts:168`, `tools/definitions/brain/snapshot.ts:331`, `tools/definitions/canvas/index.ts:135`, `tools/definitions/canvas/brain.ts:501`
+- **Entry points:** `tools/definitions/brain/index.ts:42`, `commands/definitions/brain/index.ts:14`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
+- **Internals:** `tools/scoped.ts:27`, `tools/definitions/brain/ledger.ts:88`, `tools/definitions/brain/neuron.ts:40`, `tools/definitions/brain/standing.ts:95`, `tools/definitions/brain/recall.ts:174`, `tools/definitions/brain/evidence.ts:192`, `tools/definitions/brain/cortex.ts:168`, `tools/definitions/brain/snapshot.ts:334`, `tools/definitions/canvas/index.ts:135`, `tools/definitions/canvas/brain.ts:501`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/brain/evidence.test.ts`, `test/brain/inject.test.ts`, `test/brain/ledger.test.ts`, `test/brain/neuron.test.ts`, `test/brain/recall.test.ts`, `test/brain/snapshot.test.ts`, `test/brain/status.test.ts`, `test/brain/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:211`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/agent.ts:15`, `packages/schema/src/location.ts:24`, `packages/client/src/effect/api/api.ts:1490`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

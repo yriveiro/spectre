@@ -67,15 +67,6 @@ const layout = async (branch = "main") => {
   return { bare, main: await toplevel(main), other: await toplevel(other) };
 };
 
-/**
- * The host's remove as v2.1.1 shapes it (`packages/core/src/worktree.ts` delegating to
- * `packages/core/src/git.ts`): `git worktree remove` is spawned with the repository's
- * common directory as its cwd, so the removal itself works whatever the caller's cwd
- * is. That is why this test needs a tool-side fix and not a git workaround.
- *
- * The session is a location, not a call log, so the assertions below can be about where
- * the session ended up rather than about which methods were invoked.
- */
 /** git's own spelling of a worktree's top level, which is not the spelling TMPDIR hands out. */
 const toplevel = async (path: string) => {
   const found = await git(path, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);

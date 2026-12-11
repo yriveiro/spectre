@@ -1,0 +1,26 @@
+id: no-effect-catchcause
+language: TypeScript
+message: catchCause/catchAll swallow defects and interruption. Recover typed failures with Effect.result or catchTag; hook callbacks that must be total are exempt by omission from this file list.
+severity: error
+files:
+  - tools/paths.ts
+  - tools/process.ts
+  - tools/definitions/worktrees/service.ts
+  - tools/definitions/worktrees/return/standing.ts
+  - tools/definitions/brain/evidence.ts
+  - tools/definitions/brain/cortex.ts
+  - tools/definitions/brain/ledger.ts
+  - tools/definitions/brain/neuron.ts
+  - tools/definitions/brain/snapshot.ts
+  - tools/definitions/brain/recall.ts
+  - tools/definitions/brain/standing.ts
+  - tools/definitions/brain/service.ts
+  - tools/definitions/routing/locate.ts
+  - tools/definitions/routing/load.ts
+  - tools/definitions/routing/host.ts
+  - tools/definitions/routing/service.ts
+  - tools/definitions/routing/guard.ts
+rule:
+  any:
+    - pattern: Effect.catchCause($$$ARGS)
+    - pattern: Effect.catchAll($$$ARGS)

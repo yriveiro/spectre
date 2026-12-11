@@ -3,6 +3,7 @@ language: TypeScript
 message: Bare Effect.catch erases the typed error channel. Recover with Effect.catchTag or map at the boundary.
 severity: error
 files:
+  - tools/paths.ts
   - tools/process.ts
   - tools/git.ts
   - tools/definitions/worktrees/**/*.ts

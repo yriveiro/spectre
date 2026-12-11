@@ -100,16 +100,19 @@ const rankCortex = (activeOrdered: ReadonlyArray<Claim>) => {
 };
 
 const readBody = Effect.fn("spectre.brain.snapshot.body")(function* (claim: Claim) {
-  return yield* Effect.tryPromise({
-    try: async (): Promise<string | null> => {
-      const file = Bun.file(claim.path);
-      if (!(await file.exists())) return null;
-      const raw = await file.text();
-      const stripped = raw.replace(FRONTMATTER, "").trim();
-      return stripped.length === 0 || stripped === claim.claim.trim() ? null : stripped;
-    },
-    catch: (cause) => cause,
-  }).pipe(Effect.catchCause(() => Effect.succeed(null)));
+  const found = yield* Effect.result(
+    Effect.tryPromise({
+      try: async (): Promise<string | null> => {
+        const file = Bun.file(claim.path);
+        if (!(await file.exists())) return null;
+        const raw = await file.text();
+        const stripped = raw.replace(FRONTMATTER, "").trim();
+        return stripped.length === 0 || stripped === claim.claim.trim() ? null : stripped;
+      },
+      catch: (cause) => cause,
+    }),
+  );
+  return found._tag === "Success" ? found.success : null;
 });
 
 const buildDegreeMap = (

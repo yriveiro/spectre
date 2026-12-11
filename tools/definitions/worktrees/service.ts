@@ -1,10 +1,9 @@
-import { join, sep } from "node:path";
+import { basename, join, sep } from "node:path";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Goal } from "@opencode/schema/goal";
 import { AbsolutePath } from "@opencode/schema/schema";
 import type { Session } from "@opencode/schema/session";
 import { Context, Effect, Layer } from "effect";
-import { Git } from "#tools/git";
 import { canonical } from "#tools/paths";
 import { Process } from "#tools/process";
 import {
@@ -15,8 +14,12 @@ import {
   LEDGER_PATH,
   mismatch,
   refusal as policyRefusal,
+  prFor,
   type Reads,
   startProblem,
+  type Tracked,
+  trackedChanges,
+  trackedOf,
 } from "./classify";
 import {
   type BeginResult,
@@ -40,10 +43,12 @@ import {
   git,
   head,
   hostRefusal,
+  isAncestor,
   isWorktree,
   type ListedWorktree,
   listed,
-  mainOf,
+  type PullRequest,
+  pullRequests,
   resolves,
   rootFor,
   statusPorcelain,
@@ -51,39 +56,43 @@ import {
   toplevel,
   trunkOf,
 } from "./read";
+import type { Branch, Landing, Standing } from "./return/home";
+import { isDirectory } from "./return/standing";
 import { audit, type Report } from "./survey";
 
-export interface WorktreesInterface {
+interface WorktreesInterface {
   readonly begin: (
     input: StartInput,
     sessionID: Session.ID | undefined,
-  ) => Effect.Effect<BeginResult, never, Git>;
-  readonly finish: (data: StartData) => Effect.Effect<OutputValue, never, Git>;
-  readonly audit: (repo: string) => Effect.Effect<Report, never, Git | Process>;
+  ) => Effect.Effect<BeginResult, never, Process>;
+  readonly finish: (data: StartData) => Effect.Effect<OutputValue, never, Process>;
+  readonly audit: (repo: string) => Effect.Effect<Report, never, Process>;
   readonly remove: (
     input: RemoveInput,
     sessionID: Session.ID | undefined,
-  ) => Effect.Effect<OutputValue, never, Git>;
+  ) => Effect.Effect<OutputValue, never, Process>;
+  readonly standing: (sessionID: Session.ID) => Effect.Effect<Standing | undefined, never, Process>;
 }
 
 export class Worktrees extends Context.Service<Worktrees, WorktreesInterface>()(
   "spectre/Worktrees",
 ) {}
 
-/**
- * The calling session's worktree top level, resolved by git rather than compared as a
- * string: the session's spelling and git's differ and mean one directory.
- *
- * `undefined` means the call carries no session, or the session could not be read. Both
- * are "this tool cannot place the caller", and each caller says so in its own terms —
- * `start` refuses, because a worktree nobody moves into is not a start.
- */
-const whereIs = (ctx: Plugin.Context, sessionID: Session.ID | undefined) =>
+type Where =
+  | { readonly kind: "found"; readonly directory: string }
+  | { readonly kind: "no-session" }
+  | { readonly kind: "unreadable" };
+
+const whereIs = (
+  ctx: Plugin.Context,
+  sessionID: Session.ID | undefined,
+): Effect.Effect<Where, never, Process> =>
   Effect.gen(function* () {
-    if (sessionID === undefined) return undefined;
+    if (sessionID === undefined) return { kind: "no-session" } satisfies Where;
     const found = yield* Effect.result(ctx.session.get({ sessionID }));
-    if (found._tag === "Failure") return undefined;
-    return yield* toplevel(found.success.location.directory);
+    if (found._tag === "Failure") return { kind: "unreadable" } satisfies Where;
+    const directory = yield* toplevel(found.success.location.directory);
+    return directory === undefined ? { kind: "unreadable" } : { kind: "found", directory };
   });
 
 const prepareWorktree = Effect.fn("spectre.worktrees.prepare")(function* (
@@ -132,19 +141,19 @@ const verifyWorktree = Effect.fn("spectre.worktrees.verify")(function* (
 const clearLedgerScratch = Effect.fn("spectre.worktrees.ledger.clear")(function* (
   directory: string,
 ) {
-  return yield* Effect.gen(function* () {
-    const treeStatus = yield* statusPorcelain(directory);
-    if (!answered(treeStatus) || !isLedgerOnlyPorcelain(treeStatus.out)) return undefined;
-    const file = Bun.file(`${directory}/${LEDGER_PATH}`);
-    if (!(yield* Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause })))
-      return undefined;
-    const saved = yield* Effect.tryPromise({
-      try: () => file.bytes(),
-      catch: (cause) => cause,
-    });
-    yield* Effect.tryPromise({ try: () => file.delete(), catch: (cause) => cause });
-    return saved;
-  }).pipe(Effect.catchCause(() => Effect.succeed(undefined)));
+  const treeStatus = yield* statusPorcelain(directory);
+  if (!answered(treeStatus) || !isLedgerOnlyPorcelain(treeStatus.out)) return undefined;
+  const file = Bun.file(`${directory}/${LEDGER_PATH}`);
+  const present = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
+  );
+  if (present._tag === "Failure" || !present.success) return undefined;
+  const saved = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.bytes(), catch: (cause) => cause }),
+  );
+  if (saved._tag === "Failure") return undefined;
+  yield* Effect.result(Effect.tryPromise({ try: () => file.delete(), catch: (cause) => cause }));
+  return saved.success;
 });
 
 const resumeCut = Effect.fn("spectre.worktrees.start.resumeCut")(function* (
@@ -173,14 +182,6 @@ type Resume = {
   readonly detached: boolean;
 };
 
-/**
- * The worktree this start is resuming, or `undefined` when this call is not a resume.
- *
- * Only a worktree this tool owns resumes: the main checkout is never a start target, the
- * tool never creates outside its root, and a session already standing in a worktree is
- * the one-worktree-per-session refusal rather than something to move again. `undefined`
- * sends the caller on to `policyRefusal`, which names whichever of those it is.
- */
 const resumeOwned = (ctx: Plugin.Context, resume: Resume) =>
   Effect.gen(function* () {
     const mine = resume.rows.find((one) => one.directory === join(resume.root, resume.input.name));
@@ -191,8 +192,12 @@ const resumeOwned = (ctx: Plugin.Context, resume: Resume) =>
     )
       return undefined;
 
-    const sessionDirectory = yield* whereIs(ctx, resume.sessionID);
-    if (resume.sessionID !== undefined && sessionDirectory !== resume.main) return undefined;
+    const placed = yield* whereIs(ctx, resume.sessionID);
+    if (
+      resume.sessionID !== undefined &&
+      (placed.kind !== "found" || placed.directory !== resume.main)
+    )
+      return undefined;
 
     const on = yield* currentBranch(mine.directory);
     const where = on.kind === "read" ? on.value : undefined;
@@ -246,7 +251,7 @@ const beginStart = (ctx: Plugin.Context) =>
       sessionID,
       projectDirectory,
       root,
-      main: mainOf(rows),
+      main: trunkOf(rows)?.directory,
       rows,
       branch,
       detached,
@@ -254,7 +259,7 @@ const beginStart = (ctx: Plugin.Context) =>
     if (resumed !== undefined) return resumed;
 
     const requestedBase = input.base;
-    const [branchTaken, base, sessionDirectory] = yield* Effect.all(
+    const [branchTaken, base, sessionWhere] = yield* Effect.all(
       [
         detached ? Effect.succeed(false) : branchExists(projectDirectory, branch),
         requestedBase === undefined
@@ -266,6 +271,14 @@ const beginStart = (ctx: Plugin.Context) =>
       ],
       { concurrency: "unbounded" },
     );
+
+    if (sessionWhere.kind === "unreadable")
+      return answer(
+        rejected(
+          "this session could not be read, so its directory is unknown. Open a session in the project's trunk worktree and call it again.",
+        ),
+      );
+    const sessionDirectory = sessionWhere.kind === "found" ? sessionWhere.directory : undefined;
 
     const state = detached ? { kind: "new" as const } : branchStateOf(branch, branchTaken, rows);
 
@@ -406,19 +419,18 @@ const finishStart = (ctx: Plugin.Context) =>
     } satisfies OutputValue;
   });
 
-/**
- * The caller out of the way, or the reason the removal is not happening at all. This is
- * a statement about the session rather than about the directory: the host's removal
- * deletes a path and leaves a session's own row alone, so the two have to be ordered by
- * whoever calls this, and the ordering is the whole fix.
- */
 const escortSession = (ctx: Plugin.Context) =>
   Effect.fn("spectre.worktrees.escort")(function* (
     sessionID: Session.ID | undefined,
     target: string,
     rows: ReadonlyArray<ListedWorktree>,
   ) {
-    const plan = escort({ sessionDirectory: yield* whereIs(ctx, sessionID), target, rows });
+    const placed = yield* whereIs(ctx, sessionID);
+    const plan = escort({
+      sessionDirectory: placed.kind === "found" ? placed.directory : undefined,
+      target,
+      rows,
+    });
     if (plan.kind === "nowhere") return { kind: "refused" as const, problems: plan.why };
     if (plan.kind === "stay" || sessionID === undefined) return { kind: "clear" as const };
 
@@ -433,16 +445,6 @@ const escortSession = (ctx: Plugin.Context) =>
       : { kind: "moved" as const, to: plan.to };
   });
 
-/**
- * A session's live goal holds the worktree it was armed in. `remove` moves the
- * caller to the trunk before deleting the directory, so a goal left active would
- * follow the session home and keep working on the wrong tree; a paused goal
- * would resume there later. The guard is about the caller only. A second
- * session's goal in the target is protected by the existing buckets.
- *
- * A session that cannot be read is not a session that is not in the target. The
- * read and the place both refuse rather than let the removal continue.
- */
 const goalHolding = (ctx: Plugin.Context) =>
   Effect.fn("spectre.worktrees.goal")(function* (
     sessionID: Session.ID | undefined,
@@ -471,11 +473,6 @@ const goalHolding = (ctx: Plugin.Context) =>
     return undefined;
   });
 
-/**
- * What git can say about a directory before the host is asked to delete it: whether the
- * directory is there at all, whether git still lists it, and which branch it holds.
- * Three reads that do not depend on each other, so they are asked together.
- */
 const standingReads = (directory: string, rows: ReadonlyArray<ListedWorktree>) =>
   Effect.gen(function* () {
     const [onDisk, named] = yield* Effect.all([isWorktree(directory), currentBranch(directory)], {
@@ -499,7 +496,7 @@ const detachedRefusal = (directory: string, rows: ReadonlyArray<ListedWorktree>)
   Effect.gen(function* () {
     const target = rows.find((one) => one.directory === directory);
     const at = target?.head;
-    const trunk = mainOf(rows);
+    const trunk = trunkOf(rows)?.directory;
     if (at === undefined || trunk === undefined) {
       const missing =
         at === undefined
@@ -539,10 +536,12 @@ const removeWithLedgerRollback = (
     );
     if (removed._tag === "Failure") {
       if (savedLedger !== undefined) {
-        yield* Effect.tryPromise({
-          try: () => Bun.write(`${directory}/${LEDGER_PATH}`, savedLedger),
-          catch: (cause) => cause,
-        }).pipe(Effect.catchCause(() => Effect.void));
+        yield* Effect.result(
+          Effect.tryPromise({
+            try: () => Bun.write(`${directory}/${LEDGER_PATH}`, savedLedger),
+            catch: (cause) => cause,
+          }),
+        );
       }
       const why = hostRefusal(removed.failure);
       return {
@@ -613,13 +612,119 @@ const runRemove = (ctx: Plugin.Context) =>
     return yield* removeWithLedgerRollback(ctx, target, kept);
   });
 
+const trackedStatus = (porcelain: string): Tracked => trackedOf(trackedChanges(porcelain));
+
+const countText = (out: string): number | undefined => {
+  const n = Number(out);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+const nameOf = Effect.fn("spectre.worktrees.standing.name")(function* (
+  rows: ReadonlyArray<{ readonly directory: string; readonly branch?: string }>,
+  lost: string,
+  main: string,
+) {
+  const row = rows.find((one) => one.directory === lost);
+  if (row?.branch !== undefined) return { kind: "named-by-git" as const, name: row.branch };
+
+  const guess = basename(lost);
+  const ref = yield* git(main, ["show-ref", "--verify", "--quiet", `refs/heads/${guess}`]);
+  if (answered(ref)) return { kind: "recovered-from-path" as const, name: guess };
+  return {
+    kind: "unrecoverable" as const,
+    why: `git lists no row for ${lost} and has no branch named ${guess}`,
+  };
+});
+
+const landed = Effect.fn("spectre.worktrees.standing.landed")(function* (
+  branch: Branch,
+  main: string,
+  trunkRef: string,
+  prs: ReadonlyArray<PullRequest>,
+) {
+  if (branch.kind === "unrecoverable") return { kind: "unknown" as const, why: branch.why };
+
+  const ancestor = yield* isAncestor(main, `${branch.name}^{commit}`, trunkRef);
+  if (ancestor === true) return { kind: "on-main" as const, by: "ancestor" as const };
+  if (prFor(branch.name, prs).includes("MERGED"))
+    return { kind: "on-main" as const, by: "merged-pr" as const };
+
+  const ahead = yield* git(main, ["rev-list", "--count", `${trunkRef}..${branch.name}`]);
+  if (!ahead.ran || ahead.code !== 0)
+    return {
+      kind: "unknown" as const,
+      why: `git could not compare ${branch.name} with ${trunkRef}`,
+    };
+
+  const since = countText(ahead.out);
+  if (since === undefined)
+    return { kind: "unknown" as const, why: `git returned no count for ${branch.name}` };
+  return since > 0
+    ? { kind: "not-on-main" as const, since }
+    : ({ kind: "on-main" as const, by: "ancestor" as const } satisfies Landing);
+});
+
+const nothingStanding = (session: Session.ID, lost: AbsolutePath, why: string): Standing => ({
+  session,
+  where: { lost, onDisk: false },
+  main: { kind: "absent", why },
+  behind: undefined,
+  branch: { kind: "unrecoverable", why },
+  landing: { kind: "unknown", why },
+});
+
+const sessionStanding = (ctx: Plugin.Context) =>
+  Effect.fn("spectre.worktrees.standing")(function* (sessionID: Session.ID) {
+    const found = yield* Effect.result(ctx.session.get({ sessionID }));
+    if (found._tag === "Failure") return undefined;
+    if (found.success.projectID !== ctx.location.project.id) return undefined;
+
+    const lost = found.success.location.directory;
+    if (yield* isDirectory(lost)) return undefined;
+
+    const project = ctx.location.project.directory;
+    const listing = yield* listed(project);
+    if (listing.kind === "no-repository") return nothingStanding(sessionID, lost, listing.why);
+
+    const rows = listing.rows;
+    const trunk = trunkOf(rows);
+    if (trunk === undefined)
+      return nothingStanding(sessionID, lost, "git reports no worktree on main");
+    const trunkRef = trunk.branch === undefined ? "origin/main" : `origin/${trunk.branch}`;
+
+    const [prs, status, behind] = yield* Effect.all(
+      [
+        pullRequests(trunk.directory).pipe(Effect.map((pulled) => (pulled.ok ? pulled.prs : []))),
+        git(trunk.directory, ["status", "--porcelain"]),
+        git(trunk.directory, ["rev-list", "--count", `HEAD..${trunkRef}`]),
+      ],
+      { concurrency: "unbounded" },
+    );
+
+    const branch = yield* nameOf(rows, lost, trunk.directory);
+    const landing: Landing = yield* landed(branch, trunk.directory, trunkRef, prs);
+
+    return {
+      session: sessionID,
+      where: { lost, onDisk: false },
+      main: {
+        kind: "found" as const,
+        directory: AbsolutePath.make(trunk.directory),
+        dirty: answered(status) ? trackedStatus(status.out) : { kind: "unknown" as const },
+      },
+      behind: answered(behind) ? countText(behind.out) : undefined,
+      branch,
+      landing,
+    } satisfies Standing;
+  });
+
 const layerFor = (ctx: Plugin.Context) =>
   Layer.succeed(Worktrees)({
     begin: (input, sessionID) => beginStart(ctx)(input, sessionID),
     finish: (data) => finishStart(ctx)(data),
     audit: (repo) => audit(repo),
     remove: (input, sessionID) => runRemove(ctx)(input, sessionID),
+    standing: (sessionID) => sessionStanding(ctx)(sessionID),
   });
 
-export const appLayer = (ctx: Plugin.Context) =>
-  Layer.mergeAll(layerFor(ctx), Git.layer.pipe(Layer.provide(Process.layer)), Process.layer);
+export const appLayer = (ctx: Plugin.Context) => Layer.mergeAll(layerFor(ctx), Process.layer);

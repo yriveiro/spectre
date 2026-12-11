@@ -1,8 +1,9 @@
 id: no-json-parse-cast
 language: TypeScript
-message: Prefer Effect Schema JSON decoding over JSON.parse casts.
+message: Prefer Effect Schema JSON decoding over JSON.parse casts. Direct casts only; variable-mediated casts need decode at the boundary.
 severity: error
 files:
+  - tools/paths.ts
   - tools/process.ts
   - tools/git.ts
   - tools/definitions/worktrees/**/*.ts

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 /**
  * The host advertises a tool's `input` as JSON Schema, then decodes the model's
@@ -106,5 +106,52 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
     );
 
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("measured claims tools/FOR_AGENTS.md rests on", () => {
+  test("a brand emits the wrapped JSON schema and accepts plain JSON", () => {
+    const UserId = Schema.String.pipe(Schema.brand("UserId"));
+    const doc = Schema.toJsonSchemaDocument(Schema.Struct({ id: UserId })).schema;
+    expect(doc).toEqual({
+      type: "object",
+      properties: { id: { type: "string" } },
+      required: ["id"],
+      additionalProperties: true,
+    });
+    const payload: unknown = { id: "abc" };
+    expect(Schema.decodeUnknownOption(Schema.Struct({ id: UserId }))(payload)).toMatchObject({
+      _tag: "Some",
+      value: { id: "abc" },
+    });
+  });
+
+  test("optional advertises a null union and encodes undefined as null; optionalKey does neither", () => {
+    const Opt = Schema.Struct({
+      a: Schema.optional(Schema.String),
+      b: Schema.optionalKey(Schema.String),
+    });
+    const doc = Schema.toJsonSchemaDocument(Opt).schema as {
+      properties: Record<string, unknown>;
+    };
+    expect(doc.properties.a).toEqual({ anyOf: [{ type: "string" }, { type: "null" }] });
+    expect(doc.properties.b).toEqual({ type: "string" });
+    const enc = Schema.encodeSync(Schema.toCodecJson(Opt));
+    expect(enc({ a: undefined })).toEqual({ a: null });
+  });
+
+  test("optionalKey decode rejects explicit undefined and optional decode rejects null", () => {
+    const Opt = Schema.Struct({
+      a: Schema.optional(Schema.String),
+      b: Schema.optionalKey(Schema.String),
+    });
+    const withUndefined: unknown = { b: undefined };
+    const withNull: unknown = { a: null };
+    expect(
+      Effect.runSync(Effect.result(Schema.decodeUnknownEffect(Opt)(withUndefined))),
+    ).toMatchObject({ _tag: "Failure" });
+    expect(Effect.runSync(Effect.result(Schema.decodeUnknownEffect(Opt)(withNull)))).toMatchObject({
+      _tag: "Failure",
+    });
   });
 });

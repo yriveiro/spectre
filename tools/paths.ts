@@ -11,10 +11,9 @@ export const canonicalPath = async (path: string): Promise<string> => {
   }
 };
 
-/** The Effect form of `canonicalPath`, for programs that cannot await a Promise. */
 export const canonical = Effect.fn("paths.canonical")(function* (path: string) {
-  return yield* Effect.tryPromise({
-    try: () => realpath(path),
-    catch: (cause) => cause,
-  }).pipe(Effect.catchCause(() => Effect.succeed(resolve(path))));
+  const found = yield* Effect.result(
+    Effect.tryPromise({ try: () => canonicalPath(path), catch: (cause) => cause }),
+  );
+  return found._tag === "Success" ? found.success : resolve(path);
 });

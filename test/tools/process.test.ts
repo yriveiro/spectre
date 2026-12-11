@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Exit, Fiber, Layer } from "effect";
-import { Git } from "#tools/git";
+import { Effect, Exit, Fiber } from "effect";
 import { Process } from "#tools/process";
 
 const TMP = Bun.env.TMPDIR ?? "/tmp";
-const layer = Layer.mergeAll(Git.layer.pipe(Layer.provide(Process.layer)), Process.layer);
+const layer = Process.layer;
 
-const run = <A, E>(program: Effect.Effect<A, E, Git | Process>) =>
+const run = <A, E>(program: Effect.Effect<A, E, Process>) =>
   Effect.runPromise(program.pipe(Effect.provide(layer)));
 
 describe("Process service", () => {
@@ -76,19 +75,5 @@ describe("Process service", () => {
     expect(Exit.isFailure(exit)).toBe(true);
     // The child was killed, so the fiber settles now, not at the 30s mark.
     expect(Date.now() - started).toBeLessThan(10_000);
-  });
-});
-
-describe("Git service", () => {
-  test("trims output and passes the exit code through", async () => {
-    const result = await run(
-      Effect.gen(function* () {
-        const git = yield* Git;
-        return yield* git.run(TMP, ["--version"]);
-      }),
-    );
-    expect(result.code).toBe(0);
-    expect(result.out.startsWith("git version")).toBe(true);
-    expect(result.out).toBe(result.out.trim());
   });
 });

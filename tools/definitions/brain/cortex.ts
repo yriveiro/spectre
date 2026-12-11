@@ -1,6 +1,6 @@
 import type { PromptInput } from "@opencode/schema/prompt-input";
 import type { AbsolutePath } from "@opencode/schema/schema";
-import { Cause, Effect } from "effect";
+import { Effect } from "effect";
 import type { Claim } from "./neuron";
 
 export const CORTEX_CAP = 600;
@@ -131,36 +131,36 @@ const build = (claims: ReadonlyArray<string>, cap: number = CORTEX_CAP): string 
   cortexWindow(claims, cap).text;
 
 export const latestOf = Effect.fn("spectre.brain.cortex.latest")(function* (brain: AbsolutePath) {
-  let latest = yield* Effect.tryPromise({
-    try: async () => {
-      let newest = -1;
-      const neurons = new Bun.Glob("*.md").scan({ cwd: `${brain}/neurons`, onlyFiles: true });
-      for await (const entry of neurons) {
-        const stat = await Bun.file(`${brain}/neurons/${entry}`).stat();
-        if (stat.mtimeMs > newest) newest = stat.mtimeMs;
-      }
-      return newest;
-    },
-    catch: (cause) => cause,
-  }).pipe(
-    Effect.catchCause((cause) => {
-      const failure = Cause.squash(cause) as { code?: unknown };
-      return typeof failure === "object" && failure !== null && failure.code === "ENOENT"
-        ? Effect.succeed(-1)
-        : Effect.die(Cause.squash(cause));
+  const scanned = yield* Effect.result(
+    Effect.tryPromise({
+      try: async () => {
+        let newest = -1;
+        const neurons = new Bun.Glob("*.md").scan({ cwd: `${brain}/neurons`, onlyFiles: true });
+        for await (const entry of neurons) {
+          const stat = await Bun.file(`${brain}/neurons/${entry}`).stat();
+          if (stat.mtimeMs > newest) newest = stat.mtimeMs;
+        }
+        return newest;
+      },
+      catch: (cause) => cause,
     }),
   );
+  let latest = -1;
+  if (scanned._tag === "Success") latest = scanned.success;
+  else {
+    const failure = scanned.failure as { code?: unknown };
+    if (!(typeof failure === "object" && failure !== null && failure.code === "ENOENT"))
+      return yield* Effect.die(scanned.failure);
+  }
   const ledgerFile = Bun.file(`${brain}/synapses.ndjson`);
-  const exists = yield* Effect.tryPromise({
-    try: () => ledgerFile.exists(),
-    catch: (cause) => cause,
-  }).pipe(Effect.catchCause(() => Effect.succeed(false)));
-  if (exists) {
-    const stat = yield* Effect.tryPromise({
-      try: () => ledgerFile.stat(),
-      catch: (cause) => cause,
-    }).pipe(Effect.catchCause(() => Effect.succeed(undefined)));
-    if (stat !== undefined && stat.mtimeMs > latest) latest = stat.mtimeMs;
+  const present = yield* Effect.result(
+    Effect.tryPromise({ try: () => ledgerFile.exists(), catch: (cause) => cause }),
+  );
+  if (present._tag === "Success" && present.success) {
+    const stat = yield* Effect.result(
+      Effect.tryPromise({ try: () => ledgerFile.stat(), catch: (cause) => cause }),
+    );
+    if (stat._tag === "Success" && stat.success.mtimeMs > latest) latest = stat.success.mtimeMs;
   }
   return latest;
 });

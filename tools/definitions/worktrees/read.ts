@@ -1,8 +1,6 @@
 import { basename, dirname, join } from "node:path";
-import { Worktree } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
-import { Git } from "#tools/git";
 import { Process } from "#tools/process";
 
 export type Result =
@@ -18,13 +16,15 @@ export const git = Effect.fn("worktrees.read.git")(function* (
   cwd: string,
   args: ReadonlyArray<string>,
 ) {
-  const run = yield* Git;
-  return yield* run.run(cwd, args).pipe(
-    Effect.map((one): Result => ({ ran: true, out: one.out, err: one.err, code: one.code })),
-    Effect.catchTag("Process.SpawnError", (failure) =>
-      Effect.succeed({ ran: false as const, err: `${cwd}: ${failure.message}` }),
-    ),
-  );
+  const process = yield* Process;
+  const ran = yield* Effect.result(process.run({ command: "git", args, cwd }));
+  if (ran._tag === "Failure") return { ran: false as const, err: `${cwd}: ${ran.failure.message}` };
+  return {
+    ran: true as const,
+    out: ran.success.out.trim(),
+    err: ran.success.err.trim(),
+    code: ran.success.code,
+  };
 });
 
 /**
@@ -35,6 +35,15 @@ export const git = Effect.fn("worktrees.read.git")(function* (
  */
 export const answered = (result: Result): result is Extract<Result, { readonly ran: true }> =>
   result.ran && result.code === 0;
+
+export const isAncestor = Effect.fn("worktrees.read.isAncestor")(function* (
+  cwd: string,
+  commit: string,
+  base: string,
+) {
+  const result = yield* git(cwd, ["merge-base", "--is-ancestor", commit, base]);
+  return answered(result) ? true : result.ran ? false : undefined;
+});
 
 const Listed = Schema.Struct({
   directory: Schema.String,
@@ -89,7 +98,15 @@ export const listed = Effect.fn("worktrees.read.listed")(function* (cwd: string)
       why: result.err || `git worktree list exited ${result.code}`,
     };
 
-  const rows = parse(result.out);
+  const decoded = yield* Effect.result(
+    Schema.decodeUnknownEffect(Schema.Array(Listed))(parse(result.out)),
+  );
+  if (decoded._tag === "Failure")
+    return {
+      kind: "no-repository" as const,
+      why: `git worktree list could not be decoded: ${String(decoded.failure)}`,
+    };
+  const rows = decoded.success;
   // `origin/HEAD` is git's own answer to which branch the remote considers the trunk,
   // and it is the only one that survives a project calling it something else. A
   // repository with no remote exits non-zero here, and then nothing is marked rather
@@ -114,12 +131,6 @@ export const trunkOf = (rows: ReadonlyArray<ListedWorktree>): ListedWorktree | u
   rows.find((one) => one.branch === "main") ??
   rows.find((one) => one.branch === "master") ??
   rows.find((one) => one.bare !== true);
-
-/**
- * The session-return read still speaks of "the main worktree"; it gets the same row the
- * guards resolve rather than a second branch-name lookup that only knows `main`.
- */
-export const mainOf = (rows: ReadonlyArray<ListedWorktree>) => trunkOf(rows)?.directory;
 
 export const bareOf = (rows: ReadonlyArray<ListedWorktree>) =>
   rows.find((one) => one.bare === true)?.directory;
@@ -339,5 +350,3 @@ export const hostRefusal = (cause: unknown): { message: string; forceRequired: b
   if (decoded._tag === "None") return { message: String(cause), forceRequired: false };
   return { message: decoded.value.message, forceRequired: decoded.value.forceRequired === true };
 };
-
-export { Effect, Worktree };

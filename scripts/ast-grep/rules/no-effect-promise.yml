@@ -3,6 +3,7 @@ language: TypeScript
 message: Effect.promise turns rejection into a defect and erases the error channel. Use Effect.tryPromise with a tagged error.
 severity: error
 files:
+  - tools/paths.ts
   - tools/process.ts
   - tools/git.ts
   - tools/definitions/worktrees/**/*.ts

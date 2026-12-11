@@ -1,21 +1,19 @@
 import { Context, Effect, Layer, Schema } from "effect";
 
-export interface ProcessRun {
+interface ProcessRun {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly cwd: string;
   readonly env?: Record<string, string | undefined>;
 }
 
-export interface ProcessResult {
+interface ProcessResult {
   readonly out: string;
   readonly err: string;
   readonly code: number;
 }
 
 export class SpawnError extends Schema.TaggedError<SpawnError>()("Process.SpawnError", {
-  command: Schema.String,
-  cwd: Schema.String,
   message: Schema.String,
 }) {}
 
@@ -23,8 +21,7 @@ const messageOf = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
 const runProcess = Effect.fn("Process.run")(function* (input: ProcessRun) {
-  const spawnFailure = (cause: unknown) =>
-    new SpawnError({ command: input.command, cwd: input.cwd, message: messageOf(cause) });
+  const spawnFailure = (cause: unknown) => new SpawnError({ message: messageOf(cause) });
   const proc = yield* Effect.try({
     try: () =>
       Bun.spawn([input.command, ...input.args], {
