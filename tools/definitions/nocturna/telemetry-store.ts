@@ -42,8 +42,8 @@ export const StoredAttributedStepSchema = Schema.Struct({
   assistantMessageID: Schema.String,
   turnID: Schema.String,
   skills: Schema.Array(Schema.String),
-  cost: Schema.optional(Schema.Number),
-  tokens: Schema.optional(StoredTokensSchema),
+  cost: Schema.optionalKey(Schema.Number),
+  tokens: Schema.optionalKey(StoredTokensSchema),
   postLoadErrors: Schema.Int,
 });
 export type StoredAttributedStep = typeof StoredAttributedStepSchema.Type;

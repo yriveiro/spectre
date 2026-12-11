@@ -15,5 +15,6 @@ files:
   - tools/definitions/canvas/**/*.ts
   - tools/definitions/pr/**/*.ts
   - tools/definitions/issues/**/*.ts
+  - tools/definitions/nocturna/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)

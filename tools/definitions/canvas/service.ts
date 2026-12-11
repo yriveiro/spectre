@@ -4,7 +4,7 @@ import { assertPermission } from "#tools/guard";
 import type { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
 import { type BrainService, brainAppLayer, snapshot } from "../brain";
-import { collectNocturna } from "../nocturna";
+import { NocturnaService, nocturnaAppLayer } from "../nocturna";
 import { board } from "./board";
 import { composeBrain } from "./brain";
 import { bytesOf } from "./check";
@@ -261,7 +261,8 @@ const resolveTargetContent = (
 ): Effect.Effect<
   | { readonly ok: true; readonly content: RenderableContent }
   | { readonly ok: false; readonly problem: string },
-  Tool.Error
+  Tool.Error,
+  NocturnaService
 > =>
   Effect.gen(function* () {
     if (input.action !== "patch") {
@@ -269,32 +270,34 @@ const resolveTargetContent = (
       if (content.kind !== "nocturna") return { ok: true as const, content };
       const permitted = yield* assertNocturnaReadPermission(ctx, context);
       if (!permitted.ok) return permitted;
-      return yield* collectNocturna(
-        ctx,
-        {
-          days: content.days,
-          limit: content.limit,
-          includeAnalyzed: content.includeAnalyzed,
-        },
-        context,
-        now,
-      ).pipe(
-        Effect.matchCauseEffect({
-          onFailure: (cause) =>
-            Cause.hasInterrupts(cause) || isPermissionSignal(cause)
-              ? Effect.failCause(cause)
-              : Effect.logWarning("Nocturna telemetry collection failed", {
-                  cause: Cause.pretty(cause),
-                }).pipe(
-                  Effect.as({
-                    ok: false as const,
-                    problem: "Nocturna telemetry could not be collected.",
-                  }),
-                ),
-          onSuccess: ({ output }) =>
-            Effect.succeed({ ok: true as const, content: nocturnaBoard(output) }),
-        }),
-      );
+      const nocturna = yield* NocturnaService;
+      return yield* nocturna
+        .collect(
+          {
+            days: content.days,
+            limit: content.limit,
+            includeAnalyzed: content.includeAnalyzed,
+          },
+          context,
+          now,
+        )
+        .pipe(
+          Effect.matchCauseEffect({
+            onFailure: (cause) =>
+              Cause.hasInterrupts(cause) || isPermissionSignal(cause)
+                ? Effect.failCause(cause)
+                : Effect.logWarning("Nocturna telemetry collection failed", {
+                    cause: Cause.pretty(cause),
+                  }).pipe(
+                    Effect.as({
+                      ok: false as const,
+                      problem: "Nocturna telemetry could not be collected.",
+                    }),
+                  ),
+            onSuccess: ({ output }) =>
+              Effect.succeed({ ok: true as const, content: nocturnaBoard(output) }),
+          }),
+        );
     }
     const existing = yield* readArtifact({ ctx, context, id: input.id });
     if (existing.status !== "read") return { ok: false as const, problem: existing.problem };
@@ -377,7 +380,7 @@ interface CanvasInterface {
   readonly execute: (
     input: InputType,
     context: Tool.Context,
-  ) => Effect.Effect<CanvasResult, Tool.Error, Process | BrainService>;
+  ) => Effect.Effect<CanvasResult, Tool.Error, Process | BrainService | NocturnaService>;
 }
 
 export class Canvas extends Context.Service<Canvas, CanvasInterface>()("spectre/Canvas") {}
@@ -401,13 +404,13 @@ const layerFor = (ctx: Plugin.Context, clock: () => number) =>
   );
 
 const fallbackLayer = (ctx: Plugin.Context) =>
-  Layer.mergeAll(layerFor(ctx, Date.now), brainAppLayer(ctx));
+  Layer.mergeAll(layerFor(ctx, Date.now), brainAppLayer(ctx), nocturnaAppLayer(ctx));
 
 export const canvasLayer = (ctx: Plugin.Context, clock: () => number = Date.now) =>
   layerFor(ctx, clock);
 
 export const provideCanvas = <A, E>(
   ctx: Plugin.Context,
-  context: Context.Context<Canvas | BrainService | Process> | undefined,
-  program: Effect.Effect<A, E, Canvas | BrainService | Process>,
+  context: Context.Context<Canvas | BrainService | Process | NocturnaService> | undefined,
+  program: Effect.Effect<A, E, Canvas | BrainService | Process | NocturnaService>,
 ): Effect.Effect<A, E, never> => provideWith(fallbackLayer(ctx), context, program);

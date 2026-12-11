@@ -1265,3 +1265,39 @@ Uses ctx.session to digest root and subagent token spend, tool errors, retries, 
     expect(decode(marked.output)._tag).toBe("Some");
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    const collectOptionals = ["action", "days", "limit", "offset", "includeAnalyzed"];
+    expect(Schema.decodeUnknownOption(NocturnaInput)({})._tag).toBe("Some");
+    for (const field of collectOptionals) {
+      expect(Schema.decodeUnknownOption(NocturnaInput)({ [field]: undefined })._tag).toBe("None");
+    }
+    expect(
+      Schema.decodeUnknownOption(NocturnaInput)({
+        action: "inspect",
+        sessions: [],
+        maxChars: undefined,
+      })._tag,
+    ).toBe("None");
+    const encoded = Schema.encodeSync(NocturnaInput)({});
+    for (const field of collectOptionals) expect(field in encoded).toBe(false);
+    expect(() => Schema.encodeSync(NocturnaInput)({ days: undefined } as never)).toThrow();
+  });
+
+  test("output optionals encode absent and refuse explicit undefined", () => {
+    const inspected = {
+      status: "inspected",
+      sessions: [{ id: "ses_x", updatedAt: 1, events: [] }],
+      missing: [],
+      unreadable: [],
+    };
+    expect(() => Schema.encodeSync(NocturnaOutput)(inspected as never)).not.toThrow();
+    expect(() =>
+      Schema.encodeSync(NocturnaOutput)({
+        ...inspected,
+        sessions: [{ id: "ses_x", updatedAt: 1, events: [], parentID: undefined }],
+      } as never),
+    ).toThrow();
+  });
+});

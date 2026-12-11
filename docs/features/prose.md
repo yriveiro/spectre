@@ -98,7 +98,7 @@ Every OpenCode source below is at `v2.5.1`, the pin in `package.json`.
 | `ctx.location.directory` | the base a relative target resolves against | `packages/plugin/src/effect/plugin.ts:30` |
 | `Tool` re-export | the type the factory returns, imported from `@opencode/plugin/effect` | `packages/plugin/src/effect/index.ts:18` |
 
-OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:24-26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:48`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:65`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
+OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:24-26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:52`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:69`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
 
 Spectre does not patch the registry after startup and registers no hook for this tool. No built-in tool at `v2.5.1` carries the name `prose`, so the registration shadows nothing. The tool holds no session state, and the only file it reads outside its targets is the dictionary the config names.
 

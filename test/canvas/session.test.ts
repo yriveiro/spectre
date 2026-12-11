@@ -3,13 +3,18 @@ import type { Plugin } from "@opencode/plugin/effect";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { brainAppLayer } from "#tools/definitions/brain";
 import { canvases, canvasLayer } from "#tools/definitions/canvas";
+import { nocturnaAppLayer } from "#tools/definitions/nocturna";
 
 const canvasContext = (ctx: Plugin.Context, clock?: () => number) =>
   Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         return yield* Layer.build(
-          Layer.mergeAll(canvasLayer(ctx, clock ?? Date.now), brainAppLayer(ctx)),
+          Layer.mergeAll(
+            canvasLayer(ctx, clock ?? Date.now),
+            brainAppLayer(ctx),
+            nocturnaAppLayer(ctx),
+          ),
         );
       }),
     ),
