@@ -17,9 +17,9 @@ new Elysia()
     (app) =>
       app
         // Query type is inherited from guard
-        .get("/profile", ({ query }) => `Hi`)
+        .get("/profile", () => `Hi`)
         // Store is inherited
-        .post("/name", ({ store: { name }, body, query }) => name, {
+        .post("/name", ({ store: { name } }) => name, {
           body: t.Object({
             id: t.Number({
               minimum: 5,

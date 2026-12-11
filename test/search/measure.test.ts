@@ -46,10 +46,7 @@ const search = (after: After, session: string, id: string, status: string) =>
 afterEach(cleanupDirs);
 const ctx = hostContext();
 const memories = memoriesOf(ctx);
-const endOfWorkSynced = endOfWorkSyncedOf(ctx);
 const memoryOf = (id: Session.ID) => stateMemoryOf(ctx, id);
-const remember = (id: Session.ID, next: ReturnType<typeof stateMemoryOf>) =>
-  stateRemember(ctx, id, next);
 
 const afterOn = (
   project?: Parameters<typeof captureAfter>[0],

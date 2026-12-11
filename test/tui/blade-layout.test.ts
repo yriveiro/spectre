@@ -50,7 +50,7 @@ describe("blade layout", () => {
   test("columns drop below their width tiers, head and cells together", () => {
     const rows = [{ ref: "opencode-go/glm-5.3" }];
     // Below 46 the model column is gone; below 52 the runs column is gone.
-    const [agent, model, runs, , cost] = resolveColumns(summary(rows), rows, 45);
+    const [agent, model, runs] = resolveColumns(summary(rows), rows, 45);
     expect(model?.width).toBe(0);
     expect(runs?.width).toBe(0);
     expect(agent?.width).toBe(26);

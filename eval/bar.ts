@@ -27,11 +27,8 @@ export const longestRun = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =
 };
 
 /** Whether a prompt carries a run of the description it should not carry. */
-export const overBar = (
-  prompt: string,
-  description: string,
-  limit: number = MAX_SHARED_RUN,
-): number => longestRun(words(prompt), words(description));
+export const overBar = (prompt: string, description: string): number =>
+  longestRun(words(prompt), words(description));
 
 /** The id or ids a row may be scored against. */
 export const permitted = (label: string) =>
@@ -49,7 +46,7 @@ export const offences = (
     .filter((row) => row.label !== "none")
     .flatMap((row) => {
       return permitted(row.label).flatMap((id) => {
-        const shared = overBar(row.prompt, descriptions.get(id) ?? "", limit);
+        const shared = overBar(row.prompt, descriptions.get(id) ?? "");
         return shared > limit ? [{ prompt: row.prompt, id, shared }] : [];
       });
     });

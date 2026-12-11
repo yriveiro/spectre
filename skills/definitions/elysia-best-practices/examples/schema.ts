@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
 
-const app = new Elysia()
+new Elysia()
   .model({
     name: t.Object({
       name: t.String(),
@@ -15,7 +15,7 @@ const app = new Elysia()
   // Strictly validate response
   .get("/", () => "hi")
   // Strictly validate body and response
-  .post("/", ({ body, query }) => body.id, {
+  .post("/", ({ body }) => body.id, {
     body: t.Object({
       id: t.Number(),
       username: t.String(),
@@ -25,7 +25,7 @@ const app = new Elysia()
     }),
   })
   // Strictly validate query, params, and body
-  .get("/query/:id", ({ query: { name }, params }) => name, {
+  .get("/query/:id", ({ query: { name } }) => name, {
     query: t.Object({
       name: t.String(),
     }),
@@ -48,8 +48,8 @@ const app = new Elysia()
         .derive(({ headers }) => ({
           userId: headers.authorization,
         }))
-        .get("/", ({ userId }) => "A")
-        .post("/id/:id", ({ query, body, params, userId }) => body, {
+        .get("/", () => "A")
+        .post("/id/:id", ({ body }) => body, {
           params: t.Object({
             id: t.Number(),
           }),

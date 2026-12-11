@@ -361,7 +361,7 @@ describe("a host with no ripwire is native", () => {
       expect(text).toContain("this session is native");
       expect(text).not.toContain("--exemplar=");
       expect(text).not.toContain("tools.spectre.ripwire");
-      expect(draft.tools["spectre_search"]?.description).toBe("search");
+      expect(draft.tools.spectre_search?.description).toBe("search");
 
       forget(name);
     });

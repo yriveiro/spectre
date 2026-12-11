@@ -1,7 +1,7 @@
 import { createEffect, createResource, createSignal, createStore, Index } from "solid-js";
 
 const [count, setCount] = createSignal(0);
-const [user] = createResource(
+createResource(
   () => "id",
   (id) => id,
 );
@@ -18,6 +18,7 @@ const [store, setStore] = createStore({
 setStore("user", "name", "Ada");
 setStore((s) => s.list.push("one"));
 
+// biome-ignore lint/suspicious/noExplicitAny: the fixture is deliberately untyped; solidjs.test.ts pins the type-any finding on this line.
 export function Bad(props: any) {
   return (
     <div>

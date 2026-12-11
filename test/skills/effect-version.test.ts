@@ -26,9 +26,7 @@ const pinned = async () => {
   // what a published plugin must declare, and the dev entry is the exact build the typecheck
   // and this suite resolve. Reading `peerDependencies` here would compare a range to a
   // version and pass on a bump that moved only the range.
-  return (JSON.parse(text) as { devDependencies: Record<string, string> }).devDependencies[
-    "effect"
-  ];
+  return (JSON.parse(text) as { devDependencies: Record<string, string> }).devDependencies.effect;
 };
 
 const installed = async () => {

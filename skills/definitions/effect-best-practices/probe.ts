@@ -231,7 +231,7 @@ const versionCommand = Command.make("version");
  * names so a Bun upgrade that drops one is a build failure rather than a bad suggestion.
  */
 declare const path: string;
-const env = Bun.env["API_KEY"];
+const env = Bun.env.API_KEY;
 const file = Bun.file(path);
 const written = Bun.write(path, "");
 const spawned2 = Bun.spawn(["true"]);
@@ -267,6 +267,7 @@ export {
   providedLayer,
   provider,
   record,
+  recoveredMany,
   Square,
   scoped,
   scopedExplicitly,

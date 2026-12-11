@@ -61,7 +61,10 @@ bun run check
 order, and lint on changed code files), `docs.check`, and `bun test`.
 `bun run format` writes formatting and safe fixes for the whole tree.
 `bun run d3.check` is a maintenance check against the npm registry, so it stays
-out of the required gate. `.github/workflows/check.yml` runs `bun run check` on
+out of the required gate. `bun run check:all` is `bun run check` plus
+`bunx biome check --error-on-warnings .` over the whole tree; the two style
+rules it excuses (`style.noNonNullAssertion`, `style.useTemplate`) are
+deliberate codebase style, disabled in `biome.json`. `.github/workflows/check.yml` runs `bun run check:all` on
 every push to `main` and every pull request.
 
 `.github/workflows/check.yml` installs the ripwire release named by the

@@ -7,7 +7,7 @@ const loggerPlugin = new Elysia()
   .state("fromPlugin", "From Logger")
   .use((app) => app.state("abc", "abc"));
 
-const app = new Elysia()
+new Elysia()
   .onRequest(({ set }) => {
     set.headers = {
       "Access-Control-Allow-Origin": "*",
@@ -65,7 +65,7 @@ const app = new Elysia()
       id: t.Number(),
     }),
   })
-  .post("/new/:id", async ({ body, params }) => body, {
+  .post("/new/:id", async ({ body }) => body, {
     params: t.Object({
       id: t.Number(),
     }),
@@ -86,7 +86,7 @@ const app = new Elysia()
   )
   .get("/response-header", ({ set }) => {
     set.status = 404;
-    set.headers["a"] = "b";
+    set.headers.a = "b";
 
     return "A";
   })
