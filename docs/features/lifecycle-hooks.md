@@ -133,7 +133,7 @@ Registered nocturna skill telemetry
 
 ### Turn off skill preloads
 
-Set `SPECTRE_SKILL_PRELOAD` to `false` or `0` before OpenCode starts. The tool and prompt hooks then stop reading and attaching skill bodies (`skills/preload.ts:87-92`, `skills/preload.ts:774-781`, `skills/preload.ts:851`). The prompt callback still runs, because it strips spoofed metadata before it reads the switch (`skills/preload.ts:850-851`). The context and compaction callbacks still replay whatever valid metadata a prompt carried. Any other value leaves preloads on.
+Set `SPECTRE_SKILL_PRELOAD` to `false` or `0` before OpenCode starts. The tool and prompt hooks then stop reading and attaching skill bodies (`skills/preload.ts:90-93`, `skills/preload.ts:781-788`, `skills/preload.ts:858`). The prompt callback still runs, because it strips spoofed metadata before it reads the switch (`skills/preload.ts:857-858`). The context and compaction callbacks still replay whatever valid metadata a prompt carried. Any other value leaves preloads on.
 
 ### Move a session home
 
@@ -182,20 +182,20 @@ Identity gates, per callback. `context` returns unless `event.agent === "spectre
 - **Kind:** hook attach, `session.context`
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** the context event carries `agent`, `sessionID`, `messages`, `tools`, `system`, and `options`.
-- **Returns / effects:** appends the search rule to `event.system` and renames a `grep` tool to `ripgrep` (`tools/definitions/search/catalogue.ts:17-30`), then writes or removes the `spectre.end-of-work` instruction entry (`tools/definitions/search/apply.ts:730-761`).
+- **Returns / effects:** appends the search rule to `event.system` and renames a `grep` tool to `ripgrep` (`tools/definitions/search/catalogue.ts:17-30`), then writes or removes the `spectre.end-of-work` instruction entry (`tools/definitions/search/apply.ts:731-762`).
 - **Errors:** never. A defect is logged as `search context failed`.
 
-Identity gate: `isSpectre(event.agent)`, which is the seven ids in `agents/index.ts:15`. A non-Spectre session gets no shape at all (`tools/definitions/search/apply.ts:734`).
+Identity gate: `isSpectre(event.agent)`, which is the seven ids in `agents/index.ts:15`. A non-Spectre session gets no shape at all (`tools/definitions/search/apply.ts:735`).
 
 ### `attachGuard`
 
 - **Kind:** hook attach, `tool.execute.before`
 - **Signature:** `(ctx: Plugin.Context, read?: AskReader) => Effect.Effect<void, never, Scope.Scope>`
-- **Parameters / properties:** `read` is a test seam. Production passes nothing and the guard uses `askOf` (`tools/definitions/search/apply.ts:317-318`).
+- **Parameters / properties:** `read` is a test seam. Production passes nothing and the guard uses `askOf` (`tools/definitions/search/apply.ts:318-319`).
 - **Returns / effects:** repairs a `file` field into `path`, reroutes a grep or read to `spectre_search`, and syncs the end-of-work rule.
-- **Errors:** `Tool.Error` with `SPECTRE_DELETE_REFUSAL` for a destructive shell command (`tools/definitions/search/apply.ts:392-394`).
+- **Errors:** `Tool.Error` with `SPECTRE_DELETE_REFUSAL` for a destructive shell command (`tools/definitions/search/apply.ts:393-395`).
 
-Identity gate: `isSpectre(event.agent)` (`tools/definitions/search/apply.ts:388`). The input repair at line 387 runs before that gate, so it applies to every agent. See section 9.
+Identity gate: `isSpectre(event.agent)` (`tools/definitions/search/apply.ts:389`). The input repair at line 387 runs before that gate, so it applies to every agent. See section 9.
 
 ### `attachMeasure`
 
@@ -205,7 +205,7 @@ Identity gate: `isSpectre(event.agent)` (`tools/definitions/search/apply.ts:388`
 - **Returns / effects:** shunts a large read or edit result, writes a change record through `ctx.storage`, and advances the end-of-work sync (`tools/definitions/search/measure.ts:398-421`).
 - **Errors:** never. A defect is logged as `search measurement failed` (`tools/definitions/search/measure.ts:426-430`).
 
-Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:320-321`, `tools/definitions/search/measure.ts:400`).
+Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:321-322`, `tools/definitions/search/measure.ts:400`).
 
 ### `attach` (brain)
 
@@ -249,11 +249,11 @@ Identity gate: `spectre` gets the catalog-aware text. `spectre-lean`, `wraith`, 
 
 - **Kind:** hook attach, `session.prompt`, `session.context`, `session.compaction`, `tool.execute.after`
 - **Signature:** `(ctx: Plugin.Context, skills: ReadonlyArray<LoadedSkill>) => Effect.Effect<void, never, Scope.Scope>`
-- **Parameters / properties:** `skills` is the loaded set. The attach keeps only those with a `preload` declaration, and returns before registering anything when that set is empty (`skills/preload.ts:897-901`).
-- **Returns / effects:** appends a bounded block to a `skill` tool result, or stores `spectreSkillPreload` metadata on a prompt and replays it into every context and compaction request (`skills/preload.ts:766-821`, `skills/preload.ts:838-890`).
-- **Errors:** never. `guardHook` logs and returns on a non-interrupt cause (`skills/preload.ts:761-764`).
+- **Parameters / properties:** `skills` is the loaded set. The attach keeps only those with a `preload` declaration, and returns before registering anything when that set is empty (`skills/preload.ts:904-908`).
+- **Returns / effects:** appends a bounded block to a `skill` tool result, or stores `spectreSkillPreload` metadata on a prompt and replays it into every context and compaction request (`skills/preload.ts:773-828`, `skills/preload.ts:845-897`).
+- **Errors:** never. `guardHook` logs and returns on a non-interrupt cause (`skills/preload.ts:770-771`).
 
-Identity gates: the tool path needs tool `skill`, status `completed`, and no codemode call. It also needs a decoded id with a `preload` and no existing `spectrePreload` metadata. It needs matching provenance, an allowed read policy, and a resolved directory (`skills/preload.ts:774-803`). The prompt path needs requested skills that Spectre owns and a passing read policy. It caps the batch at four skills and 8192 aggregate bytes (`skills/preload.ts:18-19`, `skills/preload.ts:737`, `skills/preload.ts:851-883`).
+Identity gates: the tool path needs tool `skill`, status `completed`, and no codemode call. It also needs a decoded id with a `preload` and no existing `spectrePreload` metadata. It needs matching provenance, an allowed read policy, and a resolved directory (`skills/preload.ts:781-810`). The prompt path needs requested skills that Spectre owns and a passing read policy. It caps the batch at four skills and 8192 aggregate bytes (`skills/preload.ts:23-24`, `skills/preload.ts:746`, `skills/preload.ts:858-890`).
 
 ### `attach` (effect watch)
 
@@ -386,8 +386,8 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:96`
-- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:730`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:892`, `skills/definitions/effect-best-practices/watch.ts:147`
-- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:714`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:904`, `tools/definitions/nocturna/telemetry.ts:1312`
+- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:899`, `skills/definitions/effect-best-practices/watch.ts:147`
+- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:715`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:911`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:328`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`

@@ -192,7 +192,7 @@ export const Input = Schema.Union([Arm, Status]);
 
 `goal` on an armed or read result is a `GoalView`: required `id`, `objective`, `status` (`active`, `paused`, `complete`), `rounds`, `maxRounds`, `updatedAt`, and optional `reason` and `stalls` (`tools/definitions/goal/index.ts:23`). `arm` writes the ledger header at `tools/definitions/goal/ledger.ts:19`: the goal id, objective, session, worktree and branch, exit, check, optional evidence, armed time, and the five-column table `round`, `changed`, `check output`, `predicate moved`, `head`.
 
-- **Errors:** the tool returns `rejected` or `failed` values instead of failing its effect. An interrupt passes through (`tools/definitions/goal/index.ts:282`). The refusals are:
+- **Errors:** the tool returns `rejected` or `failed` values instead of failing its effect. An interrupt passes through (`tools/definitions/goal/index.ts:281`). The refusals are:
   - A child session, an active goal with a different objective, or a paused goal (`tools/definitions/goal/index.ts:154`, `tools/definitions/goal/index.ts:171`, `tools/definitions/goal/index.ts:188`).
   - `main-worktree`, `main-branch`, `detached`, or `not-a-repository` from `place` (`tools/definitions/goal/read.ts:140`), each with the `/wt` instruction from `tools/definitions/goal/contract.ts:177`.
   - A field that is empty, padded with whitespace, multi-line, or contains `&`, `<`, or `>` (`tools/definitions/goal/contract.ts:102`).

@@ -292,7 +292,7 @@ bun run docs.check -- docs/features/plugin-entrypoint.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
 ```
 
-The last command is the gate itself. `scripts/check-docs.ts` calls `render` from `pele` on every mermaid fence (`scripts/check-docs.ts:287`), so a green run proves both diagrams render.
+The last command is the gate itself. `scripts/check-docs.ts` calls `render` from `pele` on every mermaid fence (`scripts/check-docs.ts:289`), so a green run proves both diagrams render.
 
 The six rows of `Failure modes` come from the cited source, not from a run. I did not execute a plugin load in this environment. The log lines and the disabled-plugin message are read at `v2.5.1` and not observed live.
 

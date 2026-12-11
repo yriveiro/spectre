@@ -55,7 +55,7 @@ flowchart TD
   compile -->|"yes"| green["both gates green"]
 ```
 
-`pinned()` reads `devDependencies.effect`, which is the exact build this repository typechecks against `[test/skills/effect-version.test.ts:29](test/skills/effect-version.test.ts:29)`. `installed()` reads `node_modules/effect/package.json` and throws when the module is absent `[test/skills/effect-version.test.ts:32](test/skills/effect-version.test.ts:32)`. The stamp node compares both against `VERIFIED.effect` `[test/skills/effect-version.test.ts:41](test/skills/effect-version.test.ts:41)`. A mismatch on either edge lands in the refusal node, and the failure carries the package name and the two version strings `[test/skills/effect-version.test.ts:85](test/skills/effect-version.test.ts:85)`.
+`pinned()` reads `devDependencies.effect`, which is the exact build this repository typechecks against `[test/skills/effect-version.test.ts:29](test/skills/effect-version.test.ts:29)`. `installed()` reads `node_modules/effect/package.json` and throws when the module is absent `[test/skills/effect-version.test.ts:32](test/skills/effect-version.test.ts:32)`. The stamp node compares both against `VERIFIED.effect` `[test/skills/effect-version.test.ts:41](test/skills/effect-version.test.ts:41)`. A mismatch on either edge lands in the refusal node, and the failure carries the package name and the two version strings `[test/skills/effect-version.test.ts:86](test/skills/effect-version.test.ts:86)`.
 
 The compile node is a different mechanism, so it catches a different bump. A stamp that matches a build whose export moved passes the first gate and fails here. A build whose exports still resolve passes this gate and fails the stamp test when the number moved alone `[test/skills/effect-version.test.ts:9](test/skills/effect-version.test.ts:9)`. The probe imports `effect` and three of its submodules, so a moved export fails the build instead of the reader `[skills/definitions/effect-best-practices/probe.ts:16](skills/definitions/effect-best-practices/probe.ts:16)`. The green node is the only state where a bump lands.
 
@@ -70,7 +70,7 @@ The compile node is a different mechanism, so it catches a different bump. A sta
 
 OpenCode registers the redirect once, at CLI start, before it loads any plugin `[packages/cli/src/index.ts:38](packages/cli/src/index.ts:38)`. The redirect is a Bun plugin that maps the two runtime packages to loaders built from the host install `[packages/plugin/src/runtime.ts:17](packages/plugin/src/runtime.ts:17)`. A module path that points at a plugin-local copy of either package hits an `onLoad` filter and fails with a named error `[packages/plugin/src/runtime.ts:31](packages/plugin/src/runtime.ts:31)`. The module list holds exactly two names, `effect` and `@opencode/plugin` `[packages/plugin/src/runtime-modules.ts:7](packages/plugin/src/runtime-modules.ts:7)`. Spectre adds nothing to this mechanism. The contract is a matching pin, so the host copy and the typechecked copy carry the same version.
 
-The `effect` pin follows the host catalog. At `v2.5.1` the plugin takes `effect` from the workspace catalog `[packages/plugin/package.json:50](packages/plugin/package.json:50)`. The catalog resolves that entry to `4.1.0`, and `devDependencies` holds the same string `[package.json:52](package.json:52)`. The probe in section 8 prints the catalog value. The peer range stays `^4.0.0` because a published plugin must declare a range `[package.json:60](package.json:60)`. `VERSIONING.md` states the split between the range a consumer sees and the exact build the repository tests `[VERSIONING.md:26](VERSIONING.md:26)`.
+The `effect` pin follows the host catalog. At `v2.5.1` the plugin takes `effect` from the workspace catalog `[packages/plugin/package.json:50](packages/plugin/package.json:50)`. The catalog resolves that entry to `4.1.0`, and `devDependencies` holds the same string `[package.json:54](package.json:54)`. The probe in section 8 prints the catalog value. The peer range stays `^4.0.0` because a published plugin must declare a range `[package.json:62](package.json:62)`. `VERSIONING.md` states the split between the range a consumer sees and the exact build the repository tests `[VERSIONING.md:26](VERSIONING.md:26)`.
 
 The plugin reads `ctx.app.version` at load and compares it to `engines.opencode` `[index.ts:40-49](index.ts:40-49)`. `App` declares that field as a string `[packages/plugin/src/app.ts:3](packages/plugin/src/app.ts:3)`, and `Context` exposes it as `readonly app` `[packages/plugin/src/effect/plugin.ts:29](packages/plugin/src/effect/plugin.ts:29)`. No host code reads the floor: OpenCode hands the value to the plugin and stops there. The plugin logs a warning with both versions when the host is older, then continues registration.
 
@@ -78,9 +78,9 @@ The plugin reads `ctx.app.version` at load and compares it to `engines.opencode`
 
 ### Bump OpenCode
 
-1. Set `engines.opencode` and every `@opencode/*` pin to the new version `[package.json:22](package.json:22)`, `[package.json:37](package.json:37)`, `[package.json:45](package.json:45)`.
+1. Set `engines.opencode` and every `@opencode/*` pin to the new version `[package.json:22](package.json:22)`, `[package.json:38](package.json:38)`, `[package.json:47](package.json:47)`.
 2. Set `VERIFIED.opencode` to the same string `[skills/definitions/effect-best-practices/verified.ts:19](skills/definitions/effect-best-practices/verified.ts:19)`.
-3. Run `bun install`, then `bun test test/skills/effect-version.test.ts`. A pin left behind produces one finding per package, such as `@opencode/client is 2.4.4, stamp is 2.4.5` `[test/skills/effect-version.test.ts:112](test/skills/effect-version.test.ts:112)`.
+3. Run `bun install`, then `bun test test/skills/effect-version.test.ts`. A pin left behind produces one finding per package, such as `@opencode/client is 2.4.4, stamp is 2.4.5` `[test/skills/effect-version.test.ts:118](test/skills/effect-version.test.ts:118)`.
 4. Run `bun run typecheck`. The compiler reads every `@opencode` import, and a moved export fails at the import site.
 5. Search for the old string across the tree, as the runbook records `[VERSIONING.md:37](VERSIONING.md:37)`.
 
@@ -90,7 +90,7 @@ grep -rn '2\.4\.4' --include='*.json' --include='*.md' --include='*.ts' . | grep
 
 ### Bump effect alone
 
-Change the dev pin `[package.json:52](package.json:52)`, leave the peer range alone, then run `/effect-align`. That command reads the pin, reads the installed build, and lets the compiler name each moved symbol `[commands/definitions/effect-align/prompt.md:6](commands/definitions/effect-align/prompt.md:6)`. The gate fails until `VERIFIED.effect` and the body agree with the new build.
+Change the dev pin `[package.json:54](package.json:54)`, leave the peer range alone, then run `/effect-align`. That command reads the pin, reads the installed build, and lets the compiler name each moved symbol `[commands/definitions/effect-align/prompt.md:6](commands/definitions/effect-align/prompt.md:6)`. The gate fails until `VERIFIED.effect` and the body agree with the new build.
 
 ### Add a node import
 
@@ -113,7 +113,7 @@ Name the module inside `APPROVED` and in `AGENTS.md`, or the test fails `[test/r
 
 **Returns.** Nothing. The manifest is a value the gates read.
 
-**Errors.** A pin that disagrees with `VERIFIED` produces a finding string, never a throw `[test/skills/effect-version.test.ts:85](test/skills/effect-version.test.ts:85)`.
+**Errors.** A pin that disagrees with `VERIFIED` produces a finding string, never a throw `[test/skills/effect-version.test.ts:86](test/skills/effect-version.test.ts:86)`.
 
 ### `VERIFIED`
 
@@ -137,7 +137,7 @@ Name the module inside `APPROVED` and in `AGENTS.md`, or the test fails `[test/r
 | Property | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | entry | `"node:path" \| "node:fs/promises"` | yes | none | One module a source file may import from. |
-| `node:path` | `join`, `relative`, `resolve`, `basename`, `dirname`, `isAbsolute`, `sep` | yes | none | The path helpers, because `Bun.path` does not exist `[VERSIONING.md:65](VERSIONING.md:65)`. |
+| `node:path` | `join`, `relative`, `resolve`, `basename`, `dirname`, `isAbsolute`, `sep` | yes | none | The path helpers, because `Bun.path` does not exist `[VERSIONING.md:67](VERSIONING.md:67)`. |
 | `node:fs/promises` | `rename`, `mkdir`, `realpath`, `rm` | yes | none | The four filesystem calls the allowlist grants `[AGENTS.md:18](AGENTS.md:18)`. |
 
 **Returns.** The tuple itself. The scan builds a separate map from each module to the files that import it `[test/runtime-exceptions.test.ts:27](test/runtime-exceptions.test.ts:27)`.
@@ -172,8 +172,8 @@ The runtime side registers once per project instance. The watcher subscribes to 
 | --- | --- | --- |
 | A stamp that no longer matches the dev pin | `the stamp is the pinned version` fails with two version strings `[test/skills/effect-version.test.ts:41](test/skills/effect-version.test.ts:41)` | Set `VERIFIED.effect` to the pin. |
 | A Dockerfile or CI clone default left on the old version, or a broken Makefile extraction | `<file> expected <literal>` or `make print-opencode-version` mismatch from `test/opencode-version.test.ts` | Set the default or fix the extraction to the `@opencode/plugin` pin. |
-| One `@opencode/*` pin left on the old version | One finding per package, naming the package and both versions `[test/skills/effect-version.test.ts:112](test/skills/effect-version.test.ts:112)` | Set that pin to the stamp. |
-| An engine floor below the stamp | `engines.opencode is >=2.4.4, floor is >=2.4.5` `[test/skills/effect-version.test.ts:123](test/skills/effect-version.test.ts:123)` | Raise the floor. |
+| One `@opencode/*` pin left on the old version | One finding per package, naming the package and both versions `[test/skills/effect-version.test.ts:118](test/skills/effect-version.test.ts:118)` | Set that pin to the stamp. |
+| An engine floor below the stamp | `engines.opencode is >=2.4.4, floor is >=2.4.5` `[test/skills/effect-version.test.ts:129](test/skills/effect-version.test.ts:129)` | Raise the floor. |
 | `node_modules/effect` is absent | The suite throws `node_modules/effect is absent: run bun install before this suite` `[test/skills/effect-version.test.ts:35](test/skills/effect-version.test.ts:35)` | Run `bun install`. |
 | A new Effect build moves an export | `bun run typecheck` fails at the `probe.ts` line that names the symbol `[skills/definitions/effect-best-practices/probe.ts:37](skills/definitions/effect-best-practices/probe.ts:37)` | Fix the body and the probe through `/effect-align`. |
 | A third `node:*` import arrives | `no source file imports an unapproved node:* module` fails with the specifier `[test/runtime-exceptions.test.ts:44](test/runtime-exceptions.test.ts:44)` | Use the Bun API, or add the module to both lists. |
@@ -274,7 +274,7 @@ bun -e 'import { render } from "pele"; render(`flowchart TD\n  A --> B`)'
 
 ## 10. References
 
-- **Entry points:** `package.json:22` (`engines.opencode`), `package.json:36` (`dependencies`), `package.json:44` (`devDependencies`), `package.json:56` (`peerDependencies`), `skills/definitions/effect-best-practices/verified.ts:18` (`VERIFIED`), `commands/definitions/effect-align/index.ts:13` (`/effect-align`)
+- **Entry points:** `package.json:22` (`engines.opencode`), `package.json:38` (`dependencies`), `package.json:46` (`devDependencies`), `package.json:58` (`peerDependencies`), `skills/definitions/effect-best-practices/verified.ts:18` (`VERIFIED`), `commands/definitions/effect-align/index.ts:13` (`/effect-align`)
 - **Internals:** `skills/definitions/effect-best-practices/probe.ts:16` (the `effect` imports), `skills/definitions/effect-best-practices/watch.ts:147` (`attach`), `skills/definitions/effect-best-practices/watch.ts:163` (the prompt hook), `skills/index.ts:27` (the wiring), `tsconfig.json:19` (the `include` that compiles the probe), `AGENTS.md:17` (the `node:path` grant), `AGENTS.md:18` (the `node:fs/promises` grant)
 - **Tests:** `test/skills/effect-version.test.ts`, `test/runtime-exceptions.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/runtime.ts:12`, `packages/plugin/src/runtime.ts:28`, `packages/plugin/src/runtime.ts:31`, `packages/plugin/src/runtime-modules.ts:7`, `packages/plugin/package.json:50`, `packages/plugin/src/effect/plugin.ts:29`, `packages/plugin/src/app.ts:3`, `packages/cli/src/index.ts:38`, `packages/core/src/plugin.ts:80`

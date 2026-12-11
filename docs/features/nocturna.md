@@ -302,7 +302,7 @@ Checks 1, 2, 4, 6, and 7 return pass. Check 3 passes because `lastPruneByStorage
 ## 10. References
 
 - **Entry points:** `tools/definitions/nocturna/index.ts:1063`, `agents/definitions/nocturna.ts:4`, `tools/index.ts:40`
-- **Internals:** `tools/definitions/nocturna/index.ts:839`, `tools/definitions/nocturna/digest.ts:537`, `tools/definitions/nocturna/ledger.ts:22`, `tools/definitions/nocturna/telemetry.ts:1352`, `tools/definitions/nocturna/telemetry-store.ts:4`
+- **Internals:** `tools/definitions/nocturna/index.ts:839`, `tools/definitions/nocturna/digest.ts:527`, `tools/definitions/nocturna/ledger.ts:22`, `tools/definitions/nocturna/telemetry.ts:1352`, `tools/definitions/nocturna/telemetry-store.ts:4`
 - **Tests:** `test/tools/nocturna.test.ts:216`, `test/tools/nocturna-telemetry.test.ts:250`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` lines 28-61, `packages/plugin/src/effect/storage.ts` lines 4-9, `packages/core/src/plugin/host.ts` lines 771-780, `packages/plugin/src/effect/permission.ts` lines 25-33
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)
