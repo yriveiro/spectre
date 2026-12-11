@@ -106,7 +106,7 @@ Registration order is load order. `setup` runs `registerRouting`, `registerTools
 
 ### Open the routing editor
 
-Type `/routing`, or pick `Routing` from the command palette. `spectre.routing.open` carries both a palette entry and the slash name `routing` (`tui/index.tsx:27-34`). The editor opens on the session's directory. When the configured provider is unavailable, a provider picker runs first and the editor follows it (`tui/routing/controller.tsx:778-792`).
+Type `/routing`, or pick `Routing` from the command palette. `spectre.routing.open` carries both a palette entry and the slash name `routing` (`tui/index.tsx:27-34`). The editor opens on the session's directory. When the configured provider is unavailable, a provider picker runs first and the editor follows it (`tui/routing/controller-modal.tsx:189-211`).
 
 ### Read a session panel
 
@@ -118,7 +118,7 @@ Open the Routing block's `⏱ see routing statistics` row. The panel lists one r
 
 ### Find an artifact
 
-Pick `Artifact Search`, or type `/artifact-search`. The picker lists the current project's artifacts. `ctrl+d` opens the selection standalone, `ctrl+o` sends it to the system browser, and `ctrl+g` opens the gallery. `ctrl+a` switches between one project and all projects, and `ctrl+f` changes the project or path (`tui/artifacts/index.ts:257-307`). `Artifact Gallery` and `/artifact-gallery` open the gallery directly.
+Pick `Artifact Search`, or type `/artifact-search`. The picker lists the current project's artifacts. `ctrl+d` opens the selection standalone, `ctrl+o` sends it to the system browser, and `ctrl+g` opens the gallery. `ctrl+a` switches between one project and all projects, and `ctrl+f` changes the project or path (`tui/artifacts/modal.ts:32-82`). `Artifact Gallery` and `/artifact-gallery` open the gallery directly.
 
 ## 5. Contract
 
@@ -215,13 +215,13 @@ registerTranscriptSidebarPanel<Report>(input: {
 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `name` | `"spectre.routing.history"` | yes | none | the panel id, declared at `tui/routing/controller.tsx:48` |
+| `name` | `"spectre.routing.history"` | yes | none | the panel id, declared at `tui/routing/controller.tsx:14` |
 | `rows` | `RoutingCall[]` | yes | none | `routingCalls(message.list(id), boundary)`, newest first |
 | `columns` | `Column<RoutingCall>[]` | yes | none | `time`, `task`, `judge`, `spent` |
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`. No `enter`, because the spec passes no `expand` |
 
-- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:288`, `tui/routing/data.ts:467`).
-- **Errors:** a config that will not read shows the toast `The config could not be read: <message>` and leaves an empty draft (`tui/routing/controller.tsx:521-525`). A failed write shows the toast with the thrown message (`tui/routing/controller.tsx:672-679`).
+- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:283`, `tui/routing/data.ts:455`).
+- **Errors:** a config that will not read shows the toast `The config could not be read: <message>` and leaves an empty draft (`tui/routing/controller-snapshot.ts:99-103`). A failed write shows the toast with the thrown message (`tui/routing/controller-modal.tsx:75-82`).
 
 ### `spectre.savings`
 
@@ -283,8 +283,8 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `spectre.artifacts.search` | `KeymapCommand` | yes | none | palette `Artifact Search`, slash `artifact-search` |
 | `spectre.artifacts.gallery` | `KeymapCommand` | yes | none | palette `Artifact Gallery`, slash `artifact-gallery` |
 
-- **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:1510`), not from this layer.
-- **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/index.ts:234-245`).
+- **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:348`), not from this layer.
+- **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/filesystem.ts:237-249`).
 
 ## 6. Lifecycle
 
@@ -363,7 +363,7 @@ grep -rn "const VIEW" tui/
 # tui/tools/index.tsx:9:const VIEW = "tools.view";
 # tui/subagents/index.tsx:11:const VIEW = "subagents.view";
 # tui/savings/index.tsx:9:const VIEW = "savings.view";
-# tui/routing/controller.tsx:50:const VIEW = "view";
+# tui/routing/controller.tsx:16:const VIEW = "view";
 
 grep -n "setPickedAt" tui/blade.tsx
 # 262:  const [pickedAtRaw, setPickedAt] = createSignal(0);
@@ -379,8 +379,8 @@ None measured.
 
 ## 10. References
 
-- **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:205`
-- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:442`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
+- **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:82`
+- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
 - **Upstream:** `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2139`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)

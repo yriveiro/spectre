@@ -237,7 +237,10 @@ describe("savings sidebar", () => {
       },
       ui: {
         panel: { open: () => {} },
-        slot: (claim: { append?: string; render: (slot: { readonly sessionID: string }) => unknown }) => {
+        slot: (claim: {
+          append?: string;
+          render: (slot: { readonly sessionID: string }) => unknown;
+        }) => {
           if (claim.append === "sidebar.content") sidebarRender = claim.render;
           return () => {};
         },

@@ -1,7 +1,6 @@
 import type { SessionInfo } from "@opencode/client";
-import { Model as ModelSchema } from "@opencode/plugin/effect";
 import type { Route } from "@opencode/plugin/tui/context";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
 import {
   candidates,
   clampEffort,
@@ -13,20 +12,19 @@ import {
   JEV_MODEL,
   type JudgeConfig,
   type Known,
-  known,
   ladder,
   loadProject,
   modelNames,
   priorityOf,
   proposeAlias,
   resolveProfile,
-  type Pick as Spent,
   serialise,
   writeConfig,
   writePath,
 } from "../../tools/definitions/routing/index.ts";
+import { catalogue, spendRef } from "../render.ts";
 
-export { DEFAULT_PROFILES, isDefaultProfile };
+export { catalogue, DEFAULT_PROFILES, isDefaultProfile, spendRef };
 
 export type Model = Known;
 
@@ -255,9 +253,6 @@ export const normalizeCost = (cost: string | undefined): string | undefined => {
   return cost;
 };
 
-export const spendRef = (one: Spent): string =>
-  one.rung === undefined || one.ref.includes("#") ? one.ref : `${one.ref}#${one.rung}`;
-
 /** The part of a session the page reads: where the session is. */
 export type SessionAt = Pick<SessionInfo, "location">;
 
@@ -350,16 +345,6 @@ export const read = async (directory: string): Promise<Draft> => {
     profiles: [...fromFile, ...disabledDefaults],
   };
 };
-
-const decodeInfo = Schema.decodeUnknownOption(ModelSchema.Info);
-
-export const catalogue = (models: ReadonlyArray<unknown>): ReadonlyArray<Model> =>
-  models.flatMap((info) =>
-    Option.match(decodeInfo(info), {
-      onNone: () => [],
-      onSome: (decoded) => [known(decoded)],
-    }),
-  );
 
 export const resolve = (draft: Draft, models: ReadonlyArray<Model>): ReadonlyArray<Resolution> => {
   const kept = candidates(
@@ -477,3 +462,84 @@ export const save = async (draft: Draft): Promise<string> => {
   await Effect.runPromise(writeConfig(path, file));
   return path;
 };
+
+/**
+ * The draft lifecycle: the editable copy the TUI mutates, the assign that
+ * commits one back, the empty draft for a directory with no config, and the
+ * answer the resolver returns when a profile resolves to nothing. One home
+ * for every module that reads or writes a draft, so the shape cannot drift.
+ */
+export type Editable<Value> =
+  Value extends ReadonlyArray<infer Item>
+    ? Array<Editable<Item>>
+    : Value extends object
+      ? { -readonly [Key in keyof Value]: Editable<Value[Key]> }
+      : Value;
+
+export type MutableDraft = Editable<Draft>;
+
+export const empty = (directory: string): Draft => ({
+  directory,
+  source: undefined,
+  problems: [],
+  provider: undefined,
+  models: [],
+  crosscheck: [],
+  profiles: defaultProfiles(true),
+});
+
+export const copy = (draft: Draft): MutableDraft => ({
+  directory: draft.directory,
+  source: draft.source,
+  problems: [...draft.problems],
+  provider: draft.provider,
+  judge: draft.judge === undefined ? undefined : { ...draft.judge },
+  models: (Array.isArray(draft.models) ? draft.models : []).map((one) => ({
+    alias: one.alias,
+    ref: one.ref,
+    priority: one.priority,
+  })),
+  crosscheck: [...(Array.isArray(draft.crosscheck) ? draft.crosscheck : [])],
+  profiles: (Array.isArray(draft.profiles) && draft.profiles.length > 0
+    ? draft.profiles
+    : defaultProfiles(true)
+  ).map((one) => ({
+    name: one.name,
+    effort: one.effort,
+    match: one.match,
+    why: one.why,
+    crosscheck:
+      one.crosscheck === undefined
+        ? undefined
+        : { effort: one.crosscheck.effort, pinned: one.crosscheck.pinned },
+    agent: one.agent,
+    pinned: one.pinned,
+    enabled: one.enabled,
+  })),
+});
+
+export const assignDraft = (target: MutableDraft, source: MutableDraft): void => {
+  target.directory = source.directory;
+  target.source = source.source;
+  target.problems = [...source.problems];
+  target.provider = source.provider;
+  target.judge = source.judge;
+  target.models = source.models;
+  target.crosscheck = source.crosscheck;
+  target.profiles = source.profiles;
+};
+
+export const absent = (name: string): Resolution => ({
+  profile: name,
+  alias: undefined,
+  ref: undefined,
+  rung: undefined,
+  cost: undefined,
+  crosscheck: undefined,
+  crosscheckCost: undefined,
+  crosscheckProblem: undefined,
+  problem: "The resolver returned no row",
+});
+
+export const messageOf = (problem: unknown): string =>
+  problem instanceof Error ? problem.message : String(problem);

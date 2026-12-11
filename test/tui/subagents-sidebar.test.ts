@@ -3,7 +3,7 @@ import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
-import { subagentLine } from "../../tui/routing/controller.tsx";
+import { subagentLine } from "../../tui/routing/controller-composer.tsx";
 import { subagentsSidebar } from "../../tui/subagents/sidebar.tsx";
 import { formatCost, type ProfileUsage, type SessionUsage } from "../../tui/subagents/usage.ts";
 

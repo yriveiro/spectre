@@ -336,19 +336,40 @@ describe("routing history blade layout", () => {
 // while it renders the entrypoint, so a later plain import can pick up its
 // fake `@opentui/solid`. Clear the plugin and the module cache the way
 // `preview.test.ts` does, then import the controller fresh.
+// Every routing module the sidebar render can reach through the split
+// controller hub, so the fresh import below picks up the fake renderer.
+const SIDEBAR_HOST_MODULES: ReadonlyArray<string> = [
+  "render.ts",
+  "routing/blade.tsx",
+  "routing/controls.tsx",
+  "routing/controls-models.tsx",
+  "routing/controls-effort.tsx",
+  "routing/controls-crosscheck.tsx",
+  "routing/controls-provider.tsx",
+  "routing/controls-profiles.tsx",
+  "routing/controls-preview.tsx",
+  "routing/data.ts",
+  "routing/history.ts",
+  "routing/page.tsx",
+  "routing/page-types.ts",
+  "routing/page-modal.tsx",
+  "routing/page-bands.tsx",
+  "routing/page-sections.tsx",
+  "routing/badges.tsx",
+  "routing/focus.ts",
+  "routing/list-modal.tsx",
+  "routing/controller.tsx",
+  "routing/controller-sidebar.tsx",
+  "routing/controller-composer.tsx",
+  "routing/controller-modal.tsx",
+  "routing/controller-snapshot.ts",
+];
+
 const sidebarHost = async (options: { readonly failWrites?: () => boolean } = {}) => {
   const clearAll: unknown = Reflect.get(Bun.plugin, "clearAll");
   if (typeof clearAll === "function") clearAll();
   const tui = `${import.meta.dir}/../../tui`;
-  for (const file of [
-    "render.ts",
-    "routing/blade.tsx",
-    "routing/controls.tsx",
-    "routing/data.ts",
-    "routing/history.ts",
-    "routing/page.tsx",
-    "routing/controller.tsx",
-  ]) {
+  for (const file of SIDEBAR_HOST_MODULES) {
     delete require.cache[Bun.resolveSync(`${tui}/${file}`, import.meta.dir)];
   }
   const { registerRouting } = await import("../../tui/routing/controller.tsx");

@@ -3,41 +3,38 @@ import { join } from "node:path";
 import { PluginContextProvider } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { createComponent, testRender } from "@opentui/solid";
+import { registerRouting } from "../../tui/routing/controller.tsx";
+import { subagentFooter, subagentLine } from "../../tui/routing/controller-composer.tsx";
+import { sidebarSection } from "../../tui/routing/controller-sidebar.tsx";
+import { applied } from "../../tui/routing/controls";
 import {
-  registerRouting,
-  sidebarSection,
-  subagentFooter,
-  subagentLine,
-} from "../../tui/routing/controller.tsx";
-import {
-  applied,
-  compatibleModelsFor,
   crosscheckEffortOptionsFor,
   crosscheckEffortPicker,
   crosscheckModelPicker,
-  effortModal,
-  effortOptionsFor,
-  effortPicker,
+} from "../../tui/routing/controls-crosscheck";
+import { effortModal, effortOptionsFor, effortPicker } from "../../tui/routing/controls-effort";
+import {
+  compatibleModelsFor,
   isProviderAvailable,
   pinPicker,
-  profileInfoModal,
-  providerModal,
-  usableDraft,
-} from "../../tui/routing/controls";
+} from "../../tui/routing/controls-models";
+import { profileInfoModal } from "../../tui/routing/controls-profiles";
+import { providerModal } from "../../tui/routing/controls-provider";
 import {
   type Draft,
   type Model,
   type Profile,
   type Resolution,
   resolve as resolveDraft,
+  usableDraft,
 } from "../../tui/routing/data";
+import { page } from "../../tui/routing/page";
 import {
   type EntryRow,
   layoutMetrics,
   type ProfileRow,
-  page,
   type TabId,
-} from "../../tui/routing/page";
+} from "../../tui/routing/page-types";
 
 const GREY = RGBA.fromInts(200, 200, 200, 255);
 const RAISED = RGBA.fromInts(40, 40, 48, 255);
@@ -1955,8 +1952,23 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "render.ts",
       "routing/page.tsx",
       "routing/controls.tsx",
+      "routing/controls-effort.tsx",
+      "routing/controls-crosscheck.tsx",
+      "routing/controls-provider.tsx",
+      "routing/controls-profiles.tsx",
+      "routing/controls-preview.tsx",
       "routing/data.ts",
       "routing/controller.tsx",
+      "routing/controller-sidebar.tsx",
+      "routing/controller-composer.tsx",
+      "routing/controller-modal.tsx",
+      "routing/page-types.ts",
+      "routing/badges.tsx",
+      "routing/focus.ts",
+      "routing/list-modal.tsx",
+      "routing/page-modal.tsx",
+      "routing/page-bands.tsx",
+      "routing/page-sections.tsx",
       "tools/index.tsx",
     ]) {
       delete require.cache[Bun.resolveSync(`${path}/${file}`, import.meta.dir)];
