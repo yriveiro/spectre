@@ -174,7 +174,7 @@ Identity gates, per callback. `context` returns unless `event.agent === "spectre
 - **Kind:** hook attach, a composition of three
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** none beyond `ctx`.
-- **Returns / effects:** registers the search scope finalizer through `scopedFinalizer(ctx)`, then calls `attachCatalogue`, `attachGuard`, and `attachMeasure` in that order (`tools/definitions/search/index.ts:358-364`).
+- **Returns / effects:** registers the search scope finalizer through `scopedFinalizer(ctx)`, then calls `attachCatalogue`, `attachGuard`, and `attachMeasure` in that order (`tools/definitions/search/index.ts:362-368`).
 - **Errors:** never.
 
 ### `attachCatalogue`
@@ -389,7 +389,7 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 - **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:730`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:892`, `skills/definitions/effect-best-practices/watch.ts:147`
 - **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:714`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:904`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
-- **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:324`
+- **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:328`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:75`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

@@ -341,7 +341,7 @@ bun test test/skills/preload.test.ts
 # 21 pass, 0 fail, 165 expect() calls
 ```
 
-The tests assert the named claims. The partition is 88 into 32 / 1 / 3 / 28 / 24 (`test/skills/catalog.test.ts:114-147`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:149-164`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:181-206`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:238-280`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
+The tests assert the named claims. The partition is 88 into 32 / 1 / 3 / 28 / 24 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:159-174`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:205-230`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:262-304`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \

@@ -84,7 +84,7 @@ flowchart TD
 
 Read the diagram from the call down. A `disable` name that the rule set does not know stops the call before any file is read. A `text` payload goes straight to `lint`, so a caller checks one paragraph without a scratch file. A `target` resolves against the project directory, and a target that cannot be read becomes an `errors` row instead of a throw. A directory goes through `filesIn`, which walks `.md`, `.mdx`, and `.markdown` and skips `node_modules` and `.git`. `lint` reports each finding as hard or advisory, and the page sorts by file then line before it slices. The word half runs only when the call names `words` and a dictionary path exists. `loadDictionary` turns an unreadable export into a `problem` string, and `approves` returns one of three verdicts. The output carries both halves, the counts, and the dictionary metadata.
 
-The rules split on what the text alone can prove. `tools/definitions/prose/rules.ts:26-73` holds six structural rules, and the long-sentence cap at `tools/definitions/prose/rules.ts:185-197` makes the seventh. The dictionary half sits in a separate module, so the structural check runs with no word list at all. A verdict never fails a check, because a word the reader did not check against the real standard is a claim rather than a fact.
+The rules split on what the text alone can prove. `tools/definitions/prose/rules.ts:26-73` holds six structural rules, and the long-sentence cap at `tools/definitions/prose/rules.ts:190-202` makes the seventh. The dictionary half sits in a separate module, so the structural check runs with no word list at all. A verdict never fails a check, because a word the reader did not check against the real standard is a claim rather than a fact.
 
 ## 3. How it integrates with OpenCode
 
@@ -206,7 +206,7 @@ The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adject
 ### `lintProse` and `countWords`
 
 - **Kind:** library export
-- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/index.ts:267`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:202`)
+- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/index.ts:267`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:207`)
 - **Parameters / properties:** `text` is Markdown. `disabled` names rule ids to skip.
 - **Returns / effects:** `lint` returns findings with `rule`, `level`, `line`, `text`, and `why`. `countWords` counts an inline code span, a link, and a hyphenated compound as one word each (`tools/definitions/prose/rules.ts:83-91`).
 - **Errors:** none. An unknown disabled name is ignored here, and only the tool refuses it.
@@ -262,7 +262,7 @@ bun test test/tools/prose.test.ts test/tools/dictionary.test.ts
 # Ran 61 tests across 2 files.
 ```
 
-The repo-wide count is pinned at `test/tools/prose.test.ts:345-402` over the tracked surface: `275` passive lines, zero semicolons, zero long sentences, and `9` marketing adjectives. The `docs/` set is outside that surface because `docs.check` gates those pages with the same rules, so an unrelated docs edit cannot move this count.
+The repo-wide count is pinned at `test/tools/prose.test.ts:389-447` over the tracked surface. It holds `312` passive lines, `14` semicolons, `7` long sentences, `3` present-perfect lines, one phrasal verb, and `9` marketing adjectives. The `docs/` set is outside that surface because `docs.check` gates those pages with the same rules, so an unrelated docs edit cannot move this count.
 
 ```sh
 bun run .probe/live-prose.ts
@@ -330,7 +330,7 @@ The other checks pass. The tool reaches the host only through `ctx.tool.transfor
 ## 10. References
 
 - **Entry points:** `tools/definitions/prose/index.ts:269`, `tools/index.ts:25`, `skills/definitions/grammar/index.ts:4`
-- **Rules:** `tools/definitions/prose/rules.ts:12`, `tools/definitions/prose/rules.ts:26`, `tools/definitions/prose/rules.ts:81`, `tools/definitions/prose/rules.ts:202`
+- **Rules:** `tools/definitions/prose/rules.ts:12`, `tools/definitions/prose/rules.ts:26`, `tools/definitions/prose/rules.ts:81`, `tools/definitions/prose/rules.ts:207`
 - **Dictionary:** `tools/definitions/prose/dictionary.ts:90`, `tools/definitions/prose/dictionary.ts:122`, `tools/definitions/prose/dictionary.ts:173`, `tools/definitions/prose/DICTIONARY.md:7`
 - **Config:** `tools/definitions/routing/load.ts:196`, `spectre.json:75`
 - **Consumers:** `tools/definitions/pr/lint.ts:1`, `tools/definitions/pr/lint.ts:145`, `scripts/check-docs.ts`
