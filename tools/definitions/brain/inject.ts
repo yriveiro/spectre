@@ -101,6 +101,12 @@ const scoreClaim = (claim: Claim, signals: PromptSignals, boostKinds: boolean): 
 
 export const headline = (claim: Claim): string => `${claim.id} [${claim.kind}] ${claim.claim}`;
 
+const fencedHeadline = (claim: Claim): string =>
+  `${claim.id} [${claim.kind}] ${claim.claim
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")}`;
+
 export const newestFirst = (a: Claim, b: Claim): number =>
   (a.at < b.at ? 1 : a.at > b.at ? -1 : 0) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
@@ -178,7 +184,7 @@ const readIndex = (
         scoreClaim(b, signals, !workerOnly) - scoreClaim(a, signals, !workerOnly) ||
         newestFirst(a, b),
     );
-    const claims = ranked.map(headline);
+    const claims = ranked.map(fencedHeadline);
     const cap = workerOnly ? WORKER_CAP : CORTEX_CAP;
     return {
       key: `${workerOnly ? "w" : "r"}:${latest}:${brain.claims.length}:${Bun.hash(claims.join("\n"))}`,
