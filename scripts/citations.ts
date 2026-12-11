@@ -226,12 +226,29 @@ export const pagesIn = async (directory: string): Promise<ReadonlyArray<PageSour
   return pages;
 };
 
-export const OPENCODE =
-  Bun.env.SPECTRE_OPENCODE_REPO ??
-  "/Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev";
+const ROOT = `${import.meta.dir}/..`;
+
+const SIBLING_OPENCODE = `${ROOT}/../opencode`;
+
+const resolveOpencode = (explicit: string | undefined): string => {
+  if (explicit !== undefined && explicit !== "") return explicit;
+  return SIBLING_OPENCODE;
+};
+
+export const OPENCODE = resolveOpencode(Bun.env.SPECTRE_OPENCODE_REPO);
 export const OPENCODE_TAG = Bun.env.SPECTRE_OPENCODE_TAG ?? `v${HOST_VERSION}`;
 
-const ROOT = `${import.meta.dir}/..`;
+export const checkoutMissing = (repo: string): boolean => {
+  const result = Bun.spawnSync(["git", "-C", repo, "rev-parse", "--is-inside-work-tree"], {
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  return result.exitCode !== 0;
+};
+
+export const missingCheckoutLine = (command: string, tag: string): string =>
+  `${command}: set SPECTRE_OPENCODE_REPO to an OpenCode ${tag} checkout`;
+
 const DIRECTORY = `${ROOT}/docs/features`;
 const LOCK = `${ROOT}/docs/citations.lock.json`;
 
@@ -366,6 +383,10 @@ const main = async (): Promise<void> => {
     process.exit(2);
   }
 
+  if (checkoutMissing(options.repo)) {
+    console.error(missingCheckoutLine("docs citations", options.tag));
+    process.exit(1);
+  }
   const pages = await pagesIn(options.dir);
   if (pages.length === 0) {
     console.error(`docs citations: no pages in ${options.dir}`);

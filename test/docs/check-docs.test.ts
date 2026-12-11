@@ -1,9 +1,11 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
+import { HOST_VERSION } from "#scripts/host-version";
 
 const ROOT = `${import.meta.dir}/../..`;
 const SCRIPT = `${ROOT}/scripts/check-docs.ts`;
 const DIRECTORY = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-docs-${Bun.randomUUIDv7()}`;
+const HOST = `${DIRECTORY}/host`;
 
 const page = (name: string, extra: string): string => `---
 feature: ${name}
@@ -69,8 +71,23 @@ None measured.
 No references.
 `;
 
-const run = (path: string) =>
-  Bun.spawnSync(["bun", "run", SCRIPT, path], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+const run = (path: string, repo: string = HOST) =>
+  Bun.spawnSync(["bun", "run", SCRIPT, path], {
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...Bun.env, SPECTRE_OPENCODE_REPO: repo },
+  });
+
+beforeAll(async () => {
+  await mkdir(HOST, { recursive: true });
+  const git = Bun.spawnSync(["git", "init", "-b", "main"], {
+    cwd: HOST,
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  if (git.exitCode !== 0) throw new Error(`git init failed: ${git.stderr.toString()}`);
+});
 
 afterAll(async () => {
   await rm(DIRECTORY, { recursive: true, force: true });
@@ -108,5 +125,16 @@ describe("docs.check", () => {
     const result = run(path);
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain("missing heading");
+  });
+
+  test("a missing host checkout exits with one actionable line", async () => {
+    const path = `${DIRECTORY}/no-host.md`;
+    await Bun.write(path, page("no-host", ""));
+    const result = run(path, "/nonexistent/host-checkout");
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout.toString()).toBe("");
+    expect(result.stderr.toString().trim()).toBe(
+      `docs.check: set SPECTRE_OPENCODE_REPO to an OpenCode v${HOST_VERSION} checkout`,
+    );
   });
 });

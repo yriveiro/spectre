@@ -45,6 +45,8 @@ grep -rn '<old-version>' --include='*.json' --include='*.md' --include='*.ts' . 
 
 The lock records the bytes of every OpenCode line citation at the pin. After the bump, `bun run docs.citations` reports each citation as `moved to <path>:<line>`, `changed`, `missing`, or `stale`. Re-anchor the pages from those verdicts, then run `bun run docs.citations --write --accept` to record the new tag and hashes in `docs/citations.lock.json`. Commit the lock with the pages. CI never writes it.
 
+`docs.check` and `bun run docs.citations` resolve the host checkout from `SPECTRE_OPENCODE_REPO`, falling back to a sibling `../opencode` checkout for convenience. When neither resolves to a git checkout, the command prints one line naming the variable and exits 1 before any page check. CI clones `--branch v<version>` into `$RUNNER_TEMP/opencode` and sets the variable (`.github/workflows/check.yml`).
+
 ## Aligning `effect-best-practices`
 
 Four files hold `skills/definitions/effect-best-practices/` to the pinned `effect` build:
