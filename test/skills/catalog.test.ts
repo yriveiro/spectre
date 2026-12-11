@@ -110,6 +110,16 @@ describe("renderCatalog", () => {
   });
 });
 
+const PROSE_TERMS: ReadonlySet<string> = new Set([
+  "execute",
+  "stack",
+  "visual",
+  "verification",
+  "design",
+  "writing",
+  "hubs",
+]);
+
 describe("registered catalog invariants", () => {
   test("partitions all 88 skills into 33 push (32 leaf + 1 communication), 3 hub, and 52 pull (28 playbook + 24 domain)", async () => {
     const skills = await Effect.runPromise(load());
@@ -161,6 +171,20 @@ describe("registered catalog invariants", () => {
     const tokens = catalogTokens(rendered);
     expect(tokens).toBeGreaterThan(500);
     expect(tokens).toBeLessThanOrEqual(CATALOG_TOKEN_CAP);
+  });
+
+  test("every backticked skill id in the rendered catalog is registered", async () => {
+    const skills = await Effect.runPromise(load());
+    const known = new Set(skills.map((skill) => skill.id as string));
+    const cited = new Set(
+      [...renderCatalog(skills).matchAll(/`([a-z][a-z0-9]*(?:-[a-z0-9]+)*)`/g)].flatMap((match) =>
+        match[1] === undefined ? [] : [match[1]],
+      ),
+    );
+    const unknown = [...cited].filter((id) => !known.has(id) && !PROSE_TERMS.has(id)).toSorted();
+
+    expect(cited.size).toBeGreaterThan(0);
+    expect(unknown).toEqual([]);
   });
 
   test("shares no four-word run between catalog lines and the blind eval slice", async () => {
