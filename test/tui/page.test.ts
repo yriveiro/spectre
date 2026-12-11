@@ -3,12 +3,8 @@ import { join } from "node:path";
 import { PluginContextProvider } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { createComponent, testRender } from "@opentui/solid";
-import {
-  registerRouting,
-  sidebarSection,
-  subagentFooter,
-  subagentLine,
-} from "../../tui/routing/controller.tsx";
+import { registerRouting, subagentFooter, subagentLine } from "../../tui/routing/controller.tsx";
+import { sidebarSection } from "../../tui/routing/controller-sidebar.tsx";
 import { applied } from "../../tui/routing/controls";
 import {
   crosscheckEffortOptionsFor,
@@ -1962,6 +1958,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/controls-preview.tsx",
       "routing/data.ts",
       "routing/controller.tsx",
+      "routing/controller-sidebar.tsx",
       "routing/badges.tsx",
       "routing/focus.ts",
       "routing/list-modal.tsx",
