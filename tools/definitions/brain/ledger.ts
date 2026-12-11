@@ -1,7 +1,7 @@
 import { rename } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Semaphore } from "effect";
 import { type Claim, parse, render } from "./neuron";
 
 export type Edge = {
@@ -33,6 +33,8 @@ const KINDS: ReadonlySet<string> = new Set([
   "derived-from",
   "demoted",
 ]);
+
+const gate = Semaphore.makeUnsafe(1);
 
 const row = (edge: Edge) => ({
   kind: edge.kind,
@@ -141,43 +143,47 @@ export const ledger = (project: AbsolutePath) => {
     });
 
   const append = (edge: Edge): Effect.Effect<boolean, Error> =>
-    Effect.gen(function* () {
-      if (edge.why.trim().length === 0)
-        return yield* Effect.fail(
-          new Error(`a ${edge.kind} edge from ${edge.from} must say why it exists`),
-        );
+    gate.withPermits(1)(
+      Effect.gen(function* () {
+        if (edge.why.trim().length === 0)
+          return yield* Effect.fail(
+            new Error(`a ${edge.kind} edge from ${edge.from} must say why it exists`),
+          );
 
-      const current = yield* text(synapses);
-      const rows = current
-        .split("\n")
-        .filter((line) => line.length > 0)
-        .map(edgeOf);
+        const current = yield* text(synapses);
+        const rows = current
+          .split("\n")
+          .filter((line) => line.length > 0)
+          .map(edgeOf);
 
-      // `until` is part of the identity, so a re-run that reproduces the same window
-      // writes nothing while a later call can still give an open relation an end. The
-      // superseded line stays on disk, and `live` is what drops it.
-      if (rows.some((seen) => seen !== undefined && sameRelation(seen, edge))) return false;
+        // `until` is part of the identity, so a re-run that reproduces the same window
+        // writes nothing while a later call can still give an open relation an end. The
+        // superseded line stays on disk, and `live` is what drops it.
+        if (rows.some((seen) => seen !== undefined && sameRelation(seen, edge))) return false;
 
-      const head = current.length === 0 || current.endsWith("\n") ? current : `${current}\n`;
-      yield* write(synapses, `${head}${JSON.stringify(row(edge))}\n`);
-      return true;
-    });
+        const head = current.length === 0 || current.endsWith("\n") ? current : `${current}\n`;
+        yield* write(synapses, `${head}${JSON.stringify(row(edge))}\n`);
+        return true;
+      }),
+    );
 
   const mint = (draft: Draft): Effect.Effect<Claim, Error> =>
-    Effect.gen(function* () {
-      const id = Bun.randomUUIDv7();
-      const path = AbsolutePath.make(join(neurons, `${id}.md`));
-      const claim: Claim = {
-        id,
-        kind: draft.kind,
-        claim: draft.claim,
-        subject: draft.subject,
-        at: new Date().toISOString(),
-        path,
-      };
-      yield* write(path, render(claim, draft.body));
-      return claim;
-    });
+    gate.withPermits(1)(
+      Effect.gen(function* () {
+        const id = Bun.randomUUIDv7();
+        const path = AbsolutePath.make(join(neurons, `${id}.md`));
+        const claim: Claim = {
+          id,
+          kind: draft.kind,
+          claim: draft.claim,
+          subject: draft.subject,
+          at: new Date().toISOString(),
+          path,
+        };
+        yield* write(path, render(claim, draft.body));
+        return claim;
+      }),
+    );
 
   const read = (): Effect.Effect<Brain, Error> =>
     Effect.gen(function* () {
