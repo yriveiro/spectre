@@ -1,5 +1,6 @@
 import { ladder } from "./catalogue";
 import { type Effort, effortOf, type Fit, fit, type Ladder, ladderOf } from "./effort";
+import { copyRungs } from "./rows";
 import {
   type Candidate,
   defaultAgentFor,
@@ -84,7 +85,7 @@ export const pick = (
   steppedUp: flags.steppedUp,
   below: flags.below,
   family: candidate.model.family,
-  rungs: [...candidate.model.rungs],
+  rungs: copyRungs(candidate.model.rungs),
   costInput: candidate.model.costInput,
   costOutput: candidate.model.costOutput,
 });
@@ -120,7 +121,7 @@ const excludedRow = (candidate: Candidate, got: Fit, why: string): Excluded => (
   reason: why,
   // The model's own rungs, in catalogue order. What it was asked for is the
   // fit's business, and `reaches` reports that.
-  rungs: [...candidate.model.rungs],
+  rungs: copyRungs(candidate.model.rungs),
   reaches: reaches(got),
 });
 
