@@ -10,7 +10,8 @@ export const how: Definition = {
   catalog: {
     tier: "pull",
     category: "writing",
-    summary: "Walk through how a subsystem works end to end: entrypoints, data flow, files, and gotchas",
+    summary:
+      "Walk through how a subsystem works end to end: entrypoints, data flow, files, and gotchas",
   },
   path: anchor(import.meta.dir),
 };

@@ -34,7 +34,7 @@ describe("bounded command verifier and process-group cleanup", () => {
     const dir = await makeDir("drain");
     const result = await runBoundedCommand({
       command:
-        "bun -e 'process.stdout.write(\"A\".repeat(40000)); process.stderr.write(\"B\".repeat(40000));'",
+        'bun -e \'process.stdout.write("A".repeat(40000)); process.stderr.write("B".repeat(40000));\'',
       cwd: dir,
       timeoutMs: 10_000,
       maxOutputBytes: 4096,

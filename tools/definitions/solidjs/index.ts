@@ -11,7 +11,13 @@ import {
   type Report as SolidDetectReport,
 } from "./detect";
 
-export { DetectAbortedError, DetectBoundedError, detect, type DetectOptions, type SolidDetectReport };
+export {
+  DetectAbortedError,
+  DetectBoundedError,
+  type DetectOptions,
+  detect,
+  type SolidDetectReport,
+};
 
 export const SOLIDJS_DETECT_BOUNDS = {
   maxSourceFiles: 200,
@@ -61,9 +67,7 @@ const ReportSchema = Schema.Struct({
     appConfig: Schema.Boolean,
     viteConfig: Schema.Boolean,
     startPlugin: Schema.Boolean,
-    solidPlugin: Schema.optional(
-      Schema.Literals(["vite-plugin-solid", "@solidjs/vite-plugin"]),
-    ),
+    solidPlugin: Schema.optional(Schema.Literals(["vite-plugin-solid", "@solidjs/vite-plugin"])),
   }),
   evidence: Schema.Array(Evidence),
   warnings: Schema.Array(Schema.String),

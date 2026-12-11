@@ -10,7 +10,8 @@ export const principleGuardTheContextWindow: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "thousand-line files, huge logs, whole service too big to paste — offload to subagents",
+    trigger:
+      "thousand-line files, huge logs, whole service too big to paste — offload to subagents",
   },
   path: anchor(import.meta.dir),
 };

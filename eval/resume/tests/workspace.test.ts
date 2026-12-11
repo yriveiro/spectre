@@ -27,7 +27,9 @@ describe("a read cannot leave the workspace through a symlink", () => {
 
       expect(await readIn(workspace, path("notes.txt"))).toBe("alpha");
       expect(await readIn(workspace, path("missing.txt"))).toBe("");
-      await expect(readIn(workspace, path("link"))).rejects.toThrow("resolves outside the workspace");
+      await expect(readIn(workspace, path("link"))).rejects.toThrow(
+        "resolves outside the workspace",
+      );
     } finally {
       await Bun.$`rm -rf ${dir}`.quiet();
     }

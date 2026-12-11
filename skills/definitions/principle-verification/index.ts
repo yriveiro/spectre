@@ -10,7 +10,8 @@ export const principleVerification: Definition = {
   catalog: {
     tier: "push",
     group: "leaf",
-    trigger: "claiming a number, a passing check, or done before running it — check the real response",
+    trigger:
+      "claiming a number, a passing check, or done before running it — check the real response",
   },
   path: anchor(import.meta.dir),
 };

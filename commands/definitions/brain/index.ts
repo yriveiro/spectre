@@ -1,7 +1,7 @@
 import { Skill } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { snapshot } from "../../../tools/definitions/brain";
-import { promptCommand, type CommandContext } from "../../definition";
+import { type CommandContext, promptCommand } from "../../definition";
 
 const summarizeBrain = async (directory: string): Promise<string | undefined> => {
   const snap = await Effect.runPromise(

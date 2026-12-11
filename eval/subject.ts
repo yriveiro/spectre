@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { preparePlugin } from "./container";
-import { startLive, type Live } from "./resume/live";
+import { type Live, startLive } from "./resume/live";
 
 export type Subject = {
   readonly client: Live["client"];
@@ -20,8 +20,7 @@ export const startHost = async (input: {
     if (input.plugin === undefined) return startLive({ workspace: input.directory });
 
     pluginRoot = (
-      await Bun.$`mktemp -d ${join(Bun.env.TMPDIR ?? "/tmp", "spectre-subject.XXXXXX")}`
-        .quiet()
+      await Bun.$`mktemp -d ${join(Bun.env.TMPDIR ?? "/tmp", "spectre-subject.XXXXXX")}`.quiet()
     ).stdout
       .toString()
       .trim();

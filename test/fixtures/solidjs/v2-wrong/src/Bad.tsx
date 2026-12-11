@@ -1,7 +1,10 @@
 import { createEffect, createResource, createSignal, createStore, Index } from "solid-js";
 
 const [count, setCount] = createSignal(0);
-const [user] = createResource(() => "id", (id) => id);
+const [user] = createResource(
+  () => "id",
+  (id) => id,
+);
 
 createEffect(() => {
   console.log(count());

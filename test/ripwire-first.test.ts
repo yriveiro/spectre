@@ -5,11 +5,7 @@ import { Effect, Exit, type Schema } from "effect";
 import { attachSearch, ripwire } from "../tools/definitions/search";
 import { END_OF_WORK } from "../tools/definitions/search/contract";
 import { contextRule } from "../tools/definitions/search/policy";
-import {
-  endOfWorkSyncedOf,
-  memoriesOf,
-  reroutedOf,
-} from "../tools/definitions/search/state";
+import { endOfWorkSyncedOf, memoriesOf, reroutedOf } from "../tools/definitions/search/state";
 import {
   afterEvent,
   captureAfter,
@@ -57,7 +53,6 @@ const guardOn = (
 ) => captureGuard(assert, read, host);
 
 const forget = (...names: Array<string>) => forgetSessions(host, ...names);
-
 
 interface ContextEvent {
   readonly sessionID: Session.ID;
@@ -108,7 +103,12 @@ describe("a code-shaped text search moves to spectre_search", () => {
       expect(grep.tool).toBe("spectre_search");
       expect(grep.input).toEqual({ pattern: "resolveTool" });
 
-      const ripgrep = toolEvent("ripgrep", { pattern: "attachGuard" }, "ses_text_ripgrep", "call_text_ripgrep");
+      const ripgrep = toolEvent(
+        "ripgrep",
+        { pattern: "attachGuard" },
+        "ses_text_ripgrep",
+        "call_text_ripgrep",
+      );
       await Effect.runPromise(callback(ripgrep));
       expect(ripgrep.tool).toBe("spectre_search");
       expect(ripgrep.input).toEqual({ pattern: "attachGuard" });
@@ -123,7 +123,12 @@ describe("a code-shaped text search moves to spectre_search", () => {
       expect(plain.tool).toBe("grep");
       expect(memories.get(session("ses_text_plain"))?.asked.size).toBe(0);
 
-      const again = toolEvent("grep", { pattern: "resolveTool" }, "ses_text_grep", "call_text_again");
+      const again = toolEvent(
+        "grep",
+        { pattern: "resolveTool" },
+        "ses_text_grep",
+        "call_text_again",
+      );
       await Effect.runPromise(callback(again));
       expect(again.tool).toBe("grep");
 
@@ -140,7 +145,12 @@ describe("a bare shell search moves and a decline reaches the host", () => {
     await withBinary(bin, async () => {
       const { callback, asserts } = await guardOn();
 
-      const rg = toolEvent("shell", { command: "rg -n resolveTool src" }, "ses_shell_rg", "call_shell_rg");
+      const rg = toolEvent(
+        "shell",
+        { command: "rg -n resolveTool src" },
+        "ses_shell_rg",
+        "call_shell_rg",
+      );
       await Effect.runPromise(callback(rg));
       expect(rg.tool).toBe("spectre_search");
       expect(rg.input).toEqual({ pattern: "resolveTool", path: "src" });
@@ -246,22 +256,33 @@ describe("a landing waits for the two measurements", () => {
       const { callback } = await guardOn();
       const name = "ses_landing_measured";
 
-      await Effect.runPromise(callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_landing_edit")));
+      await Effect.runPromise(
+        callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_landing_edit")),
+      );
       expect(memories.get(session(name))?.mutation).toBe(1);
       expect(memories.get(session(name))?.measured).toEqual({});
 
       const refused = await Effect.runPromiseExit(
-        callback(toolEvent("shell", { command: "git commit -m land" }, name, "call_landing_commit")),
+        callback(
+          toolEvent("shell", { command: "git commit -m land" }, name, "call_landing_commit"),
+        ),
       );
       expect(Exit.isFailure(refused)).toBe(true);
       expect(memories.get(session(name))?.spent.has("land")).toBe(true);
 
       await Effect.runPromise(
-        callback(toolEvent("shell", { command: "ripwire . --quality-delta" }, name, "call_landing_delta")),
+        callback(
+          toolEvent("shell", { command: "ripwire . --quality-delta" }, name, "call_landing_delta"),
+        ),
       );
       await Effect.runPromise(
         callback(
-          toolEvent("shell", { command: "ripwire . --affected=src/retry.ts" }, name, "call_landing_affected"),
+          toolEvent(
+            "shell",
+            { command: "ripwire . --affected=src/retry.ts" },
+            name,
+            "call_landing_affected",
+          ),
         ),
       );
       expect(memories.get(session(name))?.measured).toEqual({ delta: 1, affected: 1 });
@@ -281,7 +302,9 @@ describe("a landing waits for the two measurements", () => {
       const { callback } = await guardOn();
       const name = "ses_landing_doc";
 
-      await Effect.runPromise(callback(toolEvent("edit", { path: "README.md" }, name, "call_doc_edit")));
+      await Effect.runPromise(
+        callback(toolEvent("edit", { path: "README.md" }, name, "call_doc_edit")),
+      );
       expect(memories.get(session(name))?.mutation).toBe(1);
       expect(memories.get(session(name))?.editedCode.size).toBe(0);
 
@@ -318,7 +341,9 @@ describe("a host with no ripwire is native", () => {
       expect(Exit.isSuccess(readExit)).toBe(true);
       expect(read.tool).toBe("read");
 
-      await Effect.runPromise(callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_native_edit")));
+      await Effect.runPromise(
+        callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_native_edit")),
+      );
       const push = toolEvent("shell", { command: "git push" }, name, "call_native_push");
       const pushExit = await Effect.runPromiseExit(callback(push));
       expect(Exit.isSuccess(pushExit)).toBe(true);
@@ -370,11 +395,16 @@ exit 1
 
       for (const [idx, path] of ["src/one.ts", "src/two.ts"].entries()) {
         await Effect.runPromise(guard.callback(toolEvent("edit", { path }, name, `call_g_${idx}`)));
-        await Effect.runPromise(after.callback(afterEvent("edit", { path }, name, `call_a_${idx}`)));
+        await Effect.runPromise(
+          after.callback(afterEvent("edit", { path }, name, `call_a_${idx}`)),
+        );
       }
 
       const initial = await Effect.runPromise(
-        ripwire(readCtx(after.project, after.values, dir)).execute({ action: "report" }, toolContext(name)),
+        ripwire(readCtx(after.project, after.values, dir)).execute(
+          { action: "report" },
+          toolContext(name),
+        ),
       );
       if (initial.output?.action !== "report") throw new Error("expected report output");
       expect(initial.output.sessions).toBe(1);
@@ -383,7 +413,10 @@ exit 1
       ]);
 
       const checked = await Effect.runPromise(
-        ripwire(readCtx(after.project, after.values, dir)).execute({ action: "check" }, toolContext(name)),
+        ripwire(readCtx(after.project, after.values, dir)).execute(
+          { action: "check" },
+          toolContext(name),
+        ),
       );
       expect(checked.output).toMatchObject({
         action: "check",
@@ -392,12 +425,20 @@ exit 1
         testsToRun: ["test/one.test.ts"],
       });
 
-      const commit = toolEvent("shell", { command: "git commit -m land" }, name, "call_land_after_check");
+      const commit = toolEvent(
+        "shell",
+        { command: "git commit -m land" },
+        name,
+        "call_land_after_check",
+      );
       const commitExit = await Effect.runPromiseExit(guard.callback(commit));
       expect(Exit.isSuccess(commitExit)).toBe(true);
 
       const cleared = await Effect.runPromise(
-        ripwire(readCtx(after.project, after.values, dir)).execute({ action: "report" }, toolContext(name)),
+        ripwire(readCtx(after.project, after.values, dir)).execute(
+          { action: "report" },
+          toolContext(name),
+        ),
       );
       if (cleared.output?.action !== "report") throw new Error("expected report output");
       expect(cleared.output.findings).toEqual([]);
@@ -427,7 +468,11 @@ exit 1
 `);
     await withBinary(bin, async () => {
       const values = new Map<string, Schema.Json>();
-      const puts: Array<{ readonly sessionID: Session.ID; readonly key: string; readonly value: unknown }> = [];
+      const puts: Array<{
+        readonly sessionID: Session.ID;
+        readonly key: string;
+        readonly value: unknown;
+      }> = [];
       const removes: Array<{ readonly sessionID: Session.ID; readonly key: string }> = [];
       const entries = new Map<string, unknown>();
       let onContext: ((event: unknown) => Effect.Effect<void, never>) | undefined;
@@ -445,7 +490,11 @@ exit 1
           },
           instructions: {
             entry: {
-              put: (input: { readonly sessionID: Session.ID; readonly key: string; readonly value: unknown }) =>
+              put: (input: {
+                readonly sessionID: Session.ID;
+                readonly key: string;
+                readonly value: unknown;
+              }) =>
                 Effect.sync(() => {
                   puts.push(input);
                   entries.set(`${input.sessionID}:${input.key}`, input.value);
@@ -492,9 +541,19 @@ exit 1
       expect(JSON.stringify(step2.system)).toBe(baseline);
       expect(puts).toHaveLength(1);
 
-      const checked = await Effect.runPromise(ripwire(ctx).execute({ action: "check" }, toolContext(name)));
+      const checked = await Effect.runPromise(
+        ripwire(ctx).execute({ action: "check" }, toolContext(name)),
+      );
       await Effect.runPromise(
-        onAfter(afterEvent("spectre_ripwire", { action: "check" }, name, "call_eow_check", checked.output)),
+        onAfter(
+          afterEvent(
+            "spectre_ripwire",
+            { action: "check" },
+            name,
+            "call_eow_check",
+            checked.output,
+          ),
+        ),
       );
       expect(removes).toEqual([{ sessionID: id, key: "spectre.end-of-work" }]);
       expect(entries.has(`${id}:spectre.end-of-work`)).toBe(false);

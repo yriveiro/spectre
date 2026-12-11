@@ -100,10 +100,7 @@ const checkSafeRelativePath = (candidate: string, at: string): WorkspacePath => 
   return candidate as WorkspacePath;
 };
 
-export const findBlindingLeaks = (
-  text: string,
-  targetSkill: string,
-): ReadonlyArray<string> => {
+export const findBlindingLeaks = (text: string, targetSkill: string): ReadonlyArray<string> => {
   const hits: Array<string> = [];
   const patterns: ReadonlyArray<{ readonly token: string; readonly regex: RegExp }> = [
     ...BLINDING_FORBIDDEN_WORDS.map((word) => ({

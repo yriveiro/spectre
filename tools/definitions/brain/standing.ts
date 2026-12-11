@@ -32,7 +32,9 @@ const addTarget = (map: Map<string, Set<string>>, from: string, to: string): voi
   map.set(from, new Set([to]));
 };
 
-const detectCycles = (supersededBy: ReadonlyMap<string, ReadonlySet<string>>): ReadonlyArray<CycleInfo> => {
+const detectCycles = (
+  supersededBy: ReadonlyMap<string, ReadonlySet<string>>,
+): ReadonlyArray<CycleInfo> => {
   const state = new Map<string, "visiting" | "done">();
   const cycles: Array<CycleInfo> = [];
 
@@ -90,10 +92,7 @@ const resolveClaim = (
   return walkSinks(id, supersededBy).filter((sink) => !demoted.has(sink));
 };
 
-export const standing = (
-  claims: ReadonlyArray<Claim>,
-  edges: ReadonlyArray<Edge>,
-): Standing => {
+export const standing = (claims: ReadonlyArray<Claim>, edges: ReadonlyArray<Edge>): Standing => {
   const byId = new Map(claims.map((claim) => [claim.id, claim]));
   const validEdges: Array<Edge> = [];
   const invalidEdges: Array<string> = [];

@@ -6,13 +6,7 @@ import type { Effect } from "effect";
 
 export type PushGroup = "leaf" | "communication";
 
-export type PullCategory =
-  | "playbook"
-  | "stack"
-  | "visual"
-  | "design"
-  | "verification"
-  | "writing";
+export type PullCategory = "playbook" | "stack" | "visual" | "design" | "verification" | "writing";
 
 export type SkillCatalog =
   | {

@@ -1,5 +1,5 @@
-import { createEffect, createSignal, createStore, For, onSettled } from "solid-js";
 import { render } from "@solidjs/web";
+import { createEffect, createSignal, createStore, For, onSettled } from "solid-js";
 
 const [rows, setRows] = createStore({ list: [{ id: "1", label: "one" }] });
 const [selected, setSelected] = createSignal<string>();

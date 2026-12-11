@@ -404,7 +404,9 @@ describe("what it cannot read", () => {
 
 describe("a failed read is not an empty history", () => {
   const REAL_GIT = Bun.which("git") ?? "git";
-  const READ = Bun.fileURLToPath(new URL("../../tools/definitions/history/read.ts", import.meta.url));
+  const READ = Bun.fileURLToPath(
+    new URL("../../tools/definitions/history/read.ts", import.meta.url),
+  );
 
   // Bun gives a `Bun.spawn` child the environment it started with unless `env` is
   // passed, so a PATH shim set here never reaches the reader. The read runs in a

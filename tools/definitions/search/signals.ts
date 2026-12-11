@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { hasPlainExtension, shellParse, type SurfaceAsk } from "./policy";
+import { hasPlainExtension, type SurfaceAsk, shellParse } from "./policy";
 import { scope } from "./run";
 
 /**

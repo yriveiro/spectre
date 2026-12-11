@@ -9,7 +9,8 @@ export const ripwire: Definition = {
   autoinvoke: true,
   catalog: {
     tier: "hub",
-    summary: "Maps each Spectre leaf principle to the ripwire verb that falsifies its test and names blind spots",
+    summary:
+      "Maps each Spectre leaf principle to the ripwire verb that falsifies its test and names blind spots",
   },
   path: anchor(import.meta.dir),
 };

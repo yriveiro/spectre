@@ -1,5 +1,5 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import type { Effect } from "effect";
 
 /** Ask the host permission engine before a mutation. */
 export const assertPermission = (

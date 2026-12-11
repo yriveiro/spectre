@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import { parseRegistered, REGISTERED, verify } from "./catalogue";
-import { ensureImage, preparePlugin, REPO, start, type Running } from "./container";
-import { startMock, type Mock } from "./resume/mock";
+import { ensureImage, preparePlugin, REPO, type Running, start } from "./container";
+import { type Mock, startMock } from "./resume/mock";
 import { findScenario } from "./resume/scenario";
 
 const args = Bun.argv.slice(2);
@@ -107,7 +107,8 @@ const main = async (): Promise<number> => {
     mock?.stop();
     if (KEEP) {
       if (server === undefined) console.log(`  kept   the run dir ${runDir}`);
-      else console.log(`  kept   ${server.name} on 127.0.0.1:${server.hostPort}; run dir ${runDir}`);
+      else
+        console.log(`  kept   ${server.name} on 127.0.0.1:${server.hostPort}; run dir ${runDir}`);
     } else {
       if (server !== undefined) await server.stop();
       await Bun.$`rm -rf ${runDir}`.quiet();

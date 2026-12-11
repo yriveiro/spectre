@@ -10,7 +10,8 @@ export const diagram: Definition = {
   catalog: {
     tier: "pull",
     category: "visual",
-    summary: "Publish data charts, architecture diagrams, and Mermaid SVG artifacts via tools.spectre.canvas",
+    summary:
+      "Publish data charts, architecture diagrams, and Mermaid SVG artifacts via tools.spectre.canvas",
   },
   path: anchor(import.meta.dir),
 };

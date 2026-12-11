@@ -14,9 +14,9 @@ import {
   afterEvent,
   captureAfter,
   captureGuard,
-  hostContext,
   cleanupDirs,
   failedEvent,
+  hostContext,
   locationOf,
   makeBin,
   makeStorage,
@@ -55,7 +55,6 @@ const afterOn = (
   project?: Parameters<typeof captureAfter>[0],
   values?: Parameters<typeof captureAfter>[1],
 ) => captureAfter(project, values, ctx);
-
 
 describe("the record is written on execute.after", () => {
   test("an edit and a write count, and a command that is neither writes nothing", async () => {

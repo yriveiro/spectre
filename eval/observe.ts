@@ -6,10 +6,7 @@ export type Observed = { readonly got: string; readonly via: Via };
 
 const SKILL_TOOLS = new Set(["skill", "skills"]);
 
-const fromTool = (
-  message: SessionMessageAssistant,
-  completedOnly: boolean,
-): string | undefined => {
+const fromTool = (message: SessionMessageAssistant, completedOnly: boolean): string | undefined => {
   for (const part of message.content) {
     if (part.type !== "tool" || !SKILL_TOOLS.has(part.name)) continue;
     if (part.state.status === "streaming") continue;

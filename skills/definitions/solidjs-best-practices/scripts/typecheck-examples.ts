@@ -137,7 +137,12 @@ const check = async (project: Project): Promise<Result> => {
   }
 
   const result = await run(["bun", "x", "tsc", "--noEmit", "-p", "tsconfig.json"], directory);
-  return { project: project.name, ok: result.code === 0, status: result.code, output: result.output };
+  return {
+    project: project.name,
+    ok: result.code === 0,
+    status: result.code,
+    output: result.output,
+  };
 };
 
 const results: Result[] = [];

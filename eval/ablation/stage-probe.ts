@@ -89,7 +89,9 @@ const run = async (): Promise<void> => {
     readonly spectre: { readonly system: string; readonly description: string };
   };
 
-  const skillsToolModule = (await import(join(input.pluginDir, "tools/definitions/skills/index.ts"))) as {
+  const skillsToolModule = (await import(
+    join(input.pluginDir, "tools/definitions/skills/index.ts")
+  )) as {
     readonly skillsTool: () => {
       readonly description: string;
       readonly input: { readonly ast: unknown };
@@ -189,7 +191,12 @@ const run = async (): Promise<void> => {
     for (const skill of loaded) {
       const catalogLine =
         skill.catalog.tier === "push" ? skill.catalog.trigger : skill.catalog.summary;
-      scanSurface("skill-meta", `skills/definitions/${skill.id}/index.ts`, skill.description, leaks);
+      scanSurface(
+        "skill-meta",
+        `skills/definitions/${skill.id}/index.ts`,
+        skill.description,
+        leaks,
+      );
       scanSurface("skill-catalog", `skills/definitions/${skill.id}/index.ts`, catalogLine, leaks);
       scanSurface("skill-body", `skills/definitions/${skill.id}/SKILL.md`, skill.content, leaks);
     }

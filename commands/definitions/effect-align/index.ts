@@ -1,4 +1,4 @@
-import { promptCommand, type CommandContext } from "../../definition";
+import { type CommandContext, promptCommand } from "../../definition";
 
 /**
  * `/effect-align` is the routine that re-aligns `effect-best-practices/SKILL.md` with the

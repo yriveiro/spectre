@@ -4,11 +4,15 @@
  * The three `For` modes have three callback shapes. `Errored` receives an
  * error accessor. A context is its own provider.
  */
+
+import { dynamic, type JSX, Portal } from "@solidjs/web";
 import {
+  type Component,
   children,
   createContext,
   createSignal,
   createUniqueId,
+  type Element,
   Errored,
   For,
   Loading,
@@ -21,10 +25,7 @@ import {
   Show,
   Switch,
   useContext,
-  type Component,
-  type Element,
 } from "solid-js";
-import { dynamic, Portal, type JSX } from "@solidjs/web";
 
 export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -185,6 +186,4 @@ export function Modal(props: { children?: Element }) {
   );
 }
 
-export const heading: Component<{ children?: Element }> = (props) => (
-  <h1>{props.children}</h1>
-);
+export const heading: Component<{ children?: Element }> = (props) => <h1>{props.children}</h1>;

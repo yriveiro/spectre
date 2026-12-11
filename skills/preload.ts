@@ -6,7 +6,12 @@ import type { Permission } from "@opencode/schema/permission";
 import { AbsolutePath } from "@opencode/schema/schema";
 import type { Session } from "@opencode/schema/session";
 import { Cause, Clock, Duration, Effect, Option, Predicate, Schema, type Scope } from "effect";
-import type { LoadedSkill, PreloadContext, PreloadOutcome, SkillPreload } from "./definitions/definition";
+import type {
+  LoadedSkill,
+  PreloadContext,
+  PreloadOutcome,
+  SkillPreload,
+} from "./definitions/definition";
 
 export const DEFAULT_TIMEOUT_MS = 2_500;
 export const MIN_TIMEOUT_MS = 100;
@@ -78,15 +83,11 @@ const catchNonInterrupt =
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | A2, never, R> =>
     Effect.catchCause(effect, (cause) =>
       Cause.hasInterruptsOnly(cause)
-        ? Effect.failCause(
-            Cause.fromReasons<never>(cause.reasons.filter(Cause.isInterruptReason)),
-          )
+        ? Effect.failCause(Cause.fromReasons<never>(cause.reasons.filter(Cause.isInterruptReason)))
         : fallback(cause),
     );
 
-export const isPreloadDisabled = (
-  env: Record<string, string | undefined> = Bun.env,
-): boolean => {
+export const isPreloadDisabled = (env: Record<string, string | undefined> = Bun.env): boolean => {
   const raw = env[PRELOAD_DISABLE_ENV]?.trim().toLowerCase();
   return raw === "0" || raw === "false";
 };
@@ -199,10 +200,13 @@ export const framePreloadBlock = (input: {
   const rawTotalBytes = byteLength(sanitized);
   const totalLines = Math.max(rawTotalLines, input.sourceTotalLines ?? 0);
   const totalBytes = Math.max(rawTotalBytes, input.sourceTotalBytes ?? 0);
-  const preTruncated =
-    input.sourceTotalLines !== undefined || input.sourceTotalBytes !== undefined;
+  const preTruncated = input.sourceTotalLines !== undefined || input.sourceTotalBytes !== undefined;
 
-  if (!preTruncated && rawTotalBytes <= blockMaxBytes - baseBytes && rawTotalLines <= blockMaxLines - baseLines) {
+  if (
+    !preTruncated &&
+    rawTotalBytes <= blockMaxBytes - baseBytes &&
+    rawTotalLines <= blockMaxLines - baseLines
+  ) {
     const block = `${prefix}${sanitized}${suffix}`;
     return {
       block,
@@ -512,7 +516,11 @@ export const executePreload = (
     if (preload === undefined) return makeOmitted(skill.id, "skip", 0);
 
     const started = yield* Clock.currentTimeMillis;
-    const timeoutMs = clamp(preload.timeoutMs ?? DEFAULT_TIMEOUT_MS, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS);
+    const timeoutMs = clamp(
+      preload.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      MIN_TIMEOUT_MS,
+      MAX_TIMEOUT_MS,
+    );
     const settled = yield* runPreloadWithTimeout(skill.id, preload, input, timeoutMs);
     const durationMs = (yield* Clock.currentTimeMillis) - started;
 
@@ -615,7 +623,8 @@ const matchesToolProvenance = (result: Tool.Result, skill: LoadedSkill): boolean
   const expectedDir = dirname(skill.path);
   const metaName = result.metadata?.name;
   if (metaName !== undefined && metaName !== skill.name) return false;
-  const metaDir = typeof result.metadata?.directory === "string" ? result.metadata.directory : undefined;
+  const metaDir =
+    typeof result.metadata?.directory === "string" ? result.metadata.directory : undefined;
   const outputDir =
     isPlainRecord(result.output) && typeof result.output.directory === "string"
       ? result.output.directory
@@ -671,7 +680,8 @@ const spliceEntriesIntoContent = (
       sourceTotalLines: entry.totalLines,
       sourceTotalBytes: entry.totalBytes,
     });
-    if (framed === undefined || aggregateBytes + framed.bytes > MAX_PROMPT_AGGREGATE_BYTES) continue;
+    if (framed === undefined || aggregateBytes + framed.bytes > MAX_PROMPT_AGGREGATE_BYTES)
+      continue;
 
     seen.add(entry.skill);
     aggregateBytes += framed.bytes;
@@ -690,7 +700,8 @@ export const projectPromptPreloads = (
 ): void => {
   for (let i = 0; i < messages.length; i += 1) {
     const message = messages[i];
-    if (message === undefined || message.role !== "user" || !isPlainRecord(message.metadata)) continue;
+    if (message === undefined || message.role !== "user" || !isPlainRecord(message.metadata))
+      continue;
     const rawPayload = message.metadata[PRELOAD_METADATA_KEY];
     if (rawPayload === undefined || !Array.isArray(message.content)) continue;
     const decoded = Schema.decodeUnknownOption(StoredPreloadPayload)(rawPayload);
@@ -715,9 +726,7 @@ const verifyPromptOwnership = (
 ): Effect.Effect<ReadonlyArray<LoadedSkill>> =>
   Effect.gen(function* () {
     if (typeof ctx.skill?.list !== "function") return [];
-    const listed = yield* ctx.skill
-      .list()
-      .pipe(catchNonInterrupt(() => Effect.succeed(undefined)));
+    const listed = yield* ctx.skill.list().pipe(catchNonInterrupt(() => Effect.succeed(undefined)));
     if (listed === undefined) return [];
     const byRegisteredId = new Map(listed.data.map((info) => [info.id as string, info]));
     return candidates.filter((skill) => {
@@ -759,9 +768,7 @@ const collectAdmittedEntries = (
 };
 
 const guardHook = (label: string, run: Effect.Effect<void, unknown>): Effect.Effect<void> =>
-  run.pipe(
-    catchNonInterrupt((cause) => Effect.logWarning(label, { cause }).pipe(Effect.asVoid)),
-  );
+  run.pipe(catchNonInterrupt((cause) => Effect.logWarning(label, { cause }).pipe(Effect.asVoid)));
 
 const handleToolAfter = (
   ctx: Plugin.Context,

@@ -152,10 +152,17 @@ export const run = (
     );
     if (unresolved !== null && unresolved[1] !== "0") {
       const partial = "The call graph left entries unresolved.";
-      return { status: "partial", command, answer, note: note === undefined ? partial : `${note} ${partial}` };
+      return {
+        status: "partial",
+        command,
+        answer,
+        note: note === undefined ? partial : `${note} ${partial}`,
+      };
     }
 
-    return note === undefined ? { status: "answered", command, answer } : { status: "answered", command, answer, note };
+    return note === undefined
+      ? { status: "answered", command, answer }
+      : { status: "answered", command, answer, note };
   };
 
   return runSpawn();

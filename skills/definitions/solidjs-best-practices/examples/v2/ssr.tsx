@@ -6,12 +6,12 @@
  */
 import {
   clientOnly,
-  hydrate,
   HydrationScript,
+  hydrate,
   isServer,
   render,
-  renderToString,
   renderToStream,
+  renderToString,
 } from "@solidjs/web";
 
 function App() {

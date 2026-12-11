@@ -3,8 +3,8 @@ import type { Plugin } from "@opencode/plugin/effect";
 import type { Goal } from "@opencode/schema/goal";
 import { Effect } from "effect";
 import { goal } from "#tools/definitions/goal";
-import { allowPermission } from "../permission";
 import { compose, parseContract } from "#tools/definitions/goal/contract";
+import { allowPermission } from "../permission";
 import { cleanup, layout, normal } from "./fixture";
 
 afterAll(cleanup);

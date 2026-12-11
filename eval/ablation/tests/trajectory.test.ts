@@ -110,9 +110,7 @@ describe("host wire decoding and causal trajectory grading", () => {
               },
               text: '{"status":"inspected","id":"tdd"}',
               metadata: {
-                toolCalls: [
-                  { tool: "spectre.skills", status: "completed", input: { id: "tdd" } },
-                ],
+                toolCalls: [{ tool: "spectre.skills", status: "completed", input: { id: "tdd" } }],
               },
             }),
             makeToolPart({

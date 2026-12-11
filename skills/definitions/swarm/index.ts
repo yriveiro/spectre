@@ -10,7 +10,8 @@ export const swarm: Definition = {
   catalog: {
     tier: "pull",
     category: "design",
-    summary: "Fan out independent work slices across parallel subagents and merge into one verified report",
+    summary:
+      "Fan out independent work slices across parallel subagents and merge into one verified report",
   },
   path: anchor(import.meta.dir),
 };

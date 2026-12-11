@@ -1,4 +1,4 @@
-import { REGISTERED, parseRegistered } from "./catalogue";
+import { parseRegistered, REGISTERED } from "./catalogue";
 import { connect, type Opencode } from "./opencode";
 
 const PASSWORD = /server password (\S+)/;

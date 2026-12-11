@@ -17,10 +17,7 @@ import {
   isControlPlanePath,
   shellAsk,
 } from "../../tools/definitions/search/signals";
-import {
-  memoriesOf,
-  memoryOf as stateMemoryOf,
-} from "../../tools/definitions/search/state";
+import { memoriesOf, memoryOf as stateMemoryOf } from "../../tools/definitions/search/state";
 
 const ctx = {} as Plugin.Context;
 const memories = memoriesOf(ctx);
@@ -110,7 +107,9 @@ describe("inspectReadResult", () => {
       lines: 2,
       truncatedByHost: false,
     });
-    expect(inspectReadResult({ content: [{ type: "file", uri: "data:image/png;base64,AA==" }] })).toEqual({
+    expect(
+      inspectReadResult({ content: [{ type: "file", uri: "data:image/png;base64,AA==" }] }),
+    ).toEqual({
       kind: "unknown",
       rawText: "",
       rawBytes: 0,
@@ -163,9 +162,9 @@ describe("isControlPlanePath", () => {
     expect(isControlPlanePath(".spectre/brain/a.md", "/project/.spectre/brain/a.md", ROOT)).toBe(
       true,
     );
-    expect(
-      isControlPlanePath("pkg/.spectre/plan.md", "/project/pkg/.spectre/plan.md", ROOT),
-    ).toBe(true);
+    expect(isControlPlanePath("pkg/.spectre/plan.md", "/project/pkg/.spectre/plan.md", ROOT)).toBe(
+      true,
+    );
   });
 
   test("matches control-plane paths case-insensitively and treats tilde paths outside root", () => {
@@ -173,9 +172,9 @@ describe("isControlPlanePath", () => {
     expect(isControlPlanePath("agents.md", "/project/agents.md", ROOT)).toBe(true);
     expect(isControlPlanePath("sub/skill.md", "/project/sub/skill.md", ROOT)).toBe(true);
     expect(isControlPlanePath(".SPECTRE/run.md", "/project/.SPECTRE/run.md", ROOT)).toBe(true);
-    expect(isControlPlanePath(".OPENCODE/settings.json", "/project/.OPENCODE/settings.json", ROOT)).toBe(
-      true,
-    );
+    expect(
+      isControlPlanePath(".OPENCODE/settings.json", "/project/.OPENCODE/settings.json", ROOT),
+    ).toBe(true);
     expect(isControlPlanePath("~/notes/big.log", "~/notes/big.log", ROOT)).toBe(true);
     expect(scope(ROOT, "~/notes/big.log")).toBeUndefined();
     expect(scope(ROOT, "~")).toBeUndefined();
@@ -349,19 +348,17 @@ describe("decideShunt", () => {
   });
 
   test("bypasses below threshold and summarizes when lines or bytes meet threshold", () => {
-    expect(
-      decideShunt({ ...BASE_SHUNT, lines: 100, bytes: 2000 }, held()).verdict,
-    ).toEqual({
+    expect(decideShunt({ ...BASE_SHUNT, lines: 100, bytes: 2000 }, held()).verdict).toEqual({
       kind: "bypass",
       why: "below-threshold",
       escalation: false,
     });
-    expect(
-      decideShunt({ ...BASE_SHUNT, lines: 350, bytes: 1000 }, held()).verdict,
-    ).toEqual({ kind: "summarize" });
-    expect(
-      decideShunt({ ...BASE_SHUNT, lines: 10, bytes: 10_240 }, held()).verdict,
-    ).toEqual({ kind: "summarize" });
+    expect(decideShunt({ ...BASE_SHUNT, lines: 350, bytes: 1000 }, held()).verdict).toEqual({
+      kind: "summarize",
+    });
+    expect(decideShunt({ ...BASE_SHUNT, lines: 10, bytes: 10_240 }, held()).verdict).toEqual({
+      kind: "summarize",
+    });
   });
 });
 

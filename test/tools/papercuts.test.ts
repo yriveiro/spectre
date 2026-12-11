@@ -6,7 +6,6 @@ import { CodeMode, Tool as CodeModeTool, Namespace } from "@opencode/codemode";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
 import { nocturnaTool } from "#tools/definitions/nocturna";
-import { allowPermission } from "../permission";
 import {
   PapercutRollupSchema,
   PapercutsInput,
@@ -24,11 +23,8 @@ import {
   computeGroupId,
   isValidGroupId,
 } from "#tools/definitions/papercuts/normalize";
-import {
-  escapeUntrusted,
-  redactText,
-  sanitizeRepoName,
-} from "#tools/definitions/papercuts/redact";
+import { escapeUntrusted, redactText, sanitizeRepoName } from "#tools/definitions/papercuts/redact";
+import { allowPermission } from "../permission";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const BASE_TIME = 1_800_000_000_000;

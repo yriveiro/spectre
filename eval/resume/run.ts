@@ -1,13 +1,14 @@
-import { ensureImage, preparePlugin, start, type Running } from "../container";
-import { startLive, type Live } from "./live";
-import { startMock, type Mock } from "./mock";
-import { assertScenario, observed, readFiles, subagentCalls, type Observed } from "./observe";
+import { ensureImage, preparePlugin, type Running, start } from "../container";
+import { type Live, startLive } from "./live";
+import { type Mock, startMock } from "./mock";
+import { assertScenario, type Observed, observed, readFiles, subagentCalls } from "./observe";
 import { findScenario, listScenarios, type Scenario, type WorkspacePath } from "./scenario";
 import { resolveIn } from "./workspace";
 
 const args = Bun.argv.slice(2);
 const flagged = (name: string) => args.some((arg) => arg === `--${name}`);
-const value = (name: string) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const value = (name: string) =>
+  args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 const BUILD = flagged("build");
 const RECORD = flagged("record");
@@ -102,7 +103,9 @@ const runOne = async (scenario: Scenario, mode: Mode): Promise<Result> => {
     );
 
     const children = [
-      ...new Set(calls.flatMap((call) => (call.outputSessionID === undefined ? [] : [call.outputSessionID]))),
+      ...new Set(
+        calls.flatMap((call) => (call.outputSessionID === undefined ? [] : [call.outputSessionID])),
+      ),
     ];
     let index = 0;
     for (const child of children) {
@@ -122,7 +125,9 @@ const runOne = async (scenario: Scenario, mode: Mode): Promise<Result> => {
     if (server !== undefined) {
       if ("root" in server) await server.stop();
       else if (KEEP)
-        console.log(`  kept   ${server.name} on 127.0.0.1:${server.hostPort}; artifacts ${directory}`);
+        console.log(
+          `  kept   ${server.name} on 127.0.0.1:${server.hostPort}; artifacts ${directory}`,
+        );
       else await server.stop();
     }
     mock?.stop();
@@ -160,7 +165,9 @@ const main = async () => {
     }
 
     const verdict = result.findings.length === 0 ? "PASS" : "FAIL";
-    console.log(`  ${verdict}  calls=${result.run.calls.length} children=${result.run.childSessions}`);
+    console.log(
+      `  ${verdict}  calls=${result.run.calls.length} children=${result.run.childSessions}`,
+    );
     for (const finding of result.findings) console.log(`    - ${finding}`);
   }
 

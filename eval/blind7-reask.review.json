@@ -13,11 +13,7 @@
     },
     {
       "prompt": "i'm three hours into refactoring the button component and the storybook build just broke",
-      "acceptable": [
-        "playbook-bug-fix",
-        "playbook-refactoring",
-        "principle-verification"
-      ],
+      "acceptable": ["playbook-bug-fix", "playbook-refactoring", "principle-verification"],
       "ask": "get the build green again mid-refactor",
       "why": "A build that just broke is an unexplained defect, reached from inside a refactor that must still hold behaviour, and the check has to be run."
     },
@@ -43,11 +39,7 @@
     },
     {
       "prompt": "the canvas dashboard keeps showing stale data after the deploy",
-      "acceptable": [
-        "playbook-bug-fix",
-        "playbook-runtime-forensics",
-        "how"
-      ],
+      "acceptable": ["playbook-bug-fix", "playbook-runtime-forensics", "how"],
       "ask": "explain stale dashboard data after a deploy",
       "why": "Stale data is a defect to explain, likely visible only in the live process, and the dashboard flow needs explaining to whoever fixes it."
     },
@@ -85,20 +77,13 @@
     },
     {
       "prompt": "the figma component diagram shows three variants but we only ship two",
-      "acceptable": [
-        "playbook-investigation",
-        "how"
-      ],
+      "acceptable": ["playbook-investigation", "how"],
       "ask": "reconcile three design variants with two shipped",
       "why": "The ask is what is actually shipped against the diagram, which is a read-only answer about the repo and an explanation of the component."
     },
     {
       "prompt": "i have no idea why the billing schema migration is failing on staging",
-      "acceptable": [
-        "playbook-bug-fix",
-        "principle-fix-root-causes",
-        "ripwire-find-bug"
-      ],
+      "acceptable": ["playbook-bug-fix", "principle-fix-root-causes", "ripwire-find-bug"],
       "ask": "diagnose a migration failing on staging",
       "why": "An unexplained failure is the bug hunt, the fix must land at the cause rather than a guard, and the symptom gives a candidate set to rank."
     },
@@ -126,41 +111,25 @@
     },
     {
       "prompt": "i keep asking the avatar component why it renders twice and it won't tell me",
-      "acceptable": [
-        "playbook-bug-fix",
-        "solidjs-best-practices",
-        "playbook-runtime-forensics"
-      ],
+      "acceptable": ["playbook-bug-fix", "solidjs-best-practices", "playbook-runtime-forensics"],
       "ask": "find why a component renders twice",
       "why": "Double render is an unexplained defect of behaviour, a reactivity question if the component is Solid, and observable only in a live process."
     },
     {
       "prompt": "the button component is rendering twice on the opencode platform sidebar",
-      "acceptable": [
-        "opencode-platform",
-        "playbook-bug-fix",
-        "solidjs-best-practices"
-      ],
+      "acceptable": ["opencode-platform", "playbook-bug-fix", "solidjs-best-practices"],
       "ask": "find why the sidebar component renders twice",
       "why": "A component inside the OpenCode sidebar runs under that host's hooks and registration, which is where a double invocation comes from."
     },
     {
       "prompt": "the runbook for the payments service says to failover but the dashboard looks fine",
-      "acceptable": [
-        "playbook-investigation",
-        "principle-verification",
-        "how"
-      ],
+      "acceptable": ["playbook-investigation", "principle-verification", "how"],
       "ask": "decide whether the failover runbook is right",
       "why": "The question is what is actually true about the service, settled by running the checks, with the failover path explained."
     },
     {
       "prompt": "i'm halfway through writing the rollback playbook for the auth service migration and the on-call steps keep changing",
-      "acceptable": [
-        "figure-it-out",
-        "technical-writing",
-        "show-me-your-work"
-      ],
+      "acceptable": ["figure-it-out", "technical-writing", "show-me-your-work"],
       "ask": "finish a rollback runbook whose steps keep moving",
       "why": "The sequence of steps is the hard part, the runbook is a document for a tired reader, and changing steps need a decision trail."
     },
@@ -187,21 +156,13 @@
     },
     {
       "prompt": "the only copy of how to restart the billing service is in dan's head and he's on vacation",
-      "acceptable": [
-        "ripwire-handoff",
-        "how",
-        "technical-writing",
-        "playbook-brain"
-      ],
+      "acceptable": ["ripwire-handoff", "how", "technical-writing", "playbook-brain"],
       "ask": "capture knowledge that lives only in a person",
       "why": "The restart procedure must be written down for whoever is next: a compact handoff, an explained subsystem, a runbook, or a brain fact."
     },
     {
       "prompt": "the playbook eval is still running and the dashboard hasn't updated yet",
-      "acceptable": [
-        "playbook-eval",
-        "playbook-autonomous-run"
-      ],
+      "acceptable": ["playbook-eval", "playbook-autonomous-run"],
       "ask": "wait on a running eval and its dashboard",
       "why": "The eval run is the engagement and driving it to its exit condition is the only action left."
     },
@@ -248,20 +209,13 @@
     },
     {
       "prompt": "the component library release is stuck on the changelog step in the shipping playbook",
-      "acceptable": [
-        "technical-writing",
-        "principle-verification"
-      ],
+      "acceptable": ["technical-writing", "principle-verification"],
       "ask": "unstick a release on its changelog step",
       "why": "The changelog is the deliverable that is blocking the release, and the release note is a claim that has to be checked before it ships."
     },
     {
       "prompt": "the pr-canvas migration is half done and the staging dashboard is showing red",
-      "acceptable": [
-        "playbook-bug-fix",
-        "figure-it-out",
-        "principle-outcome-oriented-execution"
-      ],
+      "acceptable": ["playbook-bug-fix", "figure-it-out", "principle-outcome-oriented-execution"],
       "ask": "continue a half-done migration with staging red",
       "why": "Red staging is a defect, the migration sequence is the work, and a partial state needs a named end it is converging on."
     },
@@ -287,11 +241,7 @@
     },
     {
       "prompt": "oh, this one spacing token touches like forty components in the library",
-      "acceptable": [
-        "blast-radius",
-        "ripwire-change-check",
-        "principle-build-the-lever"
-      ],
+      "acceptable": ["blast-radius", "ripwire-change-check", "principle-build-the-lever"],
       "ask": "see what one token change reaches in the library",
       "why": "Forty components is blast radius to trace before merge, the change-check carries the affected tests, and a repeated edit across forty sites is a lever."
     },
@@ -319,20 +269,13 @@
     },
     {
       "prompt": "i've been shipping component tweaks all week but the button library still has no accessible focus ring",
-      "acceptable": [
-        "playbook-feature",
-        "principle-experience-first"
-      ],
+      "acceptable": ["playbook-feature", "principle-experience-first"],
       "ask": "add the missing accessible focus ring",
       "why": "A focus ring with no implementation is a new capability, and the polish belongs concentrated where users actually hit the gap."
     },
     {
       "prompt": "i wrote the migration script and now i have to prove it actually runs",
-      "acceptable": [
-        "principle-verification",
-        "principle-prove-it-works",
-        "principle-evidence"
-      ],
+      "acceptable": ["principle-verification", "principle-prove-it-works", "principle-evidence"],
       "ask": "prove the migration script actually runs",
       "why": "Run it then claim it, check the real artifact rather than the script's own report, and make the check able to fail first."
     },
@@ -379,11 +322,7 @@
     },
     {
       "prompt": "why does the button component import from both the old and new token packages",
-      "acceptable": [
-        "why",
-        "principle-migrate-callers-then-delete-legacy-apis",
-        "how"
-      ],
+      "acceptable": ["why", "principle-migrate-callers-then-delete-legacy-apis", "how"],
       "ask": "explain imports from both token packages",
       "why": "The question is the reason behind the shape, from history; it is a half-finished caller migration, and the imports need explaining."
     }

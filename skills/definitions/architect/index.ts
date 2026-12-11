@@ -10,7 +10,8 @@ export const architect: Definition = {
   catalog: {
     tier: "pull",
     category: "design",
-    summary: "Settle types, signatures, and deep module boundaries on paper before writing implementation",
+    summary:
+      "Settle types, signatures, and deep module boundaries on paper before writing implementation",
   },
   path: anchor(import.meta.dir),
 };

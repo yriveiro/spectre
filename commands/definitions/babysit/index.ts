@@ -1,4 +1,4 @@
-import { promptCommand, type CommandContext } from "../../definition";
+import { type CommandContext, promptCommand } from "../../definition";
 
 /**
  * `/babysit` is `/drive` for a pull-request stack.

@@ -349,11 +349,7 @@ const replayAssistantMessage = (
   }
 };
 
-const replayUserMessage = (
-  state: ReplayState,
-  message: SessionMessage.User,
-  at: number,
-): void => {
+const replayUserMessage = (state: ReplayState, message: SessionMessage.User, at: number): void => {
   const seen = new Set<string>();
   for (const attached of message.skills ?? []) {
     const skill = sanitizeCompletedSkillID(attached.id);
@@ -379,11 +375,7 @@ const closeReplayTurn = (state: ReplayState): void => {
   state.currentTurnID = `tx:${state.turnSeq}`;
 };
 
-const replayOneMessage = (
-  state: ReplayState,
-  message: SessionMessage.Info,
-  at: number,
-): void => {
+const replayOneMessage = (state: ReplayState, message: SessionMessage.Info, at: number): void => {
   if (message.type === "compaction") {
     if (message.status === "completed") {
       state.hasCompletedCompaction = true;
@@ -515,9 +507,7 @@ export const reconcileSessionTelemetry = (
   return {
     coverage: addedFromTranscript ? "hybrid" : "live",
     partial:
-      live.partial ||
-      live.truncated ||
-      (addedFromTranscript && transcript.hasCompletedCompaction),
+      live.partial || live.truncated || (addedFromTranscript && transcript.hasCompletedCompaction),
     loads: loads.loads,
     steps: steps.steps,
   };

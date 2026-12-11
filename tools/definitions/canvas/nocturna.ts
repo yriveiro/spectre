@@ -63,7 +63,9 @@ const toolSections = (tools: Collection["topTools"]): BoardSection[] => [
     columns: ["Tool", "Calls", "Errors"],
     rows: tools.map(({ name, calls, errors }) => [name, count(calls), count(errors)]),
     note:
-      tools.length === 0 ? "No tool calls recorded in this batch." : "Ranked by errors, then calls.",
+      tools.length === 0
+        ? "No tool calls recorded in this batch."
+        : "Ranked by errors, then calls.",
   },
 ];
 

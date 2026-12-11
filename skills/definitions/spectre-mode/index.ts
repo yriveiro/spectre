@@ -9,7 +9,8 @@ export const spectreMode: Definition = {
   autoinvoke: false,
   catalog: {
     tier: "hub",
-    summary: "Core Spectre disposition, honest-gap contract, zero-comment rule, and non-negotiable worktree rule",
+    summary:
+      "Core Spectre disposition, honest-gap contract, zero-comment rule, and non-negotiable worktree rule",
   },
   path: anchor(import.meta.dir),
 };

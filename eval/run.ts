@@ -1,5 +1,5 @@
-import type { ModelRef } from "@opencode/client";
 import { join } from "node:path";
+import type { ModelRef } from "@opencode/client";
 import { verify } from "./catalogue";
 import { blind, heldOut, type Row, rows } from "./fixture";
 import { complete, head, systemic } from "./guard";

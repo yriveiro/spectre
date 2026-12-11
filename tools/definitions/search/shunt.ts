@@ -16,9 +16,7 @@ export const DEFAULT_SHUNT_CONFIG: ShuntConfig = {
   hugeBytes: 64 * 1024,
 };
 
-export const readShuntConfig = (
-  env: Record<string, string | undefined> = Bun.env,
-): ShuntConfig => {
+export const readShuntConfig = (env: Record<string, string | undefined> = Bun.env): ShuntConfig => {
   const raw = env.SPECTRE_SHUNT_MIN_LINES?.trim();
   if (raw === undefined || !/^\d+$/.test(raw)) return DEFAULT_SHUNT_CONFIG;
   const parsed = Number(raw);
@@ -130,8 +128,7 @@ const stepMarkdownFence = (
     }
     return { fence: { char: marker.char, len: marker.len }, isFenceLine: true };
   }
-  const closes =
-    marker.char === fence.char && marker.len >= fence.len && marker.rest.trim() === "";
+  const closes = marker.char === fence.char && marker.len >= fence.len && marker.rest.trim() === "";
   return { fence: closes ? undefined : fence, isFenceLine: closes };
 };
 
@@ -197,7 +194,13 @@ const readDepthOneKey = (
   depth: number,
 ): string | undefined => {
   if (depth !== 1 || quoteEnd >= line.length) return undefined;
-  if (!line.slice(quoteEnd + 1).trimStart().startsWith(":")) return undefined;
+  if (
+    !line
+      .slice(quoteEnd + 1)
+      .trimStart()
+      .startsWith(":")
+  )
+    return undefined;
   return decodeJsonString(line.slice(quoteStart, quoteEnd + 1));
 };
 
@@ -213,11 +216,7 @@ type JsonLineState = {
   readonly keys: readonly string[];
 };
 
-const scanJsonLineKeys = (
-  line: string,
-  depth: number,
-  inBlockComment: boolean,
-): JsonLineState => {
+const scanJsonLineKeys = (line: string, depth: number, inBlockComment: boolean): JsonLineState => {
   let d = depth;
   const keys: string[] = [];
   let i = inBlockComment ? findBlockCommentEnd(line, 0) : 0;
@@ -449,14 +448,17 @@ const emitSchema = (
     return;
   }
   if (depth === 0) out.push(`(root): ${describeScalar(value)}`);
-  const target = Array.isArray(value) && depth < MAX_SCHEMA_DEPTH ? nestedSchemaTarget(value) : undefined;
+  const target =
+    Array.isArray(value) && depth < MAX_SCHEMA_DEPTH ? nestedSchemaTarget(value) : undefined;
   if (target !== undefined) emitSchema(target, depth + 1, topLines, out);
 };
 
 const summarizeStructured = (
   rawText: string,
   flavor: "json" | "jsonc" | "toml",
-): { readonly ok: true; readonly body: string } | { readonly ok: false; readonly reason: string } => {
+):
+  | { readonly ok: true; readonly body: string }
+  | { readonly ok: false; readonly reason: string } => {
   let parsed: unknown;
   try {
     parsed = flavor === "toml" ? Bun.TOML.parse(rawText) : Bun.JSONC.parse(rawText);

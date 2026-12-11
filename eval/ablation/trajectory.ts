@@ -449,9 +449,7 @@ export const extractTrajectory = (input: {
 
   const usageSummaries: Array<UsageSummary> = [
     input.parent.usage ?? summarizeUsage(input.parent.messages),
-    ...[...input.children.values()].map(
-      (child) => child.usage ?? summarizeUsage(child.messages),
-    ),
+    ...[...input.children.values()].map((child) => child.usage ?? summarizeUsage(child.messages)),
   ];
   const usage = addUsage(usageSummaries);
   const assistantTurns =

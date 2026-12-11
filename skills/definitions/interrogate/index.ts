@@ -10,7 +10,8 @@ export const interrogate: Definition = {
   catalog: {
     tier: "pull",
     category: "design",
-    summary: "Adversarially review a diff or design across multiple models and triage act-on vs noise",
+    summary:
+      "Adversarially review a diff or design across multiple models and triage act-on vs noise",
   },
   path: anchor(import.meta.dir),
 };

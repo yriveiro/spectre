@@ -1,5 +1,5 @@
 import { Skill } from "@opencode/plugin/effect";
-import { promptCommand, type CommandContext } from "../../definition";
+import { type CommandContext, promptCommand } from "../../definition";
 import { collectPreflight } from "./preflight";
 
 export const pr = (ctx: CommandContext) =>

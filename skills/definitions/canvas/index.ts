@@ -10,7 +10,8 @@ export const canvas: Definition = {
   catalog: {
     tier: "pull",
     category: "visual",
-    summary: "Publish standalone HTML reports, interactive UI mocks, and visual pages via tools.spectre.canvas",
+    summary:
+      "Publish standalone HTML reports, interactive UI mocks, and visual pages via tools.spectre.canvas",
   },
   path: anchor(import.meta.dir),
 };

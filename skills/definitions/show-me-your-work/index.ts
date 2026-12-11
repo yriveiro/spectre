@@ -10,7 +10,8 @@ export const showMeYourWork: Definition = {
   catalog: {
     tier: "pull",
     category: "design",
-    summary: "Maintain an auditable TSV decision ledger with reasons, evidence pointers, and outcomes",
+    summary:
+      "Maintain an auditable TSV decision ledger with reasons, evidence pointers, and outcomes",
   },
   path: anchor(import.meta.dir),
 };

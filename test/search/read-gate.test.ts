@@ -50,13 +50,10 @@ const guardOn = (
   read?: Parameters<typeof captureGuard>[1],
 ) => captureGuard(assert, read, ctx);
 
-
 const read = (overrides?: Partial<Memory>, health: Health = ready) =>
-  decide(
-    { surface: "read", path: "src/retry.ts", code: true, insideRoot: true },
-    held(overrides),
-    { health },
-  );
+  decide({ surface: "read", path: "src/retry.ts", code: true, insideRoot: true }, held(overrides), {
+    health,
+  });
 
 describe("readAsk separates a code read from a prompt asset", () => {
   test("a code file inside the root is code", () => {
@@ -89,11 +86,9 @@ describe("readAsk separates a code read from a prompt asset", () => {
 describe("decide, the read passes", () => {
   test("not-code and outside-root pass without counting", () => {
     expect(
-      decide(
-        { surface: "read", path: "README.md", code: false, insideRoot: true },
-        held(),
-        { health: ready },
-      ).verdict,
+      decide({ surface: "read", path: "README.md", code: false, insideRoot: true }, held(), {
+        health: ready,
+      }).verdict,
     ).toEqual({ kind: "pass", why: "not-code" });
     expect(
       decide(
@@ -103,11 +98,9 @@ describe("decide, the read passes", () => {
       ).verdict,
     ).toEqual({ kind: "pass", why: "not-code" });
     expect(
-      decide(
-        { surface: "read", path: "../x.ts", code: true, insideRoot: false },
-        held(),
-        { health: ready },
-      ).verdict,
+      decide({ surface: "read", path: "../x.ts", code: true, insideRoot: false }, held(), {
+        health: ready,
+      }).verdict,
     ).toEqual({ kind: "pass", why: "outside-root" });
   });
 
@@ -153,7 +146,7 @@ describe("decide, the read refusal", () => {
   });
 });
 
-const capture = async (): Promise<((event: unknown) => Effect.Effect<void, Tool.Error>)> =>
+const capture = async (): Promise<(event: unknown) => Effect.Effect<void, Tool.Error>> =>
   (await guardOn()).callback;
 
 const readEvent = (session: string, id: string): unknown =>
@@ -164,7 +157,9 @@ describe("the read gate on the host", () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const callback = await capture();
-      const first = await Effect.runPromiseExit(callback(readEvent("ses_read_gate", "call_read_first")));
+      const first = await Effect.runPromiseExit(
+        callback(readEvent("ses_read_gate", "call_read_first")),
+      );
       expect(Exit.isFailure(first)).toBe(true);
       const asked = readEvent("ses_read_gate", "call_read_second") as { tool: string };
       await Effect.runPromise(callback(asked));

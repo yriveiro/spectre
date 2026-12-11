@@ -110,11 +110,7 @@ const sidebarBody = (
       h(
         "box",
         { flexDirection: "row", width: "100%" },
-        h(
-          "text",
-          { fg: theme.text.faint, wrapMode: "none", truncate: true },
-          `+${rest} more`,
-        ),
+        h("text", { fg: theme.text.faint, wrapMode: "none", truncate: true }, `+${rest} more`),
       ),
     ];
   });

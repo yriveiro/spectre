@@ -10,7 +10,8 @@ export const createVerificationSkill: Definition = {
   catalog: {
     tier: "pull",
     category: "verification",
-    summary: "Author a reusable verification skill that boots the real app, drives user flows, and tears down",
+    summary:
+      "Author a reusable verification skill that boots the real app, drives user flows, and tears down",
   },
   path: anchor(import.meta.dir),
 };

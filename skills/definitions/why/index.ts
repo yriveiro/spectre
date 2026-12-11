@@ -10,7 +10,8 @@ export const why: Definition = {
   catalog: {
     tier: "pull",
     category: "writing",
-    summary: "Recover why code is shaped the way it is using git blame, pickaxe, and commit archaeology",
+    summary:
+      "Recover why code is shaped the way it is using git blame, pickaxe, and commit archaeology",
   },
   path: anchor(import.meta.dir),
 };

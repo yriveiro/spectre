@@ -10,9 +10,7 @@ export type PatchResult =
 export const encodeCanvasState = (content: StoredContent): string =>
   `${JSON.stringify(content, null, 2)}\n`;
 
-export const decodeCanvasState = (
-  files: Readonly<Record<string, string>>,
-): PatchResult => {
+export const decodeCanvasState = (files: Readonly<Record<string, string>>): PatchResult => {
   const rawText = files[CANVAS_STATE_FILE];
   if (rawText === undefined) {
     return {
@@ -28,7 +26,10 @@ export const decodeCanvasState = (
   }
   const decoded = Schema.decodeUnknownOption(StoredContent)(parsed);
   if (decoded._tag === "None") {
-    return { ok: false, problem: `${CANVAS_STATE_FILE} does not match the Canvas StoredContent schema` };
+    return {
+      ok: false,
+      problem: `${CANVAS_STATE_FILE} does not match the Canvas StoredContent schema`,
+    };
   }
   return { ok: true, content: decoded.value };
 };
@@ -37,8 +38,13 @@ const replaceMarkdownSection = (
   source: string,
   targetHeading: string,
   replacementBody: string,
-): { readonly ok: true; readonly markdown: string } | { readonly ok: false; readonly problem: string } => {
-  const normalizedTarget = targetHeading.trim().replace(/^#+\s*/, "").toLowerCase();
+):
+  | { readonly ok: true; readonly markdown: string }
+  | { readonly ok: false; readonly problem: string } => {
+  const normalizedTarget = targetHeading
+    .trim()
+    .replace(/^#+\s*/, "")
+    .toLowerCase();
   const lines = source.split("\n");
   let startLine = -1;
   let targetLevel = 0;
@@ -98,7 +104,10 @@ const applySummaryOp = (current: StoredContent, summary: string): PatchResult =>
   if (current.kind === "board") {
     return { ok: true, content: { ...current, summary } };
   }
-  return { ok: false, problem: `set-summary applies to "pr" or "board" canvases, not "${current.kind}"` };
+  return {
+    ok: false,
+    problem: `set-summary applies to "pr" or "board" canvases, not "${current.kind}"`,
+  };
 };
 
 const applyMarkdownOp = (
@@ -122,7 +131,10 @@ const applyDiagramOp = (
   op: Extract<PatchOp, { op: "set-diagram" }>,
 ): PatchResult => {
   if (current.kind !== "diagram") {
-    return { ok: false, problem: `set-diagram applies to "diagram" canvases, not "${current.kind}"` };
+    return {
+      ok: false,
+      problem: `set-diagram applies to "diagram" canvases, not "${current.kind}"`,
+    };
   }
   return {
     ok: true,
@@ -146,7 +158,10 @@ const upsertPrPoint = (
   }
   const idx = op.index - 1;
   if (!Number.isInteger(op.index) || idx < 0 || idx > points.length) {
-    return { ok: false, problem: `upsert-point index ${op.index} is out of range (1..${points.length + 1})` };
+    return {
+      ok: false,
+      problem: `upsert-point index ${op.index} is out of range (1..${points.length + 1})`,
+    };
   }
   if (idx === points.length) points.push(op.point);
   else points[idx] = op.point;
@@ -164,7 +179,10 @@ const applyPrOp = (
   if (op.op === "remove-point") {
     const idx = op.index - 1;
     if (!Number.isInteger(op.index) || idx < 0 || idx >= current.review.points.length) {
-      return { ok: false, problem: `remove-point index ${op.index} is out of range (1..${current.review.points.length})` };
+      return {
+        ok: false,
+        problem: `remove-point index ${op.index} is out of range (1..${current.review.points.length})`,
+      };
     }
     const points = current.review.points.filter((_, i) => i !== idx);
     return { ok: true, content: { ...current, review: { ...current.review, points } } };
@@ -232,10 +250,7 @@ const applyOne = (current: StoredContent, op: PatchOp): PatchResult => {
   }
 };
 
-export const applyPatchOps = (
-  initial: StoredContent,
-  ops: ReadonlyArray<PatchOp>,
-): PatchResult => {
+export const applyPatchOps = (initial: StoredContent, ops: ReadonlyArray<PatchOp>): PatchResult => {
   if (ops.length === 0) {
     return { ok: false, problem: "patch requires at least one operation in `ops`" };
   }

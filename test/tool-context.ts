@@ -15,7 +15,8 @@ export const toolContext = (session: string, id: string = "call_test"): Tool.Con
   id: Tool.CallID.make(id),
   progress: () => Effect.void,
   tool: {
-    call: (name: string) => Effect.fail(new Tool.Error({ message: `the test context cannot call tool ${name}` })),
+    call: (name: string) =>
+      Effect.fail(new Tool.Error({ message: `the test context cannot call tool ${name}` })),
   },
 });
 

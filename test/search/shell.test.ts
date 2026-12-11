@@ -31,15 +31,15 @@ const held = (overrides?: Partial<Memory>): Memory => ({
 });
 
 const shell = (command: string, overrides?: Partial<Memory>, health: Health = ready) =>
-  decide(
-    { surface: "shell", command, parsed: shellParse(command) },
-    held(overrides),
-    { health },
-  );
+  decide({ surface: "shell", command, parsed: shellParse(command) }, held(overrides), { health });
 
 describe("shellParse reads one bare search", () => {
   test("rg with a flag, a pattern and a path", () => {
-    expect(shellParse("rg -n resolveTool src")).toEqual({ kind: "search", pattern: "resolveTool", path: "src" });
+    expect(shellParse("rg -n resolveTool src")).toEqual({
+      kind: "search",
+      pattern: "resolveTool",
+      path: "src",
+    });
   });
 
   test("rg with a quoted pattern holds the space", () => {
@@ -67,15 +67,26 @@ describe("shellParse reads one bare search", () => {
   });
 
   test("an absolute binary path is still rg", () => {
-    expect(shellParse("/usr/local/bin/rg resolveTool")).toEqual({ kind: "search", pattern: "resolveTool" });
+    expect(shellParse("/usr/local/bin/rg resolveTool")).toEqual({
+      kind: "search",
+      pattern: "resolveTool",
+    });
   });
 
   test("the ripgrep binary name is still rg", () => {
-    expect(shellParse("ripgrep resolveTool src")).toEqual({ kind: "search", pattern: "resolveTool", path: "src" });
+    expect(shellParse("ripgrep resolveTool src")).toEqual({
+      kind: "search",
+      pattern: "resolveTool",
+      path: "src",
+    });
   });
 
   test("grep with combined short flags maps its recursive search", () => {
-    expect(shellParse("grep -rn resolveTool src")).toEqual({ kind: "search", pattern: "resolveTool", path: "src" });
+    expect(shellParse("grep -rn resolveTool src")).toEqual({
+      kind: "search",
+      pattern: "resolveTool",
+      path: "src",
+    });
   });
 
   test("grep with separated short flags maps the same search", () => {
@@ -95,7 +106,10 @@ describe("shellParse reads one bare search", () => {
   });
 
   test("grep with --recursive and no path maps the whole tree", () => {
-    expect(shellParse("grep --recursive resolveTool")).toEqual({ kind: "search", pattern: "resolveTool" });
+    expect(shellParse("grep --recursive resolveTool")).toEqual({
+      kind: "search",
+      pattern: "resolveTool",
+    });
   });
 
   test("grep with --include carries the filter", () => {
@@ -115,8 +129,16 @@ describe("shellParse reads one bare search", () => {
 
   test("a fixed-strings flag marks the search literal", () => {
     expect(shellParse("rg -F 'a|b'")).toEqual({ kind: "search", pattern: "a|b", literal: true });
-    expect(shellParse("rg --fixed-strings 'a|b'")).toEqual({ kind: "search", pattern: "a|b", literal: true });
-    expect(shellParse("rg --literal 'a|b'")).toEqual({ kind: "search", pattern: "a|b", literal: true });
+    expect(shellParse("rg --fixed-strings 'a|b'")).toEqual({
+      kind: "search",
+      pattern: "a|b",
+      literal: true,
+    });
+    expect(shellParse("rg --literal 'a|b'")).toEqual({
+      kind: "search",
+      pattern: "a|b",
+      literal: true,
+    });
     expect(shellParse("grep -rnF 'a|b' src")).toEqual({
       kind: "search",
       pattern: "a|b",
@@ -221,14 +243,20 @@ describe("decide, the shell search row", () => {
   });
 
   test("an absent instrument passes as no-instrument", () => {
-    expect(shell("rg resolveTool", undefined, absent).verdict).toEqual({ kind: "pass", why: "no-instrument" });
+    expect(shell("rg resolveTool", undefined, absent).verdict).toEqual({
+      kind: "pass",
+      why: "no-instrument",
+    });
   });
 });
 
 describe("the shell search row applies the text judge", () => {
   test("a plain-text path or include passes", () => {
     expect(shell("rg -n ERROR app.log").verdict).toEqual({ kind: "pass", why: "plain-text" });
-    expect(shell("grep -rn ERROR --include=*.md src").verdict).toEqual({ kind: "pass", why: "plain-text" });
+    expect(shell("grep -rn ERROR --include=*.md src").verdict).toEqual({
+      kind: "pass",
+      why: "plain-text",
+    });
     expect(shell("rg docs/README.md").verdict).toEqual({ kind: "pass", why: "plain-text" });
   });
 
@@ -276,7 +304,10 @@ describe("decide, the shell rows above the search", () => {
   });
 
   test("a ripwire call with no measurement flag records only the lookup", () => {
-    const decision = shell("ripwire . --for=search", { mutation: 3, editedCode: new Set(["src/a.ts"]) });
+    const decision = shell("ripwire . --for=search", {
+      mutation: 3,
+      editedCode: new Set(["src/a.ts"]),
+    });
     expect(decision.next.touched).toBe(1);
     expect(decision.next.measured).toEqual({});
   });

@@ -135,7 +135,9 @@ describe("board composer", () => {
     expect(html).toContain('<figure class="chart-figure"><svg');
     expect(html).toContain("data-table");
     expect(html).toContain("data-pele-diagram");
-    expect(html).toContain('<span class="hl-k">export</span> <span class="hl-k">const</span> computeScore');
+    expect(html).toContain(
+      '<span class="hl-k">export</span> <span class="hl-k">const</span> computeScore',
+    );
     expect(html).toContain("src/sample.ts:1 · computeScore");
     expect(html).toContain("Use local host computation for canvas charts.");
     expect(html).toContain("All tests green.");
