@@ -1,4 +1,17 @@
 import type { Plugin } from "@opencode/plugin/tui";
+import {
+  activeCatalogModel,
+  activeModelRef,
+  decisionsFor,
+  directoryFor,
+  effectiveDraft,
+  ensure,
+  isLoading,
+  modelListFor,
+  type RoutingState,
+  resetDecisions,
+  routeSession,
+} from "./controller-snapshot.ts";
 import { applied, isJevAvailable } from "./controls.tsx";
 import { isProviderAvailable } from "./controls-models.tsx";
 import { providerPicker } from "./controls-provider.tsx";
@@ -15,19 +28,6 @@ import {
   save,
   usableDraft,
 } from "./data.ts";
-import {
-  activeCatalogModel,
-  activeModelRef,
-  decisionsFor,
-  directoryFor,
-  effectiveDraft,
-  ensure,
-  isLoading,
-  modelListFor,
-  resetDecisions,
-  routeSession,
-  type RoutingState,
-} from "./controller-snapshot.ts";
 import { page, type TabId } from "./page.tsx";
 
 /**
@@ -219,4 +219,3 @@ export const createRoutingModal = (input: {
     },
   };
 };
-

@@ -1,12 +1,12 @@
 import type { Plugin } from "@opencode/plugin/tui";
 import { createSignal } from "solid-js";
+import { show } from "../render.ts";
 import { routingBlade } from "./blade.tsx";
-import { sidebarFallbackLabel, sidebarSection } from "./controller-sidebar.tsx";
-import { type RoutingState, snapshotFor } from "./controller-snapshot.ts";
 import { subagentFooter, subagentLine } from "./controller-composer.tsx";
 import { createRoutingModal } from "./controller-modal.tsx";
+import { sidebarFallbackLabel, sidebarSection } from "./controller-sidebar.tsx";
+import { type RoutingState, snapshotFor } from "./controller-snapshot.ts";
 import { configuredProfiles, copy, empty } from "./data.ts";
-import { show } from "../render.ts";
 
 const PAGE = "Routing";
 
@@ -14,10 +14,6 @@ const PAGE = "Routing";
 const HISTORY_PANEL = "spectre.routing.history";
 
 const VIEW = "view";
-
-
-
-
 /**
  * Owns every routing surface in the TUI: the sidebar section, the subagent
  * footer, the modal page, the route that reopens it, and the session panel

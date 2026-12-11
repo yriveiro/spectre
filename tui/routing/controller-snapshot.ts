@@ -1,8 +1,8 @@
 import type { Plugin } from "@opencode/plugin/tui";
+import { isJevAvailable } from "./controls.tsx";
 import {
   absent,
   catalogue,
-  type MutableDraft,
   configuredProfiles,
   copy,
   type Draft,
@@ -10,17 +10,17 @@ import {
   empty,
   type FallbackReason,
   type Model,
+  type MutableDraft,
   messageOf,
+  type Resolution,
   read,
   resolve,
   resolveEffectiveDraft,
-  type Resolution,
   type SelectionMethod,
   selectionMethodOf,
   usableDraft,
 } from "./data.ts";
-import { isJevAvailable } from "./controls.tsx";
-import { judgeView, type JudgeView } from "./history.ts";
+import { type JudgeView, judgeView } from "./history.ts";
 
 /** One memoised draft per revision and directory, read through shared state. */
 export type RoutingState = {
@@ -183,7 +183,8 @@ export const activeModelRef = (state: RoutingState, sessionID?: string): string 
   const rootID = mainSessionID(state, sessionID);
   const fromMain = rootID === undefined ? undefined : state.context.data.session.get(rootID)?.model;
   if (fromMain !== undefined) return `${fromMain.providerID}/${fromMain.id}`;
-  const fromTarget = target === undefined ? undefined : state.context.data.session.get(target)?.model;
+  const fromTarget =
+    target === undefined ? undefined : state.context.data.session.get(target)?.model;
   if (fromTarget !== undefined) return `${fromTarget.providerID}/${fromTarget.id}`;
   const fromPrompt = state.context.ui.model?.current?.();
   if (fromPrompt !== undefined) return `${fromPrompt.providerID}/${fromPrompt.modelID}`;
@@ -294,5 +295,4 @@ export const snapshotFor = (state: RoutingState, sessionID: string): Snapshot =>
 export const isDirectoryReady = (state: RoutingState, target: string): boolean =>
   state.current === target || state.cache.has(target);
 
-export const isLoading = (state: RoutingState, target: string): boolean =>
-  state.loading === target;
+export const isLoading = (state: RoutingState, target: string): boolean => state.loading === target;
