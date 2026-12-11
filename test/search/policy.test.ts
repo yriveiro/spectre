@@ -81,6 +81,13 @@ describe("judge", () => {
     });
   });
 
+  test("a plain-text pattern stays on the text tool, like a plain-text path", () => {
+    expect(judge({ ask: { pattern: "README.md" }, seen: empty, health: ready })).toEqual({
+      kind: "allow",
+      why: "plain-text",
+    });
+  });
+
   test("a newline pattern stays on the text tool", () => {
     expect(judge({ ask: { pattern: "line one\nline two" }, seen: empty, health: ready })).toEqual({
       kind: "allow",
@@ -151,14 +158,20 @@ describe("judge", () => {
 
 describe("argv", () => {
   test("a task defaults to answer-first --for with no --signatures-only, no --token-budget, and no --legend=compact", () => {
-    expect(
-      argv({ route: { kind: "task", task: "function rescue" }, root: "/root" }),
-    ).toEqual(["/root", "--for=function rescue"]);
+    expect(argv({ route: { kind: "task", task: "function rescue" }, root: "/root" })).toEqual([
+      "/root",
+      "--for=function rescue",
+    ]);
   });
 
   test("a task with an explicit budget passes --token-budget and suppresses --page-bytes", () => {
     expect(
-      argv({ route: { kind: "task", task: "function rescue" }, root: "/root", budget: 4000, page: 2 }),
+      argv({
+        route: { kind: "task", task: "function rescue" },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
     ).toEqual(["/root", "--for=function rescue", "--token-budget=4000"]);
   });
 
@@ -191,21 +204,32 @@ describe("argv", () => {
 
   test("legendSeen appends --legend-seen=<file> on every route when non-empty", () => {
     const legendSeen = "/tmp/seen.txt";
-    expect(
-      argv({ route: { kind: "task", task: "x" }, root: "/root", legendSeen }),
-    ).toEqual(["/root", "--for=x", `--legend-seen=${legendSeen}`]);
-    expect(
-      argv({ route: { kind: "expand", symbol: "a:b" }, root: "/root", legendSeen }),
-    ).toEqual(["/root", "--expand=a:b", `--legend-seen=${legendSeen}`]);
-    expect(
-      argv({ route: { kind: "literal", text: "foo" }, root: "/root", legendSeen }),
-    ).toEqual(["/root", "--grep=foo", "--limit=50", `--legend-seen=${legendSeen}`]);
-    expect(
-      argv({ route: { kind: "regex", pattern: "f.*" }, root: "/root", legendSeen }),
-    ).toEqual(["/root", "--regex=f.*", "--limit=50", `--legend-seen=${legendSeen}`]);
-    expect(
-      argv({ route: { kind: "task", task: "x" }, root: "/root", legendSeen: "" }),
-    ).toEqual(["/root", "--for=x"]);
+    expect(argv({ route: { kind: "task", task: "x" }, root: "/root", legendSeen })).toEqual([
+      "/root",
+      "--for=x",
+      `--legend-seen=${legendSeen}`,
+    ]);
+    expect(argv({ route: { kind: "expand", symbol: "a:b" }, root: "/root", legendSeen })).toEqual([
+      "/root",
+      "--expand=a:b",
+      `--legend-seen=${legendSeen}`,
+    ]);
+    expect(argv({ route: { kind: "literal", text: "foo" }, root: "/root", legendSeen })).toEqual([
+      "/root",
+      "--grep=foo",
+      "--limit=50",
+      `--legend-seen=${legendSeen}`,
+    ]);
+    expect(argv({ route: { kind: "regex", pattern: "f.*" }, root: "/root", legendSeen })).toEqual([
+      "/root",
+      "--regex=f.*",
+      "--limit=50",
+      `--legend-seen=${legendSeen}`,
+    ]);
+    expect(argv({ route: { kind: "task", task: "x" }, root: "/root", legendSeen: "" })).toEqual([
+      "/root",
+      "--for=x",
+    ]);
   });
 });
 

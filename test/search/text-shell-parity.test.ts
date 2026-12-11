@@ -4,6 +4,7 @@ import {
   type Env,
   type Health,
   type Memory,
+  type Verdict,
 } from "../../tools/definitions/search/policy";
 
 /**
@@ -30,8 +31,8 @@ const held = (): Memory => ({
 
 const env = (): Env => ({ health: ready });
 
-const summarize = (verdict: { readonly kind: string }): string => {
-  if (verdict.kind === "pass") return `pass:${(verdict as { why: string }).why}`;
+const summarize = (verdict: Verdict): string => {
+  if (verdict.kind === "pass") return `pass:${verdict.why}`;
   return "reroute";
 };
 
