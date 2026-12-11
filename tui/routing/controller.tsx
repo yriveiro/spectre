@@ -7,7 +7,6 @@ import { h, show } from "../render.ts";
 import { routingBlade } from "./blade.tsx";
 import { applied, isJevAvailable } from "./controls.tsx";
 import { isProviderAvailable } from "./controls-models.tsx";
-import { usableDraft } from "./data.ts";
 import { providerPicker } from "./controls-provider.tsx";
 import {
   catalogue,
@@ -26,6 +25,7 @@ import {
   type SelectionMethod,
   save,
   selectionMethodOf,
+  usableDraft,
 } from "./data.ts";
 import { type JudgeView, judgeView } from "./history.ts";
 import { page, type TabId } from "./page.tsx";

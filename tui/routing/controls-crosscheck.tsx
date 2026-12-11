@@ -1,9 +1,7 @@
 /**
  * The crosscheck controls: choices, pickers, and the pin text. One cluster, so they cannot drift apart.
  */
-import { usePlugin } from "@opencode/plugin/tui";
 import type { Dialog, DialogSelectOption } from "@opencode/plugin/tui/context";
-import type { JSX } from "@opentui/solid";
 import {
   type Candidate,
   candidates,
@@ -13,12 +11,11 @@ import {
 } from "../../tools/definitions/routing/index.ts";
 import type { Edit } from "./controls.tsx";
 import { crosscheckSelectedText, type EffortOptionRow, effortModal } from "./controls-effort.tsx";
-import { refOf, rungsOf } from "./controls-models.tsx";
+import { rungsOf } from "./controls-models.tsx";
 import {
   type Draft,
   findCatalogModel,
   formatCost,
-  isModelUsable,
   type Model,
   type Profile,
   spendRef,

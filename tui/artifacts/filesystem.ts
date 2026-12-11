@@ -3,7 +3,7 @@
  * loading its artifacts. One cluster, so the scope loop and the loaders it
  * drives cannot drift apart.
  */
-import type { DialogSelectAction, DialogSelectOption, Toast } from "@opencode/plugin/tui/context";
+import type { DialogSelectAction, Toast } from "@opencode/plugin/tui/context";
 import type {
   ActiveLocationContext,
   ArtifactDialog,

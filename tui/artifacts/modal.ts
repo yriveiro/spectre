@@ -5,7 +5,7 @@
  */
 import type { DialogSelectAction, Toast } from "@opencode/plugin/tui/context";
 import { type LoadedScopeList, loadScopeArtifacts, pickArtifactScope } from "./filesystem.ts";
-import type { BrowserOpener, OpenMode } from "./open.ts";
+import type { OpenMode } from "./open.ts";
 import {
   type ActiveLocationContext,
   type ArtifactDialog,

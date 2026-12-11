@@ -6,7 +6,6 @@ import type { ActiveLocationContext, ArtifactDialog } from "./options.ts";
 import {
   type ArtifactStore,
   type GalleryServer,
-  type ResolvedArtifactStore,
   startGalleryServer,
   withStoreDefaults,
 } from "./server.ts";

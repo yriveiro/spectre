@@ -10,16 +10,14 @@ import type { JSX } from "@opentui/solid";
 import { isDefaultProfile } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, palette, show } from "../render.ts";
 import { type Edit, matches } from "./controls.tsx";
-import { refOf, rungsOf, selectedModelFor } from "./controls-models.tsx";
+import { refOf, selectedModelFor } from "./controls-models.tsx";
 import {
   type Draft,
-  findCatalogModel,
   isProfileEnabled,
   type Model,
   normalizeCost,
   type Profile,
   type Resolution,
-  usableDraft,
 } from "./data.ts";
 
 export const profileInfoModal = (input: {

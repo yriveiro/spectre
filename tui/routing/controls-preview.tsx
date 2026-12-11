@@ -5,7 +5,7 @@
  */
 import type { Dialog } from "@opencode/plugin/tui/context";
 import type { ResolvedTheme } from "@opencode/theme/tui";
-import { type RGBA, TextAttributes } from "@opentui/core";
+import type { RGBA } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { h, type Palette, palette } from "../render.ts";
 import type { Edit } from "./controls.tsx";
