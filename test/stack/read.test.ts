@@ -289,3 +289,116 @@ describe("both statusCheckRollup shapes decide CI", () => {
     ).toBe("CI=clean");
   }, 30_000);
 });
+
+/**
+ * `reviewThreads(first:100)` answers one page. A PR with more threads than that
+ * reports the unresolved ones it saw and silently forgets the rest, so a page-2
+ * thread reads as `threads: 0` and the row reads as ready. The shim below answers
+ * page one when no cursor is sent and one fixed later page when `after` is set.
+ */
+type Page = {
+  readonly hasNextPage: boolean;
+  readonly endCursor: string | null;
+  readonly resolved: ReadonlyArray<boolean>;
+};
+
+const pageJson = (page: Page): string =>
+  JSON.stringify({
+    data: {
+      repository: {
+        pullRequest: {
+          reviewThreads: {
+            pageInfo: { hasNextPage: page.hasNextPage, endCursor: page.endCursor },
+            nodes: page.resolved.map((isResolved) => ({ isResolved })),
+          },
+        },
+      },
+    },
+  });
+
+const withAPagingGh = (
+  pages: readonly [Page, Page],
+  script: (dir: string) => string,
+): Promise<string> =>
+  withAShimGh(
+    (dir) => `if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
+  n="$3"
+  printf '{"number":%s,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","reviewDecision":null,"statusCheckRollup":[],"mergedAt":null}' "$n"
+  exit 0
+fi
+if [ "$1" = "repo" ] && [ "$2" = "view" ]; then
+  echo "acme/repo"
+  exit 0
+fi
+if [ "$1" = "api" ]; then
+  after=""
+  for arg in "$@"; do
+    case "$arg" in
+      after=*) after="\${arg#after=}" ;;
+    esac
+  done
+  if [ -z "$after" ]; then
+    cat "${dir}/page-1.json"
+  else
+    cat "${dir}/page-after.json"
+  fi
+  exit 0
+fi
+echo "unexpected: $@" >&2
+exit 1`,
+    script,
+    async (dir) => {
+      await Bun.write(`${dir}/page-1.json`, pageJson(pages[0]));
+      await Bun.write(`${dir}/page-after.json`, pageJson(pages[1]));
+    },
+  );
+
+const readOneRow = (): string => `
+${PRELUDE}
+    const done = await execute({ prs: [11] });
+    console.log("THREADS=" + done.output.rows[0].threads);
+    console.log("DECISION=" + done.output.rows[0].decision);
+    console.log("PROBLEMS=" + JSON.stringify(done.output.problems ?? ""));
+  `;
+
+describe("review threads are read across every page", () => {
+  test("an unresolved thread on page 2 counts, so the row is not reported clean", async () => {
+    const said = await withAPagingGh(
+      [
+        { hasNextPage: true, endCursor: "c1", resolved: [true] },
+        { hasNextPage: false, endCursor: null, resolved: [true, false] },
+      ],
+      readOneRow,
+    );
+
+    expect(said).toContain("THREADS=1");
+    expect(said).toContain("DECISION=blocker");
+  }, 30_000);
+
+  test("a fully resolved two-page PR still reads zero and stays ready", async () => {
+    const said = await withAPagingGh(
+      [
+        { hasNextPage: true, endCursor: "c1", resolved: [true] },
+        { hasNextPage: false, endCursor: null, resolved: [true, true] },
+      ],
+      readOneRow,
+    );
+
+    expect(said).toContain("THREADS=0");
+    expect(said).toContain("DECISION=ready");
+  }, 30_000);
+
+  test("a reply that keeps pages coming is truncated with a problems line", async () => {
+    const said = await withAPagingGh(
+      [
+        { hasNextPage: true, endCursor: "c1", resolved: [true] },
+        { hasNextPage: true, endCursor: "c2", resolved: [true] },
+      ],
+      readOneRow,
+    );
+
+    expect(said).toContain("THREADS=0");
+    expect(said).toContain("truncated");
+    expect(said).not.toContain('PROBLEMS=""');
+  }, 30_000);
+});
