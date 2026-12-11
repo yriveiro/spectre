@@ -6,6 +6,7 @@ const FIELDS =
 type Rollup = {
   readonly status?: string | null;
   readonly conclusion?: string | null;
+  readonly state?: string | null;
 };
 
 type Facts = {
@@ -32,15 +33,29 @@ const FAILING = new Set([
 ]);
 
 /**
+ * `statusCheckRollup` is a union of two rows: a `CheckRun` carries `status` and
+ * `conclusion`, and a legacy `StatusContext` carries only `state`. Reading the
+ * `CheckRun` fields alone reports a legacy CI as pending forever, so a row
+ * without them is read through `state`.
+ */
+const checkRun = (one: Rollup): boolean => one.conclusion != null || one.status != null;
+
+const failed = (one: Rollup): boolean =>
+  checkRun(one)
+    ? FAILING.has(one.conclusion ?? "")
+    : one.state === "FAILURE" || one.state === "ERROR";
+
+const waiting = (one: Rollup): boolean =>
+  checkRun(one) ? (one.status ?? "") !== "COMPLETED" : one.state !== "SUCCESS";
+
+/**
  * `github-rejected` is CI failing while the merge is BLOCKED, which is a
  * different act from CI merely failing: GitHub is refusing the merge, so
  * waiting or re-running will not clear it.
  */
 const ci = (rollup: ReadonlyArray<Rollup>, mergeStateStatus: string): Ci => {
-  const failed = rollup.some((one) => FAILING.has(one.conclusion ?? ""));
-  if (failed) return mergeStateStatus === "BLOCKED" ? "github-rejected" : "failing";
-  const pending = rollup.some((one) => (one.status ?? "") !== "COMPLETED");
-  return pending ? "pending" : "clean";
+  if (rollup.some(failed)) return mergeStateStatus === "BLOCKED" ? "github-rejected" : "failing";
+  return rollup.some(waiting) ? "pending" : "clean";
 };
 
 const run = async (cwd: string, args: ReadonlyArray<string>) => {
