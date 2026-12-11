@@ -655,6 +655,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(READY_BIN);
     await Bun.write(`${dir}/large.log`, largeLog());
+    await Bun.write(`${dir}/abs.log`, largeLog());
     await Bun.write(`${dir}/sub/nested.log`, largeLog());
 
     await withBinary(bin, async () => {
@@ -696,6 +697,30 @@ exit 0
         ),
       );
       expect(Exit.isSuccess(outsideWorkdir)).toBe(true);
+
+      const absoluteWorkdir = await Effect.runPromiseExit(
+        hooks.before(
+          toolEvent(
+            "shell",
+            { command: `cat ${dir}/abs.log`, workdir: "sub" },
+            session,
+            "call_abs_wd_1",
+          ),
+        ),
+      );
+      expect(Exit.isFailure(absoluteWorkdir)).toBe(true);
+
+      const absoluteSecond = await Effect.runPromiseExit(
+        hooks.before(
+          toolEvent(
+            "shell",
+            { command: `cat ${dir}/abs.log`, workdir: "sub" },
+            session,
+            "call_abs_wd_2",
+          ),
+        ),
+      );
+      expect(Exit.isSuccess(absoluteSecond)).toBe(true);
 
       const head20 = await Effect.runPromiseExit(
         hooks.before(toolEvent("shell", { command: "head -n 20 large.log" }, session, "call_h20")),
