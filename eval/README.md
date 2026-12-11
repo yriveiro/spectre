@@ -112,6 +112,14 @@ prompts and the script, the golden holds the normalized tool-call shape, and the
 raw transcripts stay in `.runs/`. The full command set and the mount layout are
 in `eval/resume/README.md`.
 
+## Run retention
+
+Raw run transcripts stay under `eval/**/.runs/` and git ignores them. A live run
+can put prompts and tool output in them, so treat a stamp as sensitive until read.
+`bun run eval:clean` is a dry run: it lists every stamp with its age and size and
+removes nothing. `bun run eval:clean -- --apply` removes only stamps older than
+14 days (`--days=N` overrides the threshold).
+
 ## The three slices
 
 `fixture.ts` holds three slices and they answer different questions.
