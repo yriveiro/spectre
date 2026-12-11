@@ -191,6 +191,7 @@ describe("removing the worktree the session is standing in", () => {
     const outcome = await remove(fake, other);
 
     expect(outcome.status).toBe("removed");
+    if (outcome.status === "removed") expect(outcome.branch).toBe("fix-login");
     // Asserted as the session's location rather than as a recorded call: the defect is
     // that `removed` used to leave the caller pointing at a directory with no inode.
     expect(fake.session.where).toBe(main);
@@ -317,6 +318,41 @@ describe("removing the worktree the session is standing in", () => {
     if (outcome.status === "removed") expect(outcome.branch).toBeUndefined();
     expect(fake.session.where).toBe(main);
     expect(await isDirectory(detachedTop)).toBe(false);
+  });
+
+  test("refuses a detached worktree whose only ref is its own unmerged commit", async () => {
+    const { bare, main } = await layout();
+    const detached = `${main}/../detached-unmerged`;
+    await git(bare, ["worktree", "add", "-q", "--detach", detached, "main"]);
+    await Bun.write(`${detached}/only-here.txt`, "unique\n");
+    expect((await git(detached, ["add", "."])).code).toBe(0);
+    const made = await git(detached, [
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "user.name=t",
+      "commit",
+      "-q",
+      "-m",
+      "only on this detached head",
+    ]);
+    expect(made.code).toBe(0);
+    const unique = (await git(detached, ["rev-parse", "HEAD"])).out;
+    const detachedTop = await toplevel(detached);
+    const fake = host(bare, main);
+
+    const outcome = await remove(fake, detachedTop);
+
+    expect(outcome.status).toBe("rejected");
+    if (outcome.status === "rejected") {
+      expect(outcome.problems).toContain(unique.slice(0, 7));
+      expect(outcome.problems.toLowerCase()).toContain("branch");
+    }
+    // The commit was reached only from this worktree's HEAD, so the directory staying is
+    // what keeps the commit: `git rev-parse` in it is the proof it still exists.
+    expect(await isDirectory(detachedTop)).toBe(true);
+    expect((await git(detachedTop, ["rev-parse", "HEAD"])).out).toBe(unique);
+    expect(fake.session.where).toBe(main);
   });
 });
 
