@@ -1589,6 +1589,60 @@ describe("nocturna live skill telemetry", () => {
     ]);
   });
 
+  test("keeps a session dirty when telemetry storage rejects the write so the next flush still persists it", async () => {
+    const logged: Array<string> = [];
+    const testLogger = Logger.make(({ message, cause }) => {
+      logged.push(JSON.stringify({ message, cause: Cause.pretty(cause) }));
+    });
+    const loggerLayer = Logger.layer([testLogger]);
+    const mutableOptions: { failStorage?: TelemetryHostOptions["failStorage"] } = {
+      failStorage: { set: new Error("STORAGE_SET_UNAVAILABLE") },
+    };
+    const host = makeTelemetryHost(mutableOptions);
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* attachSkillTelemetry(host.ctx, () => NOW);
+          yield* host.settle(10);
+
+          yield* host.fireToolHook("execute.after", {
+            tool: "skill",
+            codemode: false,
+            sessionID: "ses_dirty",
+            agent: "spectre",
+            messageID: "msg_1",
+            id: "call_1",
+            input: { id: "tdd" },
+            status: "completed",
+            result: { output: { content: "body" } },
+          });
+          yield* host.settle(25);
+
+          expect(host.stats().setCalls).toBe(1);
+          expect(host.store.has(telemetryStorageKey("ses_dirty"))).toBe(false);
+
+          mutableOptions.failStorage = undefined;
+
+          yield* host.publishEvent({
+            id: "evt_done",
+            type: "session.execution.succeeded",
+            created: NOW + 1,
+            data: { sessionID: "ses_dirty" },
+          });
+          yield* host.settle(25);
+
+          expect(host.stats().setCalls).toBe(2);
+          expect(host.store.has(telemetryStorageKey("ses_dirty"))).toBe(true);
+        }),
+      ).pipe(Effect.provide(loggerLayer)),
+    );
+
+    expect(logged.join("\n")).toContain("STORAGE_WRITE_FAILED");
+    const stored = await Effect.runPromise(readSessionTelemetry(host.ctx.storage, "ses_dirty"));
+    expect(stored?.loads.map((load) => [load.skill, load.status])).toEqual([["tdd", "completed"]]);
+  });
+
   test("prunes expired/corrupt rows, enforces per-project cap, and caps per-session loads", async () => {
     const host = makeTelemetryHost();
     host.store.set(telemetryStorageKey("ses_corrupt"), { bad: true } as unknown as Schema.Json);

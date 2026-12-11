@@ -764,7 +764,6 @@ const flushSession = (rt: TelemetryRuntime, state: LiveSessionState): Effect.Eff
     state.dirty = false;
     return Effect.void;
   }
-  state.dirty = false;
   const markPartialOnExisting = !state.hasPersisted;
   return writeSessionTelemetry(rt.ctx.storage, toStorageRecord(state), {
     markPartialOnExisting,
@@ -772,6 +771,7 @@ const flushSession = (rt: TelemetryRuntime, state: LiveSessionState): Effect.Eff
     Effect.tap((merged) =>
       Effect.sync(() => {
         if (merged !== undefined) {
+          state.dirty = false;
           state.hasPersisted = true;
           if (merged.partial) state.partial = true;
         }
