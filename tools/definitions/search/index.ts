@@ -1,5 +1,6 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema, type Scope } from "effect";
+import { Process } from "#tools/process";
 import { scopedFinalizer } from "#tools/scoped";
 import { attachCatalogue, attachGuard } from "./apply";
 import { CONTRACT, INSTALL } from "./contract";
@@ -324,7 +325,7 @@ export const search = (
         source: { type: "tool", messageID: context.messageID, id: context.id },
       });
 
-      const health = yield* Effect.promise(() => probe(ctx));
+      const health = yield* probe(ctx).pipe(Effect.provide(Process.layer));
       if (health.kind !== "ready") return absentOutput(health);
 
       if (input.budget !== undefined && (!Number.isInteger(input.budget) || input.budget < 1)) {

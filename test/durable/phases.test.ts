@@ -1,12 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { Effect, type Schema } from "effect";
 import { pr } from "#tools/definitions/pr";
 import type { Fields } from "#tools/definitions/pr/fields";
 import { worktrees } from "#tools/definitions/worktrees";
-import { cancelJob, jobCount, startJob, waitJob } from "#tools/durable";
+import { cancelJob, type JobData, jobCount, startJob, waitJob } from "#tools/jobs";
 import { toolContext } from "../tool-context";
 import { prContext as ctx } from "./host";
+
+const start = <I extends Schema.Json, O>(
+  input: I,
+  work: (input: I) => Promise<O>,
+): Promise<JobData<I>> =>
+  Effect.runPromise(startJob(input, (one) => Effect.promise(() => work(one))));
+const wait = <I extends Schema.Json, O>(
+  data: JobData<I>,
+  work: (input: I) => Promise<O>,
+): Promise<O> => Effect.runPromise(waitJob(data, (one) => Effect.promise(() => work(one))));
+const cancel = (data: { readonly job: string }): Promise<void> =>
+  Effect.runPromise(cancelJob(data));
 
 const context = toolContext("ses_durable");
 
@@ -110,20 +122,20 @@ describe("a job that settles before wait runs", () => {
   test("wait returns the stored result and never invokes the work twice", async () => {
     let calls = 0;
     const before = jobCount();
-    const data = startJob({ n: 7 }, async (input) => {
+    const data = await start({ n: 7 }, async (input) => {
       calls += 1;
       return input.n * 2;
     });
     expect(jobCount()).toBe(before + 1);
 
-    const value = await waitJob(data, async () => {
+    const value = await wait(data, async () => {
       calls += 1;
       return -1;
     });
 
     expect(value).toBe(14);
     expect(calls).toBe(1);
-    cancelJob(data);
+    await cancel(data);
     expect(jobCount()).toBe(before);
   });
 });

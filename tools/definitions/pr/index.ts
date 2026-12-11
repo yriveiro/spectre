@@ -1,7 +1,7 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
-import { cancelJob, type JobData, jsonCodec, startJob, waitJob } from "#tools/durable";
 import { assertPermission } from "#tools/guard";
+import { cancelJob, type JobData, jsonCodec, startJob, waitJob } from "#tools/jobs";
 import type { Fields, Finding, Info, Output } from "./fields";
 import { DESCRIPTION, Input as InputSchema, Output as OutputSchema } from "./fields";
 import { lint } from "./lint";
@@ -94,6 +94,14 @@ const run = async (cwd: string, input: Fields, signal?: AbortSignal): Promise<Ou
   return publishBranch(cwd, input, draft, committed, runSpawn);
 };
 
+const runWork = (encoded: Schema.Json) =>
+  Effect.gen(function* () {
+    const decoded = payload.decode(encoded);
+    const controller = new AbortController();
+    const work = Effect.promise(() => run(decoded.cwd, decoded.input, controller.signal));
+    return yield* work.pipe(Effect.onInterrupt(() => Effect.sync(() => controller.abort())));
+  });
+
 export const pr = (ctx: Plugin.Context): Info => ({
   name: "pr",
   description: DESCRIPTION,
@@ -114,22 +122,14 @@ export const pr = (ctx: Plugin.Context): Info => ({
           }
         }
         if (input.action !== "compose") yield* assertPermission(ctx, context, "pr", [cwd]);
-        return startJob(payload.encode({ cwd, input }), (encoded, signal) => {
-          const decoded = payload.decode(encoded);
-          return run(decoded.cwd, decoded.input, signal);
-        });
+        return yield* startJob(payload.encode({ cwd, input }), runWork);
       }),
     wait: (data) =>
       Effect.gen(function* () {
-        const output = yield* Effect.promise(() =>
-          waitJob(data, (encoded, signal) => {
-            const decoded = payload.decode(encoded);
-            return run(decoded.cwd, decoded.input, signal);
-          }),
-        );
+        const output = yield* waitJob(data, runWork);
         return { output };
       }),
-    cancel: (data) => Effect.promise(() => cancelJob(data)),
+    cancel: (data) => cancelJob(data),
   }),
 });
 

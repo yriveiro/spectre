@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
 import { probe } from "../../tools/definitions/search/probe";
 import { run, scope } from "../../tools/definitions/search/run";
 import { captureGuard, hostContext, toolEvent } from "./host";
@@ -120,7 +121,7 @@ describe("a missing binary is absent, never a spawn crash", () => {
   test("probe and run agree when SPECTRE_RIPWIRE names nothing", async () => {
     const dir = tempDir();
     await withBinary(`${dir}/missing`, async () => {
-      const health = await probe(ctx);
+      const health = await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)));
       expect(health.kind).toBe("absent");
       const result = await run(dir, [dir, "--grep=hello"]);
       expect(result.status).toBe("absent");
@@ -139,7 +140,7 @@ echo "unexpected: $@" >&2
 exit 1
 `);
     await withBinary(bin, async () => {
-      const health = await probe(ctx);
+      const health = await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)));
       expect(health).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
     });
   });
@@ -154,7 +155,11 @@ echo "unexpected: $@" >&2
 exit 1
 `);
     await withBinary(bin, async () => {
-      expect(await probe(ctx)).toEqual({ kind: "stale", binary: bin, version: "0.7.0" });
+      expect(await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "stale",
+        binary: bin,
+        version: "0.7.0",
+      });
 
       await Bun.write(
         bin,
@@ -166,7 +171,11 @@ fi
 exit 1
 `,
       );
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
 
       await Bun.write(
         bin,
@@ -174,7 +183,11 @@ exit 1
 exit 1
 `,
       );
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
     });
   });
 
@@ -182,7 +195,9 @@ exit 1
     const dir = tempDir();
     const bin = `${dir}/ripwire`;
     await withBinary(bin, async () => {
-      expect((await probe(ctx)).kind).toBe("absent");
+      expect((await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)))).kind).toBe(
+        "absent",
+      );
 
       await Bun.write(
         bin,
@@ -196,7 +211,11 @@ exit 1
       );
       await Bun.spawn(["chmod", "+x", bin]).exited;
 
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
     });
   });
 });
@@ -210,7 +229,7 @@ exec sleep 30
     const { bin } = await makeBin(HANG);
     await withBinary(bin, async () => {
       const started = Bun.nanoseconds();
-      const health = await probe(ctx);
+      const health = await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)));
       expect(health.kind).toBe("absent");
       expect((Bun.nanoseconds() - started) / 1_000_000).toBeLessThan(4_000);
     });
@@ -240,7 +259,11 @@ fi
 exit 1
 `);
     await withBinary(bin, async () => {
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
     });
   }, 8_000);
 });

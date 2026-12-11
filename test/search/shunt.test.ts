@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
+import { Effect } from "effect";
+import { Process } from "#tools/process";
 import type { Health } from "../../tools/definitions/search/policy";
 import { probe } from "../../tools/definitions/search/probe";
 import {
@@ -608,7 +610,7 @@ describe("summarizeFile", () => {
   });
 
   test("integration: summarizes a real repo .ts file with ripwire when ready", async () => {
-    const health = await probe(ctx);
+    const health = await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)));
     if (health.kind !== "ready") return;
 
     const root = Bun.fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");

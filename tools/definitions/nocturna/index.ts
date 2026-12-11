@@ -1,7 +1,7 @@
 import { Agent, type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Cause, Effect, Option, Result, Schema } from "effect";
-import { durableTool, jsonCodec } from "#tools/durable";
+import { durableTool, jsonCodec } from "#tools/jobs";
 import { type PapercutRollup, PapercutRollupSchema, summarizeOpenPapercuts } from "../papercuts";
 import {
   digestSession,
@@ -1067,8 +1067,6 @@ export const nocturnaTool = (
   durableTool(NOCTURNA_INFO, {
     codec: jsonCodec(NocturnaPayload),
     make: (input: typeof NocturnaInput.Type) => ({ input: payloadInput(input), now: clock() }),
-    // Nocturna reads through host session and storage calls, so it has no child
-    // process to kill. The durable layer settles its `wait` on abort anyway.
-    work: (payload: typeof NocturnaPayload.Type, context: Tool.Context, _signal: AbortSignal) =>
-      Effect.runPromise(runNocturna(ctx, payload, context)),
+    work: (payload: typeof NocturnaPayload.Type, context: Tool.Context) =>
+      runNocturna(ctx, payload, context),
   });

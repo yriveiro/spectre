@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect, Exit, type Schema } from "effect";
+import { Process } from "#tools/process";
 import { attachGuard } from "../../tools/definitions/search/apply";
 import { clearLegendSeen, legendSeenFile } from "../../tools/definitions/search/legend";
 import { attachMeasure, recordsOf } from "../../tools/definitions/search/measure";
@@ -750,7 +751,7 @@ exit 0
   });
 
   test("real ripwire shunts a .ts code file through execute.after, records legendSeen, and writes storage once", async () => {
-    const health = await probe(probeCtx);
+    const health = await Effect.runPromise(probe(probeCtx).pipe(Effect.provide(Process.layer)));
     if (health.kind !== "ready") return;
 
     const dir = tempDir();

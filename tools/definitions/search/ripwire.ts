@@ -1,6 +1,7 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect, Schema } from "effect";
-import { durableTool, jsonCodec } from "#tools/durable";
+import { Duration, Effect, Schema } from "effect";
+import { durableTool, jsonCodec } from "#tools/jobs";
+import { Process } from "#tools/process";
 import { CONTRACT, INSTALL } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
 import { recordCheckOnce, recordsOf, type UsageRecord } from "./measure";
@@ -124,32 +125,42 @@ interface SpawnOutcome {
   readonly timedOut: boolean;
 }
 
-const spawnRipwire = async (
+const spawnRipwire = Effect.fn("spectre.search.ripwire.spawn")(function* (
   args: readonly string[],
   cwd: string,
   timeoutMs: number = 20_000,
-  abort?: AbortSignal,
-): Promise<SpawnOutcome> => {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  const signal = abort === undefined ? timeout : AbortSignal.any([timeout, abort]);
-  try {
-    const proc = Bun.spawn([...args], {
-      cwd,
-      stdout: "pipe",
-      stderr: "pipe",
-      signal,
-    });
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
-    return { ok: !signal.aborted, code, stdout, stderr, timedOut: signal.aborted };
-  } catch (error) {
-    const timedOut = error instanceof Error && error.name === "AbortError";
-    return { ok: false, code: -1, stdout: "", stderr: timedOut ? "" : String(error), timedOut };
-  }
-};
+) {
+  const process = yield* Process;
+  const [binary, ...rest] = args;
+  if (binary === undefined)
+    return {
+      ok: false,
+      code: -1,
+      stdout: "",
+      stderr: "no binary to spawn",
+      timedOut: false,
+    } satisfies SpawnOutcome;
+  const raced = yield* Effect.result(
+    process.run({ command: binary, args: rest, cwd }).pipe(
+      Effect.timeoutOrElse({
+        duration: Duration.millis(timeoutMs),
+        orElse: () => Effect.succeed(undefined),
+      }),
+    ),
+  );
+  if (raced._tag === "Failure")
+    return {
+      ok: false,
+      code: -1,
+      stdout: "",
+      stderr: raced.failure.message,
+      timedOut: false,
+    } satisfies SpawnOutcome;
+  if (raced.success === undefined)
+    return { ok: false, code: -1, stdout: "", stderr: "", timedOut: true } satisfies SpawnOutcome;
+  const { out, err, code } = raced.success;
+  return { ok: true, code, stdout: out, stderr: err, timedOut: false } satisfies SpawnOutcome;
+});
 
 const parseDelta = (xml: string, code: number) => {
   const header = /<quality-delta\b([^>]*)>/.exec(xml)?.[1] ?? "";
@@ -326,19 +337,13 @@ const parsePorcelainCodePaths = (stdout: string, root: string): Array<string> =>
   return [...found].sort();
 };
 
-const gitWorkingTreeCodePaths = async (
+const gitWorkingTreeCodePaths = Effect.fn("spectre.search.ripwire.gitPaths")(function* (
   root: string,
-  signal?: AbortSignal,
-): Promise<Array<string>> => {
-  const outcome = await spawnRipwire(
-    ["git", "status", "--porcelain", "-uall"],
-    root,
-    20_000,
-    signal,
-  );
+) {
+  const outcome = yield* spawnRipwire(["git", "status", "--porcelain", "-uall"], root, 20_000);
   if (!outcome.ok || outcome.code !== 0) return [];
   return parsePorcelainCodePaths(outcome.stdout, root);
-};
+});
 
 const selectTargetPaths = (
   root: string,
@@ -360,17 +365,17 @@ const selectTargetPaths = (
   return paths.length === 0 ? { kind: "empty" } : { kind: "ready", paths };
 };
 
-const resolveTargetPaths = async (
+const resolveTargetPaths = (
   root: string,
   inputPaths: ReadonlyArray<string> | undefined,
   editedCode: ReadonlySet<string>,
-  signal?: AbortSignal,
-): Promise<SelectedPaths> => {
-  const selected = selectTargetPaths(root, inputPaths, editedCode);
-  if (selected.kind !== "empty" || inputPaths !== undefined) return selected;
-  const gitPaths = await gitWorkingTreeCodePaths(root, signal);
-  return gitPaths.length === 0 ? { kind: "empty" } : { kind: "ready", paths: gitPaths };
-};
+): Effect.Effect<SelectedPaths, never, Process> =>
+  Effect.gen(function* () {
+    const selected = selectTargetPaths(root, inputPaths, editedCode);
+    if (selected.kind !== "empty" || inputPaths !== undefined) return selected;
+    const gitPaths = yield* gitWorkingTreeCodePaths(root);
+    return gitPaths.length === 0 ? { kind: "empty" } : { kind: "ready", paths: gitPaths };
+  });
 
 const validRange = (range: string): boolean =>
   range !== "" &&
@@ -448,15 +453,14 @@ const buildCheckCommands = (
   return { deltaArgs, affectedArgs, commands };
 };
 
-const executeCheckSpawns = async (
+const executeCheckSpawns = Effect.fn("spectre.search.ripwire.executeCheck")(function* (
   ctx: Plugin.Context,
   binary: string,
   root: string,
   sessionID: string,
   targetPaths: Array<string>,
   range?: string,
-  signal?: AbortSignal,
-): Promise<{ readonly ok: boolean; readonly output: CheckOutput }> => {
+) {
   const { deltaArgs, affectedArgs, commands } = buildCheckCommands(
     ctx,
     binary,
@@ -465,12 +469,15 @@ const executeCheckSpawns = async (
     targetPaths,
     range,
   );
-  const [delta, affected] = await Promise.all([
-    spawnRipwire(deltaArgs, root, 20_000, signal),
-    affectedArgs === undefined
-      ? Promise.resolve(undefined)
-      : spawnRipwire(affectedArgs, root, 20_000, signal),
-  ]);
+  const [delta, affected] = yield* Effect.all(
+    [
+      spawnRipwire(deltaArgs, root, 20_000),
+      affectedArgs === undefined
+        ? Effect.succeed(undefined)
+        : spawnRipwire(affectedArgs, root, 20_000),
+    ],
+    { concurrency: "unbounded" },
+  );
   const fail = (status: CheckOutput["status"], why: string) => ({
     ok: false as const,
     output: emptyCheck(status, why, targetPaths, commands),
@@ -484,15 +491,19 @@ const executeCheckSpawns = async (
     return fail("refused", failureMessage("ripwire --quality-delta", delta));
   if (affected !== undefined && (!affected.ok || affected.code !== 0))
     return fail("refused", failureMessage("ripwire --affected", affected));
-  await Promise.all([
-    recordLegendSeen(ctx, binary, sessionID, delta.stdout),
-    ...(affected === undefined ? [] : [recordLegendSeen(ctx, binary, sessionID, affected.stdout)]),
-  ]);
+  yield* Effect.promise(() =>
+    Promise.all([
+      recordLegendSeen(ctx, binary, sessionID, delta.stdout),
+      ...(affected === undefined
+        ? []
+        : [recordLegendSeen(ctx, binary, sessionID, affected.stdout)]),
+    ]),
+  );
   return {
     ok: true,
     output: buildCheckOutput(delta, affected?.stdout ?? "", targetPaths, commands),
   };
-};
+});
 
 const coversEditedPaths = (
   root: string,
@@ -546,7 +557,6 @@ const runCheck = (
   input: typeof RipwireInput.Type,
   context: Tool.Context,
   checkID: string,
-  signal?: AbortSignal,
 ) =>
   Effect.gen(function* () {
     const root = yield* rootOf(ctx, context.sessionID);
@@ -566,14 +576,16 @@ const runCheck = (
       return { output, content: output.summary };
     }
 
-    const health = yield* Effect.promise(() => probeWith(ctx, signal));
+    const health = yield* probeWith(ctx);
     if (health.kind !== "ready") {
       const output = emptyCheck("absent", absentSummary(health));
       return { output, content: output.summary };
     }
 
-    const selected = yield* Effect.promise(() =>
-      resolveTargetPaths(root, input.paths, memoryOf(ctx, context.sessionID).editedCode, signal),
+    const selected = yield* resolveTargetPaths(
+      root,
+      input.paths,
+      memoryOf(ctx, context.sessionID).editedCode,
     );
     if (selected.kind === "refused") {
       const output = emptyCheck("refused", selected.summary);
@@ -585,16 +597,13 @@ const runCheck = (
     }
 
     const targetPaths = selected.kind === "ready" ? selected.paths : [];
-    const run = yield* Effect.promise(() =>
-      executeCheckSpawns(
-        ctx,
-        health.binary,
-        root,
-        context.sessionID,
-        targetPaths,
-        input.range,
-        signal,
-      ),
+    const run = yield* executeCheckSpawns(
+      ctx,
+      health.binary,
+      root,
+      context.sessionID,
+      targetPaths,
+      input.range,
     );
     if (run.ok && run.output.status !== "partial") {
       yield* recordCompletedCheck(ctx, context.sessionID, root, targetPaths, checkID);
@@ -616,11 +625,10 @@ const runRipwire = (
   ctx: Plugin.Context,
   payload: typeof RipwirePayload.Type,
   context: Tool.Context,
-  signal?: AbortSignal,
-): Effect.Effect<RipwireResult, Tool.Error> =>
+): Effect.Effect<RipwireResult, Tool.Error, Process> =>
   (payload.input.action ?? "check") === "report"
     ? runReport(ctx)
-    : runCheck(ctx, payload.input, context, payload.checkID, signal);
+    : runCheck(ctx, payload.input, context, payload.checkID);
 
 export const ripwire = (
   ctx: Plugin.Context,
@@ -636,7 +644,7 @@ export const ripwire = (
     {
       codec: jsonCodec(RipwirePayload),
       make: (input: typeof RipwireInput.Type) => ({ input, checkID: crypto.randomUUID() }),
-      work: (payload: typeof RipwirePayload.Type, context: Tool.Context, signal: AbortSignal) =>
-        Effect.runPromise(runRipwire(ctx, payload, context, signal)),
+      work: (payload: typeof RipwirePayload.Type, context: Tool.Context) =>
+        runRipwire(ctx, payload, context).pipe(Effect.provide(Process.layer)),
     },
   );

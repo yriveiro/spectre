@@ -100,7 +100,7 @@ flowchart TD
 | `Tool.durable` | `pr` declares `start`, `wait`, and `cancel`, and its job data survives a Code Mode suspend | `packages/schema/src/tool.ts:211` |
 | `Tool.Error` | the refusal `stack` raises when `gh` cannot list the pull requests, and the refusal a denied `pr` permission raises | `packages/schema/src/tool.ts:116` |
 
-Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:46`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:31`, while `pr` resolves the directory per call at `tools/definitions/pr/index.ts:104`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
+Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:46`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:31`, while `pr` resolves the directory per call at `tools/definitions/pr/index.ts:112`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
 
 The host reads `options.codemode` to decide whether a call runs inside Code Mode, and it reads `options.permission` to filter the tool by policy. The Code Mode decision reads that option at `packages/core/src/tool.ts:637`. `pr` sets `codemode: true` and `Tool.durable`, because it mutates a remote and can outlive a Code Mode step. `stack` sets `codemode.idempotent`, because it only reads. Neither tool calls `ctx.vcs`. The VCS domain exposes branch, base, status and diff queries at the pin, and the pr tool runs its own `git` reads instead. Section 9 records that difference as a gap.
 
@@ -161,7 +161,7 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 ### `tools.spectre.pr`
 
 - **Kind:** tool, namespace `spectre`, `codemode: true`, permission `pr`
-- **Signature:** `pr(ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output>` at `tools/definitions/pr/index.ts:97`, with `execute: Tool.durable({ start, wait, cancel })`. `start` asserts permission, resolves the working directory, and returns `{ job, input }`; `wait` returns an `Effect` of `{ output: Lint | Composed | Verdict | Failed }`; `cancel` drops the job.
+- **Signature:** `pr(ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output>` at `tools/definitions/pr/index.ts:105`, with `execute: Tool.durable({ start, wait, cancel })`. `start` asserts permission, resolves the working directory, and returns `{ job, input }`; `wait` returns an `Effect` of `{ output: Lint | Composed | Verdict | Failed }`; `cancel` drops the job.
 - **Parameters / properties:**
 
 | Name | Type | Required | Default | Meaning |
@@ -223,7 +223,7 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 sequenceDiagram
   participant Caller
   participant Tool as tools.spectre.pr
-  participant Job as tools/durable.ts
+  participant Job as tools/jobs.ts
   participant Run as run(cwd, input)
   participant Remote as git and gh
   Caller->>Tool: pr({ action, ...fields })
@@ -243,7 +243,7 @@ sequenceDiagram
   Tool-->>Caller: { output }
 ```
 
-Registration happens once. `tools/index.ts:31` binds the directory into `stack`, and `tools/index.ts:46` adds both tools in one transform. Nothing runs until a call arrives. `pr` is a `Tool.durable` call. The host runs `start` and then `wait`. A Code Mode suspend runs `wait` again on resume (`packages/schema/src/tool.ts:211`). `start` asserts the permission and resolves the directory. It then calls `startJob` at `tools/durable.ts:127`, which launches `run` and returns JSON `{ job, input }`. `wait` calls `waitJob` at `tools/durable.ts:160`. It awaits the promise `start` launched. When the job id is absent because the resume runs in a fresh process, it runs `run` again from `data.input`. `cancel` calls `cancelJob` at `tools/durable.ts:185` and drops the job. It cannot kill a `git` or `gh` child that is already in flight. The PR tradeoff accepts that.
+Registration happens once. `tools/index.ts:31` binds the directory into `stack`, and `tools/index.ts:46` adds both tools in one transform. Nothing runs until a call arrives. `pr` is a `Tool.durable` call. The host runs `start` and then `wait`. A Code Mode suspend runs `wait` again on resume (`packages/schema/src/tool.ts:211`). `start` asserts the permission and resolves the directory. It then calls `startJob` at `tools/jobs.ts:125`, which launches `run` and returns JSON `{ job, input }`. `wait` calls `waitJob` at `tools/jobs.ts:138`. It awaits the promise `start` launched. When the job id is absent because the resume runs in a fresh process, it runs `run` again from `data.input`. `cancel` calls `cancelJob` at `tools/jobs.ts:162` and drops the job. Cancel interrupts the fiber, and the abort signal kills the `git` or `gh` child in flight.
 
 The job data is the only state that crosses the suspend: `{ job, input: { cwd, input } }`. Everything durable lives in git refs and the GitHub pull-request record, so a re-run converges rather than duplicates. `commitChanges` returns `committed: false` when `HEAD` already carries the message and the named files are clean at `tools/definitions/pr/read.ts:154`. `push` returns `pushed: false` when the upstream holds every commit at `tools/definitions/pr/read.ts:211`. `edit` returns `changed: false` when the title and body match at `tools/definitions/pr/read.ts:406`. A job whose promise settles before `wait` runs stays in the map, so `wait` returns that result instead of re-running it. `stack` keeps no cache and declares `codemode.idempotent`, so it needs none of this. It resolves the repository slug once per listing at `tools/definitions/stack/index.ts:93`. A long-lived process would outlive an auth lapse or a rename, as the comment at `tools/definitions/stack/read.ts:56` states.
 
@@ -324,7 +324,7 @@ One claim is unprobed. No live `gh pr create`, `gh api PATCH` or `gh pr list` ra
 | --- | --- | --- |
 | `pr` reads the branch and the default base with raw `git` and `gh`, although `ctx.vcs` exposes `info.branch` and `base` at the pin | `tools/definitions/pr/read.ts:66-105` against `packages/plugin/src/effect/vcs.ts:31-34` | #182 |
 
-The seven checks give one gap. Registration passes: both tools arrive through `ctx.tool.transform` and nothing patches the registry after startup. Permission passes: the host policy reads `options.permission`. `pr` also asks `ctx.permission.assert` in `start`, before it resolves the directory or starts a job at `tools/definitions/pr/index.ts:104`. Schema passes: the decode probe accepts `{ prs: [4, 9], allowDraft: true }` and refuses `{ prs: ["4"] }`. Every output field is a JSON-safe primitive. Suspend passes for both tools. `stack` declares `codemode.idempotent` because it only reads. `pr` declares `Tool.durable` with `start`, `wait` and `cancel` at `tools/definitions/pr/index.ts:103`. The scope check passes: both tools hold no hook, timer or subscription, and each process belongs to one call.
+The seven checks give one gap. Registration passes: both tools arrive through `ctx.tool.transform` and nothing patches the registry after startup. Permission passes: the host policy reads `options.permission`. `pr` also asks `ctx.permission.assert` in `start`, before it resolves the directory or starts a job at `tools/definitions/pr/index.ts:112`. Schema passes: the decode probe accepts `{ prs: [4, 9], allowDraft: true }` and refuses `{ prs: ["4"] }`. Every output field is a JSON-safe primitive. Suspend passes for both tools. `stack` declares `codemode.idempotent` because it only reads. `pr` declares `Tool.durable` with `start`, `wait` and `cancel` at `tools/definitions/pr/index.ts:111`. The scope check passes: both tools hold no hook, timer or subscription, and each process belongs to one call.
 
 The durable split leaves one tradeoff rather than a gap. `cancel` drops the job. A caller that really aborts learns nothing about a create that landed after the drop. An in-flight `git push` is not killed. That is deliberate: killing a push mid-flight leaves a remote that may or may not hold the branch. The next call converges because commit, push and edit each check before they write. The remaining row is a plain primitive gap, and the fix belongs in `pr/read.ts` rather than in the host.
 
@@ -332,7 +332,7 @@ The durable split leaves one tradeoff rather than a gap. `cancel` drops the job.
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/pr/index.ts:97`, `tools/definitions/stack/index.ts:58`, `commands/definitions/pr/index.ts:5`
+- **Entry points:** `tools/definitions/pr/index.ts:105`, `tools/definitions/stack/index.ts:58`, `commands/definitions/pr/index.ts:5`
 - **Internals:** `tools/definitions/pr/render.ts:33`, `tools/definitions/pr/lint.ts:212`, `tools/definitions/pr/read.ts:107`, `tools/definitions/pr/read.ts:443`, `tools/definitions/stack/classify.ts:121`, `tools/definitions/stack/read.ts:191`
 - **Tests:** `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:79`, `packages/schema/src/session.ts:57`

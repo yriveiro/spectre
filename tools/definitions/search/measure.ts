@@ -1,6 +1,7 @@
 import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect, Option, Schema, type Scope, Semaphore } from "effect";
+import { Process } from "#tools/process";
 import { isSpectre } from "./agents";
 import {
   envOf,
@@ -337,7 +338,8 @@ const readEvent = (event: ToolAfter, root: string): Observation | undefined => {
 };
 
 const probeHealth = (ctx: Plugin.Context): Effect.Effect<Health> =>
-  Effect.promise(() => probe(ctx)).pipe(
+  probe(ctx).pipe(
+    Effect.provide(Process.layer),
     Effect.catchCause(() => Effect.succeed<Health>({ kind: "absent", why: "probe-failed" })),
   );
 

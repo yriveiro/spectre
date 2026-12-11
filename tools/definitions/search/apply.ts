@@ -4,6 +4,7 @@ import { InstructionEntry } from "@opencode/schema/instruction-entry";
 import type { Session } from "@opencode/schema/session";
 import type { SessionMessage } from "@opencode/schema/session-message";
 import { Effect, type Scope } from "effect";
+import { Process } from "#tools/process";
 import { isSpectre } from "./agents";
 import { shape } from "./catalogue";
 import { CONTRACT, END_OF_WORK } from "./contract";
@@ -206,7 +207,8 @@ const askOf = (root: string, event: ToolBefore): Ask | undefined => {
 };
 
 const healthOf = (ctx: Plugin.Context): Effect.Effect<Health | undefined> =>
-  Effect.promise(() => probe(ctx)).pipe(
+  probe(ctx).pipe(
+    Effect.provide(Process.layer),
     Effect.catchDefect((defect) =>
       Effect.logWarning("search guard could not probe ripwire", { defect }).pipe(
         Effect.as(undefined),
@@ -761,7 +763,8 @@ export const attachCatalogue = (ctx: Plugin.Context): Effect.Effect<void, never,
         const ask = contextAsk(event);
         if (ask === undefined) return shape(event);
 
-        const health = yield* Effect.promise(() => probe(ctx)).pipe(
+        const health = yield* probe(ctx).pipe(
+          Effect.provide(Process.layer),
           Effect.catchCause(() => Effect.succeed(undefined)),
         );
         if (health === undefined) return shape(event);

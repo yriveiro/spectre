@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect, Exit } from "effect";
+import { Process } from "#tools/process";
 import { attachGuard } from "../../tools/definitions/search/apply";
 import { END_OF_WORK } from "../../tools/definitions/search/contract";
 import { attachSearch } from "../../tools/definitions/search/index";
@@ -214,7 +215,9 @@ describe("the catalogue's verdict", () => {
     const asked = context("ses_catalogue_rule", ["spectre_search"]);
 
     await Effect.runPromise(callback(asked));
-    expect(asked.system.at(-1)?.text).toBe(contextRule(await probe(host)));
+    expect(asked.system.at(-1)?.text).toBe(
+      contextRule(await Effect.runPromise(probe(host).pipe(Effect.provide(Process.layer)))),
+    );
 
     memories.delete(session);
   });
