@@ -453,7 +453,7 @@ export const registerRouting = (
   const [view, setView] = context.storage.store(VIEW, {
     initial: { open: true },
   });
-  const [open, setOpen] = createSignal(view.open ?? true);
+  const open = () => view.open ?? true;
 
   // Drafts read in this generation, keyed by directory. A TUI that renders
   // two sessions in two worktrees must not re-read a file on every render,
@@ -839,7 +839,6 @@ export const registerRouting = (
         open,
         onToggle: () => {
           const next = !open();
-          setOpen(next);
           void setView((held) => {
             held.open = next;
           }).catch(() => undefined);
