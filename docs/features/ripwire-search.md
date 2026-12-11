@@ -37,14 +37,14 @@ A session asks where a symbol lives and the only instrument it holds is `ripgrep
 
 | Term | Meaning | Source |
 | --- | --- | --- |
-| Instrument | the `ripwire` binary, version 0.7.1 or later, on `PATH` or named by `SPECTRE_RIPWIRE` | `tools/definitions/search/probe.ts:13` |
+| Instrument | the `ripwire` binary, version 0.7.1 or later, on `PATH` or named by `SPECTRE_RIPWIRE` | `tools/definitions/search/probe.ts:6` |
 | Verb | the ripwire subcommand a call runs: `--for`, `--grep`, `--regex`, or `--expand` | `tools/definitions/search/policy.ts:1328` |
-| Route | the ask kind the tool maps to a verb: `task`, `literal`, `regex`, `expand` | `tools/definitions/search/service.ts:25` |
-| Answer status | `answered`, `empty` (no hits, not proof of absence), `partial` (the graph left edges unresolved), `absent` (no instrument), `refused` (the binary failed or the ask was invalid) | `tools/definitions/search/run.ts:11` |
-| Reroute | a `ripgrep` or shell search renamed in place to `spectre_search`, once per pattern | `tools/definitions/search/apply.ts:128` |
+| Route | the ask kind the tool maps to a verb: `task`, `literal`, `regex`, `expand` | `tools/definitions/search/service.ts:16` |
+| Answer status | `answered`, `empty` (no hits, not proof of absence), `partial` (the graph left edges unresolved), `absent` (no instrument), `refused` (the binary failed or the ask was invalid) | `tools/definitions/search/run.ts:6` |
+| Reroute | a `ripgrep` or shell search renamed in place to `spectre_search`, once per pattern | `tools/definitions/search/apply.ts:124` |
 | Gate | a refusal that spends once and then passes every later call | `tools/definitions/search/policy.ts:1195` |
-| Memory | one per-session record of asks, reads, edits, and measurements, held in process | `tools/definitions/search/state.ts:17` |
-| Shunt | a large file `read` whose result the host replaces with a summary for the next turn | `tools/definitions/search/apply.ts:657` |
+| Memory | one per-session record of asks, reads, edits, and measurements, held in process | `tools/definitions/search/state.ts:7` |
+| Shunt | a large file `read` whose result the host replaces with a summary for the next turn | `tools/definitions/search/apply.ts:667` |
 
 ```mermaid Architecture
 flowchart TD
@@ -80,9 +80,9 @@ The guard reads every tool call, and `decide` turns one ask into one verdict. A 
 | `ctx.location.project.id` | the project key of the usage record | `packages/schema/src/location.ts:22` |
 | `Tool.Options.codemode` | `false` for `spectre_search`, `true` for `spectre.ripwire` | `packages/schema/src/tool.ts:80` |
 
-`tools/index.ts` adds both tools in the third load step (`tools/index.ts:59`) and then calls `attachSearch`, which registers the three hooks (`tools/index.ts:78`). `tools.update` registers the tools before the hooks, so the reroute target comes first in the load order. Every hook registration returns a `Registration` inside the plugin scope, so a project instance owns them and the host disposes them when that scope closes (`packages/plugin/src/effect/registration.ts:12`). The guard runs only for the seven Spectre agents, because it reads `isSpectre(event.agent)` first (`tools/definitions/search/apply.ts:348`). A call from any other agent passes through untouched, and the `file`-to-`path` repair runs only after that gate. The catalogue hook likewise returns early for any other agent (`tools/definitions/search/apply.ts:737`).
+`tools/index.ts` adds both tools in the third load step (`tools/index.ts:59`) and then calls `attachSearch`, which registers the three hooks (`tools/index.ts:78`). `tools.update` registers the tools before the hooks, so the reroute target comes first in the load order. Every hook registration returns a `Registration` inside the plugin scope, so a project instance owns them and the host disposes them when that scope closes (`packages/plugin/src/effect/registration.ts:12`). The guard runs only for the seven Spectre agents, because it reads `isSpectre(event.agent)` first (`tools/definitions/search/apply.ts:339`). A call from any other agent passes through untouched, and the `file`-to-`path` repair runs only after that gate. The catalogue hook likewise returns early for any other agent (`tools/definitions/search/apply.ts:724`).
 
-The catalogue rewrite works because the host resolves a renamed tool by object identity. A hook that invents a tool object sees it dropped. So `shape` moves the existing `grep` entry to the `ripgrep` key and mutates its description in place (`tools/definitions/search/catalogue.ts:22`, `packages/core/src/session/model-request.ts:455`). Spectre never patches the tool registry after startup and never claims a built-in id. The end-of-work nudge does not touch `event.system`. It lives in a durable instruction entry, so the system part stays byte-identical across edits (`tools/definitions/search/apply.ts:729`).
+The catalogue rewrite works because the host resolves a renamed tool by object identity. A hook that invents a tool object sees it dropped. So `shape` moves the existing `grep` entry to the `ripgrep` key and mutates its description in place (`tools/definitions/search/catalogue.ts:22`, `packages/core/src/session/model-request.ts:455`). Spectre never patches the tool registry after startup and never claims a built-in id. The end-of-work nudge does not touch `event.system`. It lives in a durable instruction entry, so the system part stays byte-identical across edits (`tools/definitions/search/apply.ts:712`).
 
 ## 4. Using it
 
@@ -136,7 +136,7 @@ execute(() => tools.spectre.ripwire({ action: "report" }))
 ### `spectre_search`
 
 - **Kind:** tool, direct call (`codemode: false`)
-- **Signature:** `tools/definitions/search/service.ts:205`, with the input schema at `tools/definitions/search/contract.ts:53`
+- **Signature:** `tools/definitions/search/service.ts:196`, with the input schema at `tools/definitions/search/contract.ts:51`
 
 ```ts
 export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({
@@ -163,12 +163,12 @@ export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeo
 | `include`, `literal`, `caseSensitive`, `limit` | several | no | none | accepted so a rerouted `ripgrep` payload decodes, then ignored |
 
 - **Returns / effects:** a `SearchOutput` with `tool`, `verb`, `status`, `command`, `answer`, an optional `rerouted: true`, a `reason`, and an optional `note`. It spawns the binary once, and twice when a task answer covers under 50 percent and is not already settled.
-- **Errors:** a refusal is data, not a throw. `status: "refused"` carries one `reason` of `outside-root` (`tools/definitions/search/service.ts:205`), `invalid-budget` or `invalid-page` (`tools/definitions/search/index.ts:13`), or `empty-query` (`tools/definitions/search/index.ts:13`). `status: "absent"` carries `no-instrument` and the install line (`tools/definitions/search/service.ts:92`). A denied `read` permission fails the call with `Tool.Error` before the spawn (`tools/definitions/search/service.ts:205`).
+- **Errors:** a refusal is data, not a throw. `status: "refused"` carries one `reason` of `outside-root` (`tools/definitions/search/service.ts:196`), `invalid-budget` or `invalid-page` (`tools/definitions/search/index.ts:12`), or `empty-query` (`tools/definitions/search/index.ts:12`). `status: "absent"` carries `no-instrument` and the install line (`tools/definitions/search/service.ts:83`). A denied `read` permission fails the call with `Tool.Error` before the spawn (`tools/definitions/search/service.ts:196`).
 
 ### `spectre.ripwire`
 
 - **Kind:** tool, Code Mode (`codemode: true`)
-- **Signature:** `tools/definitions/search/ripwire.ts:634`, with the input schema at `tools/definitions/search/ripwire.ts:15`
+- **Signature:** `tools/definitions/search/ripwire.ts:635`, with the input schema at `tools/definitions/search/ripwire.ts:15`
 
 ```ts
 export const ripwire = (ctx: Plugin.Context): Tool.Info<typeof RipwireInput, typeof RipwireOutput> => ({
@@ -190,7 +190,7 @@ export const ripwire = (ctx: Plugin.Context): Tool.Info<typeof RipwireInput, typ
 | `range` | `string` | no | none | a revision or two-dot range, passed as `--quality-delta=<range>` |
 
 - **Returns / effects:** `check` returns `status` (`ok`, `gating`, `partial`, `nothing-edited`, `absent`, `refused`), `sha`, `gating`, `regressions`, `newSymbols`, `newSymbolRows`, `testsToRun`, `paths`, `commands`, and a one-line `summary`. `report` returns `project`, `sessions`, `findings`, and a `summary`. A completed check advances the session's measurement and writes the usage record (`tools/definitions/search/ripwire.ts:521`).
-- **Durable phases:** `execute` is durable through `durableTool` (`tools/definitions/search/ripwire.ts:637`). `make` mints a `checkID` and returns `{ input, checkID }`, and `work` runs `ripwire`. The shared phases supply `start`, `wait`, and `cancel`: `wait` reconnects to the running job or replays `check` from `data.input` in a fresh process, and `cancel` drops the job (`tools/jobs.ts:182-201`). The `checkID` is the idempotency key: `recordCheckOnce` writes the usage row and the key together, and a replay whose key is already stored returns without a second `lookups` increment (`tools/definitions/search/measure.ts:216`). `report` is read-only and shares the wrapper.
+- **Durable phases:** `execute` is durable through `durableTool` (`tools/definitions/search/ripwire.ts:639`). `make` mints a `checkID` and returns `{ input, checkID }`, and `work` runs `ripwire`. The shared phases supply `start`, `wait`, and `cancel`: `wait` reconnects to the running job or replays `check` from `data.input` in a fresh process, and `cancel` drops the job (`tools/jobs.ts:182-201`). The `checkID` is the idempotency key: `recordCheckOnce` writes the usage row and the key together, and a replay whose key is already stored returns without a second `lookups` increment (`tools/definitions/search/measure.ts:216`). `report` is read-only and shares the wrapper.
 - **Errors:** `range` fails validation for an empty value, a leading dash, whitespace, or a three-dot range, and returns `refused` with a named message (`tools/definitions/search/ripwire.ts:575`). A spawn past the 20 second timeout returns `refused` with the timeout message (`tools/definitions/search/ripwire.ts:127`). Exit code 5 returns `partial`, because no quality kind was measured.
 
 ### `ripwire` skill
@@ -203,7 +203,7 @@ export const ripwire = (ctx: Plugin.Context): Tool.Info<typeof RipwireInput, typ
 
 ### Hook surface
 
-- **Kind:** plugin hooks, registered by `attachSearch` (`tools/definitions/search/index.ts:34`)
+- **Kind:** plugin hooks, registered by `attachSearch` (`tools/definitions/search/index.ts:33`)
 - **Signature:**
 
 ```ts
@@ -216,9 +216,9 @@ export const attachSearch = (ctx: Plugin.Context): Effect.Effect<void, never, Sc
   });
 ```
 
-- **Parameters / properties:** `ctx` supplies `tool`, `session`, `permission`, `storage`, and `location`. A test may pass a second `AskReader` to `attachGuard` and replace the shipped reader (`tools/definitions/search/apply.ts:753`).
-- **Returns / effects:** `scopedFinalizer(ctx)` disposes the instance's search state at scope close (`tools/scoped.ts:40`). `attachCatalogue` registers `session.context` (`tools/definitions/search/apply.ts:737`), `attachGuard` registers `execute.before` (`tools/definitions/search/apply.ts:725`), and `attachMeasure` registers `execute.after` (`tools/definitions/search/measure.ts:457`). All three run inside the plugin scope.
-- **Errors:** a hook returns `never` on its own failure channel. `execute.before` fails the call with `Tool.Error`, which is how a refusal reaches the model (`tools/definitions/search/apply.ts:300`). Any other defect is logged and dropped.
+- **Parameters / properties:** `ctx` supplies `tool`, `session`, `permission`, `storage`, and `location`. A test may pass a second `AskReader` to `attachGuard` and replace the shipped reader (`tools/definitions/search/apply.ts:736`).
+- **Returns / effects:** `scopedFinalizer(ctx)` disposes the instance's search state at scope close (`tools/scoped.ts:40`). `attachCatalogue` registers `session.context` (`tools/definitions/search/apply.ts:724`), `attachGuard` registers `execute.before` (`tools/definitions/search/apply.ts:708`), and `attachMeasure` registers `execute.after` (`tools/definitions/search/measure.ts:456`). All three run inside the plugin scope.
+- **Errors:** a hook returns `never` on its own failure channel. `execute.before` fails the call with `Tool.Error`, which is how a refusal reaches the model (`tools/definitions/search/apply.ts:293`). Any other defect is logged and dropped.
 
 ### Configuration
 
@@ -254,19 +254,19 @@ sequenceDiagram
   Host->>Host: scope closes, three registrations dispose
 ```
 
-A `check` call is durable (`tools/definitions/search/ripwire.ts:637`). `start` mints a `checkID` and returns the job data `{ job, input: { input, checkID } }`. `wait` reconnects to the running check, or replays it from that data in a fresh process. `cancel` drops the job. The completed check records its `checkID` beside the usage row under `usage:check:<projectID>`. A replay finds the key and leaves the row unchanged (`tools/definitions/search/measure.ts:216`). A call reaches the guard before its tool runs, and its answer reaches `execute.after` before the model sees the next request. The guard keeps no durable state. Its memory is one capped map entry per session. The reroute set holds at most 256 call ids. The legend hashes and probe verdict live in the same instance (`tools/definitions/search/state.ts:14-15`). `scopedState(ctx, key, create)` creates all of it, and the `attachSearch` finalizer disposes it. A reload therefore starts empty. The usage record is durable in `ctx.storage` under `usage:<projectID>`. It is capped at 64 rows and written through a process-wide semaphore (`tools/definitions/search/measure.ts:209`). The host offers no compare-and-set, so the semaphore serialises the write. `#226` records that exception. The legend-seen file is scratch under `TMPDIR`. Nothing retries a spawn, and the tool reports the first outcome.
+A `check` call is durable (`tools/definitions/search/ripwire.ts:639`). `start` mints a `checkID` and returns the job data `{ job, input: { input, checkID } }`. `wait` reconnects to the running check, or replays it from that data in a fresh process. `cancel` drops the job. The completed check records its `checkID` beside the usage row under `usage:check:<projectID>`. A replay finds the key and leaves the row unchanged (`tools/definitions/search/measure.ts:216`). A call reaches the guard before its tool runs, and its answer reaches `execute.after` before the model sees the next request. The guard keeps no durable state. Its memory is one capped map entry per session. The reroute set holds at most 256 call ids. The legend hashes and probe verdict live in the same instance (`tools/definitions/search/state.ts:15-19`). `scopedState(ctx, key, create)` creates all of it, and the `attachSearch` finalizer disposes it. A reload therefore starts empty. The usage record is durable in `ctx.storage` under `usage:<projectID>`. It is capped at 64 rows and written through a process-wide semaphore (`tools/definitions/search/measure.ts:209`). The host offers no compare-and-set, so the semaphore serialises the write. `#226` records that exception. The legend-seen file is scratch under `TMPDIR`. Nothing retries a spawn, and the tool reports the first outcome.
 
 ## 7. Failure modes
 
 | Failure | Surface | Recovery |
 | --- | --- | --- |
-| `ripwire` is not on `PATH` | every call answers `absent`, and every gate passes as `no-instrument` (`tools/definitions/search/service.ts:92`, `tools/definitions/search/policy.ts:1252`) | install the binary with the line the answer carries |
-| the binary is older than 0.7.1 | `probe` returns `stale`, and the note names the version and `--doctor` (`tools/definitions/search/probe.ts:55`) | upgrade the binary |
-| the path escapes the project | `status: "refused"`, `reason: "outside-root"`, no spawn (`tools/definitions/search/service.ts:205`) | pass a path inside the session root |
-| the binary prints nothing | `status: "empty"` with a note that a miss is not proof of absence (`tools/definitions/search/run.ts:115`) | re-run with a path or a wider pattern |
-| the spawn passes 20 seconds | `status: "refused"` with the timeout note (`tools/definitions/search/run.ts:103`) | retry, or narrow the search |
-| the graph left edges unresolved | `status: "partial"` when the header reports `unresolved` above zero (`tools/definitions/search/run.ts:144`) | read the gauges, treat counts as floors |
-| the same binary path changes version within one plugin scope | `probe` keeps its `ready` cache and reports the old version until the scope closes (`tools/definitions/search/probe.ts:55-69`) | reload the plugin, or point `SPECTRE_RIPWIRE` at a new path |
+| `ripwire` is not on `PATH` | every call answers `absent`, and every gate passes as `no-instrument` (`tools/definitions/search/service.ts:83`, `tools/definitions/search/policy.ts:1252`) | install the binary with the line the answer carries |
+| the binary is older than 0.7.1 | `probe` returns `stale`, and the note names the version and `--doctor` (`tools/definitions/search/probe.ts:48`) | upgrade the binary |
+| the path escapes the project | `status: "refused"`, `reason: "outside-root"`, no spawn (`tools/definitions/search/service.ts:196`) | pass a path inside the session root |
+| the binary prints nothing | `status: "empty"` with a note that a miss is not proof of absence (`tools/definitions/search/run.ts:106`) | re-run with a path or a wider pattern |
+| the spawn passes 20 seconds | `status: "refused"` with the timeout note (`tools/definitions/search/run.ts:94`) | retry, or narrow the search |
+| the graph left edges unresolved | `status: "partial"` when the header reports `unresolved` above zero (`tools/definitions/search/run.ts:135`) | read the gauges, treat counts as floors |
+| the same binary path changes version within one plugin scope | `probe` keeps its `ready` cache and reports the old version until the scope closes (`tools/definitions/search/probe.ts:48-62`) | reload the plugin, or point `SPECTRE_RIPWIRE` at a new path |
 | a gate spent itself | the second call passes, by design (`tools/definitions/search/policy.ts:1206`) | none needed, the refusal was advisory |
 
 ## 8. Evidence
@@ -391,8 +391,8 @@ Checks 1 to 7 from the gap lens: check 1 passes, because each job uses the named
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/search/service.ts:205`, `tools/definitions/search/index.ts:34`, `tools/definitions/search/ripwire.ts:634`, `tools/index.ts:78`, `skills/definitions/ripwire/SKILL.md:1`
-- **Internals:** `tools/scoped.ts:27`, `tools/definitions/search/apply.ts:753`, `tools/definitions/search/apply.ts:737`, `tools/definitions/search/measure.ts:457`, `tools/definitions/search/policy.ts:1050`, `tools/definitions/search/contract.ts:11`, `tools/definitions/search/probe.ts:68`, `tools/definitions/search/state.ts:56`, `tools/definitions/search/legend.ts:62`, `tools/definitions/search/run.ts:65`, `tools/definitions/search/root.ts:10`, `tools/definitions/search/signals.ts:62`, `tools/definitions/search/shunt.ts:696`
+- **Entry points:** `tools/definitions/search/service.ts:196`, `tools/definitions/search/index.ts:33`, `tools/definitions/search/ripwire.ts:635`, `tools/index.ts:78`, `skills/definitions/ripwire/SKILL.md:1`
+- **Internals:** `tools/scoped.ts:27`, `tools/definitions/search/apply.ts:736`, `tools/definitions/search/apply.ts:724`, `tools/definitions/search/measure.ts:456`, `tools/definitions/search/policy.ts:1050`, `tools/definitions/search/contract.ts:11`, `tools/definitions/search/probe.ts:61`, `tools/definitions/search/state.ts:44`, `tools/definitions/search/legend.ts:62`, `tools/definitions/search/run.ts:56`, `tools/definitions/search/root.ts:10`, `tools/definitions/search/signals.ts:62`, `tools/definitions/search/shunt.ts:696`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/search/guard.test.ts`, `test/search/land-gate.test.ts`, `test/search/read-gate.test.ts`, `test/search/tool.test.ts`, `test/search/measure.test.ts`, `test/search/report.test.ts`, `test/search/shunt.test.ts`, `test/search/legend.test.ts`, `test/ripwire-first.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/tool.ts:36`, `packages/plugin/src/effect/session.ts:212`, `packages/plugin/src/effect/permission.ts:32`, `packages/plugin/src/effect/storage.ts:5`, `packages/plugin/src/effect/registration.ts:12`, `packages/schema/src/tool.ts:80`, `packages/schema/src/location.ts:22`, `packages/core/src/session/model-request.ts:455`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Tool registration](./tools-system.md), [The plugin entrypoint](./plugin-entrypoint.md), [Lifecycle hooks](./lifecycle-hooks.md)

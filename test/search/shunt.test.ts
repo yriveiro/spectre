@@ -3,7 +3,7 @@ import type { Plugin } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { Process } from "#tools/process";
 import type { Health } from "../../tools/definitions/search/policy";
-import { probe } from "../../tools/definitions/search/probe";
+import { probeWith } from "../../tools/definitions/search/probe";
 import {
   classifyFormat,
   countLines,
@@ -620,7 +620,7 @@ describe("summarizeFile", () => {
   });
 
   test("integration: summarizes a real repo .ts file with ripwire when ready", async () => {
-    const health = await Effect.runPromise(probe(ctx).pipe(Effect.provide(Process.layer)));
+    const health = await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)));
     if (health.kind !== "ready") return;
 
     const root = Bun.fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");

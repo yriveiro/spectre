@@ -1,14 +1,14 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
-import { Duration, Effect, Schema } from "effect";
+import { type Context, Duration, Effect, Schema } from "effect";
 import { durableTool, jsonCodec } from "#tools/jobs";
 import { Process } from "#tools/process";
 import { CONTRACT, INSTALL } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
 import { recordCheckOnce, recordsOf, type UsageRecord } from "./measure";
 import { codeMutationOf, type Health } from "./policy";
-import { probeWith } from "./probe";
 import { rootOf } from "./root";
 import { scope } from "./run";
+import { provideSearch, Search } from "./service";
 import { codePath } from "./signals";
 import { memoryOf, remember } from "./state";
 
@@ -577,7 +577,8 @@ const runCheck = (
       return { output, content: output.summary };
     }
 
-    const health = yield* probeWith(ctx);
+    const svc = yield* Search;
+    const health = yield* svc.probe();
     if (health.kind !== "ready") {
       const output = emptyCheck("absent", absentSummary(health));
       return { output, content: output.summary };
@@ -626,13 +627,14 @@ const runRipwire = (
   ctx: Plugin.Context,
   payload: typeof RipwirePayload.Type,
   context: Tool.Context,
-): Effect.Effect<RipwireResult, Tool.Error, Process> =>
+): Effect.Effect<RipwireResult, Tool.Error, Search | Process> =>
   (payload.input.action ?? "check") === "report"
     ? runReport(ctx)
     : runCheck(ctx, payload.input, context, payload.checkID);
 
 export const ripwire = (
   ctx: Plugin.Context,
+  searchContext?: Context.Context<Search | Process>,
 ): Tool.Info<typeof RipwireInput, typeof RipwireOutput> =>
   durableTool(
     {
@@ -646,6 +648,6 @@ export const ripwire = (
       codec: jsonCodec(RipwirePayload),
       make: (input: typeof RipwireInput.Type) => ({ input, checkID: crypto.randomUUID() }),
       work: (payload: typeof RipwirePayload.Type, context: Tool.Context) =>
-        runRipwire(ctx, payload, context).pipe(Effect.provide(Process.layer)),
+        provideSearch(ctx, searchContext, runRipwire(ctx, payload, context)),
     },
   );

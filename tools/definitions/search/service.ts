@@ -1,25 +1,16 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
-import type { Session } from "@opencode/schema/session";
 import { Context, Effect, Layer } from "effect";
 import { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
 import { CONTRACT, INSTALL, type SearchInputValue, type SearchOutput } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
-import type { Memory } from "./policy";
 import { argv, type Health, type Route } from "./policy";
 import { probeWith } from "./probe";
 import { rootOf } from "./root";
 import { type RunResult, run, scope } from "./run";
-import {
-  endOfWorkSyncedOf,
-  markRerouted,
-  memoriesOf,
-  memoryOf,
-  remember,
-  reroutedOf,
-} from "./state";
+import { reroutedOf } from "./state";
 
-export type SearchResult = Tool.Result<typeof SearchOutput>;
+type SearchResult = Tool.Result<typeof SearchOutput>;
 
 interface SelectedRoute {
   readonly route: Route;
@@ -276,29 +267,12 @@ const runSearch = (ctx: Plugin.Context) =>
     return formatSearchResult(selected, result, ignoredOf(input), wasRerouted);
   });
 
-export interface SearchInterface {
+interface SearchInterface {
   readonly search: (
     input: SearchInputValue,
     context: Tool.Context,
   ) => Effect.Effect<SearchResult, Tool.Error, Process>;
-  readonly memoryOf: (sessionID: Session.ID) => Effect.Effect<Memory>;
-  readonly remember: (sessionID: Session.ID, next: Memory) => Effect.Effect<void>;
-  readonly markRerouted: (id: Tool.CallID, origin: "grep" | "shell") => Effect.Effect<void>;
-  readonly takeRerouted: (id: Tool.CallID) => Effect.Effect<"grep" | "shell" | undefined>;
-  readonly memoriesOf: () => Effect.Effect<Map<Session.ID, Memory>>;
-  readonly endOfWorkSynced: () => Effect.Effect<Set<Session.ID>>;
   readonly probe: () => Effect.Effect<Health, never, Process>;
-  readonly legendSeenFile: (sessionID: string) => Effect.Effect<string | undefined>;
-  readonly recordLegendSeen: (
-    binary: string,
-    sessionID: string,
-    xml: string,
-  ) => Effect.Effect<boolean, never, Process>;
-  readonly run: (
-    root: string,
-    args: readonly string[],
-    options?: { fresh?: boolean; timeoutMs?: number },
-  ) => Effect.Effect<RunResult, never, Process>;
 }
 
 export class Search extends Context.Service<Search, SearchInterface>()("spectre/Search") {}
@@ -306,28 +280,7 @@ export class Search extends Context.Service<Search, SearchInterface>()("spectre/
 const layerFor = (ctx: Plugin.Context) =>
   Layer.succeed(Search)({
     search: (input, context) => runSearch(ctx)(input, context),
-    memoryOf: (sessionID) => Effect.succeed(memoryOf(ctx, sessionID)),
-    remember: (sessionID, next) =>
-      Effect.sync(() => {
-        remember(ctx, sessionID, next);
-      }),
-    markRerouted: (id, origin) =>
-      Effect.sync(() => {
-        markRerouted(ctx, id, origin);
-      }),
-    takeRerouted: (id) =>
-      Effect.sync(() => {
-        const rerouted = reroutedOf(ctx);
-        const origin = rerouted.get(id);
-        if (origin !== undefined) rerouted.delete(id);
-        return origin;
-      }),
-    memoriesOf: () => Effect.succeed(memoriesOf(ctx)),
-    endOfWorkSynced: () => Effect.succeed(endOfWorkSyncedOf(ctx)),
     probe: () => probeWith(ctx),
-    legendSeenFile: (sessionID) => Effect.succeed(legendSeenFile(ctx, sessionID)),
-    recordLegendSeen: (binary, sessionID, xml) => recordLegendSeen(ctx, binary, sessionID, xml),
-    run: (root, args, options) => run(root, args, options),
   });
 
 export const appLayer = (ctx: Plugin.Context) => Layer.mergeAll(layerFor(ctx), Process.layer);

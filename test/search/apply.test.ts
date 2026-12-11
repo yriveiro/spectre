@@ -12,7 +12,7 @@ import {
   judge,
   rerouteInput,
 } from "../../tools/definitions/search/policy";
-import { probe } from "../../tools/definitions/search/probe";
+import { probeWith } from "../../tools/definitions/search/probe";
 import { endOfWorkSyncedOf, memoriesOf, reroutedOf } from "../../tools/definitions/search/state";
 import {
   captureContext,
@@ -216,7 +216,7 @@ describe("the catalogue's verdict", () => {
 
     await Effect.runPromise(callback(asked));
     expect(asked.system.at(-1)?.text).toBe(
-      contextRule(await Effect.runPromise(probe(host).pipe(Effect.provide(Process.layer)))),
+      contextRule(await Effect.runPromise(probeWith(host).pipe(Effect.provide(Process.layer)))),
     );
 
     memories.delete(session);

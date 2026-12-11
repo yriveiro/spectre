@@ -34,9 +34,15 @@ const runProcess = Effect.fn("Process.run")(function* (input: ProcessRun) {
       }),
     catch: spawnFailure,
   });
-  if (input.stdin !== undefined) {
-    proc.stdin.write(input.stdin);
-    proc.stdin.end();
+  const stdin = input.stdin;
+  if (stdin !== undefined) {
+    yield* Effect.try({
+      try: () => {
+        proc.stdin.write(stdin);
+        proc.stdin.end();
+      },
+      catch: spawnFailure,
+    });
   }
   const collected = Effect.tryPromise({
     try: async (): Promise<ProcessResult> => {

@@ -1,10 +1,3 @@
-/**
- * Which ripwire binary to call, and whether it is worth calling.
- *
- * `SPECTRE_RIPWIRE` wins over `Bun.which("ripwire")`, so a test or a pinned
- * install can hand the plugin its binary without touching PATH.
- */
-
 import type { Plugin } from "@opencode/plugin/effect";
 import { Duration, Effect } from "effect";
 import { Process } from "#tools/process";
@@ -67,5 +60,3 @@ export const probeWith = (ctx: Plugin.Context): Effect.Effect<Health, never, Pro
     if (health.kind === "ready") cache.set(binary, health);
     return health;
   });
-
-export const probe = (ctx: Plugin.Context): Effect.Effect<Health, never, Process> => probeWith(ctx);

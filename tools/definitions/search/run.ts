@@ -3,11 +3,6 @@ import { Duration, Effect } from "effect";
 import { Process } from "#tools/process";
 import { binaryOf } from "./binary";
 
-/**
- * The process runner behind `spectre_search`. It spawns the ripwire binary
- * the probe resolved, never a shell, and reads the answer back as data.
- */
-
 export type RunStatus = "answered" | "empty" | "partial" | "absent" | "refused";
 
 export interface RunResult {
@@ -30,10 +25,6 @@ const expandHome = (path: string): string | undefined => {
   return path.length === 1 ? home : resolve(home, path.slice(2).replace(/^[/\\]+/, ""));
 };
 
-/**
- * Resolve `path` against `root` for the spawn. `undefined` means no path was
- * given or the path escapes the root; the caller branches on the path first.
- */
 export const scope = (root: string, path?: string): string | undefined => {
   if (path === undefined) return undefined;
   const expanded = expandHome(path);

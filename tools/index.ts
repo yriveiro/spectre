@@ -41,7 +41,7 @@ const register = (ctx: Plugin.Context) =>
     const loop = goal(ctx);
     const solid = solidjs(ctx.location.directory);
     const found = search(ctx, searchContext);
-    const checked = ripwire(ctx);
+    const checked = ripwire(ctx, searchContext);
     const catalog = skillsTool();
     const audits = nocturnaTool(ctx);
     const cuts = papercuts(ctx);

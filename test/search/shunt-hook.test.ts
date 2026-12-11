@@ -6,7 +6,7 @@ import { Process } from "#tools/process";
 import { attachGuard } from "../../tools/definitions/search/apply";
 import { clearLegendSeen, legendSeenFile } from "../../tools/definitions/search/legend";
 import { attachMeasure, recordsOf } from "../../tools/definitions/search/measure";
-import { probe } from "../../tools/definitions/search/probe";
+import { probeWith } from "../../tools/definitions/search/probe";
 import { scope } from "../../tools/definitions/search/run";
 import { utf8Bytes } from "../../tools/definitions/search/shunt";
 import { memoriesOf } from "../../tools/definitions/search/state";
@@ -751,7 +751,7 @@ exit 0
   });
 
   test("real ripwire shunts a .ts code file through execute.after, records legendSeen, and writes storage once", async () => {
-    const health = await Effect.runPromise(probe(probeCtx).pipe(Effect.provide(Process.layer)));
+    const health = await Effect.runPromise(probeWith(probeCtx).pipe(Effect.provide(Process.layer)));
     if (health.kind !== "ready") return;
 
     const dir = tempDir();

@@ -7,7 +7,6 @@ import { CONTRACT, SearchInput, SearchOutput } from "./contract";
 import { attachMeasure } from "./measure";
 import { appLayer, provideSearch, Search } from "./service";
 
-export { SearchInput, SearchOutput } from "./contract";
 export { ripwire } from "./ripwire";
 export { appLayer as searchAppLayer } from "./service";
 

@@ -174,7 +174,7 @@ Identity gates, per callback. `context` returns unless `event.agent === "spectre
 - **Kind:** hook attach, a composition of three
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** none beyond `ctx`.
-- **Returns / effects:** registers the search scope finalizer through `scopedFinalizer(ctx)`, then calls `attachCatalogue`, `attachGuard`, and `attachMeasure` in that order (`tools/definitions/search/index.ts:34`).
+- **Returns / effects:** registers the search scope finalizer through `scopedFinalizer(ctx)`, then calls `attachCatalogue`, `attachGuard`, and `attachMeasure` in that order (`tools/definitions/search/index.ts:33`).
 - **Errors:** never.
 
 ### `attachCatalogue`
@@ -182,30 +182,30 @@ Identity gates, per callback. `context` returns unless `event.agent === "spectre
 - **Kind:** hook attach, `session.context`
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** the context event carries `agent`, `sessionID`, `messages`, `tools`, `system`, and `options`.
-- **Returns / effects:** appends the search rule to `event.system` and renames a `grep` tool to `ripgrep` (`tools/definitions/search/catalogue.ts:17-30`), then writes or removes the `spectre.end-of-work` instruction entry (`tools/definitions/search/apply.ts:737`).
+- **Returns / effects:** appends the search rule to `event.system` and renames a `grep` tool to `ripgrep` (`tools/definitions/search/catalogue.ts:17-30`), then writes or removes the `spectre.end-of-work` instruction entry (`tools/definitions/search/apply.ts:724`).
 - **Errors:** never. A defect is logged as `search context failed`.
 
-Identity gate: `isSpectre(event.agent)`, which is the seven ids in `agents/index.ts:15`. A non-Spectre session gets no shape at all (`tools/definitions/search/apply.ts:737`).
+Identity gate: `isSpectre(event.agent)`, which is the seven ids in `agents/index.ts:15`. A non-Spectre session gets no shape at all (`tools/definitions/search/apply.ts:724`).
 
 ### `attachGuard`
 
 - **Kind:** hook attach, `tool.execute.before`
 - **Signature:** `(ctx: Plugin.Context, read?: AskReader) => Effect.Effect<void, never, Scope.Scope>`
-- **Parameters / properties:** `read` is a test seam. Production passes nothing and the guard uses `askOf` (`tools/definitions/search/apply.ts:327`).
+- **Parameters / properties:** `read` is a test seam. Production passes nothing and the guard uses `askOf` (`tools/definitions/search/apply.ts:318`).
 - **Returns / effects:** repairs a `file` field into `path`, reroutes a grep or read to `spectre_search`, and syncs the end-of-work rule.
-- **Errors:** `Tool.Error` with `SPECTRE_DELETE_REFUSAL` for a destructive shell command (`tools/definitions/search/apply.ts:348`).
+- **Errors:** `Tool.Error` with `SPECTRE_DELETE_REFUSAL` for a destructive shell command (`tools/definitions/search/apply.ts:339`).
 
-Identity gate: `isSpectre(event.agent)` (`tools/definitions/search/apply.ts:348`). The input repair at line 387 runs before that gate, so it applies to every agent. See section 9.
+Identity gate: `isSpectre(event.agent)` (`tools/definitions/search/apply.ts:339`). The input repair at line 387 runs before that gate, so it applies to every agent. See section 9.
 
 ### `attachMeasure`
 
 - **Kind:** hook attach, `tool.execute.after`
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** the after event carries `tool`, `agent`, `sessionID`, `input`, and a `status` with `result` or `error`.
-- **Returns / effects:** shunts a large read or edit result, writes a change record through `ctx.storage`, and advances the end-of-work sync (`tools/definitions/search/measure.ts:403`).
-- **Errors:** never. A defect is logged as `search measurement failed` (`tools/definitions/search/measure.ts:434`).
+- **Returns / effects:** shunts a large read or edit result, writes a change record through `ctx.storage`, and advances the end-of-work sync (`tools/definitions/search/measure.ts:402`).
+- **Errors:** never. A defect is logged as `search measurement failed` (`tools/definitions/search/measure.ts:433`).
 
-Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:327`, `tools/definitions/search/measure.ts:405`).
+Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:318`, `tools/definitions/search/measure.ts:404`).
 
 ### `attach` (brain)
 
@@ -386,10 +386,10 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:98`
-- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:12`, `tools/definitions/search/apply.ts:737`, `tools/definitions/routing/guard.ts:389`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
-- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:55`, `tools/definitions/search/apply.ts:753`, `tools/definitions/search/measure.ts:434`, `tools/definitions/routing/guard.ts:407`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
+- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:12`, `tools/definitions/search/apply.ts:724`, `tools/definitions/routing/guard.ts:389`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
+- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:55`, `tools/definitions/search/apply.ts:736`, `tools/definitions/search/measure.ts:433`, `tools/definitions/routing/guard.ts:407`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
-- **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/service.ts:676`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/service.ts:247`
+- **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/service.ts:676`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/service.ts:238`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:75`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

@@ -182,9 +182,9 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:1105` |
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:108` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:272` |
-| `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:596` |
+| `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:597` |
 | `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:9` |
-| `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/service.ts:205` |
+| `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/service.ts:196` |
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:240` |
 | `solidjs` | `{ idempotent: true }` | `read` | Detect Solid 1 or 2 and audit JSX reactivity. | `tools/definitions/solidjs/index.ts:152` |
 | `stack` | `{ idempotent: true }` | `read` | Evaluate stacked pull requests for merge order. | `tools/definitions/stack/index.ts:63` |
@@ -196,7 +196,7 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 ### `spectre_search`
 
 - **Kind:** tool (`codemode: false`)
-- **Signature:** `export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({ ... })` (`tools/definitions/search/service.ts:205`)
+- **Signature:** `export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({ ... })` (`tools/definitions/search/service.ts:196`)
 
 | Parameter | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -213,8 +213,8 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 | `caseSensitive` | `boolean` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 | `limit` | `number` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 
-- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:94`).
-- **Errors:** a status of `refused` with `outside-root`, `invalid-budget`, `invalid-page`, or `empty-query` in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/index.ts:14`).
+- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:92`).
+- **Errors:** a status of `refused` with `outside-root`, `invalid-budget`, `invalid-page`, or `empty-query` in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/index.ts:13`).
 
 ## 6. Lifecycle
 
@@ -249,8 +249,8 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 | The model sends JSON to a class-instance schema | the call fails with formatted input issues | declare a JSON-safe schema | OpenCode `v2.5.1` `packages/core/src/tool/runtime.ts:135` |
 | A program calls a path the catalog does not hold | `UnknownTool` diagnostic inside `execute` | find the tool with `search` | `node_modules/@opencode/codemode/dist/codemode/codemode.d.ts:91` |
 | A suspend lands during a writer call | the suspend fails and the run continues | end the writer call first | `node_modules/psychoscript/dist/host-function.d.ts:46` |
-| `spectre_search` gets a path outside the root | `refused` with the `outside-root` reason | pass a path inside the project | `tools/definitions/search/service.ts:220` |
-| `spectre_search` gets a non-integer `budget` or `page` | `refused` with the `invalid-budget` or `invalid-page` reason | send a positive integer | `tools/definitions/search/index.ts:14` |
+| `spectre_search` gets a path outside the root | `refused` with the `outside-root` reason | pass a path inside the project | `tools/definitions/search/service.ts:211` |
+| `spectre_search` gets a non-integer `budget` or `page` | `refused` with the `invalid-budget` or `invalid-page` reason | send a positive integer | `tools/definitions/search/index.ts:13` |
 
 ## 8. Evidence
 

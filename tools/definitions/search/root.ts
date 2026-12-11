@@ -10,24 +10,20 @@ export interface SessionScope {
 export const sessionScopeOf = (
   ctx: Plugin.Context,
   sessionID: Session.ID,
-): Effect.Effect<SessionScope> => {
-  const fallback: SessionScope = { directory: ctx.location.directory, hasParent: false };
-  const sessionDomain = (ctx as { readonly session?: Plugin.Context["session"] }).session;
-  if (sessionDomain === undefined || typeof sessionDomain.get !== "function") {
-    return Effect.succeed(fallback);
-  }
-  return sessionDomain.get({ sessionID }).pipe(
-    Effect.map((info) => {
-      const directory = info?.location?.directory;
-      return {
-        directory:
-          typeof directory === "string" && directory !== "" ? directory : fallback.directory,
-        hasParent: info?.parentID !== undefined,
-      };
-    }),
-    Effect.catchCause(() => Effect.succeed(fallback)),
-  );
-};
+): Effect.Effect<SessionScope> =>
+  Effect.gen(function* () {
+    const fallback: SessionScope = { directory: ctx.location.directory, hasParent: false };
+    const sessionDomain = (ctx as { readonly session?: Plugin.Context["session"] }).session;
+    if (sessionDomain === undefined || typeof sessionDomain.get !== "function") return fallback;
+    const found = yield* Effect.result(sessionDomain.get({ sessionID }));
+    if (found._tag === "Failure") return fallback;
+    const info = found.success;
+    const directory = info?.location?.directory;
+    return {
+      directory: typeof directory === "string" && directory !== "" ? directory : fallback.directory,
+      hasParent: info?.parentID !== undefined,
+    };
+  });
 
 export const rootOf = (ctx: Plugin.Context, sessionID: Session.ID): Effect.Effect<string> =>
   sessionScopeOf(ctx, sessionID).pipe(Effect.map((scope) => scope.directory));

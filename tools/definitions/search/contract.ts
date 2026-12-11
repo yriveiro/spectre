@@ -27,10 +27,8 @@ syntax or literal text matching. For a symbol, a definition, a call site, or
 Default action=check runs ripwire --quality-delta (14 kinds, coupling included) and --affected over edited code files, returning gating regressions, new-symbol debt rows, the measured at SHA, and affected test paths to run before commit or PR. Pass action=report to list project sessions that skipped ripwire verbs.`,
 };
 
-/** The nudge the context part carries once the tree holds an unmeasured code edit. */
 export const END_OF_WORK = `This session holds code edits and no measurement since the last one. Before the change lands, call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\`, or run \`ripwire . --quality-delta\` and \`ripwire . --affected=\` with the paths you edited. The landing gate refuses the first commit, push or PR until both ran after the last mutation.`;
 
-/** The install line the absent answer carries, quoted from the ripwire README. */
 export const INSTALL = `RIPWIRE_REPO=redhat-et/ripwire bash -c "$(curl -fsSL https://raw.githubusercontent.com/redhat-et/ripwire/main/scripts/install.sh)"`;
 
 /** The read gate's one refusal: name the instrument, then let the second call through. */

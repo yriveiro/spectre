@@ -12,12 +12,13 @@ import {
   syncEndOfWorkFromMemory,
   type ToolAfter,
 } from "./apply";
+import { recordLegendSeen } from "./legend";
 import { decide, type Health, type Outcome, type SurfaceAsk } from "./policy";
 import { sessionScopeOf } from "./root";
 import { scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { mutateAsk, readAsk, shellAsk, subagentAsk } from "./signals";
-import { memoriesOf } from "./state";
+import { memoriesOf, memoryOf, remember } from "./state";
 
 /**
  * The usage record: one small row per session, written on `tool.execute.after`
@@ -88,7 +89,6 @@ export const recordsOf = (
     }),
   );
 
-/** One observed event, as the record counts it. */
 type Change =
   | { readonly kind: "search"; readonly outcome: Outcome }
   | {
@@ -381,14 +381,13 @@ const applyObservation = (
     ) {
       const text = shellTextOf(event);
       if (text !== "") {
-        yield* (yield* Search).recordLegendSeen(health.binary, event.sessionID, text);
+        yield* recordLegendSeen(ctx, health.binary, event.sessionID, text);
       }
     }
 
     if (observation.ask !== undefined) {
-      const svc = yield* Search;
-      const decision = decide(observation.ask, yield* svc.memoryOf(event.sessionID), envOf(health));
-      yield* svc.remember(event.sessionID, decision.next);
+      const decision = decide(observation.ask, memoryOf(ctx, event.sessionID), envOf(health));
+      remember(ctx, event.sessionID, decision.next);
     }
 
     yield* writeChanges(

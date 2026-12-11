@@ -8,6 +8,7 @@ import type { Process } from "#tools/process";
 import { isSpectre } from "./agents";
 import { shape } from "./catalogue";
 import { CONTRACT, END_OF_WORK } from "./contract";
+import { legendSeenFile, recordLegendSeen } from "./legend";
 import {
   type Ask,
   contextRule,
@@ -46,12 +47,7 @@ import {
   readAsk,
   shellAsk,
 } from "./signals";
-
-/**
- * The appliers. A verdict is a decision; this file is what it costs on the host:
- * the two permission asserts and the tool rename for a reroute, and the prose rule
- * and catalogue for a request. `decide` never touches the host.
- */
+import { endOfWorkSyncedOf, markRerouted, memoriesOf, memoryOf, remember } from "./state";
 
 /** The `execute.before` event, as far as the applier reads it. */
 export interface ToolBefore {
@@ -147,11 +143,10 @@ const applyReroute = (
   event: ToolBefore,
   asks: RerouteAsks,
   verdict: Extract<Verdict, { kind: "reroute" }>,
-): Effect.Effect<void, Tool.Error, Search> =>
+): Effect.Effect<void, Tool.Error> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
     yield* assertSearch(ctx, event, asks);
-    yield* svc.markRerouted(event.id, verdict.origin);
+    markRerouted(ctx, event.id, verdict.origin);
     event.input =
       asks.shellPath === undefined ? verdict.input : { ...verdict.input, path: asks.shellPath };
     event.tool = "spectre_search";
@@ -231,12 +226,11 @@ export const syncEndOfWork = (
   ctx: Plugin.Context,
   sessionID: Session.ID,
   active: boolean,
-): Effect.Effect<void, never, Search> =>
+): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
     const entry = ctx.session?.instructions?.entry;
     if (entry === undefined) return;
-    const synced = yield* svc.endOfWorkSynced();
+    const synced = endOfWorkSyncedOf(ctx);
     const present = synced.has(sessionID);
     if (active === present) return;
     if (active) {
@@ -273,9 +267,8 @@ export const syncEndOfWorkFromMemory = (
   sessionID: Session.ID,
 ): Effect.Effect<void, never, Search | Process> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
-    const synced = yield* svc.endOfWorkSynced();
-    const memory = (yield* svc.memoriesOf()).get(sessionID);
+    const synced = endOfWorkSyncedOf(ctx);
+    const memory = memoriesOf(ctx).get(sessionID);
     if (memory === undefined) {
       if (synced.has(sessionID)) yield* syncEndOfWork(ctx, sessionID, false);
       return;
@@ -306,22 +299,20 @@ interface GuardStep {
 const applyRefusal = (
   step: GuardStep,
   verdict: Extract<Verdict, { readonly kind: "refuse" }>,
-): Effect.Effect<void, Tool.Error, Search> =>
+): Effect.Effect<void, Tool.Error> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
     if (verdict.gate === "read" && step.childSubagent) {
       const bypassed = { ...step.prev, reads: step.prev.reads + 1 };
-      yield* svc.remember(step.event.sessionID, bypassed);
+      remember(step.ctx, step.event.sessionID, bypassed);
       yield* syncEndOfWork(step.ctx, step.event.sessionID, needsEndOfWork(bypassed, step.health));
       return;
     }
-    yield* svc.remember(step.event.sessionID, step.decision.next);
+    remember(step.ctx, step.event.sessionID, step.decision.next);
     yield* Effect.fail(new Tool.Error({ message: verdict.message }));
   });
 
-const applyVerdict = (step: GuardStep): Effect.Effect<void, Tool.Error, Search> =>
+const applyVerdict = (step: GuardStep): Effect.Effect<void, Tool.Error> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
     const { verdict } = step.decision;
     if (verdict.kind === "refuse") {
       yield* applyRefusal(step, verdict);
@@ -331,7 +322,7 @@ const applyVerdict = (step: GuardStep): Effect.Effect<void, Tool.Error, Search> 
       const asks = rerouteAsksOf(step.ask, step.root);
       if (asks !== undefined) yield* applyReroute(step.ctx, step.event, asks, verdict);
     }
-    yield* svc.remember(step.event.sessionID, step.decision.next);
+    remember(step.ctx, step.event.sessionID, step.decision.next);
     yield* syncEndOfWork(
       step.ctx,
       step.event.sessionID,
@@ -390,9 +381,8 @@ interface ShellReadStep {
   readonly health: Health;
 }
 
-const guardShellRead = (step: ShellReadStep): Effect.Effect<void, Tool.Error, Search> =>
+const guardShellRead = (step: ShellReadStep): Effect.Effect<void, Tool.Error> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
     if (!isShuntAgent(step.event.agent)) return;
     const cfg = readShuntConfig();
     if (isSmallShellSlice(step.parsed, cfg)) return;
@@ -402,7 +392,7 @@ const guardShellRead = (step: ShellReadStep): Effect.Effect<void, Tool.Error, Se
     if (!large) return;
     const shellDecision = decideShellRead(resolved, step.parsed.path, step.prev, step.health);
     if (shellDecision.verdict.kind !== "refuse") return;
-    yield* svc.remember(step.event.sessionID, shellDecision.next);
+    remember(step.ctx, step.event.sessionID, shellDecision.next);
     return yield* Effect.fail(new Tool.Error({ message: shellDecision.verdict.message }));
   });
 
@@ -412,7 +402,6 @@ const guardBefore = (
   read?: AskReader,
 ): Effect.Effect<void, Tool.Error, Search | Process> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
     if (!isSpectre(event.agent)) return;
     repairToolInput(event);
     const sessionScope = yield* sessionScopeOf(ctx, event.sessionID);
@@ -423,7 +412,7 @@ const guardBefore = (
     }
     const health = yield* healthOf();
     if (health === undefined) return;
-    const prev = yield* svc.memoryOf(event.sessionID);
+    const prev = memoryOf(ctx, event.sessionID);
     if (ask.surface === "shell" && ask.parsed.kind === "read") {
       yield* guardShellRead({
         ctx,
@@ -496,18 +485,17 @@ const mutateReadResult = (result: Tool.Result, attempt: SummarizedAttempt): void
   };
 };
 
-const shuntMutateAfter = (_ctx: Plugin.Context, root: string, event: ToolAfter) =>
-  Effect.gen(function* () {
-    const parsed = decodeReadInput(event.input);
-    if (parsed === undefined) return;
-    const resolved = scope(root, parsed.path);
-    if (resolved === undefined) return;
-    const svc = yield* Search;
-    const prev = yield* svc.memoryOf(event.sessionID);
-    const shunted = new Map(prev.shunted);
-    shunted.set(resolved, { kind: "edited" });
-    yield* svc.remember(event.sessionID, { ...prev, shunted });
-  });
+const shuntMutateAfter = (ctx: Plugin.Context, root: string, event: ToolAfter): undefined => {
+  const parsed = decodeReadInput(event.input);
+  if (parsed === undefined) return undefined;
+  const resolved = scope(root, parsed.path);
+  if (resolved === undefined) return undefined;
+  const prev = memoryOf(ctx, event.sessionID);
+  const shunted = new Map(prev.shunted);
+  shunted.set(resolved, { kind: "edited" });
+  remember(ctx, event.sessionID, { ...prev, shunted });
+  return undefined;
+};
 
 const MAX_DISK_READ_BYTES = 2 * 1024 * 1024;
 
@@ -638,35 +626,31 @@ const shuntDecisionFor = (input: ShuntDecisionContext) =>
     input.memory,
   );
 
-const commitSummaryState = Effect.fn("spectre.search.apply.commitSummary")(function* (
+const commitSummaryState = (
+  ctx: Plugin.Context,
   sessionID: Session.ID,
   resolved: string,
-) {
-  const svc = yield* Search;
-  const latest = yield* svc.memoryOf(sessionID);
+): boolean => {
+  const latest = memoryOf(ctx, sessionID);
   const current = latest.shunted?.get(resolved)?.kind;
   if (current === "edited" || current === "verbatim-unlocked") return false;
   const shunted = new Map(latest.shunted);
   shunted.set(resolved, { kind: "summarized" });
-  yield* svc.remember(sessionID, { ...latest, shunted });
+  remember(ctx, sessionID, { ...latest, shunted });
   return true;
-});
+};
 
 const finishSummary = (
-  _ctx: Plugin.Context,
+  ctx: Plugin.Context,
   event: Extract<ToolAfter, { readonly status: "completed" }>,
   resolved: string,
   health: Health,
   attempt: SummarizedAttempt,
-): Effect.Effect<ShuntTelemetryEvent | undefined, never, Search | Process> =>
+): Effect.Effect<ShuntTelemetryEvent | undefined, never, Process> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
-    if (!(yield* commitSummaryState(event.sessionID, resolved))) return undefined;
+    if (!commitSummaryState(ctx, event.sessionID, resolved)) return undefined;
     if (attempt.legendXml !== undefined && health.kind === "ready") {
-      const xml = attempt.legendXml;
-      yield* svc
-        .recordLegendSeen(health.binary, event.sessionID, xml)
-        .pipe(Effect.catchCause(() => Effect.void));
+      yield* recordLegendSeen(ctx, health.binary, event.sessionID, attempt.legendXml);
     }
     mutateReadResult(event.result, attempt);
     return {
@@ -682,9 +666,8 @@ const shuntReadAfter = (
   root: string,
   event: Extract<ToolAfter, { readonly status: "completed" }>,
   health: Health,
-): Effect.Effect<ShuntTelemetryEvent | undefined, never, Search | Process> =>
+): Effect.Effect<ShuntTelemetryEvent | undefined, never, Process> =>
   Effect.gen(function* () {
-    const svc = yield* Search;
     if (event.codemode === true) return undefined;
     const readInput = decodeReadInput(event.input);
     if (readInput === undefined) return undefined;
@@ -692,7 +675,7 @@ const shuntReadAfter = (
     const shape = inspectReadResult(event.result);
     const disk = yield* maybeStatDisk(resolved, readInput, root, shape);
     const cfg = readShuntConfig();
-    const memory = yield* svc.memoryOf(event.sessionID);
+    const memory = memoryOf(ctx, event.sessionID);
     const { verdict, next } = shuntDecisionFor({
       memory,
       readInput,
@@ -704,7 +687,7 @@ const shuntReadAfter = (
     });
     if (verdict.kind === "bypass") {
       if (!verdict.escalation) return undefined;
-      yield* svc.remember(event.sessionID, next);
+      remember(ctx, event.sessionID, next);
       return { bytesRaw: 0, bytesServed: shape.rawBytes, summarized: false, escalation: true };
     }
     if (resolved === undefined) return undefined;
@@ -716,7 +699,7 @@ const shuntReadAfter = (
       displayPath: readInput.path,
       ...source,
       health,
-      legendSeenFile: yield* svc.legendSeenFile(event.sessionID),
+      legendSeenFile: legendSeenFile(ctx, event.sessionID),
     });
     if (attempt.kind === "fail-open") return undefined;
     return yield* finishSummary(ctx, event, resolved, health, attempt);
@@ -732,7 +715,7 @@ export const shuntAfter = (
     if (event.status !== "completed") return undefined;
     if (event.tool === "edit" || event.tool === "write") {
       const dir = root ?? (yield* rootOf(ctx, event.sessionID));
-      yield* shuntMutateAfter(ctx, dir, event);
+      shuntMutateAfter(ctx, dir, event);
       return undefined;
     }
     if (event.tool === "read") {
@@ -782,10 +765,10 @@ export const attachCatalogue = (
             .pipe(Effect.catchCause(() => Effect.succeed(undefined)));
           if (health === undefined) return shape(event);
 
-          const decision = decide(ask, yield* svc.memoryOf(event.sessionID), envOf(health));
+          const decision = decide(ask, memoryOf(ctx, event.sessionID), envOf(health));
           const { verdict } = decision;
           shape(event, { ...CONTRACT, rule: contextRule(health) });
-          yield* svc.remember(event.sessionID, decision.next);
+          remember(ctx, event.sessionID, decision.next);
           yield* syncEndOfWork(
             ctx,
             event.sessionID,
