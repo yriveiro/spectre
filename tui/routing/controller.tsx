@@ -5,13 +5,8 @@ import { createSignal } from "solid-js";
 import { FILE_NAME } from "../../tools/definitions/routing/index.ts";
 import { h, show } from "../render.ts";
 import { routingBlade } from "./blade.tsx";
-import {
-  applied,
-  isJevAvailable,
-  isProviderAvailable,
-  providerPicker,
-  usableDraft,
-} from "./controls.tsx";
+import { applied, isJevAvailable, isProviderAvailable, usableDraft } from "./controls.tsx";
+import { providerPicker } from "./controls-provider.tsx";
 import {
   catalogue,
   configuredProfiles,

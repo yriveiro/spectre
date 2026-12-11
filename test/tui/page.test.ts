@@ -15,9 +15,9 @@ import {
   isProviderAvailable,
   pinPicker,
   profileInfoModal,
-  providerModal,
   usableDraft,
 } from "../../tui/routing/controls";
+import { providerModal } from "../../tui/routing/controls-provider";
 import {
   crosscheckEffortOptionsFor,
   crosscheckEffortPicker,
@@ -1957,6 +1957,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/controls.tsx",
       "routing/controls-effort.tsx",
       "routing/controls-crosscheck.tsx",
+      "routing/controls-provider.tsx",
       "routing/data.ts",
       "routing/controller.tsx",
       "routing/badges.tsx",

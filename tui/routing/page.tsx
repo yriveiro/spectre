@@ -22,11 +22,11 @@ import {
   pinPicker,
   preview,
   profileInfo,
-  providerPicker,
   removeModelPicker,
   removeProfilePicker,
 } from "./controls.tsx";
 import { crosscheckEffortPicker, crosscheckModelPicker } from "./controls-crosscheck.tsx";
+import { providerPicker } from "./controls-provider.tsx";
 import { effortPicker } from "./controls-effort.tsx";
 import {
   type Draft,
