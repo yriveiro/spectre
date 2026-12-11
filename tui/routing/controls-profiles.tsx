@@ -5,22 +5,22 @@
  */
 import { usePlugin } from "@opencode/plugin/tui";
 import type { Dialog, DialogSelectOption } from "@opencode/plugin/tui/context";
-import { TextAttributes } from "@opentui/core";
+import { type KeyEvent, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { isDefaultProfile } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, palette, show } from "../render.ts";
+import { type Edit, matches } from "./controls.tsx";
+import { refOf, rungsOf, selectedModelFor } from "./controls-models.tsx";
 import {
+  type Draft,
   findCatalogModel,
   isProfileEnabled,
-  normalizeCost,
-  type Draft,
   type Model,
+  normalizeCost,
   type Profile,
   type Resolution,
   usableDraft,
 } from "./data.ts";
-import { type Edit, matches } from "./controls.tsx";
-import { refOf, rungsOf, selectedModelFor } from "./controls-models.tsx";
 
 export const profileInfoModal = (input: {
   readonly profile: Profile;
@@ -255,7 +255,6 @@ export const profileInfo = async (input: {
     );
     input.dialog.set({ size: "large", centered: true });
   });
-
 
 export const removeProfilePicker = async (input: {
   readonly dialog: Dialog;
