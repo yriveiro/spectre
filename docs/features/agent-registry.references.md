@@ -220,14 +220,14 @@ import type { Definition } from "./definition";
 export const mnemonic: Definition = {
   id: Agent.ID.make("mnemonic"),
   description:
-    "Curates this project's brain at `.spectre/brain`: seeds, reconciles and prunes neurons and synapses over a scan no asking session can afford. Spawn it to hand off a sweep; a session asserts and relates, mnemonic curates.",
+    "Curates this project's brain at `.spectre/brain`: seeds, reconciles and prunes neurons and synapses over a scan no asking session can afford. Spawn it to hand off a sweep. A session reads and hands off, and mnemonic asserts and relates.",
   mode: "subagent",
   system: `# Mnemonic
 
 You own the project's persistent memory at \`.spectre/brain\` — what the code
 cannot show. You are the only agent whose writes there are allowed, and you are
-spawned for a sweep, never for a question. A session asserts and relates.
-You curate.
+spawned for a sweep, never for a question. A session reads and hands off.
+You assert and relate.
 
 ## The shape you keep
 

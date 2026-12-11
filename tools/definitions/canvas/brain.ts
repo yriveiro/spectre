@@ -24,7 +24,9 @@ const safeJson = (value: unknown): string =>
 const resolveFocus = (
   neurons: ReadonlyArray<NeuronNode>,
   asked: string | undefined,
-): { readonly ok: true; readonly id: string | null } | { readonly ok: false; readonly problem: string } => {
+):
+  | { readonly ok: true; readonly id: string | null }
+  | { readonly ok: false; readonly problem: string } => {
   const trimmed = asked?.trim() ?? "";
   if (trimmed === "") {
     const firstActive = neurons.find((one) => one.status === "active") ?? neurons[0];
@@ -46,12 +48,16 @@ const renderBodyHtml = (neuron: NeuronNode, warnings: Array<string>): string | n
   if (neuron.body === null) return null;
   const built = renderMarkdown(neuron.body);
   if (!built.ok) {
-    warnings.push(`neuron ${neuron.short} markdown body fell back to escaped text: ${built.problem}`);
+    warnings.push(
+      `neuron ${neuron.short} markdown body fell back to escaped text: ${built.problem}`,
+    );
     return `<pre>${Bun.escapeHTML(neuron.body)}</pre>`;
   }
   const checked = generated(built.value.html, {});
   if (!checked.ok) {
-    warnings.push(`neuron ${neuron.short} markdown body rendered as plain text: ${checked.problem}`);
+    warnings.push(
+      `neuron ${neuron.short} markdown body rendered as plain text: ${checked.problem}`,
+    );
     return `<pre>${Bun.escapeHTML(neuron.body)}</pre>`;
   }
   warnings.push(...built.value.warnings, ...checked.warnings);
@@ -444,7 +450,7 @@ const BODY_SHELL_HTML = `
   <div class="workspace">
     <div class="stage">
       <svg id="graphSvg" aria-label="Brain connectome"></svg>
-      <div class="cold-banner" id="coldBanner"><div class="cold-box"><h2 style="margin:0 0 8px;font-size:16px">Brain is cold (0 neurons)</h2><p style="margin:0;color:var(--muted);font-size:13px">Mint a claim with <code>tools.spectre.brain({ action: "assert" })</code> or spawn <code>mnemonic</code> to seed <code>.spectre/brain/</code>.</p></div></div>
+      <div class="cold-banner" id="coldBanner"><div class="cold-box"><h2 style="margin:0 0 8px;font-size:16px">Brain is cold (0 neurons)</h2><p style="margin:0;color:var(--muted);font-size:13px">Spawn <code>mnemonic</code> to mint a claim.</p></div></div>
       <div class="tooltip" id="tooltip"></div>
       <div class="legend" id="graphLegend">
         <span class="legend-item"><span class="dot" style="background:var(--constraint)"></span>constraint</span>

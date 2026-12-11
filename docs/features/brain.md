@@ -118,7 +118,7 @@ The command publishes the canvas connectome. `tools.spectre.brain({ action: "sta
 
 ### Delegate a sweep
 
-Spawn the `mnemonic` subagent with a scope word: seed, reconcile, or prune. It returns one outcome word: `cold`, `seeded`, or `partial`, and names every refusal. A session asserts and relates, and the sweep runs in the subagent so the asking session keeps its context.
+Spawn the `mnemonic` subagent with a scope word: seed, reconcile, or prune. It returns one outcome word: `cold`, `seeded`, or `partial`, and names every refusal. Only `mnemonic` writes to the brain, and a session recalls and spawns it. The sweep runs in the subagent so the asking session keeps its context.
 
 ## 5. Contract
 

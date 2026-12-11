@@ -66,6 +66,44 @@ const evaluate = async (hooks: Map<string, Hook>, event: Evaluation): Promise<Ev
   return event;
 };
 
+/** `Wildcard.match`, the last-match-wins rule and the `deny > ask > allow` lattice at v2.5.1. */
+const matches = (value: string, pattern: string): boolean =>
+  new RegExp(
+    `^${pattern
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*")
+      .replace(/\?/g, ".")}$`,
+    "s",
+  ).test(value);
+
+const evaluateRules = (rules: Rule[], action: string, resources: string[]): string => {
+  const effects = resources.map(
+    (resource) =>
+      rules.findLast((rule) => matches(action, rule.action) && matches(resource, rule.resource))
+        ?.effect ?? "ask",
+  );
+  if (effects.includes("deny")) return "deny";
+  if (effects.includes("ask")) return "ask";
+  return "allow";
+};
+
+const decide = async (
+  hooks: Map<string, Hook>,
+  agents: Map<string, Agent>,
+  id: string,
+  action: string,
+  resource: string,
+): Promise<Evaluation> => {
+  const effect = evaluateRules(agents.get(id)?.permissions ?? [], action, [resource]);
+  return evaluate(hooks, {
+    sessionID: `ses_${id}`,
+    agent: id,
+    action,
+    resources: [resource],
+    effect,
+  });
+};
+
 /** The rules a config-defined agent carries when no `agent` block in `opencode.json` narrows them. */
 const defaultRules: Rule[] = [
   { action: "*", resource: "*", effect: "allow" },
@@ -305,5 +343,32 @@ describe("config-defined agents", () => {
     });
 
     expect(event.effect).toBe("deny");
+  });
+});
+
+describe("brain write contract", () => {
+  const SYNAPSES = ".spectre/brain/synapses.ndjson";
+  const readers = ["spectre", "spectre-lean", "operator", "sicko", "nocturna"];
+
+  test("the registered rules deny the brain tool and a direct edit to every session", async () => {
+    const { agents, hooks } = await harness();
+    for (const id of readers) {
+      expect(evaluateRules(agents.get(id)?.permissions ?? [], "brain", [SYNAPSES])).toBe("deny");
+      expect(evaluateRules(agents.get(id)?.permissions ?? [], "edit", [SYNAPSES])).toBe("deny");
+      expect((await decide(hooks, agents, id, "brain", SYNAPSES)).effect).toBe("deny");
+      expect((await decide(hooks, agents, id, "edit", SYNAPSES)).effect).toBe("deny");
+    }
+  });
+
+  test("the same registered rules allow mnemonic the brain tool and a direct edit", async () => {
+    const { agents, hooks } = await harness();
+    expect(evaluateRules(agents.get("mnemonic")?.permissions ?? [], "brain", [SYNAPSES])).toBe(
+      "allow",
+    );
+    expect(evaluateRules(agents.get("mnemonic")?.permissions ?? [], "edit", [SYNAPSES])).toBe(
+      "allow",
+    );
+    expect((await decide(hooks, agents, "mnemonic", "brain", SYNAPSES)).effect).toBe("allow");
+    expect((await decide(hooks, agents, "mnemonic", "edit", SYNAPSES)).effect).toBe("allow");
   });
 });

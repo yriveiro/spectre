@@ -309,7 +309,8 @@ near-synonym routers for one job. The body is the procedure:
    and `git log` is the recovery path.
 5. **Hand a sweep to `mnemonic`.** Seeding, reconciling and pruning are a
    300-note scan. Doing that in the session that asked the question evicts the
-   question. A session asserts and relates. `mnemonic` curates.
+   question. Only `mnemonic` writes to the brain, and a session recalls and
+   spawns it.
 6. **Stop when `ripwire` is the right instrument.** Callers, blast radius,
    history and co-change already have a tool, a measurement and a map row.
 

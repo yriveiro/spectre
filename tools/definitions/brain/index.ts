@@ -432,7 +432,7 @@ const dispatch = (ctx: Plugin.Context, input: typeof Action.Type) => {
 };
 
 export const DESCRIPTION = `Query and record persistent project memory for architecture decisions, gotchas, lessons, constraints, and features.
-Stores immutable markdown notes under .spectre/brain/neurons and typed edges in synapses.ndjson. Use action=recall to search headlines and paths, action=status to inspect brain totals and anomalies, action=assert to record a verified claim with git co-change evidence, action=relate to link or contradict claims, action=supersede to replace outdated notes, and action=demote to mute untrusted claims.`;
+Stores immutable markdown notes under .spectre/brain/neurons and typed edges in synapses.ndjson. Use action=recall to search headlines and paths, action=status to inspect brain totals and anomalies, action=assert to record a verified claim with git co-change evidence, action=relate to link or contradict claims, action=supersede to replace outdated notes, and action=demote to mute untrusted claims. The write actions require a \`mnemonic\` session, and a session recalls and spawns it.`;
 
 export const brain = (ctx: Plugin.Context): Tool.Info<typeof Action, typeof Answered> => ({
   name: "brain",
