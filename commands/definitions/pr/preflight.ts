@@ -1,7 +1,7 @@
-import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Vcs } from "@opencode/plugin/effect";
 import { Effect } from "effect";
+import { canonicalPath } from "#tools/paths";
 import type { CommandContext } from "../../definition";
 
 const TIMEOUT_MS = 2_500;
@@ -45,14 +45,6 @@ const host = <A>(run: () => Effect.Effect<A, unknown>): Promise<A | undefined> =
     ),
   );
 
-const absolute = async (path: string): Promise<string> => {
-  try {
-    return await realpath(path);
-  } catch {
-    return resolve(path);
-  }
-};
-
 const samePath = (left: string, right: string): boolean => resolve(left) === resolve(right);
 
 const isMainWorktree = (
@@ -95,7 +87,7 @@ export const collectPreflight = async (
     host(() => ctx.vcs.base({ location })),
     host(() => ctx.vcs.status({ location })),
     host(() => ctx.worktree.list({ projectID: ctx.location.project.id })),
-    absolute(directory),
+    canonicalPath(directory),
     git(directory, ["remote", "get-url", "origin"]),
     git(directory, ["config", "--bool", "--get", "commit.gpgsign"]),
   ]);
@@ -115,13 +107,10 @@ export const collectPreflight = async (
     host(() => ctx.vcs.diff({ location, mode: "working" })),
     ctx.location?.project?.canonical === undefined
       ? Promise.resolve(undefined)
-      : absolute(ctx.location.project.canonical),
+      : canonicalPath(ctx.location.project.canonical),
   ]);
 
-  const forge = remoteRun.ok ? forgeOf(remoteRun.out) : "unknown";
-  const gpgsign = gpgRun.ok && gpgRun.out === "true";
   const mainCheckout = isMainWorktree(root, directory, canonical, worktrees);
-  const ripwire = Bun.which("ripwire") !== null ? "installed" : "absent";
 
   return [
     "<pr-preflight>",
@@ -129,11 +118,14 @@ export const collectPreflight = async (
     `branch: ${branch}`,
     `main-worktree: ${mainCheckout}`,
     `base: ${base?.name ?? "unresolved"}`,
-    `forge: ${forge}`,
-    `gpgsign: ${gpgsign}`,
-    `ripwire: ${ripwire}`,
+    `forge: ${remoteRun.ok ? forgeOf(remoteRun.out) : "unknown"}`,
+    `gpgsign: ${gpgRun.ok && gpgRun.out === "true"}`,
+    `ripwire: ${Bun.which("ripwire") !== null ? "installed" : "absent"}`,
     "status:",
-    capLines(rows(statusRead?.data, (one) => `${statusCode(one.status)} ${one.file}`), 40),
+    capLines(
+      rows(statusRead?.data, (one) => `${statusCode(one.status)} ${one.file}`),
+      40,
+    ),
     "commits-ahead:",
     capLines(commitsRun.out, 25),
     "branch-diff-stat:",

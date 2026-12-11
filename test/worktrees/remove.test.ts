@@ -368,6 +368,25 @@ describe("removing the worktree the session is standing in", () => {
     expect((await git(detachedTop, ["rev-parse", "HEAD"])).out).toBe(unique);
     expect(fake.session.where).toBe(main);
   });
+  test("a trailing slash does not defeat the main-worktree refusal", async () => {
+    const { bare, main } = await layout();
+    const fake = host(bare, main);
+
+    const outcome = await remove(fake, `${main}/`);
+
+    expect(outcome.status).toBe("rejected");
+    expect(await isDirectory(main)).toBe(true);
+  });
+
+  test("a dot segment does not defeat the main-worktree refusal", async () => {
+    const { bare, main } = await layout();
+    const fake = host(bare, main);
+
+    const outcome = await remove(fake, `${main}/./`);
+
+    expect(outcome.status).toBe("rejected");
+    expect(await isDirectory(main)).toBe(true);
+  });
 });
 
 describe("remove through the durable start and wait phases", () => {

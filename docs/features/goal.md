@@ -194,7 +194,7 @@ export const Input = Schema.Union([Arm, Status]);
 
 - **Errors:** the tool returns `rejected` or `failed` values instead of failing its effect. An interrupt passes through (`tools/definitions/goal/index.ts:282`). The refusals are:
   - A child session, an active goal with a different objective, or a paused goal (`tools/definitions/goal/index.ts:154`, `tools/definitions/goal/index.ts:171`, `tools/definitions/goal/index.ts:188`).
-  - `main-worktree`, `main-branch`, `detached`, or `not-a-repository` from `place` (`tools/definitions/goal/read.ts:149`), each with the `/wt` instruction from `tools/definitions/goal/contract.ts:177`.
+  - `main-worktree`, `main-branch`, `detached`, or `not-a-repository` from `place` (`tools/definitions/goal/read.ts:140`), each with the `/wt` instruction from `tools/definitions/goal/contract.ts:177`.
   - A field that is empty, padded with whitespace, multi-line, or contains `&`, `<`, or `>` (`tools/definitions/goal/contract.ts:102`).
   - A composed objective over 4,000 characters (`tools/definitions/goal/contract.ts:165`).
   - A call with no `sessionID` returns `failed` (`tools/definitions/goal/index.ts:276`).
@@ -371,7 +371,7 @@ None measured. The seven gap-lens checks ran against the source and the pin, and
 ## 10. References
 
 - **Entry points:** `tools/definitions/goal/index.ts:266`, `commands/definitions/drive/index.ts:13`, `commands/definitions/babysit/index.ts:12`, `skills/definitions/playbook-autonomous-run/index.ts:4`, `skills/definitions/playbook-babysit/index.ts:4`
-- **Internals:** `tools/definitions/goal/contract.ts:121`, `tools/definitions/goal/contract.ts:144`, `tools/definitions/goal/contract.ts:177`, `tools/definitions/goal/ledger.ts:40`, `tools/definitions/goal/read.ts:149`
+- **Internals:** `tools/definitions/goal/contract.ts:121`, `tools/definitions/goal/contract.ts:144`, `tools/definitions/goal/contract.ts:177`, `tools/definitions/goal/ledger.ts:40`, `tools/definitions/goal/read.ts:140`
 - **Tests:** `test/goal/arm.test.ts`, `test/goal/contract.test.ts`, `test/goal/read.test.ts`, `test/goal/schema.test.ts`
 - **Upstream:** `@opencode/schema` `v2.5.1` `packages/schema/src/goal.ts:11`, `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/core/src/plugin/goal.ts:16`, `packages/core/src/plugin/goal.ts:213`, `packages/core/src/plugin/goal.ts:353`, `packages/core/src/command.ts:66`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)
