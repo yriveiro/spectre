@@ -1961,6 +1961,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/controller.tsx",
       "routing/controller-sidebar.tsx",
       "routing/controller-composer.tsx",
+      "routing/controller-modal.tsx",
       "routing/badges.tsx",
       "routing/focus.ts",
       "routing/list-modal.tsx",
