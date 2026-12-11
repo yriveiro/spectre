@@ -25,6 +25,7 @@ import {
   hostContext,
   makeBin,
   READY_BIN,
+  tempDir,
   toolEvent,
   withBinary,
 } from "./host";
@@ -519,6 +520,103 @@ describe("attachGuard gates spectre_pr open and repairs file->path inputs", () =
       expect(preserved.input).toEqual({ file: "wrong.md", path: "README.md" });
 
       memories.delete(Session.ID.make(name));
+    });
+  });
+});
+
+describe("a shell search resolves its reroute path against the workdir", () => {
+  const projectRoot = async (): Promise<string> => {
+    const root = tempDir();
+    await Bun.spawn(["mkdir", "-p", `${root}/sub/src`]).exited;
+    await Bun.write(`${root}/sub/src/policy.ts`, "export const decide = () => true;\n");
+    return root;
+  };
+
+  test("a relative path lands under the workdir", async () => {
+    const bin = await makeBin(READY_BIN);
+    const root = await projectRoot();
+    await withBinary(bin, async () => {
+      const ctx = hostContext("prj_shell_workdir", root);
+      const { callback, asserts } = await captureGuard(undefined, undefined, ctx);
+      const asked = toolEvent(
+        "shell",
+        { command: "rg -n decide src/policy.ts", workdir: "sub" },
+        "ses_shell_workdir_path",
+        "call_shell_workdir_path",
+      ) as { tool: string; input: Record<string, unknown> };
+      await Effect.runPromise(callback(asked));
+      expect(asked.tool).toBe("spectre_search");
+      expect(asked.input.path).toBe(`${root}/sub/src/policy.ts`);
+      expect(asserts.at(-1)).toEqual({
+        action: "read",
+        resources: [`${root}/sub/src/policy.ts`],
+      });
+      reroutedOf(ctx).delete(Tool.CallID.make("call_shell_workdir_path"));
+      memoriesOf(ctx).delete(Session.ID.make("ses_shell_workdir_path"));
+    });
+  });
+
+  test("a bare search lands on the workdir itself", async () => {
+    const bin = await makeBin(READY_BIN);
+    const root = await projectRoot();
+    await withBinary(bin, async () => {
+      const ctx = hostContext("prj_shell_workdir", root);
+      const { callback, asserts } = await captureGuard(undefined, undefined, ctx);
+      const asked = toolEvent(
+        "shell",
+        { command: "rg -n decide", workdir: "sub" },
+        "ses_shell_workdir_bare",
+        "call_shell_workdir_bare",
+      ) as { tool: string; input: Record<string, unknown> };
+      await Effect.runPromise(callback(asked));
+      expect(asked.tool).toBe("spectre_search");
+      expect(asked.input).toEqual({ pattern: "decide", path: `${root}/sub` });
+      expect(asserts.at(-1)).toEqual({ action: "read", resources: [`${root}/sub`] });
+      reroutedOf(ctx).delete(Tool.CallID.make("call_shell_workdir_bare"));
+      memoriesOf(ctx).delete(Session.ID.make("ses_shell_workdir_bare"));
+    });
+  });
+
+  test("a workdir outside the project does not reroute", async () => {
+    const bin = await makeBin(READY_BIN);
+    const root = await projectRoot();
+    await withBinary(bin, async () => {
+      const ctx = hostContext("prj_shell_workdir", root);
+      const { callback, asserts } = await captureGuard(undefined, undefined, ctx);
+      const asked = toolEvent(
+        "shell",
+        { command: "rg -n decide src/policy.ts", workdir: "../outside" },
+        "ses_shell_workdir_outside",
+        "call_shell_workdir_outside",
+      ) as { tool: string; input: Record<string, unknown> };
+      const before = { ...asked.input };
+      await Effect.runPromise(callback(asked));
+      expect(asked.tool).toBe("shell");
+      expect(asked.input).toEqual(before);
+      expect(asserts).toEqual([]);
+      expect(reroutedOf(ctx).has(Tool.CallID.make("call_shell_workdir_outside"))).toBe(false);
+      memoriesOf(ctx).delete(Session.ID.make("ses_shell_workdir_outside"));
+    });
+  });
+
+  test("a search with no workdir keeps its current reroute input", async () => {
+    const bin = await makeBin(READY_BIN);
+    const root = await projectRoot();
+    await withBinary(bin, async () => {
+      const ctx = hostContext("prj_shell_workdir", root);
+      const { callback, asserts } = await captureGuard(undefined, undefined, ctx);
+      const asked = toolEvent(
+        "shell",
+        { command: "rg -n decide src/policy.ts" },
+        "ses_shell_workdir_none",
+        "call_shell_workdir_none",
+      ) as { tool: string; input: Record<string, unknown> };
+      await Effect.runPromise(callback(asked));
+      expect(asked.tool).toBe("spectre_search");
+      expect(asked.input).toEqual({ pattern: "decide", path: "src/policy.ts" });
+      expect(asserts.at(-1)).toEqual({ action: "read", resources: ["src/policy.ts"] });
+      reroutedOf(ctx).delete(Tool.CallID.make("call_shell_workdir_none"));
+      memoriesOf(ctx).delete(Session.ID.make("ses_shell_workdir_none"));
     });
   });
 });
