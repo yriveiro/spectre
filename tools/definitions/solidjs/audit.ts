@@ -9,7 +9,7 @@
  */
 
 import { join, relative } from "node:path";
-import { detect, type DetectOptions, type Report } from "./detect";
+import { type DetectOptions, detect, type Report } from "./detect";
 
 export type Severity = "error" | "warn";
 
@@ -68,8 +68,8 @@ const SKIP = new Set([
 
 const SOURCE = "**/*.{ts,tsx,js,jsx,mts,cts}";
 
-/** Replace comments with spaces, keeping every byte offset and newline. */
-export const maskComments = (body: string): string => {
+/** Replace comments and, optionally, string or template literal contents with spaces, keeping every byte offset and newline. */
+const mask = (body: string, literals: boolean): string => {
   let out = "";
   let index = 0;
   type State = "code" | "line" | "block" | "single" | "double" | "template";
@@ -121,9 +121,12 @@ export const maskComments = (body: string): string => {
       continue;
     }
 
-    out += char;
+    // Text interpolation is masked with the rest of the template literal.
+    if (!literals) out += char;
+    else out += char === "\n" ? "\n" : " ";
     if (char === "\\" && index + 1 < body.length) {
-      out += body[index + 1] ?? "";
+      if (!literals) out += body[index + 1] ?? "";
+      else out += body[index + 1] === "\n" ? "\n" : " ";
       index += 2;
       continue;
     }
@@ -139,6 +142,12 @@ export const maskComments = (body: string): string => {
 
   return out;
 };
+
+/** Replace comments and string or template literal contents with spaces, keeping every byte offset and newline. */
+export const maskComments = (body: string): string => mask(body, true);
+
+/** Replace comments with spaces, keeping every byte offset and newline, but leave literal contents in place. */
+const maskCommentsOnly = (body: string): string => mask(body, false);
 
 const lineAt = (body: string, index: number): number => {
   let line = 1;
@@ -187,14 +196,22 @@ const topLevelArgumentCount = (body: string, open: number): number => {
 
 const isComponentFile = (path: string): boolean => /\.(tsx|jsx)$/.test(path);
 
-const auditFile = (path: string, body: string, report: Report, add: (finding: Finding) => void): void => {
+const auditFile = (
+  path: string,
+  body: string,
+  report: Report,
+  add: (finding: Finding) => void,
+): void => {
   const masked = maskComments(body);
+  const withLiterals = maskCommentsOnly(body);
   const lines = masked.split("\n");
-  const original = body.split("\n");
+  const literalLines = withLiterals.split("\n");
   const tsx = isComponentFile(path);
   const storeSetters = new Set<string>(["setStore"]);
 
-  for (const match of masked.matchAll(/const\s*\[\s*\w+\s*,\s*(\w+)\s*\]\s*=\s*createStore\s*\(/g)) {
+  for (const match of masked.matchAll(
+    /const\s*\[\s*\w+\s*,\s*(\w+)\s*\]\s*=\s*createStore\s*\(/g,
+  )) {
     const setter = match[1];
     if (setter !== undefined) storeSetters.add(setter);
   }
@@ -203,10 +220,10 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
+    const literalLine = literalLines[index] ?? "";
     const lineNumber = index + 1;
-    const raw = original[index] ?? "";
 
-    if (/\bfrom\s+["']react(?:-dom)?["']|\brequire\(\s*["']react(?:-dom)?["']/.test(line)) {
+    if (/\bfrom\s+["']react(?:-dom)?["']|\brequire\(\s*["']react(?:-dom)?["']/.test(literalLine)) {
       push({
         rule: "react-import",
         severity: "error",
@@ -216,7 +233,9 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
       });
     }
 
-    if (/\b(useState|useEffect|useMemo|useCallback|useRef|useReducer|useLayoutEffect)\s*\(/.test(line)) {
+    if (
+      /\b(useState|useEffect|useMemo|useCallback|useRef|useReducer|useLayoutEffect)\s*\(/.test(line)
+    ) {
       push({
         rule: "react-hook",
         severity: "error",
@@ -296,13 +315,17 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
       });
     }
 
-    if (/^(?:export\s+)?(?:const|let|var)\s+\w+\s*=\s*(?:window|document|localStorage|sessionStorage|navigator)\.|^(?:window|document|localStorage|sessionStorage|navigator)\./.test(line)) {
+    if (
+      /^(?:export\s+)?(?:const|let|var)\s+\w+\s*=\s*(?:window|document|localStorage|sessionStorage|navigator)\.|^(?:window|document|localStorage|sessionStorage|navigator)\./.test(
+        line,
+      )
+    ) {
       push({
         rule: "ssr-browser-global",
         severity: "warn",
         line: lineNumber,
         message: "Reads a browser global at module scope.",
-        fix: "Guard with `isServer`/`typeof window !== \"undefined\"`, or move the read into `onMount` (Solid 1.9) / `onSettled` (Solid 2.0), an event handler, or a ref callback.",
+        fix: 'Guard with `isServer`/`typeof window !== "undefined"`, or move the read into `onMount` (Solid 1.9) / `onSettled` (Solid 2.0), an event handler, or a ref callback.',
       });
     }
 
@@ -316,7 +339,12 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
       });
     }
 
-    if (report.mode === "solid-1" && /\b(onSettled|createProjection|createOptimistic|createOptimisticStore|isPending|until|affects|snapshot|flush)\s*\(/.test(line)) {
+    if (
+      report.mode === "solid-1" &&
+      /\b(onSettled|createProjection|createOptimistic|createOptimisticStore|isPending|until|affects|snapshot|flush)\s*\(/.test(
+        line,
+      )
+    ) {
       push({
         rule: "v2-api-in-v1",
         severity: "error",
@@ -336,7 +364,10 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
       });
     }
 
-    if (report.mode === "solid-2" && /\bfrom\s+["']solid-js\/(web|store|h|html|universal)["']/.test(line)) {
+    if (
+      report.mode === "solid-2" &&
+      /\bfrom\s+["']solid-js\/(web|store|h|html|universal)["']/.test(literalLine)
+    ) {
       push({
         rule: "v1-api-in-v2",
         severity: "error",
@@ -356,7 +387,8 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
       });
     }
 
-    const removedV1 = /\b(createResource|createSelector|createMutable|modifyMutable|onMount)\s*\(/.exec(line);
+    const removedV1 =
+      /\b(createResource|createSelector|createMutable|modifyMutable|onMount)\s*\(/.exec(line);
     if (report.mode === "solid-2" && removedV1 !== null) {
       push({
         rule: "v1-api-in-v2",
@@ -377,17 +409,22 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
       });
     }
 
-    if (report.mode === "solid-2" && /\bsetStore\s*\(\s*["']/.test(line)) {
+    if (report.mode === "solid-2" && /\bsetStore\s*\(\s*["']/.test(literalLine)) {
       push({
         rule: "v2-store-path-setter",
         severity: "error",
         line: lineNumber,
         message: "Uses the Solid 1.x path form of a store setter in a Solid 2.0 project.",
-        fix: "Use the draft form: `setStore((s) => { s.user.name = \"B\"; })`.",
+        fix: 'Use the draft form: `setStore((s) => { s.user.name = "B"; })`.',
       });
     }
 
-    if (report.mode === "solid-2" && /\bset[A-Z][A-Za-z0-9_$]*\s*\(\s*\(?\w+\)?\s*=>\s*\w+\.\w+\.(push|pop|shift|unshift|splice|sort|reverse)\s*\(/.test(line)) {
+    if (
+      report.mode === "solid-2" &&
+      /\bset[A-Z][A-Za-z0-9_$]*\s*\(\s*\(?\w+\)?\s*=>\s*\w+\.\w+\.(push|pop|shift|unshift|splice|sort|reverse)\s*\(/.test(
+        line,
+      )
+    ) {
       push({
         rule: "v2-draft-return",
         severity: "error",
@@ -434,8 +471,11 @@ const auditFile = (path: string, body: string, report: Report, add: (finding: Fi
 
   if (report.mode === "solid-2") {
     for (const setter of storeSetters) {
-      const pattern = new RegExp(`\\b${setter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\(\\s*["']`, "g");
-      for (const match of masked.matchAll(pattern)) {
+      const pattern = new RegExp(
+        `\\b${setter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\(\\s*["']`,
+        "g",
+      );
+      for (const match of withLiterals.matchAll(pattern)) {
         push({
           rule: "v2-store-path-setter",
           severity: "error",
@@ -488,9 +528,7 @@ export const audit = async (directory: string, options?: DetectOptions): Promise
 
   const ordered = [...unique.values()].sort(
     (a, b) =>
-      a.file.localeCompare(b.file) ||
-      (a.line ?? 0) - (b.line ?? 0) ||
-      a.rule.localeCompare(b.rule),
+      a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0) || a.rule.localeCompare(b.rule),
   );
 
   return {
@@ -502,4 +540,3 @@ export const audit = async (directory: string, options?: DetectOptions): Promise
     files,
   };
 };
-

@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
+import { Input, Output, solidjs } from "../../tools/definitions/solidjs";
 import { AUDIT_RULES, audit } from "../../tools/definitions/solidjs/audit";
 import { detect } from "../../tools/definitions/solidjs/detect";
-import { solidjs, Input, Output } from "../../tools/definitions/solidjs";
 import { toolContext } from "../tool-context";
 
 const FIXTURES = "test/fixtures/solidjs";
@@ -16,9 +16,7 @@ const fixture = (name: string) => `${FIXTURES}/${name}`;
 const tool = solidjs(AbsolutePath.make(process.cwd()));
 
 const call = async (input: Parameters<typeof tool.execute>[0]) => {
-  const result = await Effect.runPromise(
-    tool.execute(input, toolContext("ses_test")),
-  );
+  const result = await Effect.runPromise(tool.execute(input, toolContext("ses_test")));
   if (result.output === undefined) throw new Error("the tool returned no output");
   return result.output;
 };
@@ -177,8 +175,12 @@ describe("the solidjs tool is the agent surface", () => {
   });
 
   test("an unknown rule fails the input schema instead of reporting a clean audit", () => {
-    expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule: "v1-api-in-v3" })._tag).toBe("None");
-    expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule: "not-a-rule" })._tag).toBe("None");
+    expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule: "v1-api-in-v3" })._tag).toBe(
+      "None",
+    );
+    expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule: "not-a-rule" })._tag).toBe(
+      "None",
+    );
     for (const rule of AUDIT_RULES) {
       expect(Schema.decodeUnknownOption(Input)({ action: "audit", rule })._tag).toBe("Some");
     }
@@ -198,7 +200,58 @@ describe("the solidjs tool is the agent surface", () => {
   });
 });
 
+const tempProject = async (files: Record<string, string>): Promise<string> => {
+  const tree = await mkdtemp(join(tmpdir(), "spectre-solidjs-strings-"));
+  await Bun.write(
+    join(tree, "package.json"),
+    JSON.stringify({ name: "temp", private: true, dependencies: { "solid-js": "1.9.17" } }),
+  );
+  for (const [name, body] of Object.entries(files)) await Bun.write(join(tree, name), body);
+  return tree;
+};
+
 describe("solidjs audits the API that the detector named", () => {
+  test("React names inside string and template literals are not findings", async () => {
+    const tree = await tempProject({
+      "src/App.tsx": [
+        "const a = 'className= useEffect()';",
+        'const b = "React.Component";',
+        "const c = `useState(0)`;",
+        'export const App = () => <div class="ok">ok</div>;',
+        "",
+      ].join("\n"),
+    });
+    try {
+      const result = await audit(tree);
+      expect(result.findings).toHaveLength(0);
+      expect(result.errors).toBe(0);
+      expect(result.warnings).toBe(0);
+    } finally {
+      await rm(tree, { recursive: true, force: true });
+    }
+  });
+
+  test("real React hooks and props in code still produce findings", async () => {
+    const tree = await tempProject({
+      "src/App.tsx": [
+        "export const App = () => {",
+        "  useEffect(() => {});",
+        '  return <div className="ok">ok</div>;',
+        "};",
+        "",
+      ].join("\n"),
+    });
+    try {
+      const result = await audit(tree);
+      const rules = new Set(result.findings.map((finding) => finding.rule));
+      expect(rules.has("react-hook")).toBe(true);
+      expect(rules.has("react-prop")).toBe(true);
+      expect(result.errors).toBeGreaterThan(0);
+    } finally {
+      await rm(tree, { recursive: true, force: true });
+    }
+  });
+
   test("a clean v1 project has no findings", async () => {
     const result = await audit(fixture("v1"));
     expect(result.errors).toBe(0);
@@ -273,7 +326,9 @@ describe("solidjs audits the API that the detector named", () => {
 
   test("the same rule at the same place is reported once", async () => {
     const result = await audit(fixture("v2-wrong"));
-    const keys = result.findings.map((finding) => `${finding.rule}:${finding.file}:${finding.line}`);
+    const keys = result.findings.map(
+      (finding) => `${finding.rule}:${finding.file}:${finding.line}`,
+    );
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
