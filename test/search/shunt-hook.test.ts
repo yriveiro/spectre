@@ -189,9 +189,7 @@ describe("shunt hook integration", () => {
       }) as ReadAfterEvent;
       await Effect.runPromise(hooks.after(mdEv));
       expect(String(mdEv.result.content)).toContain("[spectre:read-summary]");
-      expect((mdEv.result.output as { content: string }).content).toBe(
-        String(mdEv.result.content),
-      );
+      expect((mdEv.result.output as { content: string }).content).toBe(String(mdEv.result.content));
       expect(utf8Bytes(String(mdEv.result.content))).toBeLessThan(utf8Bytes(mdText));
     });
 
@@ -552,8 +550,16 @@ exit 0
       const resolvedB = scope(dir, "b.json");
       expect(resolvedA).toBeDefined();
       expect(resolvedB).toBeDefined();
-      expect(memoriesOf(hooks.ctx).get(sid)?.shunted?.get(resolvedA ?? "")).toEqual({ kind: "summarized" });
-      expect(memoriesOf(hooks.ctx).get(sid)?.shunted?.get(resolvedB ?? "")).toEqual({ kind: "summarized" });
+      expect(
+        memoriesOf(hooks.ctx)
+          .get(sid)
+          ?.shunted?.get(resolvedA ?? ""),
+      ).toEqual({ kind: "summarized" });
+      expect(
+        memoriesOf(hooks.ctx)
+          .get(sid)
+          ?.shunted?.get(resolvedB ?? ""),
+      ).toEqual({ kind: "summarized" });
 
       const raceRead = afterEvent("read", { path: "race.ts" }, session, "call_par_race", {
         type: "text",
@@ -568,7 +574,11 @@ exit 0
 
       const resolvedRace = scope(dir, "race.ts");
       expect(resolvedRace).toBeDefined();
-      expect(memoriesOf(hooks.ctx).get(sid)?.shunted?.get(resolvedRace ?? "")).toEqual({ kind: "edited" });
+      expect(
+        memoriesOf(hooks.ctx)
+          .get(sid)
+          ?.shunted?.get(resolvedRace ?? ""),
+      ).toEqual({ kind: "edited" });
       expect(raceRead.result.content).toBeUndefined();
       expect((raceRead.result.output as { content: string }).content).toBe(tsCode);
     });
@@ -638,7 +648,13 @@ exit 0
 
         const shellExit = await Effect.runPromiseExit(
           hooks.before(
-            toolEvent("shell", { command: "cat large.log" }, excludedSession, `call_${agent}_sh`, agent),
+            toolEvent(
+              "shell",
+              { command: "cat large.log" },
+              excludedSession,
+              `call_${agent}_sh`,
+              agent,
+            ),
           ),
         );
         expect(Exit.isSuccess(shellExit)).toBe(true);
@@ -664,24 +680,14 @@ exit 0
 
       const workdirRefuse = await Effect.runPromiseExit(
         hooks.before(
-          toolEvent(
-            "shell",
-            { command: "cat nested.log", workdir: "sub" },
-            session,
-            "call_wd_1",
-          ),
+          toolEvent("shell", { command: "cat nested.log", workdir: "sub" }, session, "call_wd_1"),
         ),
       );
       expect(Exit.isFailure(workdirRefuse)).toBe(true);
 
       const workdirSecond = await Effect.runPromiseExit(
         hooks.before(
-          toolEvent(
-            "shell",
-            { command: "cat nested.log", workdir: "sub" },
-            session,
-            "call_wd_2",
-          ),
+          toolEvent("shell", { command: "cat nested.log", workdir: "sub" }, session, "call_wd_2"),
         ),
       );
       expect(Exit.isSuccess(workdirSecond)).toBe(true);
