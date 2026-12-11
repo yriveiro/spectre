@@ -265,7 +265,7 @@ A `check` call is durable (`tools/definitions/search/ripwire.ts:628-642`). `star
 | the path escapes the project | `status: "refused"`, `reason: "outside-root"`, no spawn (`tools/definitions/search/index.ts:288`) | pass a path inside the session root |
 | the binary prints nothing | `status: "empty"` with a note that a miss is not proof of absence (`tools/definitions/search/run.ts:128`) | re-run with a path or a wider pattern |
 | the spawn passes 20 seconds | `status: "refused"` with the timeout note (`tools/definitions/search/run.ts:102`) | retry, or narrow the search |
-| the graph left edges unresolved | `status: "partial"` when the header reports `unresolved` above zero (`tools/definitions/search/run.ts:153`) | read the gauges, treat counts as floors |
+| the graph left edges unresolved | `status: "partial"` when the header reports `unresolved` above zero (`tools/definitions/search/run.ts:157`) | read the gauges, treat counts as floors |
 | the same binary path changes version within one plugin scope | `probe` keeps its `ready` cache and reports the old version until the scope closes (`tools/definitions/search/probe.ts:63-67`) | reload the plugin, or point `SPECTRE_RIPWIRE` at a new path |
 | a gate spent itself | the second call passes, by design (`tools/definitions/search/policy.ts:1206`) | none needed, the refusal was advisory |
 
