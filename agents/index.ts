@@ -6,6 +6,7 @@ import { operator } from "./definitions/operator";
 import { sicko } from "./definitions/sicko";
 import { spectre } from "./definitions/spectre";
 import { spectreLean } from "./definitions/spectre-lean";
+import { registerBrainWriteGuard } from "./guard";
 
 const definitions = [spectre, spectreLean, operator, sicko, mnemonic, nocturna];
 
@@ -92,7 +93,9 @@ const permissionPostscript = (id: string) => [
   ...(id === nocturna.id ? [nocturnaIssues] : []),
 ];
 
-export const update = (ctx: Pick<Plugin.Context, "agent">) =>
+export const update = (
+  ctx: Pick<Plugin.Context, "agent" | "permission" | "location" | "session">,
+) =>
   Effect.gen(function* () {
     yield* ctx.agent.transform((editor) => {
       const own = new Set(definitions.map((definition) => definition.id));
@@ -107,6 +110,8 @@ export const update = (ctx: Pick<Plugin.Context, "agent">) =>
         editor.update(agent.id, (item) => item.permissions.push(brainDeny, brainToolDeny));
       }
     });
+
+    yield* registerBrainWriteGuard(ctx);
 
     yield* Effect.logInfo("Registered agents", {
       agents: definitions.map((item) => item.id),
