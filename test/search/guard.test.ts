@@ -7,9 +7,9 @@ import { grepAsk } from "../../tools/definitions/search/signals";
 import { memoriesOf, reroutedOf } from "../../tools/definitions/search/state";
 import {
   captureGuard,
-  hostContext,
   cleanupDirs,
   forget,
+  hostContext,
   makeBin,
   READY_BIN,
   tempDir,
@@ -48,7 +48,6 @@ const guardOn = (
   assert?: Parameters<typeof captureGuard>[0],
   read?: Parameters<typeof captureGuard>[1],
 ) => captureGuard(assert, read, ctx);
-
 
 const session = (name: string): Session.ID => Session.ID.make(name);
 
