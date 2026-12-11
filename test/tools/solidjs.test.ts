@@ -340,11 +340,6 @@ describe("solidjs audits the API that the detector named", () => {
 });
 
 describe("the v2 API rule follows the solid-js import", () => {
-  // The TUI test registers a global Bun plugin that rewrites the `solid-js` specifier
-  // in any module loaded after it, including a fixture string written in this file.
-  // Build the name at runtime so the fixture carries the real specifier.
-  const SOLID = ["solid", "js"].join("-");
-
   const project = (source: string): Promise<string> => tempProject({ "src/App.tsx": source });
 
   const v2Findings = async (source: string) => {
@@ -365,14 +360,14 @@ describe("the v2 API rule follows the solid-js import", () => {
   });
 
   test("a Solid 2.0 primitive imported from solid-js is still named", async () => {
-    const findings = await v2Findings(`import { flush } from "${SOLID}";\nflush();\n`);
+    const findings = await v2Findings('import { flush } from "solid-js";\nflush();\n');
     expect(findings).toHaveLength(1);
     expect(findings[0]?.severity).toBe("error");
     expect(findings[0]?.line).toBe(2);
   });
 
   test("an alias of a Solid 2.0 import is tracked to its local name", async () => {
-    const findings = await v2Findings(`import { flush as settle } from "${SOLID}";\nsettle();\n`);
+    const findings = await v2Findings('import { flush as settle } from "solid-js";\nsettle();\n');
     expect(findings).toHaveLength(1);
     expect(findings[0]?.line).toBe(2);
   });
