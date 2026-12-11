@@ -1,4 +1,6 @@
-import { Model, type Plugin, Tool } from "@opencode/plugin/effect";
+import { type Agent, Model, type Plugin, Tool } from "@opencode/plugin/effect";
+import type { Session } from "@opencode/schema/session";
+import type { SessionMessage } from "@opencode/schema/session-message";
 import { Effect, Schema } from "effect";
 import { agentIds } from "../../../agents";
 import { candidates, known, ladder } from "./catalogue";
@@ -7,11 +9,12 @@ import { clampEffort, effortOf } from "./effort";
 import { configFacts, hostCatalogue, sessionState } from "./host";
 import { jevJudge } from "./jev";
 import { type Judge, surface, type Verdict } from "./judge";
-import { decode, load } from "./load";
+import { decode, type Loaded, load } from "./load";
 import { FILE_NAME, inheritedConfigPath, writePath } from "./locate";
 import { crosscheckOf, priorityOf } from "./order";
 import { decide } from "./policy";
 import { resolve } from "./resolve";
+import { costPair, outputRungs, rowShell } from "./rows";
 import {
   type Candidate,
   DEFAULT_AGENT,
@@ -197,11 +200,9 @@ const rows = (
       model === null ? [] : [[name, model]],
     ),
   );
-  return priorityOf(models, priority).ranked.map((one) => ({
-    name: one.alias,
-    model: one.ref,
-    priority: one.priority,
-  }));
+  return priorityOf(models, priority).ranked.map((one) =>
+    rowShell(one.alias, one.ref, one.priority),
+  );
 };
 
 /** The starter profiles as a reader needs them on the table. */
@@ -229,8 +230,8 @@ const spent = (one: Pick): typeof Spent.Type => ({
   steppedUp: one.steppedUp,
   below: one.below,
   family: one.family,
-  rungs: [...one.rungs],
-  cost: { input: one.costInput, output: one.costOutput },
+  rungs: outputRungs(one.rungs),
+  cost: costPair(one.costInput, one.costOutput),
 });
 
 /** A candidate that did not qualify as the output carries it. */
@@ -238,7 +239,7 @@ const notThis = (one: ExcludedRow): typeof NotThis.Type => ({
   name: one.alias,
   ref: one.ref,
   reason: one.reason,
-  rungs: [...one.rungs],
+  rungs: outputRungs(one.rungs),
   reaches: one.reaches,
 });
 
@@ -367,12 +368,10 @@ const answer = (
   });
 
 const asRow = (one: Candidate, priority: number): typeof Row.Type => ({
-  name: one.alias,
-  model: one.ref,
-  priority,
+  ...rowShell(one.alias, one.ref, priority),
   family: one.model.family,
-  rungs: [...one.model.rungs],
-  cost: { input: one.model.costInput, output: one.model.costOutput },
+  rungs: outputRungs(one.model.rungs),
+  cost: costPair(one.model.costInput, one.model.costOutput),
 });
 
 const toProfileRow = (
@@ -623,6 +622,247 @@ const resolveConfiguredFallback = (args: {
   });
 };
 
+type SetupInput = {
+  readonly setup?: "accepted" | "declined" | undefined;
+  readonly task?: string | undefined;
+  readonly profile?: string | undefined;
+};
+
+type ToolCall = {
+  readonly sessionID: Session.ID;
+  readonly agent: Agent.ID;
+  readonly messageID: SessionMessage.ID;
+  readonly id: Tool.CallID;
+};
+
+type SetupOutcome =
+  | { readonly kind: "done"; readonly result: { output: Page } }
+  | {
+      readonly kind: "next";
+      readonly found: Loaded;
+      readonly directory: string;
+      readonly path: string;
+      readonly modelRef: string | undefined;
+    };
+
+const runSetup = (args: {
+  readonly ctx: Plugin.Context;
+  readonly input: SetupInput;
+  readonly call: ToolCall;
+}): Effect.Effect<SetupOutcome, Tool.Error> =>
+  Effect.gen(function* () {
+    const state = yield* sessionState(args.ctx, args.call.sessionID);
+    const { directory } = state;
+    if (directory === undefined)
+      return {
+        kind: "done",
+        result: failed([
+          `the session ${args.call.sessionID} could not be read, so the directory that holds its ${FILE_NAME} is unknown`,
+        ]),
+      } as const;
+    const facts = yield* configFacts(args.ctx, directory);
+    const path = yield* writePath(directory, facts);
+
+    if (args.input.setup !== undefined) {
+      yield* args.ctx.permission.assert({
+        sessionID: args.call.sessionID,
+        agent: args.call.agent,
+        action: "edit",
+        resources: [path],
+        source: { type: "tool", messageID: args.call.messageID, id: args.call.id },
+      });
+      const before = yield* load(directory, facts);
+      if (before.sources.length > 0)
+        return {
+          kind: "done",
+          result: failed([
+            `${args.input.setup}: routing is already configured by ${before.sources.join(", ")}. Remove that file to set up again.`,
+          ]),
+        } as const;
+      const refused = yield* answer(args.input.setup, path);
+      if (refused !== undefined) return { kind: "done", result: failed([refused]) } as const;
+    }
+
+    const found = yield* load(directory, facts);
+
+    const unconfigured =
+      (yield* inheritedConfigPath(directory, facts)) === undefined &&
+      found.tables.setup === undefined &&
+      Object.keys(found.tables.models).length === 0 &&
+      !found.configuredProfiles;
+    if (unconfigured && args.input.setup === undefined) {
+      const fallback = yield* resolveSessionDefaults({
+        ctx: args.ctx,
+        modelRef: state.modelRef,
+        tables: found.tables,
+        sources: [],
+        warning: `No ${FILE_NAME} found in ${directory} — using defaults from current session model.`,
+        input: args.input,
+      });
+      if (fallback !== undefined) return { kind: "done", result: fallback } as const;
+      const set = yield* starter;
+      if (set.problem !== undefined)
+        return { kind: "done", result: failed([set.problem]) } as const;
+      if (set.file === undefined)
+        return {
+          kind: "done",
+          result: failed([`${path}: the starter set could not be read`]),
+        } as const;
+      return {
+        kind: "done",
+        result: {
+          output: {
+            status: "setup",
+            provider: set.file.provider,
+            models: rows(set.file.models, set.file.priority),
+            profiles: starterProfiles(set.file.profiles),
+            source: path,
+          },
+        },
+      } as const;
+    }
+
+    return { kind: "next", found, directory, path, modelRef: state.modelRef } as const;
+  });
+
+type ValidatedOutcome =
+  | { readonly kind: "done"; readonly result: { output: Page } }
+  | {
+      readonly kind: "next";
+      readonly found: Loaded;
+      readonly kept: ReadonlyArray<Candidate>;
+      readonly shown: ReadonlyArray<typeof Profile.Type>;
+      readonly modelRows: ReadonlyArray<typeof Row.Type>;
+      readonly crosscheckRows: ReadonlyArray<typeof Row.Type>;
+      readonly missingLines: ReadonlyArray<string>;
+    };
+
+const validatedTables = (args: {
+  readonly ctx: Plugin.Context;
+  readonly input: SetupInput;
+  readonly found: Loaded;
+  readonly modelRef: string | undefined;
+}): Effect.Effect<ValidatedOutcome, Tool.Error> =>
+  Effect.gen(function* () {
+    if (args.found.tables.setup !== undefined)
+      return {
+        kind: "done",
+        result: {
+          output: {
+            status: "declined",
+            source: args.found.tables.setup.from,
+          },
+        },
+      } as const;
+
+    const listed = yield* hostCatalogue(args.ctx);
+    const ordered = priorityOf(args.found.tables.models, args.found.tables.priority);
+    const allowed = ordered.ranked.map((one) => ({
+      alias: one.alias,
+      ref: one.ref,
+      pinned: undefined,
+    }));
+    const crosscheckOrder = crosscheckOf(
+      args.found.tables.models,
+      args.found.tables.crosscheck,
+      ordered.ranked.map((one) => one.alias),
+    );
+    const normalizedCatalogue = listed.models.map(known);
+    const kept = candidates(allowed, normalizedCatalogue);
+
+    const configuredFallback = yield* resolveConfiguredFallback({
+      ctx: args.ctx,
+      modelRef: args.modelRef,
+      input: args.input,
+      found: args.found,
+      listed,
+      ordered,
+      crosscheckProblems: crosscheckOrder.problems,
+      normalizedCatalogue,
+      keptCount: kept.kept.length,
+    });
+    if (configuredFallback !== undefined)
+      return { kind: "done", result: configuredFallback } as const;
+
+    const validAliases = new Set(kept.kept.map((one) => one.alias));
+    const knownTables = {
+      ...args.found.tables,
+      models: Object.fromEntries(
+        Object.entries(args.found.tables.models).filter(([alias]) => validAliases.has(alias)),
+      ),
+      ...(args.found.tables.priority === undefined
+        ? {}
+        : {
+            priority: args.found.tables.priority.filter(
+              (alias) => validAliases.has(alias) || !Object.hasOwn(args.found.tables.models, alias),
+            ),
+          }),
+      ...(args.found.tables.crosscheck === undefined
+        ? {}
+        : { crosscheck: args.found.tables.crosscheck.filter((alias) => validAliases.has(alias)) }),
+    };
+    const checked = check(
+      args.found.configuredProfiles ? knownTables : { ...knownTables, profiles: {} },
+      listed.models,
+      DEFAULT_AGENT,
+      agentIds,
+    );
+    const rankOf = new Map(ordered.ranked.map((one) => [one.alias, one.priority]));
+
+    const modelRows = kept.kept.map((one) => asRow(one, rankOf.get(one.alias) ?? 0));
+    const byAlias = new Map(kept.kept.map((one) => [one.alias, one]));
+    const crosscheckRows = crosscheckOrder.listed.flatMap((alias) => {
+      const one = byAlias.get(alias);
+      return one === undefined ? [] : [asRow(one, rankOf.get(alias) ?? 0)];
+    });
+
+    const modelsValid =
+      args.found.problems.length === 0 &&
+      listed.problem === undefined &&
+      ordered.problems.length === 0 &&
+      kept.kept.length > 0;
+    const crosscheckValid = modelsValid && crosscheckOrder.problems.length === 0;
+    const failedWithOrder = (lines: ReadonlyArray<string>): { output: Page } =>
+      failed(
+        lines,
+        modelsValid ? modelRows : undefined,
+        crosscheckValid ? crosscheckRows : undefined,
+      );
+
+    const missingLines = kept.missing.map((one) => `models.${one.alias}: ${one.reason}`);
+    const lines = [...args.found.problems];
+    if (listed.problem !== undefined) lines.push(listed.problem);
+    lines.push(...crosscheckOrder.problems, ...checked.problems);
+    if (allowed.length === 0) lines.push(`${FILE_NAME}: models is empty, so no model routes`);
+    if (kept.kept.length === 0) lines.push(...missingLines);
+    const deduped = [...new Set(lines)];
+    if (deduped.length > 0) return { kind: "done", result: failedWithOrder(deduped) } as const;
+
+    const shown: Array<typeof Profile.Type> = [];
+    const profileProblems: Array<string> = [];
+    for (const [name, entry] of Object.entries(args.found.tables.profiles)) {
+      const one = resolve(name, entry, kept.kept, DEFAULT_AGENT, args.found.tables.crosscheck);
+      if (one.problem !== undefined) {
+        profileProblems.push(one.problem);
+        continue;
+      }
+      if (one.resolution === undefined) continue;
+      shown.push(toProfileRow(name, entry.match, entry.effort, one.resolution));
+    }
+    if (args.found.configuredProfiles || shown.length === 0) lines.push(...profileProblems);
+    if (lines.length > 0) return { kind: "done", result: failedWithOrder(lines) } as const;
+
+    return {
+      kind: "next",
+      found: args.found,
+      kept: kept.kept,
+      shown,
+      modelRows,
+      crosscheckRows,
+      missingLines,
+    } as const;
+  });
+
 export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output> => ({
   name: "routing",
   description: DESCRIPTION,
@@ -635,172 +875,22 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
   },
   execute: (input, context) =>
     Effect.gen(function* () {
-      const state = yield* sessionState(ctx, context.sessionID);
-      const { directory } = state;
-      if (directory === undefined)
-        return failed([
-          `the session ${context.sessionID} could not be read, so the directory that holds its ${FILE_NAME} is unknown`,
-        ]);
-      const facts = yield* configFacts(ctx, directory);
-      const path = yield* writePath(directory, facts);
+      const setup = yield* runSetup({ ctx, input, call: context });
+      if (setup.kind === "done") return setup.result;
 
-      if (input.setup !== undefined) {
-        yield* ctx.permission.assert({
-          sessionID: context.sessionID,
-          agent: context.agent,
-          action: "edit",
-          resources: [path],
-          source: { type: "tool", messageID: context.messageID, id: context.id },
-        });
-        const before = yield* load(directory, facts);
-        if (before.sources.length > 0)
-          return failed([
-            `${input.setup}: routing is already configured by ${before.sources.join(", ")}. Remove that file to set up again.`,
-          ]);
-        const refused = yield* answer(input.setup, path);
-        if (refused !== undefined) return failed([refused]);
-      }
-
-      const found = yield* load(directory, facts);
-
-      const unconfigured =
-        (yield* inheritedConfigPath(directory, facts)) === undefined &&
-        found.tables.setup === undefined &&
-        Object.keys(found.tables.models).length === 0 &&
-        !found.configuredProfiles;
-      if (unconfigured && input.setup === undefined) {
-        const fallback = yield* resolveSessionDefaults({
-          ctx,
-          modelRef: state.modelRef,
-          tables: found.tables,
-          sources: [],
-          warning: `No ${FILE_NAME} found in ${directory} — using defaults from current session model.`,
-          input,
-        });
-        if (fallback !== undefined) return fallback;
-        const set = yield* starter;
-        if (set.problem !== undefined) return failed([set.problem]);
-        if (set.file === undefined) return failed([`${path}: the starter set could not be read`]);
-        return {
-          output: {
-            status: "setup",
-            provider: set.file.provider,
-            models: rows(set.file.models, set.file.priority),
-            profiles: starterProfiles(set.file.profiles),
-            source: path,
-          },
-        };
-      }
-
-      if (found.tables.setup !== undefined)
-        return {
-          output: {
-            status: "declined",
-            source: found.tables.setup.from,
-          },
-        };
-
-      const listed = yield* hostCatalogue(ctx);
-      const ordered = priorityOf(found.tables.models, found.tables.priority);
-      const allowed = ordered.ranked.map((one) => ({
-        alias: one.alias,
-        ref: one.ref,
-        pinned: undefined,
-      }));
-      const crosscheckOrder = crosscheckOf(
-        found.tables.models,
-        found.tables.crosscheck,
-        ordered.ranked.map((one) => one.alias),
-      );
-      const normalizedCatalogue = listed.models.map(known);
-      const kept = candidates(allowed, normalizedCatalogue);
-
-      const configuredFallback = yield* resolveConfiguredFallback({
+      const validated = yield* validatedTables({
         ctx,
-        modelRef: state.modelRef,
         input,
-        found,
-        listed,
-        ordered,
-        crosscheckProblems: crosscheckOrder.problems,
-        normalizedCatalogue,
-        keptCount: kept.kept.length,
+        found: setup.found,
+        modelRef: setup.modelRef,
       });
-      if (configuredFallback !== undefined) return configuredFallback;
-
-      const validAliases = new Set(kept.kept.map((one) => one.alias));
-      const knownTables = {
-        ...found.tables,
-        models: Object.fromEntries(
-          Object.entries(found.tables.models).filter(([alias]) => validAliases.has(alias)),
-        ),
-        ...(found.tables.priority === undefined
-          ? {}
-          : {
-              priority: found.tables.priority.filter(
-                (alias) => validAliases.has(alias) || !Object.hasOwn(found.tables.models, alias),
-              ),
-            }),
-        ...(found.tables.crosscheck === undefined
-          ? {}
-          : { crosscheck: found.tables.crosscheck.filter((alias) => validAliases.has(alias)) }),
-      };
-      const checked = check(
-        found.configuredProfiles ? knownTables : { ...knownTables, profiles: {} },
-        listed.models,
-        DEFAULT_AGENT,
-        agentIds,
-      );
-      const rankOf = new Map(ordered.ranked.map((one) => [one.alias, one.priority]));
-
-      const modelRows = kept.kept.map((one) => asRow(one, rankOf.get(one.alias) ?? 0));
-      const byAlias = new Map(kept.kept.map((one) => [one.alias, one]));
-      const crosscheckRows = crosscheckOrder.listed.flatMap((alias) => {
-        const one = byAlias.get(alias);
-        return one === undefined ? [] : [asRow(one, rankOf.get(alias) ?? 0)];
-      });
-
-      const modelsValid =
-        found.problems.length === 0 &&
-        listed.problem === undefined &&
-        ordered.problems.length === 0 &&
-        kept.kept.length > 0;
-      const crosscheckValid = modelsValid && crosscheckOrder.problems.length === 0;
-      const failedWithOrder = (lines: ReadonlyArray<string>): { output: Page } =>
-        failed(
-          lines,
-          modelsValid ? modelRows : undefined,
-          crosscheckValid ? crosscheckRows : undefined,
-        );
-
-      const missingLines = kept.missing.map((one) => `models.${one.alias}: ${one.reason}`);
-      const lines = [...found.problems];
-      if (listed.problem !== undefined) lines.push(listed.problem);
-      lines.push(...crosscheckOrder.problems, ...checked.problems);
-      if (allowed.length === 0) lines.push(`${FILE_NAME}: models is empty, so no model routes`);
-      if (kept.kept.length === 0) lines.push(...missingLines);
-      const deduped = [...new Set(lines)];
-      if (deduped.length > 0) return failedWithOrder(deduped);
-
-      const shown: Array<typeof Profile.Type> = [];
-      const profileProblems: Array<string> = [];
-      for (const [name, entry] of Object.entries(found.tables.profiles)) {
-        const one = resolve(name, entry, kept.kept, DEFAULT_AGENT, found.tables.crosscheck);
-        if (one.problem !== undefined) {
-          profileProblems.push(one.problem);
-          continue;
-        }
-        if (one.resolution === undefined) continue;
-        shown.push(toProfileRow(name, entry.match, entry.effort, one.resolution));
-      }
-      if (found.configuredProfiles || shown.length === 0) lines.push(...profileProblems);
-      if (lines.length > 0) return failedWithOrder(lines);
+      if (validated.kind === "done") return validated.result;
 
       const { table, judgement } = yield* judgeAndEscalate({
         ctx,
-        tables: found.tables,
-        shown,
-        kept: kept.kept,
+        tables: validated.found.tables,
+        shown: validated.shown,
+        kept: validated.kept,
         input,
       });
 
@@ -809,12 +899,12 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
           status: "resolved",
           profiles:
             input.profile === undefined ? table : table.filter((one) => one.name === input.profile),
-          models: modelRows,
-          crosscheck: crosscheckRows,
-          sources: [...found.sources],
+          models: validated.modelRows,
+          crosscheck: validated.crosscheckRows,
+          sources: [...validated.found.sources],
           asked: input.profile === undefined ? [] : [input.profile],
           judge: judgement,
-          ...(missingLines.length === 0 ? {} : { warnings: missingLines }),
+          ...(validated.missingLines.length === 0 ? {} : { warnings: [...validated.missingLines] }),
         },
       };
     }),
