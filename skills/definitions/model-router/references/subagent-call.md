@@ -13,7 +13,7 @@ Read this page when you are about to spawn a routed subagent, or when you need t
 | `sessionID` | no | Continue a child this session spawned. A follow-up keeps the child's context. |
 | `background` | no | Run without blocking the caller. |
 
-`agent` must name an agent the session can run as a subagent. The routing config accepts only a spectre agent, and the permission ruleset refuses every id outside the six at spawn time, so take `agent` from the profile. A profile that names none uses `spectre`.
+`agent` must name an agent the session can run as a subagent. The routing config accepts only a spectre agent, and the permission ruleset refuses every id outside the seven at spawn time, so take `agent` from the profile. A profile that names none uses `spectre`.
 
 ## A follow-up
 
@@ -41,12 +41,14 @@ The host checks the ref against the models the session can see. It rejects an un
 | Agent | Mode | What it is for |
 | --- | --- | --- |
 | `spectre` | all | The default. Selectable in a chat and spawnable as a subagent. |
+| `spectre-lean` | all | The same mode without the always-on catalog, for single-session work. |
+| `wraith` | all | Contract enforcer for work that must be made correct and proven. |
 | `operator` | subagent | Focused execution for `mechanical`, `search`, and `worker` profiles without hub bootstrap overhead. |
 | `sicko` | subagent | A narrow persona for comment work. The wrong agent for anything else. |
 | `mnemonic` | subagent | A brain sweep. The only agent that may write `.spectre/brain`. |
 | `nocturna` | subagent | Read-only auditor over past OpenCode sessions and Spectre skills, principles, playbooks, and tools. |
 
-The routing config refuses any other agent name. The permission ruleset also refuses any id outside the six at spawn time. A routed run therefore cannot drop out of spectre mode by being some other agent. The agents differ in persona, in chat visibility, and in one permission: only `mnemonic` may write the brain.
+The routing config refuses any other agent name. The permission ruleset also refuses any id outside the seven at spawn time. A routed run therefore cannot drop out of spectre mode by being some other agent. The agents differ in persona, in chat visibility, and in two permissions. Only `mnemonic` may write the brain. Only `nocturna` and `wraith` may file issues.
 
 ## Writing an operator brief
 

@@ -214,13 +214,21 @@ describe("data root permissions", () => {
     ).toEqual([{ action: "edit", resource: BRAIN, effect: "deny" }]);
   });
 
-  test("nocturna may file issues, and every Spectre agent may start only Spectre agents", async () => {
+  test("nocturna and wraith may file issues, every other agent is denied, and every Spectre agent may start only Spectre agents", async () => {
     const agents = await register();
-    expect(agents.get("nocturna")?.permissions).toContainEqual({
-      action: "issues",
-      resource: "*",
-      effect: "allow",
-    });
+    for (const id of agentIds) {
+      const rules = (agents.get(id)?.permissions ?? []).filter((rule) => rule.action === "issues");
+      expect(rules.at(-1)).toEqual({
+        action: "issues",
+        resource: "*",
+        effect: id === "nocturna" || id === "wraith" ? "allow" : "deny",
+      });
+    }
+
+    const builtIn = agents.get("build")?.permissions ?? [];
+    expect(builtIn.filter((rule) => rule.action === "issues")).toEqual([
+      { action: "issues", resource: "*", effect: "deny" },
+    ]);
 
     const foreign = ["general", "build", "plan", "explore", "custom-agent"];
     for (const id of agentIds) {

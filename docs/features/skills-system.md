@@ -194,12 +194,12 @@ export type Definition = Omit<Skill.Info, "content" | "description"> & {
 - **Kind:** hook registration in `skills/catalog.ts`
 - **Signature:** `export const attachSkillToolContract = (ctx: Plugin.Context) =>` over `ctx.session.hook("context", ...)`
 - **Parameters / properties:** `ctx`. The callback reads `event.agent` and mutates `event.tools.skill`.
-- **Returns / effects:** rewrites the description and the `id` property description for five agents, and leaves every other agent alone.
+- **Returns / effects:** rewrites the description and the `id` property description for six agents, and leaves every other agent alone.
 
 | Agent | Tool description | Id description |
 | --- | --- | --- |
 | `spectre` | `SKILL_TOOL_DESCRIPTION` | `SKILL_ID_DESCRIPTION` |
-| `spectre-lean`, `nocturna`, `operator`, `sicko` | `SUBAGENT_SKILL_TOOL_DESCRIPTION` | `SUBAGENT_SKILL_ID_DESCRIPTION` |
+| `spectre-lean`, `wraith`, `nocturna`, `operator`, `sicko` | `SUBAGENT_SKILL_TOOL_DESCRIPTION` | `SUBAGENT_SKILL_ID_DESCRIPTION` |
 | anything else | unchanged | unchanged |
 
 - **Errors:** none. The callback returns `Effect.void`.

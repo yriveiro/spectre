@@ -152,6 +152,39 @@ describe("the rendered issue", () => {
     expect(body).not.toContain("ses_abc123");
     expect(body).not.toContain("/Users/alice");
   });
+
+  test("a non-nocturna source renders its prefix, label, marker, and sections", async () => {
+    const { run } = happy();
+    const home = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-issues-source-dry-${process.pid}-${Date.now()}`;
+    const filed = await fileIssues(
+      "/repo",
+      {
+        action: "dry-run",
+        repo: "yriveiro/spectre",
+        source: "wraith",
+        issues: [
+          finding({
+            required: "The parser must reject empty input.",
+            proof: "bun test parser",
+          }),
+        ],
+      },
+      run,
+      { home, now: new Date("2026-12-08T00:00:00.000Z") },
+    );
+
+    expect(filed.ok).toBe(true);
+    if (!filed.ok) return;
+    const rendered = filed.output.rendered?.[0];
+    expect(rendered?.title.startsWith("[wraith] ")).toBe(true);
+    expect(rendered?.labels).toEqual(["wraith", "severity:high"]);
+    expect(rendered?.body).toContain("## Required contract");
+    expect(rendered?.body).toContain("## Proof");
+    expect(rendered?.body).toContain("<!-- wraith-key: ");
+    expect(rendered?.body).toContain("the wraith agent");
+
+    await Bun.$`rm -rf ${home}`.quiet();
+  });
 });
 
 describe("filing", () => {
@@ -180,6 +213,36 @@ describe("filing", () => {
     expect(filed.output.artifact).toBeDefined();
     const artifact = await Bun.file(filed.output.artifact ?? "").json();
     expect(artifact.findings).toHaveLength(1);
+
+    await Bun.$`rm -rf ${home}`.quiet();
+  });
+
+  test("a source labels the issue and artifact with that source", async () => {
+    const { run, calls } = scripted([
+      [(_p, args) => args[0] === "repo", { out: "yriveiro/spectre" }],
+      [(_p, args) => args[0] === "label" && args[1] === "list", { out: labels }],
+      [(_p, args) => args[0] === "label" && args[1] === "create", { out: "" }],
+      [(_p, args) => args[0] === "issue" && args[1] === "list", { out: "[]" }],
+      [
+        (_p, args) => args[0] === "issue" && args[1] === "create",
+        { out: "https://github.com/yriveiro/spectre/issues/1" },
+      ],
+    ]);
+    const home = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-issues-source-${process.pid}-${Date.now()}`;
+    const filed = await fileIssues(
+      "/repo",
+      { repo: "yriveiro/spectre", source: "wraith", issues: [finding()] },
+      run,
+      { home, now: new Date("2026-12-08T00:00:00.000Z") },
+    );
+
+    expect(filed.ok).toBe(true);
+    if (!filed.ok) return;
+    const made = calls.find((call) => call.args[0] === "issue" && call.args[1] === "create");
+    expect(made?.args).toContain("wraith");
+    expect(made?.args).toContain("severity:high");
+    expect(made?.args).not.toContain("nocturna");
+    expect(filed.output.artifact).toContain("/wraith/findings/");
 
     await Bun.$`rm -rf ${home}`.quiet();
   });

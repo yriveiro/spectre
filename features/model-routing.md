@@ -168,7 +168,7 @@ and its own feature file. Routing does not know it exists.
 | `profiles[*].match` | The routing surface: the moment, with the nouns a prompt would carry, and one exclusion. |
 | `profiles[*].crosscheck` | Optional. The second opinion. Its `effort` states the requirement; its optional `model` pins an allowlist model, and the pin wins over the crosscheck effort, the list and the family rule. |
 | `profiles[*].why` | One line saying when this choice fits, for the human. The resolver never reads it. |
-| `profiles[*].agent` | Optional. Must be one of the six registered agents. Defaults to `spectre`, and to `operator` for `mechanical`, `search`, and `worker`. |
+| `profiles[*].agent` | Optional. Must be one of the seven registered agents. Defaults to `spectre`, and to `operator` for `mechanical`, `search`, and `worker`. |
 | `$schema` | Accepted and ignored. There is no emitted JSON Schema artifact. |
 | `setup` | `"declined"` stores the refusal. An accepted answer writes the starter set and needs no marker. |
 | `provider` | The default provider id for the starter set and the routing page. |
@@ -193,8 +193,8 @@ permissions, which is not a model property and cannot sit on a line.
 no agent of its own. It needs a different string in the same call.
 
 **The power axis is not reachable from the config, and that is a choice.** It lives on
-the agent, and a profile may name only the six agents Spectre registers:
-`spectre`, `spectre-lean`, `operator`, `sicko`, `mnemonic`, and `nocturna`. They
+the agent, and a profile may name only the seven agents Spectre registers:
+`spectre`, `spectre-lean`, `wraith`, `operator`, `sicko`, `mnemonic`, and `nocturna`. They
 differ in persona and duty, and `operator` is already the default for `mechanical`,
 `search`, and `worker`, so a profile can buy a different shape of run but not a wider
 write scope. The escape hatch this section used to promise is closed.

@@ -41,7 +41,7 @@ replace them.
 
 | Host system | Plugin surface | Spectre use |
 | --- | --- | --- |
-| Agent registry | `ctx.agent.transform` | 6 agent definitions |
+| Agent registry | `ctx.agent.transform` | 7 agent definitions |
 | Skill registry | `ctx.skill.transform` | 88 skill definitions |
 | Tool registry | `ctx.tool.transform` | 19 tools, 18 of them Code Mode |
 | Command registry | `ctx.command.transform` | 7 prompt commands |

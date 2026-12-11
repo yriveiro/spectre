@@ -120,7 +120,7 @@ A project with no file and no usable session model answers `status: "setup"` wit
 subagent({ agent: "operator", description: "run the routing tests", model: "opencode-go/minimax-m3.1-flash-free#low" })
 ```
 
-The guard checks a new spawn against `models`. A model outside that list fails the call with the allowlist in the message. The caller can then retry with a ref the tool returned. It also checks `agent` against `agentIds`. A name that is not one of the six Spectre agents fails with the list in the message. The permission ruleset on every Spectre agent carries the same boundary. It holds a `subagent` deny on `*` followed by an allow for each id. That also covers a Code Mode `agent()` call, because both paths assert the same permission.
+The guard checks a new spawn against `models`. A model outside that list fails the call with the allowlist in the message. The caller can then retry with a ref the tool returned. It also checks `agent` against `agentIds`. A name that is not one of the seven Spectre agents fails with the list in the message. The permission ruleset on every Spectre agent carries the same boundary. It holds a `subagent` deny on `*` followed by an allow for each id. That also covers a Code Mode `agent()` call, because both paths assert the same permission.
 
 ## 5. Contract
 
@@ -350,7 +350,7 @@ bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe2.ts
 # GUARD_ALLOWED PASS
 ```
 
-`GUARD_OTHER_AGENT` also failed, because the allowlist check covers all six Spectre agent ids. The cross-family check is narrower and only fires for `spectre` itself (`tools/definitions/routing/guard.ts:87`). A separate check now refuses any agent id outside `agentIds` before the config is read (`tools/definitions/routing/guard.ts:144`).
+`GUARD_OTHER_AGENT` also failed, because the allowlist check covers all seven Spectre agent ids. The cross-family check is narrower and only fires for `spectre` itself (`tools/definitions/routing/guard.ts:87`). A separate check now refuses any agent id outside `agentIds` before the config is read (`tools/definitions/routing/guard.ts:144`).
 
 ```sh
 bun run ~/.local/share/spectre/feature-docs/swarms/docs/model-routing/probe3.ts

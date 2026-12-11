@@ -177,7 +177,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `files` | `{ idempotent: true }` | `read` | Read project files in one call under a byte budget. | `tools/definitions/files/index.ts` |
 | `goal` | `true` | `goal` | Arm or inspect the session `/goal` loop ledger. | `tools/definitions/goal/index.ts:271` |
 | `history` | `{ idempotent: true }` | `read` | Read git history, blame, and pickaxe origin. | `tools/definitions/history/index.ts:80` |
-| `issues` | `true` | `issues` | File deduplicated Nocturna findings, search issues, and list labels on GitHub and GitLab. | `tools/definitions/issues/index.ts:60` |
+| `issues` | `true` | `issues` | File deduplicated agent findings, search issues, and list labels on GitHub and GitLab. | `tools/definitions/issues/index.ts:60` |
 | `nocturna` | `true` | `read` | Collect and watermark past sessions for audits. | `tools/definitions/nocturna/index.ts:1017` |
 | `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:1105` |
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:90` |

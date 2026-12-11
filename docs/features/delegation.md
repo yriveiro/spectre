@@ -87,7 +87,7 @@ Every OpenCode source below is at `v2.5.1` in the reference checkout, and every 
 | the host `subagent` tool | `model`, `sessionID`, the depth gate, and the child session | `packages/core/src/tool/plugin/subagent.ts:37` |
 | `experimental.subagent_depth` | nothing. The host reads it, and Spectre never sets it | `packages/core/src/config/normalize.ts:46` |
 
-`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:392`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:77`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:170`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:322`). These are the six agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
+`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:392`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:77`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:170`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:322`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
 
 Spectre does not override model resolution. `tools.spectre.routing` returns a ref, and the host `subagent` tool parses it at the boundary. Spectre does not own depth either. The host reads `experimental.subagent_depth` on every `subagent` call and refuses a spawn that would exceed it (`packages/core/src/session/subagent-depth.ts:9`). No file in this repository sets that key.
 
@@ -297,7 +297,7 @@ Escalation decoration is idempotent. The guard skips a message that already carr
 | Failure | How it surfaces | What recovers |
 | --- | --- | --- |
 | Model outside the allowlist on a new spawn | `Tool.Error` naming the model and the allowlist, and no child starts | call `tools.spectre.routing` and pass `profile.model.ref` |
-| Non-Spectre agent on any spawn or resume | `Tool.Error` naming the agent and the six registered ids, and no child starts | call `tools.spectre.routing` and pass `profile.agent` |
+| Non-Spectre agent on any spawn or resume | `Tool.Error` naming the agent and the seven registered ids, and no child starts | call `tools.spectre.routing` and pass `profile.agent` |
 | Same-family review spawn | `Tool.Error` naming a different-family alias from `spectre.json` | pick the alias the error names, or drop the review wording |
 | Resume with an explicit model outside the allowlist | the call runs, because the guard skips the model check on a resume | pass `model` only when switching on purpose |
 | No allowlist model is spendable here | the guard allows the spawn, because it cannot offer an alternative | make one model in `spectre.json` usable in this session, then route again |

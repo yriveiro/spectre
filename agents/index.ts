@@ -6,9 +6,10 @@ import { operator } from "./definitions/operator";
 import { sicko } from "./definitions/sicko";
 import { spectre } from "./definitions/spectre";
 import { spectreLean } from "./definitions/spectre-lean";
+import { wraith } from "./definitions/wraith";
 import { registerBrainWriteGuard } from "./guard";
 
-const definitions = [spectre, spectreLean, operator, sicko, mnemonic, nocturna];
+const definitions = [spectre, spectreLean, wraith, operator, sicko, mnemonic, nocturna];
 
 /** The only agents model routing may name. Read from the same list that registers them. */
 export const agentIds = definitions.map((one) => one.id);
@@ -65,7 +66,8 @@ const brainAllow = { action: "edit", resource: ".spectre/brain/*", effect: "allo
 const brainToolDeny = { action: "brain", resource: ".spectre/brain/*", effect: "deny" as const };
 const brainToolAllow = { action: "brain", resource: ".spectre/brain/*", effect: "allow" as const };
 
-const nocturnaIssues = { action: "issues", resource: "*", effect: "allow" as const };
+const issuesDeny = { action: "issues", resource: "*", effect: "deny" as const };
+const issuesAllow = { action: "issues", resource: "*", effect: "allow" as const };
 
 /**
  * The one chokepoint shared by every host path that starts a child session.
@@ -87,10 +89,11 @@ const permissionPostscript = (id: string) => [
   ...dataPermissions,
   brainDeny,
   brainToolDeny,
+  issuesDeny,
   subagentDeny,
   ...subagentAllows,
   ...(id === mnemonic.id ? [brainAllow, brainToolAllow] : []),
-  ...(id === nocturna.id ? [nocturnaIssues] : []),
+  ...(id === nocturna.id || id === wraith.id ? [issuesAllow] : []),
 ];
 
 export const update = (
@@ -107,7 +110,9 @@ export const update = (
       }
       for (const agent of editor.list()) {
         if (own.has(agent.id)) continue;
-        editor.update(agent.id, (item) => item.permissions.push(brainDeny, brainToolDeny));
+        editor.update(agent.id, (item) =>
+          item.permissions.push(brainDeny, brainToolDeny, issuesDeny),
+        );
       }
     });
 
