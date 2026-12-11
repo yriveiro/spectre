@@ -254,3 +254,94 @@ describe("a failed slug resolution is not remembered", () => {
     expect(said).toContain("SECOND=0 []");
   }, 30_000);
 });
+
+/**
+ * `gh pr view --json statusCheckRollup` returns one array of two row shapes:
+ * `CheckRun` rows carrying `status`/`conclusion`, and legacy `StatusContext`
+ * rows carrying `state`. A reader that only knows the first shape reports a
+ * legacy CI as `pending` forever, so both shapes are pinned here.
+ */
+const withARollupGh = async (rollup: unknown, mergeStateStatus: string): Promise<string> => {
+  const dir = Bun.spawnSync(["mktemp", "-d"]).stdout.toString().trim();
+  await Bun.write(`${dir}/rollup.json`, JSON.stringify(rollup));
+  await Bun.write(`${dir}/merge-state.json`, JSON.stringify(mergeStateStatus));
+  await Bun.write(
+    `${dir}/gh`,
+    `#!/bin/sh
+if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
+  n="$3"
+  printf '{"number":%s,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":' "$n"
+  cat "${dir}/merge-state.json"
+  printf ',"reviewDecision":null,"statusCheckRollup":'
+  cat "${dir}/rollup.json"
+  printf ',"mergedAt":null}'
+  exit 0
+fi
+if [ "$1" = "repo" ] && [ "$2" = "view" ]; then
+  echo "acme/repo"
+  exit 0
+fi
+if [ "$1" = "api" ]; then
+  echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'
+  exit 0
+fi
+echo "unexpected: $@" >&2
+exit 1
+`,
+  );
+  Bun.spawnSync(["chmod", "+x", `${dir}/gh`]);
+
+  const tool = `${import.meta.dir}/../../tools/definitions/stack/index.ts`;
+  const script = `
+    const { Effect } = await import("effect");
+    const { stack } = await import(${JSON.stringify(tool)});
+    const done = await Effect.runPromise(
+      stack(process.cwd()).execute({ prs: [11] }, {
+        sessionID: "ses", agent: "build", messageID: "m", id: "c", progress: () => Effect.void,
+      }),
+    );
+    console.log("CI=" + done.output.rows[0].ci);
+  `;
+
+  const proc = Bun.spawn([process.execPath, "-e", script], {
+    cwd: import.meta.dir,
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+  return out.trim();
+};
+
+const legacy = (state: string) => [{ __typename: "StatusContext", state, context: "ci/legacy" }];
+
+describe("both statusCheckRollup shapes decide CI", () => {
+  test("a legacy StatusContext SUCCESS is a clean CI, not a permanent pending", async () => {
+    expect(await withARollupGh(legacy("SUCCESS"), "CLEAN")).toBe("CI=clean");
+  }, 30_000);
+
+  test("a legacy StatusContext FAILURE fails the checks", async () => {
+    expect(await withARollupGh(legacy("FAILURE"), "CLEAN")).toBe("CI=failing");
+  }, 30_000);
+
+  test("a legacy StatusContext FAILURE under a BLOCKED merge reads github-rejected", async () => {
+    expect(await withARollupGh(legacy("FAILURE"), "BLOCKED")).toBe("CI=github-rejected");
+  }, 30_000);
+
+  test("a legacy StatusContext PENDING still waits", async () => {
+    expect(await withARollupGh(legacy("PENDING"), "CLEAN")).toBe("CI=pending");
+  }, 30_000);
+
+  test("a legacy StatusContext ERROR fails the checks", async () => {
+    expect(await withARollupGh(legacy("ERROR"), "CLEAN")).toBe("CI=failing");
+  }, 30_000);
+
+  test("a CheckRun row keeps reading status and conclusion", async () => {
+    expect(
+      await withARollupGh(
+        [{ __typename: "CheckRun", status: "COMPLETED", conclusion: "SUCCESS" }],
+        "CLEAN",
+      ),
+    ).toBe("CI=clean");
+  }, 30_000);
+});
