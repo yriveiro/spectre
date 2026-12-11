@@ -1,5 +1,4 @@
-import { describe, expect, test } from "bun:test";
-import { rm } from "node:fs/promises";
+import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { PluginContextProvider } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
@@ -2385,6 +2384,10 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
     ).toBe(true);
   });
 
+  afterEach(() => {
+    Bun.plugin.clearAll();
+  });
+
   test("the runtime plugin does not rewrite a module loaded after the opener", async () => {
     const probe = join(import.meta.dir, `spectre-plugin-leak-${crypto.randomUUID()}.ts`);
     await Bun.write(
@@ -2401,7 +2404,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       expect(loaded.source).toContain('from "solid-js"');
       expect(loaded.source).not.toContain("opentui:runtime-module");
     } finally {
-      await rm(probe, { force: true });
+      await Bun.file(probe).delete();
     }
   });
 });
