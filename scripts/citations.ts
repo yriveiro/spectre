@@ -3,6 +3,8 @@
 import { Glob } from "bun";
 import { HOST_VERSION } from "./host-version";
 
+const ROOT = `${import.meta.dir}/..`;
+
 export const REFERENCES =
   /\b(?:[\w./@-]+\/)*[\w./@-]+\.(?:ts|tsx|md|mdx|json|jsonc)\b:(?:\d+)(?:-\d+)?/g;
 export const L_REFERENCES = /`([^`\n]+?\.(?:ts|tsx|md|mdx|json|jsonc))`\s+L(\d+)(?:-(\d+))?/g;
@@ -26,6 +28,15 @@ export const referencesOf = (source: string): ReadonlyArray<Reference> => {
 
 export const isUpstream = (path: string): boolean => /^(?:packages|sdks|services)\//.test(path);
 
+export const isLocal = (path: string): boolean =>
+  !isUpstream(path) &&
+  !path.startsWith("/") &&
+  !path.startsWith("~") &&
+  !path.includes("://") &&
+  !/^[a-zA-Z]:[\\/]/.test(path);
+
+export type CitationKind = "upstream" | "local";
+
 export type Citation = {
   readonly page: string;
   readonly path: string;
@@ -33,13 +44,19 @@ export type Citation = {
   readonly last: number;
   readonly line: number;
   readonly key: string;
+  readonly kind: CitationKind;
 };
 
 const citationOf = (page: string, reference: Reference): Citation | undefined => {
   const match = LINE_REFERENCE.exec(reference.text);
   if (match === null) return undefined;
   const path = match[1] ?? "";
-  if (!isUpstream(path)) return undefined;
+  const kind: CitationKind | undefined = isUpstream(path)
+    ? "upstream"
+    : isLocal(path)
+      ? "local"
+      : undefined;
+  if (kind === undefined) return undefined;
   const first = Number(match[2]);
   const last = match[3] === undefined ? first : Number(match[3]);
   return {
@@ -49,6 +66,7 @@ const citationOf = (page: string, reference: Reference): Citation | undefined =>
     last,
     line: reference.line,
     key: `${page}|${path}:${first}-${last}`,
+    kind,
   };
 };
 
@@ -86,6 +104,8 @@ export const upstreamLines = (
   return lines;
 };
 
+let localRoot = ROOT;
+
 const hash = (text: string): string => new Bun.CryptoHasher("sha256").update(text).digest("hex");
 
 export const hashBlock = (lines: ReadonlyArray<string>, first: number, last: number): string =>
@@ -94,6 +114,21 @@ export const hashBlock = (lines: ReadonlyArray<string>, first: number, last: num
 export type Lock = {
   readonly tag: string;
   readonly entries: Readonly<Record<string, string>>;
+  readonly local: Readonly<Record<string, string>>;
+};
+
+const stringRecord = (path: string, name: string, value: unknown): Record<string, string> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`${path}: the lock ${name} are not an object`);
+  }
+  const clean: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry !== "string") {
+      throw new Error(`${path}: the ${name} entry ${key} is not a string`);
+    }
+    clean[key] = entry;
+  }
+  return clean;
 };
 
 export const readLock = async (path: string): Promise<Lock | undefined> => {
@@ -103,17 +138,17 @@ export const readLock = async (path: string): Promise<Lock | undefined> => {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new Error(`${path}: the lock is not an object`);
   }
-  const { tag, entries } = parsed as { tag?: unknown; entries?: unknown };
+  const { tag, entries, local } = parsed as {
+    tag?: unknown;
+    entries?: unknown;
+    local?: unknown;
+  };
   if (typeof tag !== "string") throw new Error(`${path}: the lock tag is not a string`);
-  if (typeof entries !== "object" || entries === null || Array.isArray(entries)) {
-    throw new Error(`${path}: the lock entries are not an object`);
-  }
-  const clean: Record<string, string> = {};
-  for (const [key, value] of Object.entries(entries)) {
-    if (typeof value !== "string") throw new Error(`${path}: the entry ${key} is not a string`);
-    clean[key] = value;
-  }
-  return { tag, entries: clean };
+  return {
+    tag,
+    entries: stringRecord(path, "entries", entries),
+    local: local === undefined ? {} : stringRecord(path, "local", local),
+  };
 };
 
 export type Verdict =
@@ -177,24 +212,40 @@ const invalidRangeVerdict = (citation: Citation): Verdict => ({
 const missingVerdict = (
   citation: Citation,
   lines: ReadonlyArray<string> | undefined,
-  tag: string,
+  at: string,
 ): Verdict =>
   lines === undefined
-    ? { kind: "missing", citation, detail: `no ${citation.path} at ${tag}` }
-    : { kind: "missing", citation, detail: `past EOF (${lines.length} lines) at ${tag}` };
+    ? { kind: "missing", citation, detail: `no ${citation.path} at ${at}` }
+    : { kind: "missing", citation, detail: `past EOF (${lines.length} lines) at ${at}` };
 
-export const verifyCitation = (
+const expectedOf = (lock: Lock | undefined, citation: Citation): string | undefined =>
+  citation.kind === "upstream" ? lock?.entries[citation.key] : lock?.local[citation.key];
+
+const linesAndOrigin = async (
+  citation: Citation,
+  repo: string,
+  tag: string,
+): Promise<{ readonly lines: ReadonlyArray<string> | undefined; readonly at: string }> => {
+  if (citation.kind === "upstream") {
+    return { lines: upstreamLines(repo, tag, citation.path), at: tag };
+  }
+  const file = Bun.file(`${localRoot}/${citation.path}`);
+  const lines = (await file.exists()) ? splitLines(await file.text()) : undefined;
+  return { lines, at: "the working tree" };
+};
+
+export const verifyCitation = async (
   citation: Citation,
   lock: Lock | undefined,
   repo: string,
   tag: string,
-): Verdict => {
+): Promise<Verdict> => {
   if (invalidRange(citation)) return invalidRangeVerdict(citation);
-  const expected = lock?.entries[citation.key];
+  const expected = expectedOf(lock, citation);
   if (expected === undefined) return { kind: "unrecorded", citation };
-  const lines = upstreamLines(repo, tag, citation.path);
+  const { lines, at } = await linesAndOrigin(citation, repo, tag);
   if (lines === undefined || citation.last > lines.length) {
-    return missingVerdict(citation, lines, tag);
+    return missingVerdict(citation, lines, at);
   }
   if (hashBlock(lines, citation.first, citation.last) === expected) {
     return { kind: "same", citation };
@@ -205,15 +256,20 @@ export const verifyCitation = (
 
 export type PageSource = { readonly page: string; readonly body: string };
 
-export const verifyCitations = (
+export const verifyCitations = async (
   pages: ReadonlyArray<PageSource>,
   lock: Lock | undefined,
   repo: string,
   tag: string,
-): ReadonlyArray<Verdict> =>
-  pages.flatMap((page) =>
-    citationsOf(page.page, page.body).map((citation) => verifyCitation(citation, lock, repo, tag)),
-  );
+): Promise<ReadonlyArray<Verdict>> => {
+  const verdicts: Array<Verdict> = [];
+  for (const page of pages) {
+    for (const citation of citationsOf(page.page, page.body)) {
+      verdicts.push(await verifyCitation(citation, lock, repo, tag));
+    }
+  }
+  return verdicts;
+};
 
 const SKIP = new Set(["_template.md", "README.md"]);
 
@@ -225,8 +281,6 @@ export const pagesIn = async (directory: string): Promise<ReadonlyArray<PageSour
   }
   return pages;
 };
-
-const ROOT = `${import.meta.dir}/..`;
 
 const SIBLING_OPENCODE = `${ROOT}/../opencode`;
 
@@ -257,6 +311,7 @@ type Options = {
   lock: string;
   repo: string;
   tag: string;
+  root: string;
   write: boolean;
   accept: boolean;
 };
@@ -273,6 +328,7 @@ const optionsOf = (args: ReadonlyArray<string>): Options => {
     lock: LOCK,
     repo: OPENCODE,
     tag: OPENCODE_TAG,
+    root: ROOT,
     write: false,
     accept: false,
   };
@@ -295,6 +351,10 @@ const optionsOf = (args: ReadonlyArray<string>): Options => {
         options.tag = optionValue(args, index);
         index += 1;
         break;
+      case "--root":
+        options.root = optionValue(args, index);
+        index += 1;
+        break;
       case "--write":
         options.write = true;
         break;
@@ -314,12 +374,17 @@ const summarize = (verdicts: ReadonlyArray<Verdict>): Record<Verdict["kind"], nu
   return counts;
 };
 
-const recordEntries = (
+const recordEntries = async (
   pages: ReadonlyArray<PageSource>,
   repo: string,
   tag: string,
-): { entries: Record<string, string>; missing: ReadonlyArray<Verdict> } => {
+): Promise<{
+  entries: Record<string, string>;
+  local: Record<string, string>;
+  missing: ReadonlyArray<Verdict>;
+}> => {
   const entries: Record<string, string> = {};
+  const local: Record<string, string> = {};
   const missing: Array<Verdict> = [];
   for (const page of pages) {
     for (const citation of citationsOf(page.page, page.body)) {
@@ -327,22 +392,25 @@ const recordEntries = (
         missing.push(invalidRangeVerdict(citation));
         continue;
       }
-      const lines = upstreamLines(repo, tag, citation.path);
+      const { lines, at } = await linesAndOrigin(citation, repo, tag);
       if (lines === undefined || citation.last > lines.length) {
-        missing.push(missingVerdict(citation, lines, tag));
+        missing.push(missingVerdict(citation, lines, at));
         continue;
       }
-      entries[citation.key] = hashBlock(lines, citation.first, citation.last);
+      const target = citation.kind === "upstream" ? entries : local;
+      target[citation.key] = hashBlock(lines, citation.first, citation.last);
     }
   }
-  return { entries, missing };
+  return { entries, local, missing };
 };
 
 const writeLock = async (options: Options, pages: ReadonlyArray<PageSource>): Promise<void> => {
   const existing = await readLock(options.lock);
   const comparable =
-    existing === undefined ? undefined : { tag: options.tag, entries: existing.entries };
-  const before = summarize(verifyCitations(pages, comparable, options.repo, options.tag));
+    existing === undefined
+      ? undefined
+      : { tag: options.tag, entries: existing.entries, local: existing.local };
+  const before = summarize(await verifyCitations(pages, comparable, options.repo, options.tag));
   if (existing !== undefined && existing.tag !== options.tag) {
     console.log(`docs citations: ${staleMessage(existing, options.tag)}, rewriting the lock`);
   }
@@ -350,7 +418,7 @@ const writeLock = async (options: Options, pages: ReadonlyArray<PageSource>): Pr
     `docs citations: ${pages.length} page(s): ${before.same} same, ${before.moved} moved, ${before.changed} changed, ${before.missing} missing, ${before.unrecorded} unrecorded`,
   );
 
-  const { entries, missing } = recordEntries(pages, options.repo, options.tag);
+  const { entries, local, missing } = await recordEntries(pages, options.repo, options.tag);
   if (missing.length > 0) {
     for (const verdict of missing) {
       console.error(
@@ -367,13 +435,19 @@ const writeLock = async (options: Options, pages: ReadonlyArray<PageSource>): Pr
     entries: Object.fromEntries(
       Object.entries(entries).sort(([left], [right]) => left.localeCompare(right)),
     ),
+    local: Object.fromEntries(
+      Object.entries(local).sort(([left], [right]) => left.localeCompare(right)),
+    ),
   };
   await Bun.write(options.lock, `${JSON.stringify(lock, null, 2)}\n`);
-  console.log(`docs citations: wrote ${Object.keys(entries).length} entry(ies) at ${options.tag}`);
+  console.log(
+    `docs citations: wrote ${Object.keys(entries).length} upstream and ${Object.keys(local).length} local entry(ies) at ${options.tag}`,
+  );
 };
 
 const main = async (): Promise<void> => {
   const options = optionsOf(process.argv.slice(2));
+  localRoot = options.root;
   if (options.write && !options.accept) {
     console.error("docs citations: --write requires --accept, nothing written");
     process.exit(2);
@@ -400,7 +474,7 @@ const main = async (): Promise<void> => {
   const lock = await readLock(options.lock);
   const stale = lock !== undefined && lock.tag !== options.tag;
   if (stale) console.error(`docs citations: ${staleMessage(lock, options.tag)}`);
-  const verdicts = verifyCitations(pages, lock, options.repo, options.tag);
+  const verdicts = await verifyCitations(pages, lock, options.repo, options.tag);
   const drift = verdicts.filter((verdict) => verdict.kind !== "same");
   if (drift.length === 0 && !stale) {
     console.log(`docs citations: ${verdicts.length} citation(s) pass at ${options.tag}`);
