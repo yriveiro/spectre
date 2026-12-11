@@ -334,6 +334,30 @@ describe("check", () => {
     expect(found.profiles.map((one) => one.name)).toEqual(["explorer"]);
   });
 
+  test("a crosscheck effort no model in the catalogue declares names the profile and the effort", () => {
+    const found = run(
+      tables(
+        { light: "acme/falcon-mini" },
+        { explorer: { effort: "high", crosscheck: { effort: "bogus" }, why: "w" } },
+      ),
+    );
+    expect(found.profiles).toEqual([]);
+    expect(found.problems).toHaveLength(1);
+    expect(found.problems[0]).toContain("profiles.explorer.crosscheck.effort");
+    expect(found.problems[0]).toContain('"bogus"');
+  });
+
+  test("a known crosscheck effort no allowed model reaches stays soft, not a hard problem", () => {
+    const found = run(
+      tables(
+        { light: "acme/falcon-mini" },
+        { explorer: { effort: "high", crosscheck: { effort: "max" }, why: "w" } },
+      ),
+      [...catalogue, MAXI],
+    );
+    expect(found.problems).toEqual([]);
+  });
+
   test("a profile with no agent is given the default", () => {
     const found = run(
       tables(
