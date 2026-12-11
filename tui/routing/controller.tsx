@@ -30,7 +30,7 @@ import {
   save,
   selectionMethodOf,
 } from "./data.ts";
-import { judgeView } from "./history.ts";
+import { judgeView, type JudgeView } from "./history.ts";
 import { page, type TabId } from "./page.tsx";
 
 type Editable<Value> =
@@ -645,6 +645,88 @@ export const registerRouting = (
     return { models, clean: resolved.clean, fallback: resolved.fallback };
   };
 
+  type Snapshot = {
+    readonly models: ReadonlyArray<Model>;
+    readonly clean: Draft;
+    readonly fallback: FallbackReason | undefined;
+    readonly rows: ReadonlyArray<Resolution>;
+    readonly method: SelectionMethod["badge"];
+    readonly judge: JudgeView;
+  };
+
+  // One snapshot per revision and directory: the sidebar reads rows, the
+  // fallback label and the method badge from the same draft, and the blade
+  // reuses the same judge view for every band instead of rebuilding it per
+  // band. The revision signal subscribes the render; the directory keeps two
+  // worktrees from sharing models. The model list and the active model ride
+  // in the key because the host can publish models without bumping the
+  // revision, and a stale snapshot would hide them.
+  const snapshots = new Map<
+    string,
+    {
+      readonly rev: number;
+      readonly modelsKey: string;
+      readonly activeRef: string | undefined;
+      readonly snapshot: Snapshot;
+    }
+  >();
+
+  const snapshotFor = (sessionID: string): Snapshot => {
+    const rev = revision();
+    const target = directoryFor(sessionID);
+    const listed = modelListFor(sessionID);
+    const modelsKey =
+      listed === undefined
+        ? "pending"
+        : listed
+            .map((one) => {
+              const model = one as { readonly providerID?: unknown; readonly id?: unknown };
+              return `${String(model.providerID ?? "")}/${String(model.id ?? "")}`;
+            })
+            .join("\u0001");
+    const activeRef = activeModelRef(sessionID);
+    const key = `${target}\0${sessionID}`;
+    const cached = snapshots.get(key);
+    if (
+      cached !== undefined &&
+      cached.rev === rev &&
+      cached.modelsKey === modelsKey &&
+      cached.activeRef === activeRef
+    )
+      return cached.snapshot;
+    const emptySnapshot: Snapshot = {
+      models: [],
+      clean: empty(target),
+      fallback: undefined,
+      rows: [],
+      method: "Session",
+      judge: judgeView([], undefined),
+    };
+    if (!isDirectoryReady(target) || listed === undefined) {
+      snapshots.set(key, { rev, modelsKey, activeRef, snapshot: emptySnapshot });
+      if (!isDirectoryReady(target)) void ensure(target);
+      return emptySnapshot;
+    }
+    const { models, clean, fallback } = effectiveDraft(sessionID);
+    const active = configuredProfiles(clean);
+    const found = active.length === 0 ? [] : resolve(clean, models);
+    const rows = active.map((profile, atIndex) => found[atIndex] ?? absent(profile.name));
+    const snapshot: Snapshot = {
+      models,
+      clean,
+      fallback,
+      rows,
+      method: selectionMethodOf({
+        draft: clean,
+        jevAvailable: isJevAvailable(clean, decisionsFor(target)),
+        sessionModel: activeModelRef(sessionID),
+      }).badge,
+      judge: judgeView(active, clean.judge),
+    };
+    snapshots.set(key, { rev, modelsKey, activeRef, snapshot });
+    return snapshot;
+  };
+
   const isDirectoryReady = (target: string): boolean => current === target || cache.has(target);
 
   const persist = async (): Promise<void> => {
@@ -813,22 +895,8 @@ export const registerRouting = (
     render: renderModal,
   });
 
-  const resolvedRows = (sessionID: string): ReadonlyArray<Resolution> => {
-    revision();
-    const target = directoryFor(sessionID);
-    if (!isDirectoryReady(target)) {
-      void ensure(target);
-      return [];
-    }
-    if (modelListFor(sessionID) === undefined) {
-      return [];
-    }
-    const { models, clean } = effectiveDraft(sessionID);
-    const active = configuredProfiles(clean);
-    if (active.length === 0) return [];
-    const found = resolve(clean, models);
-    return active.map((profile, atIndex) => found[atIndex] ?? absent(profile.name));
-  };
+  const resolvedRows = (sessionID: string): ReadonlyArray<Resolution> =>
+    snapshotFor(sessionID).rows;
 
   const stopSidebar = context.ui.slot({
     append: "sidebar.content",
@@ -844,36 +912,10 @@ export const registerRouting = (
         },
         onOpenModal: () => openModal(),
         onOpenHistory: () => context.ui.panel.open(HISTORY_PANEL),
-        rows: () => resolvedRows(input.sessionID),
-        usingDefaults: () => {
-          revision();
-          const target = directoryFor(input.sessionID);
-          if (!isDirectoryReady(target) || modelListFor(input.sessionID) === undefined) {
-            return false;
-          }
-          return effectiveDraft(input.sessionID).fallback !== undefined;
-        },
-        warningText: () => {
-          revision();
-          const target = directoryFor(input.sessionID);
-          if (!isDirectoryReady(target) || modelListFor(input.sessionID) === undefined) {
-            return sidebarFallbackLabel(undefined);
-          }
-          return sidebarFallbackLabel(effectiveDraft(input.sessionID).fallback);
-        },
-        method: () => {
-          revision();
-          const target = directoryFor(input.sessionID);
-          if (!isDirectoryReady(target) || modelListFor(input.sessionID) === undefined) {
-            return "Session";
-          }
-          const { clean } = effectiveDraft(input.sessionID);
-          return selectionMethodOf({
-            draft: clean,
-            jevAvailable: isJevAvailable(clean, decisionsFor(target)),
-            sessionModel: activeModelRef(input.sessionID),
-          }).badge;
-        },
+        rows: () => snapshotFor(input.sessionID).rows,
+        usingDefaults: () => snapshotFor(input.sessionID).fallback !== undefined,
+        warningText: () => sidebarFallbackLabel(snapshotFor(input.sessionID).fallback),
+        method: () => snapshotFor(input.sessionID).method,
       }),
   });
 
@@ -883,11 +925,13 @@ export const registerRouting = (
       subagentFooter({
         theme: context.theme,
         line: () => {
-          revision();
+          const session = context.data.session.get(input.sessionID);
+          if (session?.parentID == null) return undefined;
+          const snapshot = snapshotFor(input.sessionID);
           return subagentLine({
-            session: context.data.session.get(input.sessionID),
-            profiles: configuredProfiles(effectiveDraft(input.sessionID).clean),
-            resolutions: resolvedRows(input.sessionID),
+            session,
+            profiles: configuredProfiles(snapshot.clean),
+            resolutions: snapshot.rows,
           });
         },
       }),
@@ -902,11 +946,7 @@ export const registerRouting = (
           routingBlade({
             context,
             panel,
-            judgeView: () => {
-              revision();
-              const { clean } = effectiveDraft(panel.sessionID);
-              return judgeView(configuredProfiles(clean), clean.judge);
-            },
+            judgeView: () => snapshotFor(panel.sessionID).judge,
           }),
       ),
   });
