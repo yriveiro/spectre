@@ -333,7 +333,7 @@ export const read = async (directory: string): Promise<Draft> => {
             },
       agent: entry.agent ?? DEFAULT_AGENT,
       pinned: named.find((one) => held.has(one)) ?? named[0],
-      enabled: true,
+      enabled: entry.enabled !== false,
     };
   });
   const configuredNames = new Set(fromFile.map((one) => one.name));
@@ -442,23 +442,26 @@ const written = (draft: Draft): Parameters<typeof writeConfig>[1] => ({
   priority: draft.models.map((one) => one.alias),
   crosscheck: [...draft.crosscheck],
   profiles: Object.fromEntries(
-    configuredProfiles(draft).map((one) => [
-      one.name,
-      {
-        effort: one.effort,
-        model: one.pinned,
-        crosscheck:
-          one.crosscheck === undefined
-            ? undefined
-            : {
-                effort: one.crosscheck.effort,
-                model: one.crosscheck.pinned,
-              },
-        match: one.match,
-        why: one.why,
-        agent: one.agent === DEFAULT_AGENT ? undefined : one.agent,
-      },
-    ]),
+    draft.profiles
+      .filter((one) => isProfileEnabled(one) || isCustomProfile(one))
+      .map((one) => [
+        one.name,
+        {
+          effort: one.effort,
+          model: one.pinned,
+          crosscheck:
+            one.crosscheck === undefined
+              ? undefined
+              : {
+                  effort: one.crosscheck.effort,
+                  model: one.crosscheck.pinned,
+                },
+          match: one.match,
+          why: one.why,
+          agent: one.agent === DEFAULT_AGENT ? undefined : one.agent,
+          ...(one.enabled === false ? { enabled: false } : {}),
+        },
+      ]),
   ),
 });
 

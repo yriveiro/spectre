@@ -33,6 +33,8 @@ const Profile = Schema.Struct({
   /** The rationale, for the human. The resolver never reads it. */
   why: Schema.optional(Schema.String),
   agent: Schema.optional(Schema.String),
+  /** Absent means enabled; false keeps the profile in the file without routing to it. */
+  enabled: Schema.optional(Schema.Boolean),
 });
 export type ProfileEntry = typeof Profile.Type;
 
@@ -119,6 +121,8 @@ export type Profile = {
   readonly why?: string | undefined;
   /** The agent the run happens under. */
   readonly agent?: string | undefined;
+  /** Absent means enabled; false keeps the profile in the file without routing to it. */
+  readonly enabled?: boolean | undefined;
 };
 
 export type Tables = {
