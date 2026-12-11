@@ -13,7 +13,6 @@ import {
   rungs,
 } from "../../tools/definitions/routing/index.ts";
 import type { Edit } from "./controls.tsx";
-import { matches } from "./list-modal.tsx";
 import {
   type Draft,
   findCatalogModel,
@@ -24,6 +23,7 @@ import {
   resolve as resolveDraft,
   usableDraft,
 } from "./data.ts";
+import { matches } from "./list-modal.tsx";
 
 export const DEFAULT_PROVIDER = "opencode-go";
 
