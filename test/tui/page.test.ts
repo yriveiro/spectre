@@ -10,14 +10,6 @@ import {
   subagentLine,
 } from "../../tui/routing/controller.tsx";
 import { applied } from "../../tui/routing/controls";
-import { profileInfoModal } from "../../tui/routing/controls-profiles";
-import {
-  compatibleModelsFor,
-  isProviderAvailable,
-  pinPicker,
-} from "../../tui/routing/controls-models";
-import { usableDraft } from "../../tui/routing/data";
-import { providerModal } from "../../tui/routing/controls-provider";
 import {
   crosscheckEffortOptionsFor,
   crosscheckEffortPicker,
@@ -25,11 +17,19 @@ import {
 } from "../../tui/routing/controls-crosscheck";
 import { effortModal, effortOptionsFor, effortPicker } from "../../tui/routing/controls-effort";
 import {
+  compatibleModelsFor,
+  isProviderAvailable,
+  pinPicker,
+} from "../../tui/routing/controls-models";
+import { profileInfoModal } from "../../tui/routing/controls-profiles";
+import { providerModal } from "../../tui/routing/controls-provider";
+import {
   type Draft,
   type Model,
   type Profile,
   type Resolution,
   resolve as resolveDraft,
+  usableDraft,
 } from "../../tui/routing/data";
 import {
   type EntryRow,
