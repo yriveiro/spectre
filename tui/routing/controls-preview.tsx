@@ -8,15 +8,9 @@ import type { ResolvedTheme } from "@opencode/theme/tui";
 import { type RGBA, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { h, type Palette, palette } from "../render.ts";
-import {
-  findCatalogModel,
-  formatConfig,
-  usableDraft,
-  type Draft,
-  type Model,
-} from "./data.ts";
 import type { Edit } from "./controls.tsx";
 import { rungsOf } from "./controls-models.tsx";
+import { type Draft, findCatalogModel, formatConfig, type Model, usableDraft } from "./data.ts";
 
 const profileNameProblem = (name: string, taken: ReadonlyArray<string>): string | undefined => {
   if (name === "") return "Type a profile name. Use lowercase letters, digits and hyphens only.";
@@ -106,7 +100,6 @@ export const addProfilePrompt = async (input: {
     why,
   };
 };
-
 
 export type JsonTokenKind = "key" | "string" | "number" | "keyword" | "punctuation" | "whitespace";
 

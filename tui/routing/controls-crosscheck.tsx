@@ -1,35 +1,29 @@
 /**
- * The crosscheck controls: the crosscheck effort choices, the model and
- * effort pickers, and the text the modal names the pin with. One cluster, so
- * the pickers and their options cannot drift apart.
+ * The crosscheck controls: choices, pickers, and the pin text. One cluster, so they cannot drift apart.
  */
 import { usePlugin } from "@opencode/plugin/tui";
 import type { Dialog, DialogSelectOption } from "@opencode/plugin/tui/context";
 import type { JSX } from "@opentui/solid";
 import {
-  candidates,
   type Candidate,
+  candidates,
   DEFAULT_AGENT,
   KNOWN_ORDER,
   resolveProfile,
 } from "../../tools/definitions/routing/index.ts";
+import type { Edit } from "./controls.tsx";
+import { crosscheckSelectedText, type EffortOptionRow, effortModal } from "./controls-effort.tsx";
+import { refOf, rungsOf } from "./controls-models.tsx";
 import {
+  type Draft,
   findCatalogModel,
   formatCost,
   isModelUsable,
-  spendRef,
-  usableDraft,
-  type Draft,
   type Model,
   type Profile,
+  spendRef,
+  usableDraft,
 } from "./data.ts";
-import type { Edit } from "./controls.tsx";
-import {
-  crosscheckSelectedText,
-  effortModal,
-  type EffortOptionRow,
-} from "./controls-effort.tsx";
-import { refOf, rungsOf } from "./controls-models.tsx";
 
 type CrosscheckTrial = {
   readonly available: boolean;
@@ -145,7 +139,13 @@ export const crosscheckEffortOptionsFor = (
     models,
   ).kept;
 
-  const names = crosscheckNames(declared, pin !== undefined, kept, profile.effort, profile.crosscheck?.effort);
+  const names = crosscheckNames(
+    declared,
+    pin !== undefined,
+    kept,
+    profile.effort,
+    profile.crosscheck?.effort,
+  );
 
   const rowFor = (name: string, value: string | undefined): EffortOptionRow => {
     const current = profile.crosscheck !== undefined && profile.crosscheck.effort === value;

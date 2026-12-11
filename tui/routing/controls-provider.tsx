@@ -9,16 +9,9 @@ import { TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { isFree } from "../../tools/definitions/routing/index.ts";
 import { h, palette } from "../render.ts";
-import {
-  findCatalogModel,
-  isModelUsable,
-  usableDraft,
-  type Draft,
-  type Model,
-} from "./data.ts";
 import { type Edit, matches } from "./controls.tsx";
-import { availableProviders, DEFAULT_PROVIDER } from "./controls-models.tsx";
-import { costLabelOf } from "./controls-models.tsx";
+import { availableProviders, costLabelOf, DEFAULT_PROVIDER } from "./controls-models.tsx";
+import { type Draft, findCatalogModel, isModelUsable, type Model, usableDraft } from "./data.ts";
 import { listModal } from "./list-modal.tsx";
 
 export type ProviderOptionRow = {

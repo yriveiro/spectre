@@ -6,8 +6,7 @@ import {
   JEV_MODEL,
   judgeRef,
 } from "../../tools/definitions/routing/index.ts";
-import { isProfileEnabled, type Draft, type Profile } from "./data.ts";
-
+import { type Draft, isProfileEnabled, type Profile } from "./data.ts";
 
 export const isJevAvailable = (draft: Draft, decisions: ReadonlySet<string>): boolean =>
   decisions.has(judgeRef(draft.judge?.model));
@@ -74,10 +73,7 @@ export type Edit =
   | { readonly kind: "judge"; readonly enabled: boolean }
   | { readonly kind: "provider"; readonly provider: string };
 
-const applyEffort = (
-  draft: Draft,
-  edit: Extract<Edit, { readonly kind: "effort" }>,
-): Draft => ({
+const applyEffort = (draft: Draft, edit: Extract<Edit, { readonly kind: "effort" }>): Draft => ({
   ...draft,
   profiles: draft.profiles.map((one) =>
     one.name === edit.profile
@@ -101,9 +97,7 @@ const applyToggleProfile = (
 ): Draft => ({
   ...draft,
   profiles: draft.profiles.map((one) =>
-    one.name === edit.profile
-      ? { ...one, enabled: edit.enabled ?? !isProfileEnabled(one) }
-      : one,
+    one.name === edit.profile ? { ...one, enabled: edit.enabled ?? !isProfileEnabled(one) } : one,
   ),
 });
 
@@ -160,10 +154,7 @@ const applyJudge = (draft: Draft, edit: Extract<Edit, { readonly kind: "judge" }
     : undefined,
 });
 
-const applyProvider = (
-  draft: Draft,
-  edit: Extract<Edit, { readonly kind: "provider" }>,
-): Draft => {
+const applyProvider = (draft: Draft, edit: Extract<Edit, { readonly kind: "provider" }>): Draft => {
   const models = draft.models.filter((one) => one.ref.startsWith(`${edit.provider}/`));
   const held = new Set(models.map((one) => one.alias));
   return {

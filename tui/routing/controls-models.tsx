@@ -12,17 +12,17 @@ import {
   proposeAlias,
   rungs,
 } from "../../tools/definitions/routing/index.ts";
+import { type Edit, matches } from "./controls.tsx";
 import {
+  type Draft,
   findCatalogModel,
   formatCost,
   isModelUsable,
-  usableDraft,
-  type Draft,
   type Model,
   type Profile,
   resolve as resolveDraft,
+  usableDraft,
 } from "./data.ts";
-import { type Edit, matches } from "./controls.tsx";
 
 export const DEFAULT_PROVIDER = "opencode-go";
 
@@ -46,8 +46,6 @@ export const isProviderAvailable = (
   if (provider === undefined) return false;
   return providers.includes(provider);
 };
-
-
 
 export const refOf = (one: Model): string => `${one.providerID}/${one.id}`;
 
