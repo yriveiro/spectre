@@ -11,25 +11,31 @@ export type Spawn = (
   stdin?: string,
 ) => Promise<Run>;
 
-const spawn: Spawn = async (cwd, program, args, stdin) => {
-  try {
-    const proc = Bun.spawn([program, ...args], {
-      cwd,
-      stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
-      stdout: "pipe",
-      stderr: "pipe",
-      env: { ...Bun.env, GIT_TERMINAL_PROMPT: "0" },
-    });
-    const [out, err, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
-    return { ran: true, out: out.trim(), err: err.trim(), code };
-  } catch (cause) {
-    return { ran: false, err: cause instanceof Error ? cause.message : String(cause) };
-  }
-};
+/** One `Spawn` bound to a job's abort signal, so a cancelled call kills its git or gh child. */
+export const spawnWith =
+  (signal?: AbortSignal): Spawn =>
+  async (cwd, program, args, stdin) => {
+    try {
+      const proc = Bun.spawn([program, ...args], {
+        cwd,
+        stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...Bun.env, GIT_TERMINAL_PROMPT: "0" },
+        ...(signal === undefined ? {} : { signal }),
+      });
+      const [out, err, code] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited,
+      ]);
+      return { ran: true, out: out.trim(), err: err.trim(), code };
+    } catch (cause) {
+      return { ran: false, err: cause instanceof Error ? cause.message : String(cause) };
+    }
+  };
+
+const spawn: Spawn = spawnWith();
 
 const answered = (run: Run): run is Extract<Run, { readonly ran: true }> =>
   run.ran && run.code === 0;

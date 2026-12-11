@@ -1,5 +1,5 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Cause, Effect, Option, type Schema } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
 import { assertPermission } from "#tools/guard";
 import { snapshot as snapshotBrain } from "../brain";
 import { collectNocturna } from "../nocturna";
@@ -383,6 +383,9 @@ const executeCanvas = (ctx: Plugin.Context, clock: () => number) =>
 
 type Data = { readonly kind: "answer"; readonly output: Schema.Json };
 
+const encodeOutput = Schema.encodeSync(Schema.toCodecJson(Output));
+const decodeOutput = Schema.decodeUnknownSync(Schema.toCodecJson(Output));
+
 export const canvases = (
   ctx: Plugin.Context,
   clock: () => number = Date.now,
@@ -396,9 +399,9 @@ export const canvases = (
     start: (input, context) =>
       Effect.map(executeCanvas(ctx, clock)(input, context), (result) => ({
         kind: "answer" as const,
-        output: result.output as unknown as Schema.Json,
+        output: encodeOutput(result.output),
       })),
-    wait: (data) => Effect.succeed({ output: data.output as unknown as typeof Output.Type }),
+    wait: (data) => Effect.succeed({ output: decodeOutput(data.output) }),
     cancel: () => Effect.void,
   }),
 });

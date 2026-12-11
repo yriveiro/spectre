@@ -1,6 +1,6 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
-import { durableTool } from "#tools/durable";
+import { durableTool, jsonCodec } from "#tools/durable";
 import { CONTRACT, INSTALL } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
 import { recordCheckOnce, recordsOf, type UsageRecord } from "./measure";
@@ -128,8 +128,10 @@ const spawnRipwire = async (
   args: readonly string[],
   cwd: string,
   timeoutMs: number = 20_000,
+  abort?: AbortSignal,
 ): Promise<SpawnOutcome> => {
-  const signal = AbortSignal.timeout(timeoutMs);
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = abort === undefined ? timeout : AbortSignal.any([timeout, abort]);
   try {
     const proc = Bun.spawn([...args], {
       cwd,
@@ -324,8 +326,16 @@ const parsePorcelainCodePaths = (stdout: string, root: string): Array<string> =>
   return [...found].sort();
 };
 
-const gitWorkingTreeCodePaths = async (root: string): Promise<Array<string>> => {
-  const outcome = await spawnRipwire(["git", "status", "--porcelain", "-uall"], root);
+const gitWorkingTreeCodePaths = async (
+  root: string,
+  signal?: AbortSignal,
+): Promise<Array<string>> => {
+  const outcome = await spawnRipwire(
+    ["git", "status", "--porcelain", "-uall"],
+    root,
+    20_000,
+    signal,
+  );
   if (!outcome.ok || outcome.code !== 0) return [];
   return parsePorcelainCodePaths(outcome.stdout, root);
 };
@@ -354,10 +364,11 @@ const resolveTargetPaths = async (
   root: string,
   inputPaths: ReadonlyArray<string> | undefined,
   editedCode: ReadonlySet<string>,
+  signal?: AbortSignal,
 ): Promise<SelectedPaths> => {
   const selected = selectTargetPaths(root, inputPaths, editedCode);
   if (selected.kind !== "empty" || inputPaths !== undefined) return selected;
-  const gitPaths = await gitWorkingTreeCodePaths(root);
+  const gitPaths = await gitWorkingTreeCodePaths(root, signal);
   return gitPaths.length === 0 ? { kind: "empty" } : { kind: "ready", paths: gitPaths };
 };
 
@@ -444,6 +455,7 @@ const executeCheckSpawns = async (
   sessionID: string,
   targetPaths: Array<string>,
   range?: string,
+  signal?: AbortSignal,
 ): Promise<{ readonly ok: boolean; readonly output: CheckOutput }> => {
   const { deltaArgs, affectedArgs, commands } = buildCheckCommands(
     ctx,
@@ -454,8 +466,10 @@ const executeCheckSpawns = async (
     range,
   );
   const [delta, affected] = await Promise.all([
-    spawnRipwire(deltaArgs, root),
-    affectedArgs === undefined ? Promise.resolve(undefined) : spawnRipwire(affectedArgs, root),
+    spawnRipwire(deltaArgs, root, 20_000, signal),
+    affectedArgs === undefined
+      ? Promise.resolve(undefined)
+      : spawnRipwire(affectedArgs, root, 20_000, signal),
   ]);
   const fail = (status: CheckOutput["status"], why: string) => ({
     ok: false as const,
@@ -532,6 +546,7 @@ const runCheck = (
   input: typeof RipwireInput.Type,
   context: Tool.Context,
   checkID: string,
+  signal?: AbortSignal,
 ) =>
   Effect.gen(function* () {
     const root = yield* rootOf(ctx, context.sessionID);
@@ -551,14 +566,14 @@ const runCheck = (
       return { output, content: output.summary };
     }
 
-    const health = yield* Effect.promise(() => probe(ctx));
+    const health = yield* Effect.promise(() => probe(ctx, signal));
     if (health.kind !== "ready") {
       const output = emptyCheck("absent", absentSummary(health));
       return { output, content: output.summary };
     }
 
     const selected = yield* Effect.promise(() =>
-      resolveTargetPaths(root, input.paths, memoryOf(ctx, context.sessionID).editedCode),
+      resolveTargetPaths(root, input.paths, memoryOf(ctx, context.sessionID).editedCode, signal),
     );
     if (selected.kind === "refused") {
       const output = emptyCheck("refused", selected.summary);
@@ -571,7 +586,15 @@ const runCheck = (
 
     const targetPaths = selected.kind === "ready" ? selected.paths : [];
     const run = yield* Effect.promise(() =>
-      executeCheckSpawns(ctx, health.binary, root, context.sessionID, targetPaths, input.range),
+      executeCheckSpawns(
+        ctx,
+        health.binary,
+        root,
+        context.sessionID,
+        targetPaths,
+        input.range,
+        signal,
+      ),
     );
     if (run.ok && run.output.status !== "partial") {
       yield* recordCompletedCheck(ctx, context.sessionID, root, targetPaths, checkID);
@@ -579,10 +602,10 @@ const runCheck = (
     return { output: run.output, content: run.output.summary };
   });
 
-interface RipwirePayload {
-  readonly input: typeof RipwireInput.Type;
-  readonly checkID: string;
-}
+const RipwirePayload = Schema.Struct({
+  input: RipwireInput,
+  checkID: Schema.String,
+});
 
 type RipwireResult = {
   readonly output: typeof RipwireOutput.Type;
@@ -591,12 +614,13 @@ type RipwireResult = {
 
 const runRipwire = (
   ctx: Plugin.Context,
-  payload: RipwirePayload,
+  payload: typeof RipwirePayload.Type,
   context: Tool.Context,
+  signal?: AbortSignal,
 ): Effect.Effect<RipwireResult, Tool.Error> =>
   (payload.input.action ?? "check") === "report"
     ? runReport(ctx)
-    : runCheck(ctx, payload.input, context, payload.checkID);
+    : runCheck(ctx, payload.input, context, payload.checkID, signal);
 
 export const ripwire = (
   ctx: Plugin.Context,
@@ -609,7 +633,8 @@ export const ripwire = (
       output: RipwireOutput,
       options: { namespace: "spectre", codemode: true },
     },
+    jsonCodec(RipwirePayload),
     (input: typeof RipwireInput.Type) => ({ input, checkID: crypto.randomUUID() }),
-    (payload: RipwirePayload, context: Tool.Context) =>
-      Effect.runPromise(runRipwire(ctx, payload, context)),
+    (payload: typeof RipwirePayload.Type, context: Tool.Context, signal: AbortSignal) =>
+      Effect.runPromise(runRipwire(ctx, payload, context, signal)),
   );
