@@ -2,6 +2,8 @@ import { basename, dirname, join } from "node:path";
 import { Worktree } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
+import { Git } from "#tools/git";
+import { Process } from "#tools/process";
 
 export type Result =
   | { readonly ran: true; readonly out: string; readonly err: string; readonly code: number }
@@ -12,21 +14,18 @@ export type Result =
  * than exiting non-zero. Measured on Bun 1.4.2. A collected worktree is a state this
  * tool exists to reason about, so it is an answer here and not an exception.
  */
-export const git = async (cwd: string, args: ReadonlyArray<string>): Promise<Result> => {
-  let proc: Bun.Subprocess<"pipe", "pipe", "pipe">;
-  try {
-    proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-  } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause);
-    return { ran: false, err: `${cwd}: ${why}` };
-  }
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { ran: true, out: out.trim(), err: err.trim(), code };
-};
+export const git = Effect.fn("worktrees.read.git")(function* (
+  cwd: string,
+  args: ReadonlyArray<string>,
+) {
+  const run = yield* Git;
+  return yield* run.run(cwd, args).pipe(
+    Effect.map((one): Result => ({ ran: true, out: one.out, err: one.err, code: one.code })),
+    Effect.catchTag("Process.SpawnError", (failure) =>
+      Effect.succeed({ ran: false as const, err: `${cwd}: ${failure.message}` }),
+    ),
+  );
+});
 
 /**
  * A command that ran and failed is not a command that answered. `git status` on an
@@ -48,7 +47,7 @@ const Listed = Schema.Struct({
 export type ListedWorktree = typeof Listed.Type;
 
 const parse = (porcelain: string): ReadonlyArray<ListedWorktree> => {
-  const found: Array<{ directory: string; branch?: string; head?: string; bare?: boolean }> = [];
+  const found: Array<ListedWorktree> = [];
   let current: { directory: string; branch?: string; head?: string; bare?: boolean } | undefined;
   let head = "";
 
@@ -74,32 +73,35 @@ const parse = (porcelain: string): ReadonlyArray<ListedWorktree> => {
   }
   flush();
 
-  return Schema.decodeUnknownSync(Schema.Array(Listed))(found);
+  return found;
 };
 
 export type Listing =
   | { readonly kind: "listed"; readonly rows: ReadonlyArray<ListedWorktree> }
   | { readonly kind: "no-repository"; readonly why: string };
 
-export const listed = async (cwd: string): Promise<Listing> => {
-  const result = await git(cwd, ["worktree", "list", "--porcelain"]);
-  if (!result.ran) return { kind: "no-repository", why: result.err };
+export const listed = Effect.fn("worktrees.read.listed")(function* (cwd: string) {
+  const result = yield* git(cwd, ["worktree", "list", "--porcelain"]);
+  if (!result.ran) return { kind: "no-repository" as const, why: result.err };
   if (result.code !== 0)
-    return { kind: "no-repository", why: result.err || `git worktree list exited ${result.code}` };
+    return {
+      kind: "no-repository" as const,
+      why: result.err || `git worktree list exited ${result.code}`,
+    };
 
   const rows = parse(result.out);
   // `origin/HEAD` is git's own answer to which branch the remote considers the trunk,
   // and it is the only one that survives a project calling it something else. A
   // repository with no remote exits non-zero here, and then nothing is marked rather
   // than a guess being promoted to the trunk.
-  const remote = await git(cwd, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
-  if (!answered(remote)) return { kind: "listed", rows };
+  const remote = yield* git(cwd, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
+  if (!answered(remote)) return { kind: "listed" as const, rows };
   const branch = remote.out.startsWith("origin/") ? remote.out.slice("origin/".length) : remote.out;
   return {
-    kind: "listed",
+    kind: "listed" as const,
     rows: rows.map((one) => (one.branch === branch ? { ...one, trunk: true } : one)),
   };
-};
+});
 
 /**
  * The one row the guards treat as the trunk. `trunk` is `origin/HEAD`'s answer, and
@@ -122,26 +124,36 @@ export const mainOf = (rows: ReadonlyArray<ListedWorktree>) => trunkOf(rows)?.di
 export const bareOf = (rows: ReadonlyArray<ListedWorktree>) =>
   rows.find((one) => one.bare === true)?.directory;
 
-export const toplevel = async (directory: string): Promise<string | undefined> => {
-  const result = await git(directory, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
+export const toplevel = Effect.fn("worktrees.read.toplevel")(function* (directory: string) {
+  const result = yield* git(directory, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
   return answered(result) && result.out !== "" ? result.out : undefined;
-};
+});
 
 export const rootFor = (repository: string): AbsolutePath => {
   const base = basename(repository) || "project";
   return AbsolutePath.make(join(dirname(repository), `${base}-worktrees`));
 };
 
-export const branchExists = async (cwd: string, branch: string): Promise<boolean> =>
-  answered(await git(cwd, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]));
+export const branchExists = Effect.fn("worktrees.read.branchExists")(function* (
+  cwd: string,
+  branch: string,
+) {
+  return answered(yield* git(cwd, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]));
+});
 
-export const resolves = async (cwd: string, ref: string): Promise<boolean> =>
-  answered(await git(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]));
+export const resolves = Effect.fn("worktrees.read.resolves")(function* (cwd: string, ref: string) {
+  return answered(yield* git(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]));
+});
 
-export const firstResolving = async (cwd: string, candidates: ReadonlyArray<string>) => {
-  for (const one of candidates) if (await resolves(cwd, one)) return one;
+export const firstResolving = Effect.fn("worktrees.read.firstResolving")(function* (
+  cwd: string,
+  candidates: ReadonlyArray<string>,
+) {
+  for (const one of candidates) {
+    if (yield* resolves(cwd, one)) return one;
+  }
   return undefined;
-};
+});
 
 /**
  * Both are sums rather than `string | undefined`, because a git that ran and failed
@@ -153,24 +165,23 @@ export type Rev =
   | { readonly kind: "read"; readonly value: string }
   | { readonly kind: "unreadable"; readonly why: string };
 
-const rev = async (cwd: string, args: ReadonlyArray<string>): Promise<Rev> => {
-  const result = await git(cwd, args);
-  if (!result.ran) return { kind: "unreadable", why: result.err };
-  if (result.code === 0) return { kind: "read", value: result.out };
-  return { kind: "unreadable", why: result.err || `git exited ${result.code}` };
-};
+const rev = Effect.fn("worktrees.read.rev")(function* (cwd: string, args: ReadonlyArray<string>) {
+  const result = yield* git(cwd, args);
+  if (!result.ran) return { kind: "unreadable" as const, why: result.err };
+  if (result.code === 0) return { kind: "read" as const, value: result.out };
+  return { kind: "unreadable" as const, why: result.err || `git exited ${result.code}` };
+});
 
-export const head = (cwd: string): Promise<Rev> => rev(cwd, ["rev-parse", "HEAD"]);
+export const head = (cwd: string) => rev(cwd, ["rev-parse", "HEAD"]);
 
 /**
  * The commit a ref names. A worktree is cut from `base`, so `base` is what its
  * head has to equal. Reading the calling checkout's HEAD instead reports a
  * mismatch for every worktree cut anywhere but HEAD.
  */
-export const commitOf = (cwd: string, ref: string): Promise<Rev> => rev(cwd, ["rev-parse", ref]);
+export const commitOf = (cwd: string, ref: string) => rev(cwd, ["rev-parse", ref]);
 
-export const currentBranch = (cwd: string): Promise<Rev> =>
-  rev(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
+export const currentBranch = (cwd: string) => rev(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
 
 /**
  * The branch a ref names, in the one spelling a consumer will accept.
@@ -184,8 +195,11 @@ export const currentBranch = (cwd: string): Promise<Rev> =>
  * A ref that does not resolve exits 128 with empty stdout, the same shape as a
  * clean answer, so this answers nothing rather than forwarding it.
  */
-export const concreteRef = async (cwd: string, ref: string) => {
-  const got = await git(cwd, [
+export const concreteRef = Effect.fn("worktrees.read.concreteRef")(function* (
+  cwd: string,
+  ref: string,
+) {
+  const got = yield* git(cwd, [
     "rev-parse",
     "--symbolic-full-name",
     "--verify",
@@ -195,7 +209,7 @@ export const concreteRef = async (cwd: string, ref: string) => {
   if (!answered(got)) return undefined;
   const name = got.out.trim();
   return /^refs\/(heads|remotes)\/.+/.test(name) ? name : undefined;
-};
+});
 
 /**
  * The one mutating git command the host does not provide: its create runs
@@ -214,10 +228,17 @@ export const concreteRef = async (cwd: string, ref: string) => {
  * falls back to switching off HEAD and the worktree is created exactly as
  * before. What is lost is the reflog provenance, not the worktree.
  */
-export const attachBranch = async (cwd: string, branch: string, from?: string) => {
-  const start = from === undefined ? undefined : await concreteRef(cwd, from);
-  return git(cwd, start === undefined ? ["switch", "-c", branch] : ["switch", "-c", branch, start]);
-};
+export const attachBranch = Effect.fn("worktrees.read.attachBranch")(function* (
+  cwd: string,
+  branch: string,
+  from?: string,
+) {
+  const start = from === undefined ? undefined : yield* concreteRef(cwd, from);
+  return yield* git(
+    cwd,
+    start === undefined ? ["switch", "-c", branch] : ["switch", "-c", branch, start],
+  );
+});
 
 /**
  * The second step when the branch is already there. `-c` would fail with "branch
@@ -229,71 +250,82 @@ export const takeBranch = (cwd: string, branch: string) => git(cwd, ["switch", b
 export const detachHead = (cwd: string, target: string) =>
   git(cwd, ["checkout", "--detach", target]);
 
-export const statusPorcelain = (cwd: string): Promise<Result> =>
-  git(cwd, ["status", "--porcelain", "-uall"]);
+export const statusPorcelain = (cwd: string) => git(cwd, ["status", "--porcelain", "-uall"]);
 
-export const isWorktree = async (directory: string): Promise<boolean> =>
-  answered(await git(directory, ["rev-parse", "--git-dir"]));
-
-export type PullRequest = {
-  readonly number: number;
-  readonly state: string;
-  readonly headRefName: string;
-};
+export const isWorktree = Effect.fn("worktrees.read.isWorktree")(function* (directory: string) {
+  return answered(yield* git(directory, ["rev-parse", "--git-dir"]));
+});
 
 export type PullRequests =
   | { readonly ok: true; readonly prs: ReadonlyArray<PullRequest> }
   | { readonly ok: false; readonly reason: string };
+
+const PullRequestRow = Schema.Struct({
+  number: Schema.Number,
+  state: Schema.String,
+  headRefName: Schema.String,
+});
+
+export type PullRequest = typeof PullRequestRow.Type;
 
 /**
  * `gh` needs a remote to resolve a repository, so its ways of failing are different
  * facts. Collapsing them sends the reader after the wrong problem: an unauthenticated
  * `gh` and a repository with no remote look identical from outside.
  */
-export const pullRequests = async (cwd: string): Promise<PullRequests> => {
-  if (Bun.which("gh") === null) return { ok: false, reason: "`gh` is not on PATH" };
+export const pullRequests = Effect.fn("worktrees.read.pullRequests")(function* (cwd: string) {
+  if (Bun.which("gh") === null) return { ok: false as const, reason: "`gh` is not on PATH" };
 
-  const proc = Bun.spawn(
-    [
-      "gh",
-      "pr",
-      "list",
-      "--author",
-      "@me",
-      "--state",
-      "all",
-      "--limit",
-      "1000",
-      "--json",
-      "number,state,headRefName",
-    ],
-    { cwd, stdout: "pipe", stderr: "pipe" },
+  const process = yield* Process;
+  const ran = yield* Effect.result(
+    process.run({
+      command: "gh",
+      args: [
+        "pr",
+        "list",
+        "--author",
+        "@me",
+        "--state",
+        "all",
+        "--limit",
+        "1000",
+        "--json",
+        "number,state,headRefName",
+      ],
+      cwd,
+    }),
   );
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-
-  if (code !== 0) {
-    const first = err.split("\n").find((line) => line.trim() !== "");
+  if (ran._tag === "Failure")
     return {
-      ok: false,
-      reason: `\`gh pr list\` failed: ${first === undefined ? `exit ${code}, no message` : first.trim()}`,
+      ok: false as const,
+      reason: `\`gh pr list\` could not run: ${ran.failure.message}`,
+    };
+
+  if (ran.success.code !== 0) {
+    const first = ran.success.err.split("\n").find((line) => line.trim() !== "");
+    return {
+      ok: false as const,
+      reason: `\`gh pr list\` failed: ${first === undefined ? `exit ${ran.success.code}, no message` : first.trim()}`,
     };
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(out === "" ? "[]" : out);
-  } catch {
-    return { ok: false, reason: "`gh pr list` returned output that is not JSON" };
-  }
-  if (!Array.isArray(parsed))
-    return { ok: false, reason: "`gh pr list` returned JSON that is not a list" };
+  const parsed = yield* Effect.result(
+    Effect.try({
+      try: (): unknown => JSON.parse(ran.success.out === "" ? "[]" : ran.success.out),
+      catch: (cause) => cause,
+    }),
+  );
+  if (parsed._tag === "Failure")
+    return { ok: false as const, reason: "`gh pr list` returned output that is not JSON" };
 
-  return { ok: true, prs: parsed as ReadonlyArray<PullRequest> };
-};
+  const decoded = yield* Effect.result(
+    Schema.decodeUnknownEffect(Schema.Array(PullRequestRow))(parsed.success),
+  );
+  if (decoded._tag === "Failure")
+    return { ok: false as const, reason: "`gh pr list` returned JSON that is not a list" };
+
+  return { ok: true as const, prs: decoded.success };
+});
 
 /**
  * `Worktree.OperationError` carries `forceRequired`, which the host computes by

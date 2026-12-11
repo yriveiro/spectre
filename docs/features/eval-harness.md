@@ -164,7 +164,7 @@ const SKIP_LEXICAL = Bun.argv.includes("--no-ripwire")
 
 ### `bun run eval:routing`
 
-- **Kind:** command (`package.json:30`)
+- **Kind:** command (`package.json:31`)
 - **Signature:** reads, copied from `eval/routing/run.ts:40-66`
 
 ```ts
@@ -227,7 +227,7 @@ The gates are `correctness_non_regression`, `no_task_regressions`, and one rate 
 
 ### `bun run eval:ablation`
 
-- **Kind:** command (`package.json:33`)
+- **Kind:** command (`package.json:34`)
 - **Signature:** the usage block, copied from `eval/ablation/run.ts:20-23`
 
 ```text

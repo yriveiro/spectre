@@ -137,7 +137,7 @@ Set `SPECTRE_SKILL_PRELOAD` to `false` or `0` before OpenCode starts. The tool a
 
 ### Move a session home
 
-Delete the worktree a session is running in, then send it any prompt. The prompt hook measures the loss and moves the session to the project's main worktree when one exists. It prepends one paragraph that names the branch and whether its work reached main (`tools/definitions/worktrees/return/index.ts:33-50`). While the session cannot move, every tool call is refused with that paragraph as a `Tool.Error` (`tools/definitions/worktrees/return/index.ts:52-62`).
+Delete the worktree a session is running in, then send it any prompt. The prompt hook measures the loss and moves the session to the project's main worktree when one exists. It prepends one paragraph that names the branch and whether its work reached main (`tools/definitions/worktrees/return/index.ts:34-52`). While the session cannot move, every tool call is refused with that paragraph as a `Tool.Error` (`tools/definitions/worktrees/return/index.ts:54-64`).
 
 ## 5. Contract
 
@@ -154,10 +154,10 @@ Delete the worktree a session is running in, then send it any prompt. The prompt
 - **Kind:** hook attach, `session.prompt` and `tool.execute.before`
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** the prompt event carries `sessionID`, `messageID`, and a mutable `prompt` and `metadata`. The tool event carries `tool`, `sessionID`, `agent`, and `input`.
-- **Returns / effects:** a moved session, plus a prepended prompt line or a rejecting `Tool.Error` (`tools/definitions/worktrees/return/index.ts:33-62`).
-- **Errors:** `Tool.Error` on `execute.before` while the session is stranded. A measurement defect is logged, never raised (`tools/definitions/worktrees/return/index.ts:68-73`).
+- **Returns / effects:** a moved session, plus a prepended prompt line or a rejecting `Tool.Error` (`tools/definitions/worktrees/return/index.ts:34-64`).
+- **Errors:** `Tool.Error` on `execute.before` while the session is stranded. A measurement defect is logged, never raised (`tools/definitions/worktrees/return/index.ts:71-76`).
 
-Identity gate: `ask` returns undefined unless the session belongs to this project and its directory is gone (`tools/definitions/worktrees/return/standing.ts:88-98`). There is no agent gate, because a lost worktree hurts every agent.
+Identity gate: `ask` returns undefined unless the session belongs to this project and its directory is gone (`tools/definitions/worktrees/return/standing.ts:92-99`). There is no agent gate, because a lost worktree hurts every agent.
 
 ### `attachRoutingGuard`
 
@@ -365,7 +365,7 @@ bun test test/hooks/session-return.test.ts test/routing/guard.test.ts \
 # Ran 142 tests across 10 files.
 ```
 
-One claim has no hook-level probe. `test/hooks/session-return.test.ts` tests the verdict and the sentence (`home`, `say`), not the two callbacks that call them. The registration itself is read at `tools/definitions/worktrees/return/index.ts:33-75`, and no test drives it.
+One claim has no hook-level probe. `test/hooks/session-return.test.ts` tests the verdict and the sentence (`home`, `say`), not the two callbacks that call them. The registration itself is read at `tools/definitions/worktrees/return/index.ts:34-78`, and no test drives it.
 
 `/tmp/probe-lifecycle-diagrams.ts` reads each `mermaid` fence and prints the SVG length pele returns. It is four lines, and `report.md` carries it.
 
@@ -386,10 +386,10 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:96`
-- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
-- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:715`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
+- **Session hooks:** `tools/definitions/worktrees/return/index.ts:32`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
+- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:54`, `tools/definitions/search/apply.ts:715`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
-- **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:328`
+- **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:92`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:328`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:75`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

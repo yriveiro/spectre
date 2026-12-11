@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { type ListedWorktree, trunkOf } from "./read";
+import { type ListedWorktree, type PullRequest, trunkOf } from "./read";
 
 export const BUCKETS = ["hold-wip", "hold-unpushed", "safe", "review"] as const;
 
@@ -161,11 +161,7 @@ export const prFor = (branch: string, pulled: ReadonlyArray<PullRequest>): strin
   return found === undefined ? "-" : `#${found.number}/${found.state}`;
 };
 
-export type PullRequest = {
-  readonly number: number;
-  readonly state: string;
-  readonly headRefName: string;
-};
+export type { PullRequest };
 
 /**
  * Everything a start needs to know, gathered by one read of `git worktree list

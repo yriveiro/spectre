@@ -82,7 +82,7 @@ The host resolves the package's `./tui` export to `tui/index.tsx` and calls `set
 
 ## 3. How it integrates with OpenCode
 
-The pin is `@opencode/plugin` `2.5.1` (`package.json:40`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.5.1:<path>`.
+The pin is `@opencode/plugin` `2.5.1` (`package.json:41`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.5.1:<path>`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |

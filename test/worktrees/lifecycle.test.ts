@@ -1,4 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { Effect, Layer } from "effect";
+import { Git } from "#tools/git";
+import { Process } from "#tools/process";
 import {
   BASES,
   branchProblem,
@@ -17,6 +20,12 @@ import {
   mainOf,
   toplevel,
 } from "../../tools/definitions/worktrees/read";
+
+const gitLayer = Git.layer.pipe(Layer.provide(Process.layer));
+const listedGit = (directory: string) =>
+  Effect.runPromise(listed(directory).pipe(Effect.provide(gitLayer)));
+const toplevelGit = (directory: string) =>
+  Effect.runPromise(toplevel(directory).pipe(Effect.provide(gitLayer)));
 
 const row = (directory: string, branch?: string, bare?: boolean): ListedWorktree => ({
   directory,
@@ -356,12 +365,12 @@ describe("parsing real git output", () => {
     ]);
     await Bun.$`rm -rf ${`${base}/seed`}`.quiet();
 
-    const listing = await listed(`${base}/spectre-worktrees/main`);
+    const listing = await listedGit(`${base}/spectre-worktrees/main`);
     if (listing.kind !== "listed") throw new Error(`expected a listing, got ${listing.why}`);
     const rows = listing.rows;
     // What git prints, not what TMPDIR spells: macOS resolves `/var` to
     // `/private/var`, and the parser reports git's own paths on purpose.
-    const main = await toplevel(`${base}/spectre-worktrees/main`);
+    const main = await toplevelGit(`${base}/spectre-worktrees/main`);
 
     expect(rows.length).toBe(3);
     // The bare entry is the first one and carries no branch, which is why
@@ -401,12 +410,12 @@ describe("parsing real git output", () => {
       "init",
     ]);
 
-    const listing = await listed(`${base}/app`);
+    const listing = await listedGit(`${base}/app`);
     if (listing.kind !== "listed") throw new Error(`expected a listing, got ${listing.why}`);
     const rows = listing.rows;
     // Compared against what git says, not against a spelling of the path: on
     // macOS TMPDIR is `/var/...` and git resolves that to `/private/var/...`.
-    const resolved = await toplevel(`${base}/app`);
+    const resolved = await toplevelGit(`${base}/app`);
 
     expect(bareOf(rows)).toBeUndefined();
     expect(resolved).toBeDefined();
@@ -447,6 +456,6 @@ describe("parsing real git output", () => {
 
     // The reason the session's directory is resolved by git rather than compared
     // as a string: these two spellings differ and mean the same directory.
-    expect(await toplevel(`${base}/link`)).toBe(await toplevel(`${base}/real`));
+    expect(await toplevelGit(`${base}/link`)).toBe(await toplevelGit(`${base}/real`));
   });
 });

@@ -13,14 +13,12 @@ import type { Branch, Landing, Standing } from "./home";
  * directory and throws ENOENT for a path that is not there, so the absence is the
  * `catch` and no separate existence probe is needed.
  */
-export const isDirectory = async (path: string): Promise<boolean> => {
-  try {
-    const info = await Bun.file(path).stat();
-    return info.isDirectory();
-  } catch {
-    return false;
-  }
-};
+export const isDirectory = Effect.fn("worktrees.return.isDirectory")(function* (path: string) {
+  return yield* Effect.tryPromise({
+    try: async () => (await Bun.file(path).stat()).isDirectory(),
+    catch: (cause) => cause,
+  }).pipe(Effect.catchCause(() => Effect.succeed(false)));
+});
 
 const tracked = (porcelain: string): Tracked => trackedOf(trackedChanges(porcelain));
 
@@ -29,52 +27,58 @@ const count = (out: string): number | undefined => {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
 
-const nameOf = async (
+const nameOf = Effect.fn("worktrees.return.nameOf")(function* (
   rows: ReadonlyArray<{ readonly directory: string; readonly branch?: string }>,
   lost: string,
   main: string,
-): Promise<Branch> => {
+) {
   const row = rows.find((one) => one.directory === lost);
-  if (row?.branch !== undefined) return { kind: "named-by-git", name: row.branch };
+  if (row?.branch !== undefined) return { kind: "named-by-git" as const, name: row.branch };
 
   const guess = basename(lost);
-  const ref = await run(main, ["show-ref", "--verify", "--quiet", `refs/heads/${guess}`]);
-  if (answered(ref)) return { kind: "recovered-from-path", name: guess };
+  const ref = yield* run(main, ["show-ref", "--verify", "--quiet", `refs/heads/${guess}`]);
+  if (answered(ref)) return { kind: "recovered-from-path" as const, name: guess };
   return {
-    kind: "unrecoverable",
+    kind: "unrecoverable" as const,
     why: `git lists no row for ${lost} and has no branch named ${guess}`,
   };
-};
+});
 
 /**
  * Ancestry alone reports landed work as unlanded after a squash-merge, so a MERGED
  * pull request is accepted as the second proof.
  */
-const landed = async (
+const landed = Effect.fn("worktrees.return.landed")(function* (
   branch: Branch,
   main: string,
   prs: ReadonlyArray<PullRequest>,
-): Promise<Landing> => {
-  if (branch.kind === "unrecoverable") return { kind: "unknown", why: branch.why };
+) {
+  if (branch.kind === "unrecoverable") return { kind: "unknown" as const, why: branch.why };
 
-  const ancestor = await run(main, [
+  const ancestor = yield* run(main, [
     "merge-base",
     "--is-ancestor",
     `${branch.name}^{commit}`,
     "origin/main",
   ]);
-  if (answered(ancestor)) return { kind: "on-main", by: "ancestor" };
-  if (prFor(branch.name, prs).includes("MERGED")) return { kind: "on-main", by: "merged-pr" };
+  if (answered(ancestor)) return { kind: "on-main" as const, by: "ancestor" as const };
+  if (prFor(branch.name, prs).includes("MERGED"))
+    return { kind: "on-main" as const, by: "merged-pr" as const };
 
-  const ahead = await run(main, ["rev-list", "--count", `origin/main..${branch.name}`]);
+  const ahead = yield* run(main, ["rev-list", "--count", `origin/main..${branch.name}`]);
   if (!ahead.ran || ahead.code !== 0)
-    return { kind: "unknown", why: `git could not compare ${branch.name} with origin/main` };
+    return {
+      kind: "unknown" as const,
+      why: `git could not compare ${branch.name} with origin/main`,
+    };
 
   const since = count(ahead.out);
   if (since === undefined)
-    return { kind: "unknown", why: `git returned no count for ${branch.name}` };
-  return since > 0 ? { kind: "not-on-main", since } : { kind: "on-main", by: "ancestor" };
-};
+    return { kind: "unknown" as const, why: `git returned no count for ${branch.name}` };
+  return since > 0
+    ? { kind: "not-on-main" as const, since }
+    : ({ kind: "on-main" as const, by: "ancestor" as const } satisfies Landing);
+});
 
 const nothing = (session: Session.ID, lost: AbsolutePath, why: string): Standing => ({
   session,
@@ -85,20 +89,17 @@ const nothing = (session: Session.ID, lost: AbsolutePath, why: string): Standing
   landing: { kind: "unknown", why },
 });
 
-export const ask = (
-  ctx: Plugin.Context,
-  sessionID: Session.ID,
-): Effect.Effect<Standing | undefined> =>
+export const ask = (ctx: Plugin.Context, sessionID: Session.ID) =>
   Effect.gen(function* () {
     const found = yield* Effect.result(ctx.session.get({ sessionID }));
     if (found._tag === "Failure") return undefined;
     if (found.success.projectID !== ctx.location.project.id) return undefined;
 
     const lost = found.success.location.directory;
-    if (yield* Effect.promise(() => isDirectory(lost))) return undefined;
+    if (yield* isDirectory(lost)) return undefined;
 
     const project = ctx.location.project.directory;
-    const listing = yield* Effect.promise(() => listed(project));
+    const listing = yield* listed(project);
     if (listing.kind === "no-repository") return nothing(sessionID, lost, listing.why);
 
     const rows = listing.rows;
@@ -107,29 +108,26 @@ export const ask = (
 
     const [prs, status, behind] = yield* Effect.all(
       [
-        Effect.promise(async () => {
-          const pulled = await pullRequests(main);
-          return pulled.ok ? pulled.prs : [];
-        }),
-        Effect.promise(() => run(main, ["status", "--porcelain"])),
-        Effect.promise(() => run(main, ["rev-list", "--count", "HEAD..origin/main"])),
+        pullRequests(main).pipe(Effect.map((pulled) => (pulled.ok ? pulled.prs : []))),
+        run(main, ["status", "--porcelain"]),
+        run(main, ["rev-list", "--count", "HEAD..origin/main"]),
       ],
       { concurrency: "unbounded" },
     );
 
-    const branch = yield* Effect.promise(() => nameOf(rows, lost, main));
-    const landing = yield* Effect.promise(() => landed(branch, main, prs));
+    const branch = yield* nameOf(rows, lost, main);
+    const landingVerdict: Landing = yield* landed(branch, main, prs);
 
     return {
       session: sessionID,
       where: { lost, onDisk: false },
       main: {
-        kind: "found",
+        kind: "found" as const,
         directory: AbsolutePath.make(main),
-        dirty: status.ran ? tracked(status.out) : { kind: "unknown" },
+        dirty: status.ran ? tracked(status.out) : { kind: "unknown" as const },
       },
       behind: answered(behind) ? count(behind.out) : undefined,
       branch,
-      landing,
-    };
+      landing: landingVerdict,
+    } satisfies Standing;
   });

@@ -1,6 +1,7 @@
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import type { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
+import { appLayer } from "../service";
 import { home, type Standing, say } from "./home";
 import { ask } from "./standing";
 
@@ -37,6 +38,7 @@ export const update = (ctx: Plugin.Context) =>
         const line = yield* rescue(ctx, asked, event.sessionID);
         if (line !== undefined) event.prompt.text = `${line}\n\n${event.prompt.text}`;
       }).pipe(
+        Effect.provide(appLayer(ctx)),
         // Session hooks are declared `NoFailures` (`packages/core/src/plugin/hooks.ts`
         // at v2.5.1), so this callback has to be total: a prompt must not fail
         // because a rescue could not be measured.
@@ -61,6 +63,7 @@ export const update = (ctx: Plugin.Context) =>
           }),
         );
       }).pipe(
+        Effect.provide(appLayer(ctx)),
         // `catchDefect`, not `catchCause`: the rejection above is a typed
         // `Tool.Error` and is the whole point of this channel, so it has to reach the
         // caller. Only a defect — a measurement that blew up — is swallowed, because a
