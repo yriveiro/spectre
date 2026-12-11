@@ -1,7 +1,7 @@
 import { Model } from "@opencode/plugin/effect";
 import { effortOf, fit, ladderOf } from "./effort";
 import { crosscheckOf, priorityOf } from "./order";
-import { defaultAgentFor, formatRef, modelNames, type Tables } from "./types";
+import { defaultAgentFor, formatRef, modelNames, type Profile, type Tables } from "./types";
 
 export type Row = { name: string; model: string };
 
@@ -37,6 +37,52 @@ const reaches = (variants: Model.Info["variants"]): string => {
   if (top.kind === "short")
     return top.best === undefined ? "nothing the effort order ranks" : top.best.name;
   return top.kind === "rung" ? top.at.name : "nothing";
+};
+
+/**
+ * What the profile's crosscheck states that the config cannot hold: a pin
+ * naming no allowlist model, or an effort no catalogue model declares. A pin
+ * naming a model whose ref failed stays silent, the same way the primary pin
+ * does, and reachability stays soft: a known effort no allowed model reaches
+ * is reported by the resolver as a crosscheckProblem.
+ */
+const crosscheckProblems = (
+  tables: Tables,
+  resolved: ReadonlyMap<string, string>,
+  catalogue: ReadonlyArray<Model.Info>,
+  name: string,
+  entry: Profile,
+): Array<string> => {
+  const found: Array<string> = [];
+  for (const asked of modelNames(entry.crosscheck?.model)) {
+    if (resolved.has(asked)) continue;
+    if (!(asked in tables.models)) {
+      found.push(
+        `profiles.${name}.crosscheck.model: "${asked}" is not a name in models. Names: ${
+          Object.keys(tables.models).join(", ") || "none"
+        }`,
+      );
+    }
+  }
+  const effort = entry.crosscheck?.effort;
+  if (effort !== undefined) {
+    let declared = false;
+    for (const one of catalogue) {
+      for (const variant of one.variants) {
+        if (variant.id === effort) {
+          declared = true;
+          break;
+        }
+      }
+      if (declared) break;
+    }
+    if (!declared) {
+      found.push(
+        `profiles.${name}.crosscheck.effort: "${effort}" is not an effort any model in the catalogue declares`,
+      );
+    }
+  }
+  return found;
 };
 
 /**
@@ -182,19 +228,12 @@ export const check = (
     }
     if (rows.length !== pinned.length) ok = false;
 
-    // A crosscheck pin names an allowlist model too. The resolver spends the
-    // first name it finds, so a name no model carries is a problem rather than
-    // a silent fall back to the crosscheck list.
-    for (const asked of modelNames(entry.crosscheck?.model)) {
-      if (resolved.has(asked)) continue;
-      if (!(asked in tables.models)) {
-        problems.push(
-          `profiles.${name}.crosscheck.model: "${asked}" is not a name in models. Names: ${
-            Object.keys(tables.models).join(", ") || "none"
-          }`,
-        );
-        ok = false;
-      }
+    // The crosscheck states its own requirement, so what it states that the
+    // config cannot hold is reported beside the primary requirement.
+    const crossProblems = crosscheckProblems(tables, resolved, catalogue, name, entry);
+    if (crossProblems.length > 0) {
+      problems.push(...crossProblems);
+      ok = false;
     }
 
     if (!ok) continue;
