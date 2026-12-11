@@ -9,35 +9,41 @@ import { applied, isJevAvailable } from "./controls.tsx";
 import { isProviderAvailable } from "./controls-models.tsx";
 import { providerPicker } from "./controls-provider.tsx";
 import {
+  absent,
+  assignDraft,
   catalogue,
   configuredProfiles,
+  copy,
   type Draft,
-  defaultProfiles,
-  directoryOf,
+  empty,
   effortDots,
   type FallbackReason,
+  messageOf,
   type Model,
   normalizeCost,
   type Resolution,
-  read,
   resolve,
   resolveEffectiveDraft,
   type SelectionMethod,
   save,
-  selectionMethodOf,
   usableDraft,
 } from "./data.ts";
+import {
+  activeCatalogModel,
+  activeModelRef,
+  decisionsFor,
+  directoryFor,
+  effectiveDraft,
+  ensure,
+  isLoading,
+  modelListFor,
+  resetDecisions,
+  routeSession,
+  type RoutingState,
+  snapshotFor,
+} from "./controller-snapshot.ts";
 import { type JudgeView, judgeView } from "./history.ts";
 import { page, type TabId } from "./page.tsx";
-
-type Editable<Value> =
-  Value extends ReadonlyArray<infer Item>
-    ? Array<Editable<Item>>
-    : Value extends object
-      ? { -readonly [Key in keyof Value]: Editable<Value[Key]> }
-      : Value;
-
-type MutableDraft = Editable<Draft>;
 
 const PAGE = "Routing";
 
@@ -45,73 +51,6 @@ const PAGE = "Routing";
 const HISTORY_PANEL = "spectre.routing.history";
 
 const VIEW = "view";
-
-const message = (problem: unknown): string =>
-  problem instanceof Error ? problem.message : String(problem);
-
-/** The state of a directory with no config yet, or one that is still loading. */
-const empty = (directory: string): Draft => ({
-  directory,
-  source: undefined,
-  problems: [],
-  provider: undefined,
-  models: [],
-  crosscheck: [],
-  profiles: defaultProfiles(true),
-});
-
-const copy = (draft: Draft): MutableDraft => ({
-  directory: draft.directory,
-  source: draft.source,
-  problems: [...draft.problems],
-  provider: draft.provider,
-  judge: draft.judge === undefined ? undefined : { ...draft.judge },
-  models: (Array.isArray(draft.models) ? draft.models : []).map((one) => ({
-    alias: one.alias,
-    ref: one.ref,
-    priority: one.priority,
-  })),
-  crosscheck: [...(Array.isArray(draft.crosscheck) ? draft.crosscheck : [])],
-  profiles: (Array.isArray(draft.profiles) && draft.profiles.length > 0
-    ? draft.profiles
-    : defaultProfiles(true)
-  ).map((one) => ({
-    name: one.name,
-    effort: one.effort,
-    match: one.match,
-    why: one.why,
-    crosscheck:
-      one.crosscheck === undefined
-        ? undefined
-        : { effort: one.crosscheck.effort, pinned: one.crosscheck.pinned },
-    agent: one.agent,
-    pinned: one.pinned,
-    enabled: one.enabled,
-  })),
-});
-
-const assignDraft = (target: MutableDraft, source: MutableDraft): void => {
-  target.directory = source.directory;
-  target.source = source.source;
-  target.problems = [...source.problems];
-  target.provider = source.provider;
-  target.judge = source.judge;
-  target.models = source.models;
-  target.crosscheck = source.crosscheck;
-  target.profiles = source.profiles;
-};
-
-const absent = (name: string): Resolution => ({
-  profile: name,
-  alias: undefined,
-  ref: undefined,
-  rung: undefined,
-  cost: undefined,
-  crosscheck: undefined,
-  crosscheckCost: undefined,
-  crosscheckProblem: undefined,
-  problem: "The resolver returned no row",
-});
 
 const collapsedSummary = (
   theme: Plugin.Context["theme"],
@@ -455,304 +394,59 @@ export const registerRouting = (
   });
   const open = () => view.open ?? true;
 
-  // Drafts read in this generation, keyed by directory. A TUI that renders
-  // two sessions in two worktrees must not re-read a file on every render,
-  // and must never answer with the other directory's models.
-  const cache = new Map<string, Draft>();
-  let current: string | undefined;
-  let draft: MutableDraft = copy(empty(initial));
-  let loading: string | undefined;
-  let inflight: Promise<void> | undefined;
   let modalOpen = false;
 
   const [revision, setRevision] = createSignal(0);
 
-  /** Make one directory's draft the active one, keeping the edits of the last. */
-  const adopt = (next: Draft, notify = true): void => {
-    if (current !== undefined && current === draft.directory) cache.set(current, copy(draft));
-    draft = copy(next);
-    current = next.directory;
-    if (notify) setRevision((value) => value + 1);
-  };
-
-  /** The session the modal was opened over, when the route is one. */
-  const routeSession = (): string | undefined => {
-    const route = context.ui.router.current();
-    return route.type === "session" ? route.sessionID : undefined;
-  };
-
-  /** The session's directory, or the TUI's own default location when no session is open. */
-  const directoryFor = (sessionID?: string): string =>
-    directoryOf({
-      sessionID,
-      session: (id) => context.data.session.get(id),
-      route: context.ui.router.current(),
-      location: context.location,
-      fallback: defaultDirectory,
-    });
-
-  /** Read one directory into the cache, once. A second caller joins the read. */
-  const ensure = async (target: string): Promise<void> => {
-    if (current === target) return;
-    const cached = cache.get(target);
-    if (cached !== undefined) {
-      adopt(cached);
-      return;
-    }
-    if (loading === target && inflight !== undefined) return inflight;
-    loading = target;
-    inflight = read(target)
-      .then((found) => {
-        // Cache it even when a later read has taken over: the directory was
-        // read, and the next render for it must not read it again.
-        cache.set(target, found);
-        if (loading !== target) return;
-        loading = undefined;
-        adopt(found);
-        if (modalOpen) showModal();
-      })
-      .catch((problem: unknown) => {
-        // The previous directory's models are not this directory's answer.
-        const blank = empty(target);
-        cache.set(target, blank);
-        if (loading !== target) return;
-        loading = undefined;
-        adopt(blank);
-        context.ui.toast.show({
-          title: "Routing",
-          message: `The config could not be read: ${message(problem)}`,
-          variant: "error",
-        });
-      });
-    return inflight;
-  };
-
-  /**
-   * The draft for this session's directory. A directory the page has not read
-   * is loaded now, and the render after the load shows it. Until then this
-   * returns an empty draft, never another directory's models.
-   */
-  const hold = (sessionID?: string): Draft => {
-    const target = directoryFor(sessionID);
-    if (current === target) return draft;
-    const cached = cache.get(target);
-    if (cached !== undefined) {
-      adopt(cached, false);
-      return draft;
-    }
-    void ensure(target);
-    return empty(target);
-  };
-
-  // The decision models the host lists as available, by directory. The host
-  // lists a model only when its provider is connected or enabled
-  // (`packages/core/src/provider.ts` at v2.5.1), so a listed judge can be asked.
-  const decisions = new Map<string, ReadonlySet<string>>();
-  const decisionsFor = (directory: string): ReadonlySet<string> => {
-    const listed = decisions.get(directory);
-    if (listed !== undefined) return listed;
-    const none: ReadonlySet<string> = new Set();
-    decisions.set(directory, none);
-    void context.client.model
-      .list({ location: { directory }, types: ["decision"] })
-      .then((found) => {
-        decisions.set(directory, new Set(found.data.map((one) => `${one.providerID}/${one.id}`)));
-        setRevision((value) => value + 1);
-        if (modalOpen) showModal();
-      })
-      .catch(() => decisions.delete(directory));
-    return none;
+  const store: RoutingState = {
+    context,
+    defaultDirectory,
+    cache: new Map(),
+    current: undefined,
+    draft: copy(empty(initial)),
+    loading: undefined,
+    inflight: undefined,
+    decisions: new Map(),
+    editingProvider: undefined,
+    snapshots: new Map(),
+    revision,
+    bumpRevision: () => setRevision((value) => value + 1),
+    refreshModal: () => {
+      if (modalOpen) showModal();
+    },
   };
 
   let activeTab: TabId = "configured";
   const cursor = { configured: 0, profiles: 0, allowlist: 0, crosscheck: 0 };
-  let editingProvider: string | undefined;
 
-  const modelListFor = (sessionID?: string): ReadonlyArray<unknown> | undefined => {
-    const location =
-      (sessionID === undefined ? undefined : context.data.session.get(sessionID)?.location) ??
-      context.location;
-    const atSession = context.data.location.model.list(location);
-    if (atSession !== undefined) return atSession;
-    void context.data.location.model.sync?.(location)?.catch(() => undefined);
-    return undefined;
-  };
-
-  const listed = (sessionID?: string): ReadonlyArray<unknown> => modelListFor(sessionID) ?? [];
-
-  const mainSessionID = (sessionID?: string): string | undefined => {
-    const target = sessionID ?? routeSession();
-    if (target === undefined) return undefined;
-    if (typeof context.data.session.root === "function") {
-      const root = context.data.session.root(target);
-      if (context.data.session.get(root) !== undefined) return root;
-    }
-    let cursor = target;
-    const seen = new Set<string>();
-    while (!seen.has(cursor)) {
-      seen.add(cursor);
-      const parentID: string | undefined = context.data.session.get(cursor)?.parentID;
-      if (parentID === undefined) return cursor;
-      if (context.data.session.get(parentID) === undefined) return cursor;
-      cursor = parentID;
-    }
-    return target;
-  };
-
-  const activeModelRef = (sessionID?: string): string | undefined => {
-    const target = sessionID ?? routeSession();
-    const rootID = mainSessionID(sessionID);
-    const fromMain = rootID === undefined ? undefined : context.data.session.get(rootID)?.model;
-    if (fromMain !== undefined) return `${fromMain.providerID}/${fromMain.id}`;
-    const fromTarget = target === undefined ? undefined : context.data.session.get(target)?.model;
-    if (fromTarget !== undefined) return `${fromTarget.providerID}/${fromTarget.id}`;
-    const fromPrompt = context.ui.model?.current?.();
-    if (fromPrompt !== undefined) return `${fromPrompt.providerID}/${fromPrompt.modelID}`;
-    return undefined;
-  };
-
-  const activeCatalogModel = (
-    models: ReadonlyArray<Model>,
-    sessionID?: string,
-  ): Model | undefined => {
-    const ref = activeModelRef(sessionID);
-    if (ref === undefined) return undefined;
-    return models.find((one) => `${one.providerID}/${one.id}` === ref);
-  };
-
-  const effectiveDraft = (
-    sessionID?: string,
-    respectProviderEdit = false,
-  ): {
-    readonly models: ReadonlyArray<Model>;
-    readonly clean: Draft;
-    readonly fallback: FallbackReason | undefined;
-  } => {
-    const models = catalogue(listed(sessionID));
-    const held = hold(sessionID);
-    const activeModel = activeCatalogModel(models, sessionID);
-    if (
-      respectProviderEdit &&
-      editingProvider !== undefined &&
-      editingProvider !== activeModel?.providerID
-    ) {
-      return { models, clean: usableDraft(held, models), fallback: undefined };
-    }
-    const resolved = resolveEffectiveDraft(held, models, activeModel);
-    return { models, clean: resolved.clean, fallback: resolved.fallback };
-  };
-
-  type Snapshot = {
-    readonly models: ReadonlyArray<Model>;
-    readonly clean: Draft;
-    readonly fallback: FallbackReason | undefined;
-    readonly rows: ReadonlyArray<Resolution>;
-    readonly method: SelectionMethod["badge"];
-    readonly judge: JudgeView;
-  };
-
-  // One snapshot per revision and directory: the sidebar reads rows, the
-  // fallback label and the method badge from the same draft, and the blade
-  // reuses the same judge view for every band instead of rebuilding it per
-  // band. The revision signal subscribes the render; the directory keeps two
-  // worktrees from sharing models. The model list and the active model ride
-  // in the key because the host can publish models without bumping the
-  // revision, and a stale snapshot would hide them.
-  const snapshots = new Map<
-    string,
-    {
-      readonly rev: number;
-      readonly modelsKey: string;
-      readonly activeRef: string | undefined;
-      readonly snapshot: Snapshot;
-    }
-  >();
-
-  const snapshotFor = (sessionID: string): Snapshot => {
-    const rev = revision();
-    const target = directoryFor(sessionID);
-    const listed = modelListFor(sessionID);
-    const modelsKey =
-      listed === undefined
-        ? "pending"
-        : listed
-            .map((one) => {
-              const model = one as { readonly providerID?: unknown; readonly id?: unknown };
-              return `${String(model.providerID ?? "")}/${String(model.id ?? "")}`;
-            })
-            .join("\u0001");
-    const activeRef = activeModelRef(sessionID);
-    const key = `${target}\0${sessionID}`;
-    const cached = snapshots.get(key);
-    if (
-      cached !== undefined &&
-      cached.rev === rev &&
-      cached.modelsKey === modelsKey &&
-      cached.activeRef === activeRef
-    )
-      return cached.snapshot;
-    const emptySnapshot: Snapshot = {
-      models: [],
-      clean: empty(target),
-      fallback: undefined,
-      rows: [],
-      method: "Session",
-      judge: judgeView([], undefined),
-    };
-    if (!isDirectoryReady(target) || listed === undefined) {
-      snapshots.set(key, { rev, modelsKey, activeRef, snapshot: emptySnapshot });
-      if (!isDirectoryReady(target)) void ensure(target);
-      return emptySnapshot;
-    }
-    const { models, clean, fallback } = effectiveDraft(sessionID);
-    const active = configuredProfiles(clean);
-    const found = active.length === 0 ? [] : resolve(clean, models);
-    const rows = active.map((profile, atIndex) => found[atIndex] ?? absent(profile.name));
-    const snapshot: Snapshot = {
-      models,
-      clean,
-      fallback,
-      rows,
-      method: selectionMethodOf({
-        draft: clean,
-        jevAvailable: isJevAvailable(clean, decisionsFor(target)),
-        sessionModel: activeModelRef(sessionID),
-      }).badge,
-      judge: judgeView(active, clean.judge),
-    };
-    snapshots.set(key, { rev, modelsKey, activeRef, snapshot });
-    return snapshot;
-  };
-
-  const isDirectoryReady = (target: string): boolean => current === target || cache.has(target);
 
   const persist = async (): Promise<void> => {
-    const sessionID = routeSession();
-    const models = catalogue(listed(sessionID));
-    const activeModel = activeCatalogModel(models, sessionID);
+    const sessionID = routeSession(store);
+    const models = catalogue(modelListFor(store, sessionID) ?? []);
+    const activeModel = activeCatalogModel(store, models, sessionID);
     const sanitized =
-      editingProvider !== undefined && editingProvider !== activeModel?.providerID
-        ? usableDraft(draft, models)
-        : resolveEffectiveDraft(draft, models, activeModel).clean;
-    editingProvider = undefined;
+      store.editingProvider !== undefined && store.editingProvider !== activeModel?.providerID
+        ? usableDraft(store.draft, models)
+        : resolveEffectiveDraft(store.draft, models, activeModel).clean;
+    store.editingProvider = undefined;
     try {
       const writtenPath = await save(sanitized);
       const committed = copy({ ...sanitized, source: writtenPath, problems: [] });
-      assignDraft(draft, committed);
-      cache.clear();
-      cache.set(committed.directory, copy(committed));
-      setRevision((value) => value + 1);
+      assignDraft(store.draft, committed);
+      store.cache.clear();
+      store.cache.set(committed.directory, copy(committed));
+      store.bumpRevision();
       context.ui.toast.show({
         title: "Routing",
         message: "The config was written",
         variant: "success",
       });
     } catch (problem) {
-      assignDraft(draft, copy(sanitized));
-      setRevision((value) => value + 1);
+      assignDraft(store.draft, copy(sanitized));
+      store.bumpRevision();
       context.ui.toast.show({
         title: "Routing",
-        message: message(problem),
+        message: messageOf(problem),
         variant: "error",
       });
     }
@@ -763,8 +457,8 @@ export const registerRouting = (
   };
 
   const onChange = (next: Draft): void => {
-    assignDraft(draft, copy(next));
-    setRevision((value) => value + 1);
+    assignDraft(store.draft, copy(next));
+    store.bumpRevision();
   };
 
   const cursorInput = () => ({
@@ -787,9 +481,9 @@ export const registerRouting = (
   });
 
   const renderModal = () => {
-    const sessionID = routeSession();
-    const target = directoryFor(sessionID);
-    const { models, clean, fallback } = effectiveDraft(sessionID, true);
+    const sessionID = routeSession(store);
+    const target = directoryFor(store, sessionID);
+    const { models, clean, fallback } = effectiveDraft(store, sessionID, true);
     const active = configuredProfiles(clean);
     const found = resolve(clean, models);
 
@@ -812,11 +506,11 @@ export const registerRouting = (
       catalogue: models,
       draft: clean,
       fallback,
-      sessionModel: activeModelRef(sessionID),
-      jevAvailable: isJevAvailable(clean, decisionsFor(target)),
+      sessionModel: activeModelRef(store, sessionID),
+      jevAvailable: isJevAvailable(clean, decisionsFor(store, target)),
       tab: activeTab,
       ...cursorInput(),
-      loading: loading === target,
+      loading: isLoading(store, target),
       onTabChange: (next) => {
         activeTab = next;
         showModal();
@@ -826,7 +520,7 @@ export const registerRouting = (
         showModal();
       },
       onProviderChange: (next) => {
-        editingProvider = next.provider;
+        store.editingProvider = next.provider;
         onChange(next);
         showModal();
       },
@@ -835,11 +529,11 @@ export const registerRouting = (
         context.ui.dialog.clear();
       },
       onClose: () => {
-        if (editingProvider !== undefined) {
-          editingProvider = undefined;
-          cache.delete(target);
-          if (current === target) current = undefined;
-          setRevision((value) => value + 1);
+        if (store.editingProvider !== undefined) {
+          store.editingProvider = undefined;
+          store.cache.delete(target);
+          if (store.current === target) store.current = undefined;
+          store.bumpRevision();
         }
         context.ui.dialog.clear();
       },
@@ -864,11 +558,11 @@ export const registerRouting = (
   };
 
   const openModal = async (): Promise<void> => {
-    editingProvider = undefined;
-    const sessionID = routeSession();
-    await ensure(directoryFor(sessionID));
-    decisions.clear();
-    const { models, clean } = effectiveDraft(sessionID);
+    store.editingProvider = undefined;
+    const sessionID = routeSession(store);
+    await ensure(store, directoryFor(store, sessionID));
+    resetDecisions(store);
+    const { models, clean } = effectiveDraft(store, sessionID);
     if (!isProviderAvailable(clean.provider, models)) {
       void providerPicker({
         dialog: context.ui.dialog,
@@ -877,7 +571,7 @@ export const registerRouting = (
       }).then((edit) => {
         if (edit !== undefined) {
           const next = applied(clean, edit);
-          editingProvider = next.provider;
+          store.editingProvider = next.provider;
           onChange(next);
         }
         showModal();
@@ -906,10 +600,10 @@ export const registerRouting = (
         },
         onOpenModal: () => openModal(),
         onOpenHistory: () => context.ui.panel.open(HISTORY_PANEL),
-        rows: () => snapshotFor(input.sessionID).rows,
-        usingDefaults: () => snapshotFor(input.sessionID).fallback !== undefined,
-        warningText: () => sidebarFallbackLabel(snapshotFor(input.sessionID).fallback),
-        method: () => snapshotFor(input.sessionID).method,
+        rows: () => snapshotFor(store, input.sessionID).rows,
+        usingDefaults: () => snapshotFor(store, input.sessionID).fallback !== undefined,
+        warningText: () => sidebarFallbackLabel(snapshotFor(store, input.sessionID).fallback),
+        method: () => snapshotFor(store, input.sessionID).method,
       }),
   });
 
@@ -921,7 +615,7 @@ export const registerRouting = (
         line: () => {
           const session = context.data.session.get(input.sessionID);
           if (session?.parentID == null) return undefined;
-          const snapshot = snapshotFor(input.sessionID);
+          const snapshot = snapshotFor(store, input.sessionID);
           return subagentLine({
             session,
             profiles: configuredProfiles(snapshot.clean),
@@ -940,7 +634,7 @@ export const registerRouting = (
           routingBlade({
             context,
             panel,
-            judgeView: () => snapshotFor(panel.sessionID).judge,
+            judgeView: () => snapshotFor(store, panel.sessionID).judge,
           }),
       ),
   });
