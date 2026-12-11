@@ -94,10 +94,7 @@ describe("externalLoads", () => {
       externalLoads('<meta http-equiv="refresh" content="0; url=https://x.test/page">', {}),
     ).toEqual([{ target: "https://x.test/page", kind: "remote" }]);
     expect(
-      externalLoads(
-        "<meta http-equiv=\"Refresh\" content=\"0; URL='https://x.test/quoted'\">",
-        {},
-      ),
+      externalLoads('<meta http-equiv="Refresh" content="0; URL=\'https://x.test/quoted\'">', {}),
     ).toEqual([{ target: "https://x.test/quoted", kind: "remote" }]);
   });
 
