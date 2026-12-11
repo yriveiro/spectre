@@ -512,10 +512,10 @@ export const composeBrain = async (
   const warnings: Array<string> = [
     `attached the installed d3 ${resolvedD3.value.version} at vendor/d3.min.js`,
   ];
-  const neurons: Array<ClientNeuron> = snap.neurons.map(({ body: _rawBody, ...rest }, idx) => ({
-    ...rest,
-    bodyHtml: renderBodyHtml(snap.neurons[idx]!, warnings),
-  }));
+  const neurons: Array<ClientNeuron> = snap.neurons.map((neuron) => {
+    const { body: _rawBody, ...rest } = neuron;
+    return { ...rest, bodyHtml: renderBodyHtml(neuron, warnings) };
+  });
 
   const title = `${snap.projectName} · Brain`;
   const html = buildBrainDocument(title, resolvedD3.value.version, {

@@ -399,7 +399,22 @@ const beginStart = (ctx: Plugin.Context) =>
     // when the branch is already there. Cutting a migration from `base` and switching to
     // the branch afterwards would work, and every read below would then be comparing the
     // branch's head against a commit that has nothing to do with it.
-    const cut = state.kind === "existing" ? branch : base!;
+    const cut = state.kind === "existing" ? branch : base;
+    if (cut === undefined)
+      return answer(
+        rejected(
+          input.base === undefined
+            ? `no base ref resolved; tried ${BASES.join(", ")}. Fetch, or pass \`base\` explicitly.`
+            : `base "${input.base}" does not resolve; check the ref name, fetch, or pass a base that resolves.`,
+        ),
+      );
+
+    if (sessionDirectory === undefined)
+      return answer(
+        rejected(
+          "this call has no session, so there is nothing to move into the worktree. Open a session in the project's trunk worktree and call it again.",
+        ),
+      );
 
     // The worktree is cut from `cut`, so `cut` is what its head has to equal.
     // Reading the calling checkout's HEAD instead reports a mismatch for every
@@ -422,7 +437,7 @@ const beginStart = (ctx: Plugin.Context) =>
         // (`packages/core/src/git.ts` at v2.5.1). Naming the session's own worktree
         // gives it a `.git` file pointing back at the bare one, and for an ordinary
         // checkout this is the same path the fallback would have used.
-        from: AbsolutePath.make(sessionDirectory!),
+        from: AbsolutePath.make(sessionDirectory),
       }),
     );
 

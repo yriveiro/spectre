@@ -27,7 +27,8 @@ export const ownershipOf = (
   const ranked = [...byAuthor].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const total = commits.length;
   const share = (count: number) => count / total;
-  const top = ranked[0]!;
+  const top = ranked[0];
+  if (top === undefined) return null;
   return {
     commits: total,
     authors: ranked.length,

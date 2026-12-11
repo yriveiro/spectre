@@ -44,16 +44,31 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        "noNonNullAssertion": "off",
-        "useTemplate": "off"
+        "noNonNullAssertion": "on",
+        "useTemplate": "on"
       }
     }
   },
   "overrides": [
     {
+      "includes": ["test/**", "eval/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off",
+            "useTemplate": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/examples/**", "**/fixtures/**"],
       "linter": {
         "rules": {
+          "style": {
+            "noNonNullAssertion": "off",
+            "useTemplate": "off"
+          },
           "a11y": {
             "useAltText": "off",
             "useButtonType": "off"

@@ -85,7 +85,7 @@ flowchart TD
 
 The tool registers inside `tools.update`, which runs third in the plugin effect (index.ts:34-37), after skills. It captures `ctx.location.directory` once, so `target` resolves against the project directory and not the process working directory (tools/index.ts:36). The host supplies no Solid detector and no file-read domain in `Plugin.Context`, so Spectre reads the tree with `Bun.file` and `Bun.Glob`. The tool declares `permission: "read"`, and the host permission policy checks that action name before it offers the tool (packages/core/src/tool.ts:636). The reader adds a value and never replaces a host registry entry.
 
-The skill and the tool are separate surfaces. The skill sets `autoinvoke: false`, so the host never loads it on its own, and its body tells the model to call `tools.spectre.solidjs` (skills/definitions/solidjs-best-practices/SKILL.md:9). The preload is the only automatic path. `attachSkillPreload` registers three hooks inside the plugin scope: `ctx.tool.hook("execute.after")`, `ctx.session.hook("prompt")`, and `ctx.session.hook("context")` (skills/preload.ts:911-922). The prompt hook stores the result in message metadata, and the context hook rewrites the user message before the model call (skills/preload.ts:697-715).
+The skill and the tool are separate surfaces. The skill sets `autoinvoke: false`, so the host never loads it on its own, and its body tells the model to call `tools.spectre.solidjs` (skills/definitions/solidjs-best-practices/SKILL.md:9). The preload is the only automatic path. `attachSkillPreload` registers three hooks inside the plugin scope: `ctx.tool.hook("execute.after")`, `ctx.session.hook("prompt")`, and `ctx.session.hook("context")` (skills/preload.ts:916). The prompt hook stores the result in message metadata, and the context hook rewrites the user message before the model call (skills/preload.ts:702).
 
 ## 4. Using it
 
@@ -218,7 +218,7 @@ export const Output = Schema.Union([DetectResult, AuditResult, Refused]);
 | bounds | 200 files, 256 KiB per file, 2 MiB total, 8 MiB per lockfile | the shared `SOLIDJS_DETECT_BOUNDS` constant, passed into `detect` |
 
 - **Returns / effects:** a `<skill_preload>` block on the user message, or an appended block on the skill tool result. The body lists `directory`, `mode`, `compatible`, `framework`, `solid`, the optional packages, `config`, `incompatible`, `warnings`, and at most ten evidence items (skills/definitions/solidjs-best-practices/index.ts:57-73).
-- **Errors:** `DetectAbortedError` and `DetectBoundedError` become `kind: "skip"` with the error message, so the prompt proceeds without a block (skills/definitions/solidjs-best-practices/index.ts:102-107). A missing read permission skips the preload before it runs (skills/preload.ts:807-810).
+- **Errors:** `DetectAbortedError` and `DetectBoundedError` become `kind: "skip"` with the error message, so the prompt proceeds without a block (skills/definitions/solidjs-best-practices/index.ts:102-107). A missing read permission skips the preload before it runs (skills/preload.ts:812).
 
 ## 6. Lifecycle
 
@@ -243,7 +243,7 @@ sequenceDiagram
   Tool-->>Model: page, totals, truncated
 ```
 
-A call reads the tree and returns, so `codemode.idempotent` is safe at a Code Mode suspend. The feature writes no file, opens no cache, and keeps no state between calls. Order matters. The preload runs before the first model turn. `audit` runs `detect` before it reads a source file, so every finding reflects one verdict. The preload runs again when the model calls the skill tool, and an existing preload block on the result suppresses a second one (skills/preload.ts:793). The tool passes `SOLIDJS_DETECT_BOUNDS` to both actions, and it turns `DetectBoundedError` into `status: "refused"` with the cap message (tools/definitions/solidjs/index.ts:22-27, tools/definitions/solidjs/index.ts:190-207). The preload turns the same error into `kind: "skip"` (skills/definitions/solidjs-best-practices/index.ts:102-107).
+A call reads the tree and returns, so `codemode.idempotent` is safe at a Code Mode suspend. The feature writes no file, opens no cache, and keeps no state between calls. Order matters. The preload runs before the first model turn. `audit` runs `detect` before it reads a source file, so every finding reflects one verdict. The preload runs again when the model calls the skill tool, and an existing preload block on the result suppresses a second one (skills/preload.ts:798). The tool passes `SOLIDJS_DETECT_BOUNDS` to both actions, and it turns `DetectBoundedError` into `status: "refused"` with the cap message (tools/definitions/solidjs/index.ts:22-27, tools/definitions/solidjs/index.ts:190-207). The preload turns the same error into `kind: "skip"` (skills/definitions/solidjs-best-practices/index.ts:102-107).
 
 ## 7. Failure modes
 
@@ -374,7 +374,7 @@ The seven gap-lens checks keep their previous verdicts except on the closed gaps
 ## 10. References
 
 - **Entry points:** tools/definitions/solidjs/index.ts:168, tools/definitions/solidjs/detect.ts:455, tools/definitions/solidjs/audit.ts:466, skills/definitions/solidjs-best-practices/index.ts:113
-- **Internals:** tools/definitions/solidjs/detect.ts:238, tools/definitions/solidjs/detect.ts:258, tools/definitions/solidjs/detect.ts:319, tools/definitions/solidjs/audit.ts:190, tools/definitions/solidjs/audit.ts:454, skills/preload.ts:697, skills/preload.ts:899
+- **Internals:** tools/definitions/solidjs/detect.ts:238, tools/definitions/solidjs/detect.ts:258, tools/definitions/solidjs/detect.ts:319, tools/definitions/solidjs/audit.ts:190, tools/definitions/solidjs/audit.ts:454, skills/preload.ts:702, skills/preload.ts:904
 - **Registration:** tools/index.ts:36, skills/index.ts:16, skills/index.ts:26
 - **Catalogue:** skills/definitions/solidjs-best-practices/SKILL.md:5, skills/definitions/solidjs-best-practices/references/anti-patterns.md:3, skills/definitions/solidjs-best-practices/references/version-gate.md
 - **Tests:** test/tools/solidjs.test.ts, test/skills/solidjs-best-practices.test.ts

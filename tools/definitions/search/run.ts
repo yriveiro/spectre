@@ -137,8 +137,12 @@ export const run = (
       let end = TRUNCATE_BYTES;
       while (end > 0) {
         let start = end - 1;
-        while (start > 0 && (encoded[start]! & 0xc0) === 0x80) start--;
-        const lead = encoded[start]!;
+        let lead = encoded[start];
+        while (start > 0 && lead !== undefined && (lead & 0xc0) === 0x80) {
+          start -= 1;
+          lead = encoded[start];
+        }
+        if (lead === undefined) break;
         const width = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
         if (start + width <= end) break;
         end = start;

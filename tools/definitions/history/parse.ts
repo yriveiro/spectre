@@ -81,12 +81,15 @@ export const parseShort = (raw: string, line: number): Blame | null => {
   // A leading `^` marks a boundary commit, so the sha field is `\^?[0-9a-f]+`.
   const matched = /^(\^?[0-9a-f]+)\s\d+\)?\s?(.*)$/.exec(head);
   if (matched === null) return null;
+  const sha = matched[1];
+  const summary = matched[2];
+  if (sha === undefined || summary === undefined) return null;
   return {
     line,
-    sha: matched[1]!,
+    sha,
     author: "",
     date: "",
-    summary: matched[2]!,
+    summary,
   };
 };
 
@@ -95,6 +98,8 @@ export const parsePorcelain = (raw: string, line: number): Blame | null => {
   const [header, ...rest] = raw.split("\n");
   const matched = /^([0-9a-f]{7,40})\s\d+\s\d+/.exec((header ?? "").trim());
   if (matched === null) return null;
+  const sha = matched[1];
+  if (sha === undefined) return null;
 
   const fields = new Map<string, string>();
   for (const one of rest) {
@@ -105,7 +110,7 @@ export const parsePorcelain = (raw: string, line: number): Blame | null => {
   const stamp = fields.get("author-time") ?? "";
   return {
     line,
-    sha: matched[1]!,
+    sha,
     author: fields.get("author") ?? "",
     date: stamp === "" ? "" : new Date(Number(stamp) * 1000).toISOString().slice(0, 10),
     summary: fields.get("summary") ?? "",

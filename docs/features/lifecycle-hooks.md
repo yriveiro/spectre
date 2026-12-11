@@ -133,7 +133,7 @@ Registered nocturna skill telemetry
 
 ### Turn off skill preloads
 
-Set `SPECTRE_SKILL_PRELOAD` to `false` or `0` before OpenCode starts. The tool and prompt hooks then stop reading and attaching skill bodies (`skills/preload.ts:90-93`, `skills/preload.ts:781-788`, `skills/preload.ts:858`). The prompt callback still runs, because it strips spoofed metadata before it reads the switch (`skills/preload.ts:857-858`). The context and compaction callbacks still replay whatever valid metadata a prompt carried. Any other value leaves preloads on.
+Set `SPECTRE_SKILL_PRELOAD` to `false` or `0` before OpenCode starts. The tool and prompt hooks then stop reading and attaching skill bodies (`skills/preload.ts:90-93`, `skills/preload.ts:786`, `skills/preload.ts:863`). The prompt callback still runs, because it strips spoofed metadata before it reads the switch (`skills/preload.ts:862`). The context and compaction callbacks still replay whatever valid metadata a prompt carried. Any other value leaves preloads on.
 
 ### Move a session home
 
@@ -249,11 +249,11 @@ Identity gate: `spectre` gets the catalog-aware text. `spectre-lean`, `wraith`, 
 
 - **Kind:** hook attach, `session.prompt`, `session.context`, `session.compaction`, `tool.execute.after`
 - **Signature:** `(ctx: Plugin.Context, skills: ReadonlyArray<LoadedSkill>) => Effect.Effect<void, never, Scope.Scope>`
-- **Parameters / properties:** `skills` is the loaded set. The attach keeps only those with a `preload` declaration, and returns before registering anything when that set is empty (`skills/preload.ts:904-908`).
-- **Returns / effects:** appends a bounded block to a `skill` tool result, or stores `spectreSkillPreload` metadata on a prompt and replays it into every context and compaction request (`skills/preload.ts:773-828`, `skills/preload.ts:845-897`).
-- **Errors:** never. `guardHook` logs and returns on a non-interrupt cause (`skills/preload.ts:770-771`).
+- **Parameters / properties:** `skills` is the loaded set. The attach keeps only those with a `preload` declaration, and returns before registering anything when that set is empty (`skills/preload.ts:909`).
+- **Returns / effects:** appends a bounded block to a `skill` tool result, or stores `spectreSkillPreload` metadata on a prompt and replays it into every context and compaction request (`skills/preload.ts:778`, `skills/preload.ts:850`).
+- **Errors:** never. `guardHook` logs and returns on a non-interrupt cause (`skills/preload.ts:775`).
 
-Identity gates: the tool path needs tool `skill`, status `completed`, and no codemode call. It also needs a decoded id with a `preload` and no existing `spectrePreload` metadata. It needs matching provenance, an allowed read policy, and a resolved directory (`skills/preload.ts:781-810`). The prompt path needs requested skills that Spectre owns and a passing read policy. It caps the batch at four skills and 8192 aggregate bytes (`skills/preload.ts:23-24`, `skills/preload.ts:746`, `skills/preload.ts:858-890`).
+Identity gates: the tool path needs tool `skill`, status `completed`, and no codemode call. It also needs a decoded id with a `preload` and no existing `spectrePreload` metadata. It needs matching provenance, an allowed read policy, and a resolved directory (`skills/preload.ts:786`). The prompt path needs requested skills that Spectre owns and a passing read policy. It caps the batch at four skills and 8192 aggregate bytes (`skills/preload.ts:23-24`, `skills/preload.ts:751`, `skills/preload.ts:863`).
 
 ### `attach` (effect watch)
 
@@ -386,8 +386,8 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:96`
-- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:899`, `skills/definitions/effect-best-practices/watch.ts:147`
-- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:715`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:911`, `tools/definitions/nocturna/telemetry.ts:1312`
+- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:201`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:392`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
+- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:52`, `tools/definitions/search/apply.ts:715`, `tools/definitions/search/measure.ts:423`, `tools/definitions/routing/guard.ts:409`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/return/standing.ts:88`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/index.ts:328`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
