@@ -28,7 +28,8 @@ import {
   save,
   usableDraft,
 } from "./data.ts";
-import { page, type TabId } from "./page.tsx";
+import { page } from "./page.tsx";
+import type { TabId } from "./page-types.ts";
 
 /**
  * The routing modal controller: the page render, the dialog open/show

@@ -2,92 +2,46 @@ import { usePlugin } from "@opencode/plugin/tui";
 import type { ResolvedTheme } from "@opencode/theme/tui";
 import { type KeyEvent, type RGBA, TextAttributes } from "@opentui/core";
 import { type JSX, useRenderer } from "@opentui/solid";
-import {
-  type CrosscheckRow,
-  crosscheckRows,
-  crosscheckValue,
-  crosscheckEffortValue,
-  type EntryRow,
-  layoutMetrics,
-  type LayoutMetrics,
-  type PageInput,
-  type ProfileRow,
-  isExpensiveCost,
-  INDENT,
-  rungsView,
-  type TabId,
-  TABS,
-  usableEntryRows,
-} from "./page-types.ts";
 import { createSignal } from "solid-js";
-import {
-  FILE_NAME,
-  JEV_MODEL,
-  judgeRef,
-  KNOWN_ORDER,
-} from "../../tools/definitions/routing/index.ts";
-import { bindKeyboard, field, h, type Palette, palette, show, trimPrefix } from "../render.ts";
-import { infoBadge, moveBadges, removeBadge, statusToggleBadge } from "./badges.tsx";
-import { dispatchModalKey, providerBar, selectionBar, selectControl, stepRow, stepTab } from "./page-modal.tsx";
+import { FILE_NAME, JEV_MODEL, judgeRef } from "../../tools/definitions/routing/index.ts";
+import { bindKeyboard, field, h, type Palette, palette, show } from "../render.ts";
 import { applied, type Edit } from "./controls.tsx";
 import { crosscheckEffortPicker, crosscheckModelPicker } from "./controls-crosscheck.tsx";
 import { effortPicker } from "./controls-effort.tsx";
-import {
-  DEFAULT_PROVIDER,
-  isProviderAvailable,
-  modelPicker,
-  pinPicker,
-} from "./controls-models.tsx";
+import { isProviderAvailable, modelPicker, pinPicker } from "./controls-models.tsx";
 import { addProfilePrompt, preview } from "./controls-preview.tsx";
 import { profileInfo, removeProfilePicker } from "./controls-profiles.tsx";
 import { providerPicker, removeModelPicker } from "./controls-provider.tsx";
 import {
   type Draft,
   type FallbackReason,
-  formatCost,
   isCustomProfile,
-  isModelUsable,
   isProfileEnabled,
   type Model,
-  normalizeCost,
   type Profile,
-  type Resolution,
 } from "./data.ts";
-
-
-
-
-
-
-const cell = (width: number, value: () => string, tone: RGBA): JSX.Element =>
-  h("text", { width, flexShrink: 0, fg: tone, truncate: true, wrapMode: "none" }, value);
-
-const modelCell = (width: number, value: () => string, tone: RGBA): JSX.Element =>
-  h(
-    "text",
-    {
-      width,
-      flexGrow: 1,
-      flexShrink: 1,
-      flexBasis: 0,
-      minWidth: 0,
-      fg: tone,
-      truncate: true,
-      wrapMode: "none",
-    },
-    value,
-  );
-
-const costCell = (width: number, value: () => string, tone: RGBA): JSX.Element =>
-  h("text", { width, flexShrink: 0, fg: tone, wrapMode: "none" }, () => value().padStart(width));
-
-const indentedLine = (tone: RGBA, text: string): JSX.Element =>
-  h(
-    "box",
-    { paddingLeft: INDENT, paddingRight: 1 },
-    h("text", { fg: tone, wrapMode: "word" }, text),
-  );
-
+import {
+  cell,
+  costCell,
+  entryRow,
+  indentedLine,
+  modelCell,
+  profileListRow,
+  profileRow,
+} from "./page-bands.tsx";
+import { dispatchModalKey, providerBar, selectionBar, stepRow, stepTab } from "./page-modal.tsx";
+import {
+  type CrosscheckRow,
+  crosscheckRows,
+  type EntryRow,
+  INDENT,
+  type LayoutMetrics,
+  layoutMetrics,
+  type PageInput,
+  type ProfileRow,
+  type TabId,
+  usableEntryRows,
+} from "./page-types.ts";
 
 type WarningItem = {
   readonly tone: "warning" | "error";
@@ -219,265 +173,6 @@ const tabBar = (input: {
           ),
         );
       }),
-    ),
-  );
-};
-
-const profileListRow = (
-  colors: Palette,
-  cols: LayoutMetrics["profileListColumns"],
-  profile: Profile,
-  selected: boolean,
-  actions: {
-    readonly toggle: () => void;
-    readonly info: () => void;
-    readonly remove: () => void;
-    readonly selectRow: () => void;
-  },
-): JSX.Element => {
-  const [hovered, setHovered] = createSignal(false);
-  const enabled = isProfileEnabled(profile);
-  const custom = isCustomProfile(profile);
-  const nameProps = {
-    width: cols.name,
-    flexShrink: 0,
-    fg: selected ? colors.cyan : enabled ? colors.text : colors.muted,
-    attributes: selected ? TextAttributes.BOLD : TextAttributes.NONE,
-    truncate: true,
-    wrapMode: "none",
-    onMouseUp: actions.toggle,
-  };
-  return h(
-    "box",
-    {
-      flexDirection: "column",
-      width: "100%",
-      backgroundColor: () => (hovered() ? colors.rowHoverBg : undefined),
-      onMouseOver: () => {
-        setHovered(true);
-        actions.selectRow();
-      },
-      onMouseOut: () => setHovered(false),
-    },
-    h(
-      "box",
-      { flexDirection: "row", columnGap: 1, width: "100%" },
-      cell(cols.gutter, () => (selected ? "▸" : " "), colors.cyan),
-      infoBadge({ colors, width: cols.info, onOpen: actions.info }),
-      h("text", nameProps, () => profile.name),
-      cell(cols.kind, () => (custom ? "custom" : "default"), custom ? colors.teal : colors.muted),
-      statusToggleBadge({ colors, width: cols.status, enabled, onToggle: actions.toggle }),
-      modelCell(
-        cols.summary,
-        () => profile.match ?? profile.why ?? "-",
-        enabled ? colors.muted : colors.disabled,
-      ),
-      custom
-        ? removeBadge({ colors, width: cols.remove, onRemove: actions.remove })
-        : cell(cols.remove, () => "-", colors.faint),
-    ),
-  );
-};
-
-
-const profileRow = (
-  colors: Palette,
-  cols: LayoutMetrics["profileColumns"],
-  row: ProfileRow,
-  selected: boolean,
-  actions: {
-    readonly effort: () => void;
-    readonly pin: () => void;
-    readonly crosscheck: () => void;
-    readonly crosscheckEffort: () => void;
-    readonly info: () => void;
-    readonly selectRow: () => void;
-  },
-): JSX.Element => {
-  const profile = row.profile;
-  const [hovered, setHovered] = createSignal(false);
-  const costText = normalizeCost(row.resolution?.cost) ?? "-";
-  const costTone = isExpensiveCost(costText) ? colors.yellow : colors.muted;
-  const crossCostText = normalizeCost(row.resolution?.crosscheckCost) ?? "-";
-  const crossCostTone = isExpensiveCost(crossCostText) ? colors.yellow : colors.muted;
-  const effort = profile.effort ?? (profile.pinned !== undefined ? "Pinned" : "-");
-  const ref = row.resolution?.ref ?? "-";
-  const nameProps = {
-    width: cols.name,
-    flexShrink: 0,
-    fg: selected ? colors.cyan : colors.text,
-    attributes: selected ? TextAttributes.BOLD : TextAttributes.NONE,
-    truncate: true,
-    wrapMode: "none",
-    onMouseUp: actions.effort,
-  };
-  return h(
-    "box",
-    {
-      flexDirection: "column",
-      width: "100%",
-      backgroundColor: () => (hovered() ? colors.rowHoverBg : undefined),
-      onMouseOver: () => {
-        setHovered(true);
-        actions.selectRow();
-      },
-      onMouseOut: () => setHovered(false),
-    },
-    h(
-      "box",
-      { flexDirection: "row", columnGap: 1, width: "100%" },
-      cell(cols.gutter, () => (selected ? "▸" : " "), colors.cyan),
-      infoBadge({ colors, width: cols.info, onOpen: actions.info }),
-      h("text", nameProps, () => profile.name),
-      selectControl({
-        colors,
-        width: cols.model,
-        flexGrow: 1,
-        value: ref,
-        onOpen: actions.pin,
-      }),
-      selectControl({ colors, width: cols.effort, value: effort, onOpen: actions.effort }),
-      costCell(cols.cost, () => costText, costTone),
-    ),
-    h(
-      "box",
-      {
-        flexDirection: "row",
-        alignItems: "center",
-        width: "100%",
-        columnGap: 1,
-      },
-      h(
-        "box",
-        {
-          // The label is right-aligned so both selects start at the Model and
-          // Effort columns whatever width the Profile column takes.
-          width: cols.gutter + cols.info + cols.name + 2,
-          flexShrink: 0,
-          flexDirection: "row",
-          justifyContent: "flex-end",
-        },
-        h("text", { fg: colors.blue, wrapMode: "none" }, "↳ crosscheck:"),
-      ),
-      selectControl({
-        colors,
-        width: cols.model,
-        flexGrow: 1,
-        value: crosscheckValue(row),
-        tone: profile.crosscheck === undefined ? colors.muted : undefined,
-        onOpen: actions.crosscheck,
-      }),
-      selectControl({
-        colors,
-        width: cols.effort,
-        value: crosscheckEffortValue(row),
-        tone: profile.crosscheck === undefined ? colors.muted : undefined,
-        onOpen: actions.crosscheckEffort,
-      }),
-      costCell(cols.cost, () => crossCostText, crossCostTone),
-    ),
-    show(
-      () => row.resolution?.crosscheckProblem !== undefined,
-      () => indentedLine(colors.warning, row.resolution?.crosscheckProblem ?? ""),
-    ),
-    show(
-      () => row.resolution !== undefined && row.resolution.problem !== undefined,
-      () => indentedLine(colors.warning, row.resolution?.problem ?? ""),
-    ),
-  );
-};
-
-const priorityCell = (input: {
-  readonly colors: Palette;
-  readonly width: number;
-  readonly order: number | undefined;
-  readonly up: (() => void) | undefined;
-  readonly down: (() => void) | undefined;
-}): JSX.Element =>
-  h(
-    "box",
-    {
-      width: input.width,
-      flexShrink: 0,
-      flexDirection: "row",
-      columnGap: 1,
-    },
-    h(
-      "text",
-      { fg: input.colors.faint, wrapMode: "none" },
-      input.order === undefined ? "-" : String(input.order),
-    ),
-    input.up === undefined || input.down === undefined
-      ? null
-      : moveBadges({ colors: input.colors, onUp: input.up, onDown: input.down }),
-  );
-
-const entryRow = (
-  colors: Palette,
-  cols: LayoutMetrics["entryColumns"],
-  row: EntryRow,
-  selected: boolean,
-  mode: "allowlist" | "crosscheck",
-  order: number | undefined,
-  actions: {
-    readonly enabled?: boolean;
-    readonly up?: (() => void) | undefined;
-    readonly down?: (() => void) | undefined;
-    readonly toggle?: (() => void) | undefined;
-    readonly remove?: (() => void) | undefined;
-    readonly selectRow: () => void;
-  },
-): JSX.Element => {
-  const model = row.model;
-  const [hovered, setHovered] = createSignal(false);
-  return h(
-    "box",
-    {
-      flexDirection: "column",
-      width: "100%",
-      backgroundColor: () => (hovered() ? colors.rowHoverBg : undefined),
-      onMouseOver: () => {
-        setHovered(true);
-        actions.selectRow();
-      },
-      onMouseOut: () => setHovered(false),
-    },
-    h(
-      "box",
-      { flexDirection: "row", columnGap: 1, width: "100%" },
-      cell(cols.gutter, () => (selected ? "▸" : " "), colors.cyan),
-      priorityCell({
-        colors,
-        width: cols.priority,
-        order,
-        up: mode === "crosscheck" && actions.enabled !== true ? undefined : actions.up,
-        down: mode === "crosscheck" && actions.enabled !== true ? undefined : actions.down,
-      }),
-      cell(cols.alias, () => row.alias, selected ? colors.cyan : colors.text),
-      cell(cols.family, () => model?.family ?? "-", colors.text),
-      cell(
-        cols.rungs,
-        () => (model === undefined || model.rungs.length === 0 ? "-" : rungsView(model.rungs)),
-        colors.muted,
-      ),
-      modelCell(cols.model, () => row.ref, colors.text),
-      costCell(
-        cols.cost,
-        () => (model === undefined ? "-" : formatCost(model.costInput, model.costOutput)),
-        colors.muted,
-      ),
-      mode === "crosscheck"
-        ? statusToggleBadge({
-            colors,
-            width: cols.remove,
-            enabled: actions.enabled ?? false,
-            onToggle: actions.toggle ?? (() => {}),
-          })
-        : removeBadge({
-            colors,
-            width: cols.remove,
-            onRemove: actions.remove ?? (() => {}),
-          }),
     ),
   );
 };
@@ -772,7 +467,6 @@ const activeTabBody = (input: {
   );
   return section(colors, undefined, headerCells.profiles(colors, metrics.profileColumns), profiles);
 };
-
 
 export const page = (input: PageInput): JSX.Element => {
   const context = usePlugin();

@@ -28,13 +28,13 @@ import {
   resolve as resolveDraft,
   usableDraft,
 } from "../../tui/routing/data";
+import { page } from "../../tui/routing/page";
 import {
   type EntryRow,
   layoutMetrics,
   type ProfileRow,
   type TabId,
 } from "../../tui/routing/page-types";
-import { page } from "../../tui/routing/page";
 
 const GREY = RGBA.fromInts(200, 200, 200, 255);
 const RAISED = RGBA.fromInts(40, 40, 48, 255);
@@ -1967,6 +1967,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "routing/focus.ts",
       "routing/list-modal.tsx",
       "routing/page-modal.tsx",
+      "routing/page-bands.tsx",
       "tools/index.tsx",
     ]) {
       delete require.cache[Bun.resolveSync(`${path}/${file}`, import.meta.dir)];

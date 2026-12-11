@@ -3,11 +3,12 @@
  * row steppers, and the keyboard dispatcher. One cluster, so the modal's
  * chrome cannot drift apart from the modal that shows it.
  */
-import { createSignal } from "solid-js";
+
+import { type KeyEvent, type RGBA, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
-import { TextAttributes, type RGBA } from "@opentui/core";
-import { DEFAULT_PROVIDER } from "./controls-models.tsx";
+import { createSignal } from "solid-js";
 import { h, type Palette, trimPrefix } from "../render.ts";
+import { DEFAULT_PROVIDER } from "./controls-models.tsx";
 import type { TabId } from "./page-types.ts";
 import { TABS } from "./page-types.ts";
 
@@ -240,4 +241,3 @@ export const dispatchModalKey = (
   const rowDelta = ROW_DELTAS[key];
   if (rowDelta !== undefined) actions.moveRow(rowDelta);
 };
-
