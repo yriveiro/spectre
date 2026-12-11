@@ -272,10 +272,10 @@ export type Row = { prompt: string; label: string; provenance: Provenance }
 
 | Corpus | Slice | Rows | Judged | Export |
 | --- | --- | --- | --- | --- |
-| skill | `tuned` | 186 | 171 | `eval/fixture.ts:5` |
+| skill | `tuned` | 187 | 172 | `eval/fixture.ts:5` |
 | skill | `heldOut` | 35 | 32 | `eval/fixture.ts:908` |
 | skill | `blind` | 32 | 27 | `eval/fixture.ts:1049` |
-| skill | `rows` (`tuned` + `heldOut`) | 221 | 203 | `eval/fixture.ts:1255` |
+| skill | `rows` (`tuned` + `heldOut`) | 222 | 204 | `eval/fixture.ts:1255` |
 | routing | `blind` | 50 | 42 | `eval/routing/fixture.ts:33` |
 | routing | `tuned` | 0 | 0 | `eval/routing/fixture.ts:30` |
 | delegation | 3 slices | 8 scenarios | n/a | `eval/delegation/scenario.ts:3` |
@@ -353,7 +353,7 @@ import {tuned as rt, blind as rb} from "./eval/routing/fixture.ts"
 const j = (a) => a.filter((r) => r.provenance !== "neg").length
 console.log("skill", tuned.length, j(tuned), heldOut.length, j(heldOut), blind.length, j(blind), rows.length, j(rows))
 console.log("routing", rt.length, rb.length)'
-# skill 186 171 35 32 32 27 221 203
+# skill 187 172 35 32 32 27 222 204
 # routing 0 50
 ```
 
