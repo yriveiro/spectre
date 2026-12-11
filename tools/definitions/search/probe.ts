@@ -37,7 +37,7 @@ const versionOf = async (binary: string, signal?: AbortSignal): Promise<Health> 
   return { kind: "stale", binary, version };
 };
 
-export const probe = async (ctx: Plugin.Context, signal?: AbortSignal): Promise<Health> => {
+export const probeWith = async (ctx: Plugin.Context, signal?: AbortSignal): Promise<Health> => {
   const binary = binaryOf();
   if (binary === null)
     return { kind: "absent", why: "ripwire is not on PATH and SPECTRE_RIPWIRE is unset" };
@@ -48,3 +48,5 @@ export const probe = async (ctx: Plugin.Context, signal?: AbortSignal): Promise<
   if (health.kind === "ready") cache.set(binary, health);
   return health;
 };
+
+export const probe = (ctx: Plugin.Context): Promise<Health> => probeWith(ctx);

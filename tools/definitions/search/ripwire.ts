@@ -5,7 +5,7 @@ import { CONTRACT, INSTALL } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
 import { recordCheckOnce, recordsOf, type UsageRecord } from "./measure";
 import { codeMutationOf, type Health } from "./policy";
-import { probe } from "./probe";
+import { probeWith } from "./probe";
 import { rootOf } from "./root";
 import { scope } from "./run";
 import { codePath } from "./signals";
@@ -566,7 +566,7 @@ const runCheck = (
       return { output, content: output.summary };
     }
 
-    const health = yield* Effect.promise(() => probe(ctx, signal));
+    const health = yield* Effect.promise(() => probeWith(ctx, signal));
     if (health.kind !== "ready") {
       const output = emptyCheck("absent", absentSummary(health));
       return { output, content: output.summary };

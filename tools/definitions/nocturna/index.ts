@@ -1025,18 +1025,13 @@ type NocturnaResult = {
  * "use the default". JSON has no NaN or Infinity, so drop those before the
  * payload is encoded and let the same clamp choose the fallback.
  */
-const finite = (value: number | undefined): number | undefined =>
-  value === undefined || Number.isFinite(value) ? value : undefined;
-
 const payloadInput = (input: typeof NocturnaInput.Type): typeof NocturnaInput.Type => {
   if (input.action === "inspect" || input.action === "mark") return input;
   return {
     ...input,
-    ...(input.days === undefined || finite(input.days) !== undefined ? {} : { days: undefined }),
-    ...(input.limit === undefined || finite(input.limit) !== undefined ? {} : { limit: undefined }),
-    ...(input.offset === undefined || finite(input.offset) !== undefined
-      ? {}
-      : { offset: undefined }),
+    ...(input.days !== undefined && !Number.isFinite(input.days) ? { days: undefined } : {}),
+    ...(input.limit !== undefined && !Number.isFinite(input.limit) ? { limit: undefined } : {}),
+    ...(input.offset !== undefined && !Number.isFinite(input.offset) ? { offset: undefined } : {}),
   };
 };
 

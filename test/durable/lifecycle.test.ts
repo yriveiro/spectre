@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { type Plugin, Tool } from "@opencode/plugin/effect";
+import { Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { pr } from "#tools/definitions/pr";
 import type { Fields } from "#tools/definitions/pr/fields";
@@ -13,9 +13,9 @@ import {
   waitJob,
 } from "#tools/durable";
 import { ripwire } from "../../tools/definitions/search/ripwire";
-import { allowPermission } from "../permission";
 import { cleanupDirs, makeBin, PROJECT, readingContext, tempDir, withBinary } from "../search/host";
 import { toolContext } from "../tool-context";
+import { prContext } from "./host";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 const FRESH_WAIT = join(import.meta.dir, "fresh-wait.ts");
@@ -23,15 +23,6 @@ const FRESH_WAIT = join(import.meta.dir, "fresh-wait.ts");
 const context = toolContext("ses_durable_lifecycle");
 
 afterEach(cleanupDirs);
-
-const prContext = () =>
-  ({
-    permission: allowPermission(),
-    location: {
-      directory: "/tmp",
-      project: { id: "project", directory: "/tmp", canonical: "/tmp" },
-    },
-  }) as unknown as Plugin.Context;
 
 const fields = (over: Partial<Fields> = {}): Fields => ({
   type: "feat",
