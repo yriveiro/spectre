@@ -18,7 +18,6 @@ import {
   crosscheckModelPicker,
   DEFAULT_PROVIDER,
   type Edit,
-  effortPicker,
   isModelUsable,
   isProviderAvailable,
   modelPicker,
@@ -29,6 +28,7 @@ import {
   removeModelPicker,
   removeProfilePicker,
 } from "./controls.tsx";
+import { effortPicker } from "./controls-effort.tsx";
 import {
   type Draft,
   type FallbackReason,

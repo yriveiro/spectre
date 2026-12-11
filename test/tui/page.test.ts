@@ -15,15 +15,13 @@ import {
   crosscheckEffortOptionsFor,
   crosscheckEffortPicker,
   crosscheckModelPicker,
-  effortModal,
-  effortOptionsFor,
-  effortPicker,
   isProviderAvailable,
   pinPicker,
   profileInfoModal,
   providerModal,
   usableDraft,
 } from "../../tui/routing/controls";
+import { effortModal, effortOptionsFor, effortPicker } from "../../tui/routing/controls-effort";
 import {
   type Draft,
   type Model,
@@ -1955,6 +1953,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "render.ts",
       "routing/page.tsx",
       "routing/controls.tsx",
+      "routing/controls-effort.tsx",
       "routing/data.ts",
       "routing/controller.tsx",
       "routing/badges.tsx",

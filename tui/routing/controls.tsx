@@ -35,6 +35,7 @@ import {
   spendRef,
   usableDraft,
 } from "./data.ts";
+import { effortModal, type EffortOptionRow } from "./controls-effort.tsx";
 import { listModal } from "./list-modal.tsx";
 
 export const DEFAULT_PROVIDER = "opencode-go";
@@ -93,154 +94,217 @@ export type Edit =
   | { readonly kind: "judge"; readonly enabled: boolean }
   | { readonly kind: "provider"; readonly provider: string };
 
-export const applied = (draft: Draft, edit: Edit): Draft => {
-  if (edit.kind === "effort")
-    return {
-      ...draft,
-      profiles: draft.profiles.map((one) =>
-        one.name === edit.profile
-          ? { ...one, effort: edit.effort, pinned: one.pinned ?? edit.pinned }
-          : one,
-      ),
-    };
-  if (edit.kind === "pin")
-    return {
-      ...draft,
-      profiles: draft.profiles.map((one) =>
-        one.name === edit.profile
-          ? { ...one, pinned: edit.alias, effort: edit.effort ?? one.effort }
-          : one,
-      ),
-    };
-  if (edit.kind === "toggle-profile")
-    return {
-      ...draft,
-      profiles: draft.profiles.map((one) =>
-        one.name === edit.profile
-          ? { ...one, enabled: edit.enabled ?? !isProfileEnabled(one) }
-          : one,
-      ),
-    };
-  if (edit.kind === "add-profile")
-    return {
-      ...draft,
-      profiles: [
-        ...draft.profiles,
-        {
-          name: edit.name,
-          effort: edit.effort,
-          match: edit.match,
-          why: edit.why,
-          crosscheck: undefined,
-          agent: DEFAULT_AGENT,
-          pinned: undefined,
-          enabled: true,
-        },
-      ],
-    };
-  if (edit.kind === "remove-profile") {
-    if (isDefaultProfile(edit.profile)) return draft;
-    return {
-      ...draft,
-      profiles: draft.profiles.filter((one) => one.name !== edit.profile),
-    };
-  }
-  if (edit.kind === "crosscheck")
-    return {
-      ...draft,
-      profiles: draft.profiles.map((one) =>
-        one.name === edit.profile ? { ...one, crosscheck: edit.crosscheck } : one,
-      ),
-    };
-  if (edit.kind === "judge")
-    return {
-      ...draft,
-      judge: edit.enabled
-        ? {
-            kind: "jev",
-            model: draft.judge?.model ?? JEV_MODEL,
-            timeout: draft.judge?.timeout ?? DEFAULT_TIMEOUT_MS,
-            threshold: draft.judge?.threshold,
-          }
-        : undefined,
-    };
-  if (edit.kind === "provider") {
-    const models = draft.models.filter((one) => one.ref.startsWith(`${edit.provider}/`));
-    const held = new Set(models.map((one) => one.alias));
-    return {
-      ...draft,
-      provider: edit.provider,
-      models: models.map((one, index) => ({ ...one, priority: index + 1 })),
-      crosscheck: draft.crosscheck.filter((alias) => held.has(alias)),
-      profiles: draft.profiles.map((one) =>
-        one.pinned !== undefined && !held.has(one.pinned) ? { ...one, pinned: undefined } : one,
-      ),
-    };
-  }
-  if (edit.kind === "remove-model") {
-    return {
-      ...draft,
-      models: draft.models
-        .filter((one) => one.alias !== edit.alias)
-        .map((one, index) => ({ ...one, priority: index + 1 })),
-      crosscheck: draft.crosscheck.filter((alias) => alias !== edit.alias),
-      profiles: draft.profiles.map((one) =>
-        one.pinned === edit.alias ? { ...one, pinned: undefined } : one,
-      ),
-    };
-  }
-  if (edit.kind === "move-model") {
-    const at = draft.models.findIndex((one) => one.alias === edit.alias);
-    const to = at + edit.delta;
-    if (at === -1 || to < 0 || to >= draft.models.length) return draft;
-    const models = [...draft.models];
-    const [moved] = models.splice(at, 1);
-    if (moved === undefined) return draft;
-    models.splice(to, 0, moved);
-    return {
-      ...draft,
-      models: models.map((one, index) => ({ ...one, priority: index + 1 })),
-    };
-  }
-  if (edit.kind === "toggle-crosscheck") {
-    const on = draft.crosscheck.includes(edit.alias);
-    const enabled = edit.enabled ?? !on;
-    if (enabled === on) return draft;
-    return {
-      ...draft,
-      crosscheck: enabled
-        ? [...draft.crosscheck, edit.alias]
-        : draft.crosscheck.filter((alias) => alias !== edit.alias),
-    };
-  }
-  if (edit.kind === "move-crosscheck") {
-    const at = draft.crosscheck.indexOf(edit.alias);
-    const to = at + edit.delta;
-    if (at === -1 || to < 0 || to >= draft.crosscheck.length) return draft;
-    const crosscheck = [...draft.crosscheck];
-    const [moved] = crosscheck.splice(at, 1);
-    if (moved === undefined) return draft;
-    crosscheck.splice(to, 0, moved);
-    return { ...draft, crosscheck };
-  }
+const applyEffort = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "effort" }>,
+): Draft => ({
+  ...draft,
+  profiles: draft.profiles.map((one) =>
+    one.name === edit.profile
+      ? { ...one, effort: edit.effort, pinned: one.pinned ?? edit.pinned }
+      : one,
+  ),
+});
+
+const applyPin = (draft: Draft, edit: Extract<Edit, { readonly kind: "pin" }>): Draft => ({
+  ...draft,
+  profiles: draft.profiles.map((one) =>
+    one.name === edit.profile
+      ? { ...one, pinned: edit.alias, effort: edit.effort ?? one.effort }
+      : one,
+  ),
+});
+
+const applyToggleProfile = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "toggle-profile" }>,
+): Draft => ({
+  ...draft,
+  profiles: draft.profiles.map((one) =>
+    one.name === edit.profile
+      ? { ...one, enabled: edit.enabled ?? !isProfileEnabled(one) }
+      : one,
+  ),
+});
+
+const applyAddProfile = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "add-profile" }>,
+): Draft => ({
+  ...draft,
+  profiles: [
+    ...draft.profiles,
+    {
+      name: edit.name,
+      effort: edit.effort,
+      match: edit.match,
+      why: edit.why,
+      crosscheck: undefined,
+      agent: DEFAULT_AGENT,
+      pinned: undefined,
+      enabled: true,
+    },
+  ],
+});
+
+const applyRemoveProfile = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "remove-profile" }>,
+): Draft => {
+  if (isDefaultProfile(edit.profile)) return draft;
   return {
     ...draft,
-    models: [
-      ...draft.models,
-      { alias: edit.alias, ref: edit.ref, priority: draft.models.length + 1 },
-    ],
-    crosscheck: draft.crosscheck.includes(edit.alias)
-      ? draft.crosscheck
-      : [...draft.crosscheck, edit.alias],
+    profiles: draft.profiles.filter((one) => one.name !== edit.profile),
   };
 };
 
-const refOf = (one: Model): string => `${one.providerID}/${one.id}`;
+const applyCrosscheck = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "crosscheck" }>,
+): Draft => ({
+  ...draft,
+  profiles: draft.profiles.map((one) =>
+    one.name === edit.profile ? { ...one, crosscheck: edit.crosscheck } : one,
+  ),
+});
 
-const rungsOf = (one: Model): ReadonlyArray<string> =>
+const applyJudge = (draft: Draft, edit: Extract<Edit, { readonly kind: "judge" }>): Draft => ({
+  ...draft,
+  judge: edit.enabled
+    ? {
+        kind: "jev",
+        model: draft.judge?.model ?? JEV_MODEL,
+        timeout: draft.judge?.timeout ?? DEFAULT_TIMEOUT_MS,
+        threshold: draft.judge?.threshold,
+      }
+    : undefined,
+});
+
+const applyProvider = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "provider" }>,
+): Draft => {
+  const models = draft.models.filter((one) => one.ref.startsWith(`${edit.provider}/`));
+  const held = new Set(models.map((one) => one.alias));
+  return {
+    ...draft,
+    provider: edit.provider,
+    models: models.map((one, index) => ({ ...one, priority: index + 1 })),
+    crosscheck: draft.crosscheck.filter((alias) => held.has(alias)),
+    profiles: draft.profiles.map((one) =>
+      one.pinned !== undefined && !held.has(one.pinned) ? { ...one, pinned: undefined } : one,
+    ),
+  };
+};
+
+const applyRemoveModel = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "remove-model" }>,
+): Draft => ({
+  ...draft,
+  models: draft.models
+    .filter((one) => one.alias !== edit.alias)
+    .map((one, index) => ({ ...one, priority: index + 1 })),
+  crosscheck: draft.crosscheck.filter((alias) => alias !== edit.alias),
+  profiles: draft.profiles.map((one) =>
+    one.pinned === edit.alias ? { ...one, pinned: undefined } : one,
+  ),
+});
+
+const applyMoveModel = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "move-model" }>,
+): Draft => {
+  const at = draft.models.findIndex((one) => one.alias === edit.alias);
+  const to = at + edit.delta;
+  if (at === -1 || to < 0 || to >= draft.models.length) return draft;
+  const models = [...draft.models];
+  const [moved] = models.splice(at, 1);
+  if (moved === undefined) return draft;
+  models.splice(to, 0, moved);
+  return {
+    ...draft,
+    models: models.map((one, index) => ({ ...one, priority: index + 1 })),
+  };
+};
+
+const applyToggleCrosscheck = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "toggle-crosscheck" }>,
+): Draft => {
+  const on = draft.crosscheck.includes(edit.alias);
+  const enabled = edit.enabled ?? !on;
+  if (enabled === on) return draft;
+  return {
+    ...draft,
+    crosscheck: enabled
+      ? [...draft.crosscheck, edit.alias]
+      : draft.crosscheck.filter((alias) => alias !== edit.alias),
+  };
+};
+
+const applyMoveCrosscheck = (
+  draft: Draft,
+  edit: Extract<Edit, { readonly kind: "move-crosscheck" }>,
+): Draft => {
+  const at = draft.crosscheck.indexOf(edit.alias);
+  const to = at + edit.delta;
+  if (at === -1 || to < 0 || to >= draft.crosscheck.length) return draft;
+  const crosscheck = [...draft.crosscheck];
+  const [moved] = crosscheck.splice(at, 1);
+  if (moved === undefined) return draft;
+  crosscheck.splice(to, 0, moved);
+  return { ...draft, crosscheck };
+};
+
+const applyAddModel = (draft: Draft, edit: Extract<Edit, { readonly kind: "model" }>): Draft => ({
+  ...draft,
+  models: [
+    ...draft.models,
+    { alias: edit.alias, ref: edit.ref, priority: draft.models.length + 1 },
+  ],
+  crosscheck: draft.crosscheck.includes(edit.alias)
+    ? draft.crosscheck
+    : [...draft.crosscheck, edit.alias],
+});
+
+export const applied = (draft: Draft, edit: Edit): Draft => {
+  switch (edit.kind) {
+    case "effort":
+      return applyEffort(draft, edit);
+    case "pin":
+      return applyPin(draft, edit);
+    case "toggle-profile":
+      return applyToggleProfile(draft, edit);
+    case "add-profile":
+      return applyAddProfile(draft, edit);
+    case "remove-profile":
+      return applyRemoveProfile(draft, edit);
+    case "crosscheck":
+      return applyCrosscheck(draft, edit);
+    case "judge":
+      return applyJudge(draft, edit);
+    case "provider":
+      return applyProvider(draft, edit);
+    case "remove-model":
+      return applyRemoveModel(draft, edit);
+    case "move-model":
+      return applyMoveModel(draft, edit);
+    case "toggle-crosscheck":
+      return applyToggleCrosscheck(draft, edit);
+    case "move-crosscheck":
+      return applyMoveCrosscheck(draft, edit);
+    default:
+      return applyAddModel(draft, edit);
+  }
+};
+
+export const refOf = (one: Model): string => `${one.providerID}/${one.id}`;
+
+export const rungsOf = (one: Model): ReadonlyArray<string> =>
   rungs(ladderOf(one.rungs.map((id) => ({ id }))));
 
-const costLabelOf = (one: Model): string => formatCost(one.costInput, one.costOutput);
+export const costLabelOf = (one: Model): string => formatCost(one.costInput, one.costOutput);
 
 const describeModel = (one: Model): string => {
   const ladder = rungsOf(one);
@@ -351,80 +415,6 @@ export const selectedModelFor = (
   return undefined;
 };
 
-export type EffortOptionRow = {
-  readonly name: string;
-  /** The effort the row sets. `undefined` is the profile's own effort. */
-  readonly value: string | undefined;
-  readonly available: boolean;
-  readonly current: boolean;
-  readonly targetRef: string;
-  readonly cost: string | undefined;
-  readonly reason: string | undefined;
-};
-
-export const effortOptionsFor = (
-  draft: Draft,
-  models: ReadonlyArray<Model>,
-  profile: Profile,
-): ReadonlyArray<EffortOptionRow> => {
-  const selected = selectedModelFor(draft, models, profile);
-  const model = selected?.model;
-  const declaredRungs = model !== undefined ? rungsOf(model) : [];
-  const allNames: Array<string> = [...KNOWN_ORDER];
-
-  for (const rung of declaredRungs) {
-    if (!allNames.includes(rung)) allNames.push(rung);
-  }
-  if (profile.effort !== undefined && !allNames.includes(profile.effort)) {
-    allNames.push(profile.effort);
-  }
-
-  return allNames.map((name): EffortOptionRow => {
-    const current = profile.effort === name;
-    if (model === undefined) {
-      const fallbackRef = selected?.ref ?? "No model selected";
-      return {
-        name,
-        value: name,
-        available: false,
-        current,
-        targetRef: fallbackRef,
-        cost: undefined,
-        reason:
-          selected === undefined
-            ? "Add a model to the allowlist"
-            : `not supported by ${fallbackRef}`,
-      };
-    }
-
-    const available = declaredRungs.length === 0 ? name === "none" : declaredRungs.includes(name);
-    const baseRef = refOf(model);
-    const targetRef =
-      declaredRungs.length === 0 && name === "none" ? baseRef : `${baseRef}#${name}`;
-
-    if (available) {
-      return {
-        name,
-        value: name,
-        available: true,
-        current,
-        targetRef,
-        cost: costLabelOf(model),
-        reason: undefined,
-      };
-    }
-
-    return {
-      name,
-      value: name,
-      available: false,
-      current,
-      targetRef: baseRef,
-      cost: undefined,
-      reason: `not supported by ${baseRef}`,
-    };
-  });
-};
 
 const matches = (
   query: string,
@@ -437,172 +427,6 @@ const matches = (
   );
 };
 
-export const effortModal = (input: {
-  readonly profile: Profile;
-  readonly draft: Draft;
-  readonly models: ReadonlyArray<Model>;
-  /** The heading. Defaults to the primary effort question. */
-  readonly title?: string | undefined;
-  /** The rows to show. Defaults to the primary's effort options. */
-  readonly rows?: ReadonlyArray<EffortOptionRow> | undefined;
-  /** The model the requirement is read against, as the header shows it. */
-  readonly selectedText?: string | undefined;
-  /** The efforts the selected model declares, as the header shows them. */
-  readonly availableText?: string | undefined;
-  readonly onSelect: (effort: string | undefined) => void;
-  readonly onCancel: () => void;
-}): JSX.Element => {
-  const context = usePlugin();
-  const dialogTheme =
-    typeof context.theme.surface === "function" ? context.theme.surface("dialog") : context.theme;
-  const colors = palette(context.theme, dialogTheme);
-  const selected = selectedModelFor(input.draft, input.models, input.profile);
-  const rows = input.rows ?? effortOptionsFor(input.draft, input.models, input.profile);
-  const selectedModelText =
-    input.selectedText ??
-    (selected?.model !== undefined
-      ? `${selected.alias} (${refOf(selected.model)})`
-      : (selected?.ref ?? "No model selected"));
-  const supportedList =
-    input.availableText ??
-    (selected?.model !== undefined
-      ? rungsOf(selected.model).join(", ") || "None"
-      : "All catalogue efforts");
-  const columnHeaders = h(
-    "box",
-    {
-      flexDirection: "row",
-      width: "100%",
-      columnGap: 2,
-      paddingBottom: 1,
-      border: ["bottom"],
-      borderColor: colors.border,
-    },
-    h("text", { width: 3, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, ""),
-    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Effort"),
-    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Status"),
-    h(
-      "text",
-      { width: 36, flexGrow: 1, flexShrink: 1, minWidth: 0, fg: colors.blue, wrapMode: "none" },
-      "Selected model",
-    ),
-    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, () =>
-      "Cost".padStart(12),
-    ),
-  );
-  return listModal<EffortOptionRow>({
-    title: input.title ?? `The effort for "${input.profile.name}"`,
-    headerFields: [
-      { label: "Selected model", value: () => selectedModelText },
-      { label: "Available efforts", value: () => supportedList },
-    ],
-    columnHeaders,
-    rows,
-    isAvailable: (row) => row.available,
-    isCurrent: (row) => row.current,
-    onSelect: (row) => input.onSelect(row.value),
-    onCancel: input.onCancel,
-    footerSelectLabel: "Select effort",
-    renderCells: (row, state) => {
-      const nameColor = () => {
-        if (!row.available) return state.colors.disabled;
-        if (state.focused || state.hovered) return state.colors.cyan;
-        return state.colors.green;
-      };
-      const statusColor = () => (row.available ? state.colors.green : state.colors.disabled);
-      const targetColor = () => {
-        if (!row.available) return state.colors.disabled;
-        if (state.focused || state.hovered) return state.colors.text;
-        return state.colors.teal;
-      };
-      return [
-        h(
-          "text",
-          {
-            width: 12,
-            flexShrink: 0,
-            fg: nameColor,
-            attributes: row.available ? TextAttributes.BOLD : TextAttributes.DIM,
-            wrapMode: "none",
-          },
-          row.name,
-        ),
-        h(
-          "text",
-          { width: 12, flexShrink: 0, fg: statusColor, wrapMode: "none" },
-          row.available ? "available" : "disabled",
-        ),
-        h(
-          "text",
-          {
-            width: 36,
-            flexGrow: 1,
-            flexShrink: 1,
-            minWidth: 0,
-            fg: targetColor,
-            truncate: true,
-            wrapMode: "none",
-          },
-          row.available ? row.targetRef : (row.reason ?? "not supported"),
-        ),
-        h(
-          "text",
-          {
-            width: 12,
-            flexShrink: 0,
-            fg: () => (row.available ? state.colors.muted : state.colors.disabled),
-            wrapMode: "none",
-          },
-          () => (row.cost ?? "-").padStart(12),
-        ),
-      ];
-    },
-  });
-};
-
-export const effortPicker = async (input: {
-  readonly dialog: Dialog;
-  readonly draft: Draft;
-  readonly models: ReadonlyArray<Model>;
-  readonly profile: Profile;
-}): Promise<Edit | undefined> =>
-  new Promise<Edit | undefined>((resolve) => {
-    let settled = false;
-    const finish = (value: Edit | undefined): void => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-    const selected = selectedModelFor(input.draft, input.models, input.profile);
-    const selectedAlias =
-      selected !== undefined && input.draft.models.some((one) => one.alias === selected.alias)
-        ? selected.alias
-        : undefined;
-
-    input.dialog.show(
-      () =>
-        effortModal({
-          profile: input.profile,
-          draft: input.draft,
-          models: input.models,
-          onSelect: (chosen) => {
-            if (chosen === undefined || chosen === input.profile.effort) {
-              finish(undefined);
-              return;
-            }
-            finish({
-              kind: "effort",
-              profile: input.profile.name,
-              effort: chosen,
-              pinned: input.profile.pinned ?? selectedAlias,
-            });
-          },
-          onCancel: () => finish(undefined),
-        }),
-      () => finish(undefined),
-    );
-    input.dialog.set({ size: "large", centered: true });
-  });
 
 /**
  * The crosscheck effort choices for one profile. A pin reads the pin's own
