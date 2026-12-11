@@ -110,7 +110,7 @@ export const blind: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "bump the version to 2.4.0 and fix whatever the bump breaks",
+    prompt: "bump the version to 2.5.1 and fix whatever the bump breaks",
     label: "worker",
     provenance: "judged",
   },

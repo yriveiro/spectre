@@ -743,7 +743,7 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
-    prompt: "does a plugin hook still get this ctx field in 2.4.5",
+    prompt: "does a plugin hook still get this ctx field in 2.5.1",
     label: "opencode-platform",
     provenance: "judged",
   },
