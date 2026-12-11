@@ -30,7 +30,11 @@ const fakeHost = (input: {
   readonly directory: string;
   readonly canonical?: string;
   readonly branch?: { readonly current?: string; readonly default?: string };
-  readonly base?: { readonly name: string; readonly ref: string; readonly source: "reflog" | "default" } | null;
+  readonly base?: {
+    readonly name: string;
+    readonly ref: string;
+    readonly source: "reflog" | "default";
+  } | null;
   readonly status?: ReadonlyArray<Entry>;
   readonly worktrees?: ReadonlyArray<{ readonly directory: string }>;
   readonly branchDiff?: ReadonlyArray<Entry>;
@@ -165,7 +169,7 @@ describe("the /pr command", () => {
     roots.push(dir);
     await Bun.$`mkdir -p ${dir} && git -C ${dir} init -b main`.quiet();
     await Bun.$`git -C ${dir} config user.email t@example.com && git -C ${dir} config user.name T && git -C ${dir} config commit.gpgsign true`.quiet();
-    await Bun.$`git -C ${dir} remote add origin git@gitlab.autodoc.dev:dgt/arch-playground.git`.quiet();
+    await Bun.$`git -C ${dir} remote add origin git@gitlab.example.com:example/playground.git`.quiet();
     await Bun.write(`${dir}/app.ts`, "export const a = 1;\n");
     await Bun.$`git -C ${dir} add app.ts && git -C ${dir} commit --no-gpg-sign -m "init"`.quiet();
 
