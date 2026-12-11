@@ -16,6 +16,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      RIPWIRE_VERSION: "0.7.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,8 +27,22 @@ jobs:
           bun-version: 1.4.4
       - name: Fetch the pinned OpenCode source
         run: git clone --depth 1 --branch v2.5.1 https://github.com/anomalyco/opencode.git "$RUNNER_TEMP/opencode"
+      - name: Install the pinned ripwire
+        run: |
+          set -euo pipefail
+          base="https://github.com/redhat-et/ripwire/releases/download/v${RIPWIRE_VERSION}"
+          asset="ripwire-${RIPWIRE_VERSION}-linux-x64"
+          curl -fsSL "$base/$asset.tar.gz" -o "$RUNNER_TEMP/$asset.tar.gz"
+          curl -fsSL "$base/$asset.tar.gz.sha256" -o "$RUNNER_TEMP/$asset.tar.gz.sha256"
+          (cd "$RUNNER_TEMP" && sha256sum -c "$asset.tar.gz.sha256")
+          tar -xzf "$RUNNER_TEMP/$asset.tar.gz" -C "$RUNNER_TEMP"
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/ripwire"
+          install -m 0755 "$RUNNER_TEMP/$asset/ripwire" "$HOME/.local/bin/ripwire"
+          cp -a "$RUNNER_TEMP/$asset/skills" "$HOME/.local/share/ripwire/skills"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       - name: Check
         run: bun run check
         env:
           SPECTRE_OPENCODE_REPO: ${{ runner.temp }}/opencode
+          SPECTRE_REQUIRE_RIPWIRE: "1"

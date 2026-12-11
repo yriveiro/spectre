@@ -64,6 +64,11 @@ order, and lint on changed code files), `docs.check`, and `bun test`.
 out of the required gate. `.github/workflows/check.yml` runs `bun run check` on
 every push to `main` and every pull request.
 
+`.github/workflows/check.yml` installs the ripwire release named by the
+`RIPWIRE_VERSION` job variable and sets `SPECTRE_REQUIRE_RIPWIRE=1`. The
+ripwire contract tests then fail when the binary is missing, rather than skip.
+A local run without ripwire still skips them.
+
 `docs.check` validates `docs/features/*.md` against `docs/TEMPLATE.md`:
 frontmatter fields, heading order, Mermaid rendering through `pele`, local and
 OpenCode-at-`v2.5.1` line references, OpenCode citation bytes against
