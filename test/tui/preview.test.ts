@@ -18,6 +18,7 @@ const loadPreview = async (): Promise<typeof previewFn> => {
     "routing/data.ts",
     "routing/badges.tsx",
     "routing/focus.ts",
+    "routing/list-modal.tsx",
   ]) {
     delete require.cache[Bun.resolveSync(`${tuiDir}/${file}`, import.meta.dir)];
   }

@@ -21,7 +21,7 @@ import {
   rungs,
 } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, type Palette, palette, show } from "../render.ts";
-import { enabledIndicesOf, initialFocusedIndex, makeStepFocus } from "./focus.ts";
+import { listModal } from "./list-modal.tsx";
 import {
   type Draft,
   findCatalogModel,
@@ -459,41 +459,6 @@ export const effortModal = (input: {
   const colors = palette(context.theme, dialogTheme);
   const selected = selectedModelFor(input.draft, input.models, input.profile);
   const rows = input.rows ?? effortOptionsFor(input.draft, input.models, input.profile);
-  const enabledIndices = enabledIndicesOf(rows);
-  const initialIndex = initialFocusedIndex(rows);
-
-  const [focusedIndex, setFocusedIndex] = createSignal(initialIndex);
-
-  const stepFocus = makeStepFocus(enabledIndices, focusedIndex, setFocusedIndex);
-
-  bindKeyboard(context.renderer, (event: KeyEvent) => {
-    const key = event.name || event.sequence || "";
-    if (key === "down" || key === "j") {
-      event.preventDefault();
-      event.stopPropagation();
-      stepFocus(1);
-      return;
-    }
-    if (key === "up" || key === "k") {
-      event.preventDefault();
-      event.stopPropagation();
-      stepFocus(-1);
-      return;
-    }
-    if (key === "return" || key === "enter") {
-      event.preventDefault();
-      event.stopPropagation();
-      const row = rows[focusedIndex()];
-      if (row?.available) input.onSelect(row.value);
-      return;
-    }
-    if (key === "escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      input.onCancel();
-    }
-  });
-
   const selectedModelText =
     input.selectedText ??
     (selected?.model !== undefined
@@ -504,207 +469,96 @@ export const effortModal = (input: {
     (selected?.model !== undefined
       ? rungsOf(selected.model).join(", ") || "None"
       : "All catalogue efforts");
-
-  return h(
+  const columnHeaders = h(
     "box",
     {
-      flexDirection: "column",
+      flexDirection: "row",
       width: "100%",
-      border: true,
-      borderStyle: "rounded",
-      borderColor: colors.borderOuter,
-      backgroundColor: colors.modalBg,
+      columnGap: 2,
+      paddingBottom: 1,
+      border: ["bottom"],
+      borderColor: colors.border,
     },
+    h("text", { width: 3, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, ""),
+    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Effort"),
+    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Status"),
     h(
-      "box",
-      {
-        flexDirection: "column",
-        width: "100%",
-        flexShrink: 0,
-        paddingLeft: 3,
-        paddingRight: 3,
-        paddingTop: 1,
-        paddingBottom: 1,
-        border: ["bottom"],
-        borderColor: colors.border,
-      },
-      h(
-        "box",
-        { flexDirection: "row", justifyContent: "space-between", width: "100%" },
-        h(
-          "text",
-          { fg: colors.text, attributes: TextAttributes.BOLD },
-          input.title ?? `The effort for "${input.profile.name}"`,
-        ),
-        h("text", { fg: colors.teal, onMouseUp: input.onCancel }, "Esc"),
-      ),
-      field(dialogTheme, "Selected model", () => selectedModelText),
-      field(dialogTheme, "Available efforts", () => supportedList),
+      "text",
+      { width: 36, flexGrow: 1, flexShrink: 1, minWidth: 0, fg: colors.blue, wrapMode: "none" },
+      "Selected model",
     ),
-    h(
-      "box",
-      {
-        flexDirection: "column",
-        width: "100%",
-        paddingLeft: 3,
-        paddingRight: 3,
-        paddingTop: 1,
-        paddingBottom: 1,
-      },
-      h(
-        "box",
-        {
-          flexDirection: "row",
-          width: "100%",
-          columnGap: 2,
-          paddingBottom: 1,
-          border: ["bottom"],
-          borderColor: colors.border,
-        },
-        h("text", { width: 3, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, ""),
-        h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Effort"),
-        h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Status"),
-        h(
-          "text",
-          { width: 36, flexGrow: 1, flexShrink: 1, minWidth: 0, fg: colors.blue, wrapMode: "none" },
-          "Selected model",
-        ),
-        h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, () =>
-          "Cost".padStart(12),
-        ),
-      ),
-      ...rows.map((row, index) => {
-        const [hovered, setHovered] = createSignal(false);
-        const isFocused = () => focusedIndex() === index;
-        const marker = () => {
-          if (row.current && isFocused()) return "▸●";
-          if (row.current) return " ●";
-          if (isFocused()) return "▸ ";
-          return "  ";
-        };
-        const nameColor = () => {
-          if (!row.available) return colors.disabled;
-          if (isFocused() || hovered()) return colors.cyan;
-          return colors.green;
-        };
-        const statusColor = () => (row.available ? colors.green : colors.disabled);
-        const targetColor = () => {
-          if (!row.available) return colors.disabled;
-          if (isFocused() || hovered()) return colors.text;
-          return colors.teal;
-        };
-
-        return h(
-          "box",
-          {
-            flexDirection: "row",
-            width: "100%",
-            columnGap: 2,
-            backgroundColor: () =>
-              row.available && (isFocused() || hovered()) ? colors.rowHoverBg : undefined,
-            onMouseOver: () => {
-              setHovered(true);
-              if (row.available) setFocusedIndex(index);
-            },
-            onMouseOut: () => setHovered(false),
-            onMouseUp: () => {
-              if (row.available) input.onSelect(row.value);
-            },
-          },
-          h(
-            "text",
-            {
-              width: 3,
-              flexShrink: 0,
-              fg: () => (row.available ? colors.cyan : colors.disabled),
-              wrapMode: "none",
-            },
-            marker,
-          ),
-          h(
-            "text",
-            {
-              width: 12,
-              flexShrink: 0,
-              fg: nameColor,
-              attributes: row.available ? TextAttributes.BOLD : TextAttributes.DIM,
-              wrapMode: "none",
-            },
-            row.name,
-          ),
-          h(
-            "text",
-            {
-              width: 12,
-              flexShrink: 0,
-              fg: statusColor,
-              wrapMode: "none",
-            },
-            row.available ? "available" : "disabled",
-          ),
-          h(
-            "text",
-            {
-              width: 36,
-              flexGrow: 1,
-              flexShrink: 1,
-              minWidth: 0,
-              fg: targetColor,
-              truncate: true,
-              wrapMode: "none",
-            },
-            row.available ? row.targetRef : (row.reason ?? "not supported"),
-          ),
-          h(
-            "text",
-            {
-              width: 12,
-              flexShrink: 0,
-              fg: () => (row.available ? colors.muted : colors.disabled),
-              wrapMode: "none",
-            },
-            () => (row.cost ?? "-").padStart(12),
-          ),
-        );
-      }),
-    ),
-    h(
-      "box",
-      {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        backgroundColor: colors.insetBg,
-        border: ["top"],
-        borderColor: colors.border,
-        paddingLeft: 3,
-        paddingRight: 3,
-        paddingTop: 1,
-        paddingBottom: 1,
-      },
-      h(
-        "box",
-        { flexDirection: "row", gap: 3 },
-        h(
-          "text",
-          { fg: colors.text, attributes: TextAttributes.BOLD },
-          "Enter ",
-          h("span", { style: { fg: colors.muted } }, "Select effort"),
-        ),
-        h(
-          "text",
-          { fg: colors.text, attributes: TextAttributes.BOLD },
-          "↑/↓ ",
-          h("span", { style: { fg: colors.muted } }, "Navigate available"),
-        ),
-      ),
-      h(
-        "text",
-        { fg: colors.text, attributes: TextAttributes.BOLD, onMouseUp: input.onCancel },
-        "Esc ",
-        h("span", { style: { fg: colors.muted } }, "Back"),
-      ),
+    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, () =>
+      "Cost".padStart(12),
     ),
   );
+  return listModal<EffortOptionRow>({
+    title: input.title ?? `The effort for "${input.profile.name}"`,
+    headerFields: [
+      { label: "Selected model", value: () => selectedModelText },
+      { label: "Available efforts", value: () => supportedList },
+    ],
+    columnHeaders,
+    rows,
+    isAvailable: (row) => row.available,
+    isCurrent: (row) => row.current,
+    onSelect: (row) => input.onSelect(row.value),
+    onCancel: input.onCancel,
+    footerSelectLabel: "Select effort",
+    renderCells: (row, state) => {
+      const nameColor = () => {
+        if (!row.available) return state.colors.disabled;
+        if (state.focused || state.hovered) return state.colors.cyan;
+        return state.colors.green;
+      };
+      const statusColor = () => (row.available ? state.colors.green : state.colors.disabled);
+      const targetColor = () => {
+        if (!row.available) return state.colors.disabled;
+        if (state.focused || state.hovered) return state.colors.text;
+        return state.colors.teal;
+      };
+      return [
+        h(
+          "text",
+          {
+            width: 12,
+            flexShrink: 0,
+            fg: nameColor,
+            attributes: row.available ? TextAttributes.BOLD : TextAttributes.DIM,
+            wrapMode: "none",
+          },
+          row.name,
+        ),
+        h(
+          "text",
+          { width: 12, flexShrink: 0, fg: statusColor, wrapMode: "none" },
+          row.available ? "available" : "disabled",
+        ),
+        h(
+          "text",
+          {
+            width: 36,
+            flexGrow: 1,
+            flexShrink: 1,
+            minWidth: 0,
+            fg: targetColor,
+            truncate: true,
+            wrapMode: "none",
+          },
+          row.available ? row.targetRef : (row.reason ?? "not supported"),
+        ),
+        h(
+          "text",
+          {
+            width: 12,
+            flexShrink: 0,
+            fg: () => (row.available ? state.colors.muted : state.colors.disabled),
+            wrapMode: "none",
+          },
+          () => (row.cost ?? "-").padStart(12),
+        ),
+      ];
+    },
+  });
 };
 
 export const effortPicker = async (input: {
@@ -1286,246 +1140,104 @@ export const providerModal = (input: {
     typeof context.theme.surface === "function" ? context.theme.surface("dialog") : context.theme;
   const colors = palette(context.theme, dialogTheme);
   const rows = providerOptionsFor(input.draft, input.models);
-  const enabledIndices = enabledIndicesOf(rows);
-  const initialIndex = initialFocusedIndex(rows);
-
-  const [focusedIndex, setFocusedIndex] = createSignal(initialIndex);
-
-  const stepFocus = makeStepFocus(enabledIndices, focusedIndex, setFocusedIndex);
-
-  bindKeyboard(context.renderer, (event: KeyEvent) => {
-    const key = event.name || event.sequence || "";
-    if (key === "down" || key === "j") {
-      event.preventDefault();
-      event.stopPropagation();
-      stepFocus(1);
-      return;
-    }
-    if (key === "up" || key === "k") {
-      event.preventDefault();
-      event.stopPropagation();
-      stepFocus(-1);
-      return;
-    }
-    if (key === "return" || key === "enter") {
-      event.preventDefault();
-      event.stopPropagation();
-      const row = rows[focusedIndex()];
-      if (row?.available) input.onSelect(row.name);
-      return;
-    }
-    if (key === "escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      input.onCancel();
-    }
-  });
-
   const currentProviderText = input.draft.provider ?? `${DEFAULT_PROVIDER} (default)`;
   const availableList =
     rows
       .filter((one) => one.available)
       .map((one) => one.name)
       .join(", ") || "None";
-
-  return h(
+  const columnHeaders = h(
     "box",
     {
-      flexDirection: "column",
+      flexDirection: "row",
       width: "100%",
-      border: true,
-      borderStyle: "rounded",
-      borderColor: colors.borderOuter,
-      backgroundColor: colors.modalBg,
+      columnGap: 2,
+      paddingBottom: 1,
+      border: ["bottom"],
+      borderColor: colors.border,
     },
+    h("text", { width: 3, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, ""),
+    h("text", { width: 20, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Provider"),
+    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Status"),
     h(
-      "box",
-      {
-        flexDirection: "column",
-        width: "100%",
-        flexShrink: 0,
-        paddingLeft: 3,
-        paddingRight: 3,
-        paddingTop: 1,
-        paddingBottom: 1,
-        border: ["bottom"],
-        borderColor: colors.border,
-      },
-      h(
-        "box",
-        { flexDirection: "row", justifyContent: "space-between", width: "100%" },
-        h("text", { fg: colors.text, attributes: TextAttributes.BOLD }, "Select default provider"),
-        h("text", { fg: colors.teal, onMouseUp: input.onCancel }, "Esc"),
-      ),
-      field(dialogTheme, "Current provider", () => currentProviderText),
-      field(dialogTheme, "Available providers", () => availableList),
+      "text",
+      { width: 28, flexGrow: 1, flexShrink: 1, minWidth: 0, fg: colors.blue, wrapMode: "none" },
+      "Models",
     ),
-    h(
-      "box",
-      {
-        flexDirection: "column",
-        width: "100%",
-        paddingLeft: 3,
-        paddingRight: 3,
-        paddingTop: 1,
-        paddingBottom: 1,
-      },
-      h(
-        "box",
-        {
-          flexDirection: "row",
-          width: "100%",
-          columnGap: 2,
-          paddingBottom: 1,
-          border: ["bottom"],
-          borderColor: colors.border,
-        },
-        h("text", { width: 3, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, ""),
-        h("text", { width: 20, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Provider"),
-        h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, "Status"),
-        h(
-          "text",
-          { width: 28, flexGrow: 1, flexShrink: 1, minWidth: 0, fg: colors.blue, wrapMode: "none" },
-          "Models",
-        ),
-        h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, () =>
-          "Free".padStart(12),
-        ),
-      ),
-      ...rows.map((row, index) => {
-        const [hovered, setHovered] = createSignal(false);
-        const isFocused = () => focusedIndex() === index;
-        const marker = () => {
-          if (row.current && isFocused()) return "▸●";
-          if (row.current) return " ●";
-          if (isFocused()) return "▸ ";
-          return "  ";
-        };
-        const nameColor = () => {
-          if (!row.available) return colors.disabled;
-          if (isFocused() || hovered()) return colors.cyan;
-          return colors.green;
-        };
-        const statusColor = () => (row.available ? colors.green : colors.disabled);
-        const detailColor = () => {
-          if (!row.available) return colors.disabled;
-          if (isFocused() || hovered()) return colors.text;
-          return colors.teal;
-        };
-
-        return h(
-          "box",
-          {
-            flexDirection: "row",
-            width: "100%",
-            columnGap: 2,
-            backgroundColor: () =>
-              row.available && (isFocused() || hovered()) ? colors.rowHoverBg : undefined,
-            onMouseOver: () => {
-              setHovered(true);
-              if (row.available) setFocusedIndex(index);
-            },
-            onMouseOut: () => setHovered(false),
-            onMouseUp: () => {
-              if (row.available) input.onSelect(row.name);
-            },
-          },
-          h(
-            "text",
-            {
-              width: 3,
-              flexShrink: 0,
-              fg: () => (row.available ? colors.cyan : colors.disabled),
-              wrapMode: "none",
-            },
-            marker,
-          ),
-          h(
-            "text",
-            {
-              width: 20,
-              flexShrink: 0,
-              fg: nameColor,
-              attributes: row.available ? TextAttributes.BOLD : TextAttributes.DIM,
-              wrapMode: "none",
-            },
-            row.name,
-          ),
-          h(
-            "text",
-            {
-              width: 12,
-              flexShrink: 0,
-              fg: statusColor,
-              wrapMode: "none",
-            },
-            row.available ? "available" : "disabled",
-          ),
-          h(
-            "text",
-            {
-              width: 28,
-              flexGrow: 1,
-              flexShrink: 1,
-              minWidth: 0,
-              fg: detailColor,
-              truncate: true,
-              wrapMode: "none",
-            },
-            row.available
-              ? `${row.modelCount} usable model${row.modelCount === 1 ? "" : "s"}`
-              : "Not available in this session",
-          ),
-          h(
-            "text",
-            {
-              width: 12,
-              flexShrink: 0,
-              fg: () => (row.available ? colors.muted : colors.disabled),
-              wrapMode: "none",
-            },
-            () => (row.available ? `${row.freeCount} free` : "-").padStart(12),
-          ),
-        );
-      }),
-    ),
-    h(
-      "box",
-      {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        backgroundColor: colors.insetBg,
-        border: ["top"],
-        borderColor: colors.border,
-        paddingLeft: 3,
-        paddingRight: 3,
-        paddingTop: 1,
-        paddingBottom: 1,
-      },
-      h(
-        "box",
-        { flexDirection: "row", gap: 3 },
-        h(
-          "text",
-          { fg: colors.text, attributes: TextAttributes.BOLD },
-          "Enter ",
-          h("span", { style: { fg: colors.muted } }, "Select provider"),
-        ),
-        h(
-          "text",
-          { fg: colors.text, attributes: TextAttributes.BOLD },
-          "↑/↓ ",
-          h("span", { style: { fg: colors.muted } }, "Navigate available"),
-        ),
-      ),
-      h(
-        "text",
-        { fg: colors.text, attributes: TextAttributes.BOLD, onMouseUp: input.onCancel },
-        "Esc ",
-        h("span", { style: { fg: colors.muted } }, "Back"),
-      ),
+    h("text", { width: 12, flexShrink: 0, fg: colors.blue, wrapMode: "none" }, () =>
+      "Free".padStart(12),
     ),
   );
+  return listModal<ProviderOptionRow>({
+    title: "Select default provider",
+    headerFields: [
+      { label: "Current provider", value: () => currentProviderText },
+      { label: "Available providers", value: () => availableList },
+    ],
+    columnHeaders,
+    rows,
+    isAvailable: (row) => row.available,
+    isCurrent: (row) => row.current,
+    onSelect: (row) => input.onSelect(row.name),
+    onCancel: input.onCancel,
+    footerSelectLabel: "Select provider",
+    renderCells: (row, state) => {
+      const nameColor = () => {
+        if (!row.available) return state.colors.disabled;
+        if (state.focused || state.hovered) return state.colors.cyan;
+        return state.colors.green;
+      };
+      const statusColor = () => (row.available ? state.colors.green : state.colors.disabled);
+      const detailColor = () => {
+        if (!row.available) return state.colors.disabled;
+        if (state.focused || state.hovered) return state.colors.text;
+        return state.colors.teal;
+      };
+      return [
+        h(
+          "text",
+          {
+            width: 20,
+            flexShrink: 0,
+            fg: nameColor,
+            attributes: row.available ? TextAttributes.BOLD : TextAttributes.DIM,
+            wrapMode: "none",
+          },
+          row.name,
+        ),
+        h(
+          "text",
+          { width: 12, flexShrink: 0, fg: statusColor, wrapMode: "none" },
+          row.available ? "available" : "disabled",
+        ),
+        h(
+          "text",
+          {
+            width: 28,
+            flexGrow: 1,
+            flexShrink: 1,
+            minWidth: 0,
+            fg: detailColor,
+            truncate: true,
+            wrapMode: "none",
+          },
+          row.available
+            ? `${row.modelCount} usable model${row.modelCount === 1 ? "" : "s"}`
+            : "Not available in this session",
+        ),
+        h(
+          "text",
+          {
+            width: 12,
+            flexShrink: 0,
+            fg: () => (row.available ? state.colors.muted : state.colors.disabled),
+            wrapMode: "none",
+          },
+          () => (row.available ? `${row.freeCount} free` : "-").padStart(12),
+        ),
+      ];
+    },
+  });
 };
 
 export const providerPicker = async (input: {
@@ -1965,62 +1677,3 @@ export const preview = (input: {
   );
 };
 
-export const controls = (input: {
-  readonly onChange: (next: Draft) => void;
-  readonly draft: Draft;
-  readonly models: ReadonlyArray<Model>;
-}): JSX.Element => {
-  const context = usePlugin();
-  const theme = context.theme;
-  const dialog = context.ui.dialog;
-
-  const run = (open: () => Promise<Edit | undefined>): void => {
-    void open().then(
-      (edit) => {
-        if (edit !== undefined) input.onChange(applied(input.draft, edit));
-      },
-      (problem: unknown) => {
-        context.ui.toast.show({
-          title: "The control stopped",
-          message: problem instanceof Error ? problem.message : String(problem),
-          variant: "error",
-        });
-      },
-    );
-  };
-
-  const rows = input.draft.profiles.map((one) =>
-    h(
-      "box",
-      {
-        flexDirection: "row",
-        onMouseDown: () =>
-          run(() =>
-            effortPicker({ dialog, draft: input.draft, models: input.models, profile: one }),
-          ),
-      },
-      field(
-        theme,
-        `profiles.${one.name}.effort`,
-        () => one.effort ?? (one.pinned === undefined ? "Not set" : `Pinned to ${one.pinned}`),
-      ),
-    ),
-  );
-
-  return h(
-    "box",
-    { flexDirection: "column" },
-    h("text", { fg: theme.text.muted }, "Change the draft"),
-    ...rows,
-    h(
-      "box",
-      {
-        flexDirection: "row",
-        onMouseDown: () =>
-          run(() => modelPicker({ dialog, draft: input.draft, models: input.models })),
-      },
-      field(theme, "Add a model", () => "Open the catalogue"),
-    ),
-    preview({ theme, draft: input.draft, models: input.models }),
-  );
-};
