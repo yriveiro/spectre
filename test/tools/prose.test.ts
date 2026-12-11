@@ -12,7 +12,7 @@ import { toolContext } from "../tool-context";
  * Each test names the rule it pins, so a failure says which STE rule moved.
  */
 
-const PASSIVE_VOICE_BASELINE = 275;
+const PASSIVE_VOICE_BASELINE = 312;
 
 describe("prose input schema", () => {
   const decode = (payload: unknown) =>
@@ -190,6 +190,41 @@ describe("markdown structure is not prose", () => {
     expect(lint("- \n1. \n* ")).toEqual([]);
   });
 
+  test("bold prose is linted, not treated as structure", () => {
+    expect(rules("**This is seamless; robust.**")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+  });
+
+  test("italic prose is linted, not treated as structure", () => {
+    expect(rules("*This is seamless; robust.*")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+    expect(rules("_This is seamless; robust._")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+  });
+
+  test("an emphasized continuation inside a list item is linted", () => {
+    expect(rules("- The tool reads:\n  **This is seamless; robust.**")).toEqual([
+      "semicolon",
+      "marketing-adjective",
+      "marketing-adjective",
+    ]);
+  });
+
+  test("a real list item and a heading are still skipped", () => {
+    expect(lint("- item\n* item\n+ item\n1. item")).toEqual([]);
+    expect(lint("# This is seamless; robust.")).toEqual([]);
+    expect(lint("###### This is seamless; robust.")).toEqual([]);
+  });
+
   test("a code span that wraps a line break is one span", () => {
     // The semicolon is inside a TypeScript discriminant, not in prose.
     const text = ['`{ kind: "open" } | { kind: "done";', "at: Date }` cannot be built wrong."].join(
@@ -351,19 +386,20 @@ describe("the set's own prose", () => {
     );
   }, 30_000);
 
-  test("the debt is on the books, and the semicolons are paid", async () => {
+  test("the debt is on the books, and no line can add to it quietly", async () => {
     // The whole product surface, not a chosen list of it, so a new file cannot add
     // to the debt quietly. `.spectre/research` is excluded because it is raw
-    // evidence, including quoted changelog prose, not product prose. The 150
-    // semicolons are gone: each one was read in its paragraph and rewritten, most
-    // as a full stop, four clusters as the list they were.
+    // evidence, including quoted changelog prose, not product prose.
     //
-    // What is left is not a debt to pay. The nine marketing adjectives are the ban
-    // list in `grammar`, which names the words the rule bans. The passive voice is
-    // this repo's house style for stating what is true of the code, where the actor
-    // is the point of the sentence not its subject, and the rule's own `why` says
-    // passive is correct there. Both counts are held so a change to either is a
-    // decision someone made rather than a drift nobody saw.
+    // The 14 semicolons, seven long sentences, three present-perfect lines and one
+    // phrasal verb surfaced when `isStructural` stopped skipping emphasis-led lines.
+    // They are pinned, not rewritten, because that Markdown is outside this change.
+    // The nine marketing adjectives are the ban list in `grammar`, which names the
+    // words the rule bans. The passive voice is this repo's house style for stating
+    // what is true of the code, where the actor is the point of the sentence not its
+    // subject, and the rule's own `why` says passive is correct there. The counts are
+    // held so a change to any of them is a decision someone made rather than a drift
+    // nobody saw.
     //
     // The rule counts per line, so rewrapping a paragraph without changing a word can
     // move this number. Read it as a count of lines, not of sentences.
@@ -400,10 +436,10 @@ describe("the set's own prose", () => {
         )
         .toSorted(),
     }).toEqual({
-      semicolons: 0,
-      phrasalVerbs: 0,
-      presentPerfect: 0,
-      longSentences: 0,
+      semicolons: 14,
+      phrasalVerbs: 1,
+      presentPerfect: 3,
+      longSentences: 7,
       marketingAdjectives: 9,
       passiveVoice: PASSIVE_VOICE_BASELINE,
       otherRules: [],
