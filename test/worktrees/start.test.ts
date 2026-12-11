@@ -550,6 +550,90 @@ describe("start in detached mode", () => {
   });
 });
 
+/**
+ * The resume shortcut answers on `join(root, name)` alone, and it runs before every
+ * refusal. So anything a row happens to sit at under that path came back `opened`,
+ * with no name check, no main-worktree rule, no one-worktree-per-session rule, and no
+ * taken-name refusal. Each case below is a shape that shortcut used to accept.
+ */
+describe("start before the resume shortcut validates", () => {
+  test("naming the main worktree detached is refused and leaves main on its branch", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const fake = host(bare, resolved);
+
+    const outcome = await start(fake, main, "main", { detached: true });
+
+    // The damage the shortcut did, read before the result it returned.
+    const on = await git(main, ["rev-parse", "--abbrev-ref", "HEAD"]);
+    expect(on.out).toBe("main");
+    expect(outcome.status).toBe("rejected");
+    if (outcome.status !== "rejected") throw new Error("expected rejected");
+    expect(outcome.problems).toContain("already exists");
+    expect(fake.moved).toEqual([]);
+    expect(fake.asked).toHaveLength(0);
+  });
+
+  test("naming the main worktree on a branch is refused, not opened", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const fake = host(bare, resolved);
+
+    const outcome = await start(fake, main, "main");
+
+    expect(outcome.status).toBe("rejected");
+    expect(fake.moved).toEqual([]);
+    expect(fake.asked).toHaveLength(0);
+  });
+
+  test("a name that climbs out of the root is refused before the host creates anything", async () => {
+    const { resolved, bare } = await bareLayout();
+    const third = `${resolved}/spectre-worktrees/third`;
+    await git(bare, ["worktree", "add", "-q", third, "-b", "third", "main"]);
+    // `join(root, "../other")` is this row, so the shortcut resumed it rather than
+    // treating the name as invalid. It also sits outside the tool's root.
+    const outside = `${resolved}/other`;
+    await git(bare, ["worktree", "add", "--detach", "-q", outside, "main"]);
+    const fake = host(bare, resolved);
+
+    const outcome = await start(fake, third, "../other", { detached: true });
+
+    expect(outcome.status).toBe("rejected");
+    if (outcome.status !== "rejected") throw new Error("expected rejected");
+    expect(outcome.problems).toContain("lowercase kebab-case");
+    expect(fake.asked).toHaveLength(0);
+    expect(fake.moved).toEqual([]);
+  });
+
+  test("a session in a third worktree naming that worktree is wrong-session", async () => {
+    const { resolved, bare } = await bareLayout();
+    const third = `${resolved}/spectre-worktrees/third`;
+    await git(bare, ["worktree", "add", "-q", third, "-b", "third", "main"]);
+    const fake = host(bare, resolved);
+
+    const outcome = await start(fake, third, "third");
+
+    expect(outcome.status).toBe("rejected");
+    if (outcome.status !== "rejected") throw new Error("expected rejected");
+    expect(outcome.problems).toContain("not the main worktree");
+    expect(fake.asked).toHaveLength(0);
+    expect(fake.moved).toEqual([]);
+  });
+
+  test("a worktree this tool owns still resumes when the session is in main", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const owned = `${resolved}/spectre-worktrees/fix-login`;
+    await git(bare, ["worktree", "add", "-q", owned, "-b", "fix-login", "main"]);
+    const fake = host(bare, resolved);
+
+    const outcome = await start(fake, main, "fix-login");
+
+    expect(outcome.status).toBe("opened");
+    if (outcome.status !== "opened") throw new Error(`expected opened, got ${outcome.status}`);
+    expect(outcome.directory).toBe(owned);
+    expect(fake.asked).toHaveLength(0);
+    expect(fake.moved).toEqual([owned]);
+  });
+});
+
 describe("start through the durable start and wait phases", () => {
   test("start creates and wait finishes it, then moves the session", async () => {
     const { resolved, bare, main } = await bareLayout();
