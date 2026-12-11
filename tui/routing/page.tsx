@@ -10,7 +10,7 @@ import {
   KNOWN_ORDER,
 } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, type Palette, palette, show, trimPrefix } from "../render.ts";
-import { infoBadge, moveBadges, removeBadge } from "./badges.tsx";
+import { infoBadge, moveBadges, removeBadge, statusToggleBadge } from "./badges.tsx";
 import {
   addProfilePrompt,
   applied,
@@ -607,37 +607,6 @@ const tabBar = (input: {
           ),
         );
       }),
-    ),
-  );
-};
-
-const statusToggleBadge = (input: {
-  readonly colors: Palette;
-  readonly width: number;
-  readonly enabled: boolean;
-  readonly onToggle: () => void;
-}): JSX.Element => {
-  const [hovered, setHovered] = createSignal(false);
-  return h(
-    "box",
-    {
-      width: input.width,
-      flexShrink: 0,
-      flexDirection: "row",
-      backgroundColor: () => (hovered() ? input.colors.selectHoverBg : undefined),
-      onMouseOver: () => setHovered(true),
-      onMouseOut: () => setHovered(false),
-      onMouseUp: input.onToggle,
-    },
-    h(
-      "text",
-      {
-        fg: () =>
-          hovered() ? input.colors.cyan : input.enabled ? input.colors.green : input.colors.muted,
-        attributes: input.enabled ? TextAttributes.BOLD : TextAttributes.NONE,
-        wrapMode: "none",
-      },
-      input.enabled ? "[●] On" : "[ ] Off",
     ),
   );
 };

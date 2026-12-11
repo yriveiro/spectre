@@ -895,9 +895,6 @@ export const registerRouting = (
     render: renderModal,
   });
 
-  const resolvedRows = (sessionID: string): ReadonlyArray<Resolution> =>
-    snapshotFor(sessionID).rows;
-
   const stopSidebar = context.ui.slot({
     append: "sidebar.content",
     render: (input) =>

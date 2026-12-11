@@ -5,17 +5,19 @@ import { h, type Palette } from "../render.ts";
 
 /**
  * The row badges the routing bands share: an info glyph that opens the
- * profile detail, a remove glyph, and the up/down movers. One file, one
- * hover rule, so the bands cannot drift apart.
+ * profile detail, a remove glyph, the enable toggle, and the up/down movers.
+ * One file, one hover rule, so the bands cannot drift apart.
  */
 
 const hoverBadge = (input: {
   readonly colors: Palette;
   readonly width: number;
   readonly onPress: () => void;
-  readonly glyph: string;
+  readonly label: string;
   readonly idle: () => unknown;
   readonly hover: () => unknown;
+  readonly bold?: boolean | undefined;
+  readonly center?: boolean | undefined;
 }): JSX.Element => {
   const [hovered, setHovered] = createSignal(false);
   return h(
@@ -24,7 +26,7 @@ const hoverBadge = (input: {
       width: input.width,
       flexShrink: 0,
       flexDirection: "row",
-      justifyContent: "center",
+      ...(input.center === false ? {} : { justifyContent: "center" }),
       backgroundColor: () => (hovered() ? input.colors.selectHoverBg : undefined),
       onMouseOver: () => setHovered(true),
       onMouseOut: () => setHovered(false),
@@ -34,10 +36,10 @@ const hoverBadge = (input: {
       "text",
       {
         fg: () => (hovered() ? input.hover() : input.idle()),
-        attributes: TextAttributes.BOLD,
+        attributes: (input.bold ?? true) ? TextAttributes.BOLD : TextAttributes.NONE,
         wrapMode: "none",
       },
-      input.glyph,
+      input.label,
     ),
   );
 };
@@ -51,7 +53,7 @@ export const infoBadge = (input: {
     colors: input.colors,
     width: input.width,
     onPress: input.onOpen,
-    glyph: "ⓘ",
+    label: "ⓘ",
     idle: () => input.colors.teal,
     hover: () => input.colors.cyan,
   });
@@ -65,9 +67,26 @@ export const removeBadge = (input: {
     colors: input.colors,
     width: input.width,
     onPress: input.onRemove,
-    glyph: "✕",
+    label: "✕",
     idle: () => input.colors.muted,
     hover: () => input.colors.red,
+  });
+
+export const statusToggleBadge = (input: {
+  readonly colors: Palette;
+  readonly width: number;
+  readonly enabled: boolean;
+  readonly onToggle: () => void;
+}): JSX.Element =>
+  hoverBadge({
+    colors: input.colors,
+    width: input.width,
+    onPress: input.onToggle,
+    label: input.enabled ? "[●] On" : "[ ] Off",
+    idle: () => (input.enabled ? input.colors.green : input.colors.muted),
+    hover: () => input.colors.cyan,
+    bold: input.enabled,
+    center: false,
   });
 
 export const moveBadges = (input: {
