@@ -9,7 +9,7 @@
  */
 
 import { join, relative } from "node:path";
-import { type DetectOptions, detect, type Report } from "./detect";
+import { type DetectOptions, detect, type Report, solidJsV2Bindings } from "./detect";
 
 export type Severity = "error" | "warn";
 
@@ -218,6 +218,9 @@ const auditFile = (
 
   const push = (finding: Omit<Finding, "file">): void => add({ ...finding, file: path });
 
+  const v2Bindings =
+    report.mode === "solid-1" ? solidJsV2Bindings(withLiterals) : new Set<string>();
+
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
     const literalLine = literalLines[index] ?? "";
@@ -339,21 +342,6 @@ const auditFile = (
       });
     }
 
-    if (
-      report.mode === "solid-1" &&
-      /\b(onSettled|createProjection|createOptimistic|createOptimisticStore|isPending|until|affects|snapshot|flush)\s*\(/.test(
-        line,
-      )
-    ) {
-      push({
-        rule: "v2-api-in-v1",
-        severity: "error",
-        line: lineNumber,
-        message: "Calls a Solid 2.0-only primitive in a Solid 1.x project.",
-        fix: "Use the Solid 1.9 API: `onMount`, `createResource`, `batch`, or `createStore` with `produce`/`reconcile`. See `references/migration-v1-v2.md`.",
-      });
-    }
-
     if (report.mode === "solid-1" && /<(Loading|Errored|Reveal|Repeat)\b/.test(line)) {
       push({
         rule: "v2-api-in-v1",
@@ -432,6 +420,21 @@ const auditFile = (
         message: "A draft setter returns the result of a mutating array method.",
         fix: "Use a block body: `setStore((s) => { s.list.push(item); })`. `push` returns a number, and an expression-bodied callback returns it to the setter.",
       });
+    }
+  }
+
+  if (report.mode === "solid-1") {
+    for (const name of v2Bindings) {
+      const pattern = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\(`, "g");
+      for (const match of masked.matchAll(pattern)) {
+        push({
+          rule: "v2-api-in-v1",
+          severity: "error",
+          line: lineAt(masked, match.index ?? 0),
+          message: "Calls a Solid 2.0-only primitive in a Solid 1.x project.",
+          fix: "Use the Solid 1.9 API: `onMount`, `createResource`, `batch`, or `createStore` with `produce`/`reconcile`. See `references/migration-v1-v2.md`.",
+        });
+      }
     }
   }
 

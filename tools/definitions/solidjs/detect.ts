@@ -150,8 +150,7 @@ const majorOf = (range: string | undefined): Line => {
   return major === "1" || major === "2" ? major : "unknown";
 };
 
-const isPrerelease = (version: string | undefined): boolean =>
-  version !== undefined && version.includes("-");
+const isPrerelease = (version: string | undefined): boolean => version?.includes("-") ?? false;
 
 const isOurs = (name: string): boolean =>
   name === "solid-js" ||
@@ -210,7 +209,13 @@ const lockVersions = async (
   for (const name of ["bun.lock", "pnpm-lock.yaml", "yarn.lock"]) {
     const body = await text(join(directory, name), budget);
     if (body === undefined) continue;
-    for (const dependency of ["solid-js", "@solidjs/start", "@solidjs/router", "@solidjs/meta", "@solidjs/web"]) {
+    for (const dependency of [
+      "solid-js",
+      "@solidjs/start",
+      "@solidjs/router",
+      "@solidjs/meta",
+      "@solidjs/web",
+    ]) {
       const escaped = dependency.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const match = new RegExp(`${escaped}@(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)`).exec(body);
       if (match?.[1] !== undefined && !found.has(dependency)) found.set(dependency, match[1]);
@@ -272,6 +277,45 @@ const V1_NAMES = new Set([
   "indexArray",
 ]);
 
+export interface SolidJsImport {
+  readonly imported: string;
+  readonly local: string;
+  readonly index: number;
+}
+
+/** The named bindings a file imports from `solid-js`, with each local alias. */
+export const solidJsImports = (body: string): ReadonlyArray<SolidJsImport> => {
+  const bindings: Array<SolidJsImport> = [];
+  for (const match of body.matchAll(
+    /import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']/g,
+  )) {
+    const names = match[1];
+    const source = match[2];
+    if (names === undefined || source !== "solid-js") continue;
+    const index = match.index ?? 0;
+    for (const raw of names.split(",")) {
+      const entry = raw.trim().replace(/^type\s+/, "");
+      if (entry.length === 0) continue;
+      const [imported, alias] = entry.split(/\s+as\s+/).map((part) => part.trim());
+      if (imported === undefined || imported.length === 0) continue;
+      bindings.push({
+        imported,
+        local: alias === undefined || alias.length === 0 ? imported : alias,
+        index,
+      });
+    }
+  }
+  return bindings;
+};
+
+/** The local names a file binds to the primitives that only Solid 2.0 exports. */
+export const solidJsV2Bindings = (body: string): ReadonlySet<string> => {
+  const locals = new Set<string>();
+  for (const binding of solidJsImports(body))
+    if (V2_NAMES.has(binding.imported)) locals.add(binding.local);
+  return locals;
+};
+
 const scanSources = async (
   directory: string,
   options?: DetectOptions,
@@ -297,24 +341,31 @@ const scanSources = async (
     for (const match of body.matchAll(/(?:from\s+|require\(\s*|import\s+)["']([^"']+)["']/g)) {
       const source = match[1];
       if (source === undefined) continue;
-      if (source === "solid-js/web" || source === "solid-js/store" || source === "solid-js/h" || source === "solid-js/html" || source === "solid-js/universal") {
+      if (
+        source === "solid-js/web" ||
+        source === "solid-js/store" ||
+        source === "solid-js/h" ||
+        source === "solid-js/html" ||
+        source === "solid-js/universal"
+      ) {
         add(v1Imports, match.index, `imports ${source}`);
       }
-      if (source === "@solidjs/web" || source === "@solidjs/h" || source === "@solidjs/html" || source === "@solidjs/universal" || source === "@solidjs/signals") {
+      if (
+        source === "@solidjs/web" ||
+        source === "@solidjs/h" ||
+        source === "@solidjs/html" ||
+        source === "@solidjs/universal" ||
+        source === "@solidjs/signals"
+      ) {
         add(v2Imports, match.index, `imports ${source}`);
       }
     }
 
-    for (const match of body.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']/g)) {
-      const names = match[1];
-      const source = match[2];
-      if (names === undefined || source === undefined || source !== "solid-js") continue;
-      for (const raw of names.split(",")) {
-        const name = raw.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim();
-        if (name === undefined || name.length === 0) continue;
-        if (V2_NAMES.has(name)) add(v2Names, match.index, `imports ${name} from solid-js (2.0 only)`);
-        if (V1_NAMES.has(name)) add(v1Names, match.index, `imports ${name} from solid-js (1.x only)`);
-      }
+    for (const binding of solidJsImports(body)) {
+      if (V2_NAMES.has(binding.imported))
+        add(v2Names, binding.index, `imports ${binding.imported} from solid-js (2.0 only)`);
+      if (V1_NAMES.has(binding.imported))
+        add(v1Names, binding.index, `imports ${binding.imported} from solid-js (1.x only)`);
     }
 
     for (const match of body.matchAll(/<(Loading|Errored|Reveal|Repeat)\b/g)) {
@@ -456,16 +507,24 @@ export const detect = async (directory: string, options?: DetectOptions): Promis
     warnings.push("solid-js is not declared in package.json; the lockfile supplied the version.");
     evidence.push({ file: "lockfile", detail: `solid-js -> ${resolvedSolid}` });
   } else if (webRange !== undefined) {
-    warnings.push("@solidjs/web is present without solid-js; treat the project as Solid 2 and check the manifest.");
+    warnings.push(
+      "@solidjs/web is present without solid-js; treat the project as Solid 2 and check the manifest.",
+    );
   }
 
-  if (startRange !== undefined) evidence.push({ file: "package.json", detail: `@solidjs/start ${startRange}` });
-  if (routerRange !== undefined) evidence.push({ file: "package.json", detail: `@solidjs/router ${routerRange}` });
-  if (metaRange !== undefined) evidence.push({ file: "package.json", detail: `@solidjs/meta ${metaRange}` });
+  if (startRange !== undefined)
+    evidence.push({ file: "package.json", detail: `@solidjs/start ${startRange}` });
+  if (routerRange !== undefined)
+    evidence.push({ file: "package.json", detail: `@solidjs/router ${routerRange}` });
+  if (metaRange !== undefined)
+    evidence.push({ file: "package.json", detail: `@solidjs/meta ${metaRange}` });
   if (jsx !== undefined) evidence.push({ file: "tsconfig.json", detail: `jsxImportSource ${jsx}` });
-  if (appConfig) evidence.push({ file: "app.config.*", detail: "Vinxi/SolidStart v1 configuration entry" });
-  if (startPlugin) evidence.push({ file: "vite.config.*", detail: "solidStart() plugin (SolidStart v2)" });
-  if (solidPlugin !== undefined) evidence.push({ file: "vite.config.*", detail: `${solidPlugin} plugin` });
+  if (appConfig)
+    evidence.push({ file: "app.config.*", detail: "Vinxi/SolidStart v1 configuration entry" });
+  if (startPlugin)
+    evidence.push({ file: "vite.config.*", detail: "solidStart() plugin (SolidStart v2)" });
+  if (solidPlugin !== undefined)
+    evidence.push({ file: "vite.config.*", detail: `${solidPlugin} plugin` });
 
   for (const hit of scan.v1Imports) evidence.push(hit);
   for (const hit of scan.v2Imports) evidence.push(hit);
@@ -480,21 +539,31 @@ export const detect = async (directory: string, options?: DetectOptions): Promis
   let line: Line = solidLine;
   if (line === "unknown" && sourceV2 > 0 && sourceV1 === 0) {
     line = "2";
-    warnings.push("No solid-js version was declared; the source imports are the only evidence for Solid 2.");
+    warnings.push(
+      "No solid-js version was declared; the source imports are the only evidence for Solid 2.",
+    );
   }
   if (line === "unknown" && sourceV1 > 0 && sourceV2 === 0) {
     line = "1";
-    warnings.push("No solid-js version was declared; the source imports are the only evidence for Solid 1.");
+    warnings.push(
+      "No solid-js version was declared; the source imports are the only evidence for Solid 1.",
+    );
   }
 
   if (line === "1" && sourceV2 > 0) {
-    incompatible.push("Solid 1 source contains a 2.0-only import or JSX tag; it will not compile against solid-js 1.x.");
+    incompatible.push(
+      "Solid 1 source contains a 2.0-only import or JSX tag; it will not compile against solid-js 1.x.",
+    );
   }
   if (line === "2" && sourceV1 > 0) {
-    incompatible.push("Solid 2 source contains a 1.x-only import or JSX tag; it will not compile against solid-js 2.x.");
+    incompatible.push(
+      "Solid 2 source contains a 1.x-only import or JSX tag; it will not compile against solid-js 2.x.",
+    );
   }
   if (sourceV1 > 0 && sourceV2 > 0) {
-    incompatible.push("Source mixes Solid 1 and Solid 2 imports; pick one line and migrate the whole module.");
+    incompatible.push(
+      "Source mixes Solid 1 and Solid 2 imports; pick one line and migrate the whole module.",
+    );
   }
 
   if (line === "2" && startRange !== undefined) {
@@ -503,34 +572,54 @@ export const detect = async (directory: string, options?: DetectOptions): Promis
     );
   }
   if (line === "2" && startLine === "1") {
-    incompatible.push("@solidjs/start 1.x does not run Solid 2; migrate the app to SolidStart 2 or keep Solid 1.");
+    incompatible.push(
+      "@solidjs/start 1.x does not run Solid 2; migrate the app to SolidStart 2 or keep Solid 1.",
+    );
   }
   if (startLine === "2" && routerLine === "2") {
-    incompatible.push("@solidjs/start 2.x peers on @solidjs/router <2.0.0-0; router 2 is the Solid 2 line.");
+    incompatible.push(
+      "@solidjs/start 2.x peers on @solidjs/router <2.0.0-0; router 2 is the Solid 2 line.",
+    );
   }
   if (line === "1" && routerLine === "2") {
-    incompatible.push("@solidjs/router 2.x peers on solid-js ^2.0.0-rc.17; a Solid 1 app needs router 1.x.");
+    incompatible.push(
+      "@solidjs/router 2.x peers on solid-js ^2.0.0-rc.17; a Solid 1 app needs router 1.x.",
+    );
   }
   if (line === "2" && routerLine === "1") {
-    incompatible.push("@solidjs/router 1.x peers on solid-js ^1.8.6; a Solid 2 app needs router 2.x next.");
+    incompatible.push(
+      "@solidjs/router 1.x peers on solid-js ^1.8.6; a Solid 2 app needs router 2.x next.",
+    );
   }
   if (line === "1" && metaMajor === "1") {
-    incompatible.push("@solidjs/meta 1.x peers on solid-js ^2.0.0-rc.0; a Solid 1 app needs @solidjs/meta 0.29.x.");
+    incompatible.push(
+      "@solidjs/meta 1.x peers on solid-js ^2.0.0-rc.0; a Solid 1 app needs @solidjs/meta 0.29.x.",
+    );
   }
   if (line === "2" && metaMajor === "0") {
-    incompatible.push("@solidjs/meta 0.29.x peers on solid-js ^1.8; a Solid 2 app needs @solidjs/meta 1.x next.");
+    incompatible.push(
+      "@solidjs/meta 0.29.x peers on solid-js ^1.8; a Solid 2 app needs @solidjs/meta 1.x next.",
+    );
   }
   if (line === "2" && jsx === "solid-js") {
-    incompatible.push('Solid 2 web projects need "jsxImportSource": "@solidjs/web"; solid-js no longer ships the JSX runtime.');
+    incompatible.push(
+      'Solid 2 web projects need "jsxImportSource": "@solidjs/web"; solid-js no longer ships the JSX runtime.',
+    );
   }
   if (line === "1" && jsx === "@solidjs/web") {
-    incompatible.push('Solid 1 projects use "jsxImportSource": "solid-js", or the v1 JSX runtime is missing.');
+    incompatible.push(
+      'Solid 1 projects use "jsxImportSource": "solid-js", or the v1 JSX runtime is missing.',
+    );
   }
   if (startLine === "2" && appConfig) {
-    incompatible.push("app.config.ts is the SolidStart v1 entry; SolidStart 2 configures vite.config.ts with solidStart().");
+    incompatible.push(
+      "app.config.ts is the SolidStart v1 entry; SolidStart 2 configures vite.config.ts with solidStart().",
+    );
   }
   if (startLine === "1" && startPlugin) {
-    incompatible.push("solidStart() in vite.config.ts is the SolidStart v2 entry; v1 uses app.config.ts.");
+    incompatible.push(
+      "solidStart() in vite.config.ts is the SolidStart v2 entry; v1 uses app.config.ts.",
+    );
   }
 
   let mode: Mode;
@@ -572,4 +661,3 @@ export const detect = async (directory: string, options?: DetectOptions): Promis
     incompatible,
   };
 };
-

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
 import { Input, Output, solidjs } from "../../tools/definitions/solidjs";
@@ -200,13 +200,19 @@ describe("the solidjs tool is the agent surface", () => {
   });
 });
 
+const TMP_ROOT = process.platform === "win32" ? tmpdir() : "/tmp";
+
 const tempProject = async (files: Record<string, string>): Promise<string> => {
-  const tree = await mkdtemp(join(tmpdir(), "spectre-solidjs-strings-"));
+  const tree = await mkdtemp(join(TMP_ROOT, "spectre-solidjs-strings-"));
   await Bun.write(
     join(tree, "package.json"),
     JSON.stringify({ name: "temp", private: true, dependencies: { "solid-js": "1.9.17" } }),
   );
-  for (const [name, body] of Object.entries(files)) await Bun.write(join(tree, name), body);
+  for (const [name, body] of Object.entries(files)) {
+    const path = join(tree, name);
+    await mkdir(dirname(path), { recursive: true });
+    await Bun.write(path, body);
+  }
   return tree;
 };
 
@@ -330,5 +336,44 @@ describe("solidjs audits the API that the detector named", () => {
       (finding) => `${finding.rule}:${finding.file}:${finding.line}`,
     );
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("the v2 API rule follows the solid-js import", () => {
+  // The TUI test registers a global Bun plugin that rewrites the `solid-js` specifier
+  // in any module loaded after it, including a fixture string written in this file.
+  // Build the name at runtime so the fixture carries the real specifier.
+  const SOLID = ["solid", "js"].join("-");
+
+  const project = (source: string): Promise<string> => tempProject({ "src/App.tsx": source });
+
+  const v2Findings = async (source: string) => {
+    const tree = await project(source);
+    try {
+      const result = await audit(tree);
+      return result.findings.filter((finding) => finding.rule === "v2-api-in-v1");
+    } finally {
+      await rm(tree, { recursive: true, force: true });
+    }
+  };
+
+  test("a local helper with a Solid 2.0 name is not a Solid 2.0 call", async () => {
+    const findings = await v2Findings(
+      "const flush = (): void => {};\nconst onSettled = (): void => {};\nflush();\nonSettled();\n",
+    );
+    expect(findings).toHaveLength(0);
+  });
+
+  test("a Solid 2.0 primitive imported from solid-js is still named", async () => {
+    const findings = await v2Findings(`import { flush } from "${SOLID}";\nflush();\n`);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe("error");
+    expect(findings[0]?.line).toBe(2);
+  });
+
+  test("an alias of a Solid 2.0 import is tracked to its local name", async () => {
+    const findings = await v2Findings(`import { flush as settle } from "${SOLID}";\nsettle();\n`);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.line).toBe(2);
   });
 });
