@@ -5,10 +5,12 @@ import { Glob } from "bun";
 import { render } from "pele";
 import { lint } from "../tools/definitions/prose/rules";
 import {
+  checkoutMissing,
   describeVerdict,
   isUpstream,
   LINE_REFERENCE,
   type Lock,
+  missingCheckoutLine,
   OPENCODE,
   OPENCODE_TAG,
   readLock,
@@ -421,6 +423,10 @@ const checkSupportPage = async (path: string, name: string): Promise<ReadonlyArr
 };
 
 const main = async (): Promise<void> => {
+  if (checkoutMissing(OPENCODE)) {
+    console.error(missingCheckoutLine("docs.check", OPENCODE_TAG));
+    process.exit(1);
+  }
   const named = process.argv.slice(2).filter((argument) => argument.endsWith(".md"));
   const paths =
     named.length > 0

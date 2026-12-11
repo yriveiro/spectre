@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
+import { HOST_VERSION } from "#scripts/host-version";
 
 const ROOT = `${import.meta.dir}/../..`;
 const SCRIPT = `${ROOT}/scripts/citations.ts`;
@@ -236,5 +237,24 @@ describe("docs.citations", () => {
     const result = verify("reversed", lock, "v2");
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain("invalid range");
+  });
+
+  test("a missing host checkout exits with one actionable line", async () => {
+    await mkdir(`${BASE}/no-host`, { recursive: true });
+    await page("no-host", "no-host.md", "See `packages/core/src/a.ts:20-21`.");
+    const result = Bun.spawnSync(
+      ["bun", "run", SCRIPT, "--dir", `${BASE}/no-host`, "--lock", `${BASE}/no-host.lock.json`],
+      {
+        cwd: ROOT,
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...Bun.env, SPECTRE_OPENCODE_REPO: "/nonexistent/host-checkout" },
+      },
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout.toString()).toBe("");
+    expect(result.stderr.toString().trim()).toBe(
+      `docs citations: set SPECTRE_OPENCODE_REPO to an OpenCode v${HOST_VERSION} checkout`,
+    );
   });
 });

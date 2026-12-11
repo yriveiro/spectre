@@ -72,4 +72,10 @@ page that cannot pass does not land. After a pin bump, `bun run docs.citations`
 names every moved citation. Re-anchor the pages, then
 `bun run docs.citations --write --accept` records the new pin.
 
+`docs.check` and `bun run docs.citations` resolve the OpenCode host checkout
+from `SPECTRE_OPENCODE_REPO`, falling back to a sibling `../opencode` checkout.
+Without either they exit 1 with one line naming the variable, before any page
+check. CI clones the pinned tag and sets the variable
+(`.github/workflows/check.yml`).
+
 The test preload points `GIT_CONFIG_GLOBAL` at a config with commit signing off. It also deletes inherited `GIT_CONFIG_*` variables, so git-committing tests do not prompt for a hardware key. When testing a local checkout live in OpenCode, remove `"github:yriveiro/spectre"` from `~/.config/opencode/opencode.jsonc` first or the cached copy wins on duplicate plugin ID. See `VERSIONING.md` for live verification commands.
