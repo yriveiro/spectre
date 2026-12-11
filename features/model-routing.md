@@ -455,9 +455,12 @@ A plugin has **no** `ctx.config`. The config plugins in `packages/core/src/confi
 are built in and there is no surface for a third party to add config keys, which is
 why `spectre.json` is read by hand and `opencode.jsonc` is left alone.
 
-Probed at runtime on Bun 1.4.2 and on the pinned `effect@4.0.0-rc.112`:
-`Bun.JSONC.parse` as described under "Reading it"; `Schema.decodeUnknownSync` with
-`onExcessProperty: "error"` rejecting `arena` and reporting `profiles.p.why`.
+Probed at runtime on Bun 1.4.5 and on `effect@4.1.0`: `Bun.JSONC.parse` as
+described under "Reading it", and `Schema.decodeUnknownSync` with
+`onExcessProperty: "error"` rejecting `arena`.
+
+**Unverified at 4.1.0:** `profiles.p.why` does not reproduce. `why` is optional
+in the current schema, so a profile without it decodes.
 
 **Unverified:** whether a plugin can mutate `input` inside `execute.before` rather
 than only read it. Open question 1 is exactly this.

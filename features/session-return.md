@@ -58,7 +58,7 @@ while. One loud failed call beats a silent context swap, and the call after it
 runs on main.
 
 **That rejection is `Effect.catchDefect`, not `Effect.catchCause`.** Measured on
-`effect@4.0.0-rc.112`: `catchCause` takes the whole `Cause`, a typed `Tool.Error`
+`effect@4.1.0`: `catchCause` takes the whole `Cause`, a typed `Tool.Error`
 included, so it swallows the rejection this channel exists to raise and the tool
 call proceeds against a directory that is gone. `catchDefect` lets the typed
 failure through and still swallows a measurement that blew up, which is the only
