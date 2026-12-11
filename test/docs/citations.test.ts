@@ -26,9 +26,9 @@ const run = (args: Array<string>) =>
 const page = (directory: string, name: string, body: string): Promise<number> =>
   Bun.write(`${BASE}/${directory}/${name}`, `# Probe\n\n${body}\n`);
 
-const writeLock = (directory: string, tag: string): string => {
+const writeLock = (directory: string, tag: string, root?: string): string => {
   const lock = `${BASE}/${directory}/${directory}.lock.json`;
-  const result = run([
+  const args = [
     "--write",
     "--accept",
     "--dir",
@@ -39,13 +39,18 @@ const writeLock = (directory: string, tag: string): string => {
     REPO,
     "--tag",
     tag,
-  ]);
+  ];
+  if (root !== undefined) args.push("--root", root);
+  const result = run(args);
   expect(result.exitCode).toBe(0);
   return lock;
 };
 
-const verify = (directory: string, lock: string, tag: string) =>
-  run(["--dir", `${BASE}/${directory}`, "--lock", lock, "--repo", REPO, "--tag", tag]);
+const verify = (directory: string, lock: string, tag: string, root?: string) => {
+  const args = ["--dir", `${BASE}/${directory}`, "--lock", lock, "--repo", REPO, "--tag", tag];
+  if (root !== undefined) args.push("--root", root);
+  return run(args);
+};
 
 const relabel = async (lock: string, tag: string): Promise<void> => {
   const parsed = (await Bun.file(lock).json()) as {
@@ -256,5 +261,96 @@ describe("docs.citations", () => {
     expect(result.stderr.toString().trim()).toBe(
       `docs citations: set SPECTRE_OPENCODE_REPO to an OpenCode v${HOST_VERSION} checkout`,
     );
+  });
+
+  test("a local citation passes against the working tree", async () => {
+    await mkdir(`${BASE}/local-same`, { recursive: true });
+    await write(
+      "skills/local-same.ts",
+      file(30, { 10: 'export const same = "a";', 11: 'export const same2 = "b";' }),
+    );
+    await page("local-same", "local-same.md", "See `skills/local-same.ts:10-11`.");
+    const lock = writeLock("local-same", "v1", REPO);
+    const result = verify("local-same", lock, "v1", REPO);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("a local citation reports moved when the working tree shifts", async () => {
+    await mkdir(`${BASE}/local-moved`, { recursive: true });
+    await write(
+      "skills/local-moved.ts",
+      file(30, { 10: 'export const moved = "a";', 11: 'export const moved2 = "b";' }),
+    );
+    await page("local-moved", "local-moved.md", "See `skills/local-moved.ts:10-11`.");
+    const lock = writeLock("local-moved", "v1", REPO);
+
+    await write(
+      "skills/local-moved.ts",
+      file(32, { 12: 'export const moved = "a";', 13: 'export const moved2 = "b";' }),
+    );
+    const result = verify("local-moved", lock, "v1", REPO);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("moved to skills/local-moved.ts:12");
+  });
+
+  test("a local citation reports changed when the block bytes differ", async () => {
+    await mkdir(`${BASE}/local-changed`, { recursive: true });
+    await write(
+      "skills/local-changed.ts",
+      file(30, { 10: 'export const changed = "old";', 11: 'export const next = "old";' }),
+    );
+    await page("local-changed", "local-changed.md", "See `skills/local-changed.ts:10-11`.");
+    const lock = writeLock("local-changed", "v1", REPO);
+
+    await write(
+      "skills/local-changed.ts",
+      file(30, { 10: 'export const changed = "new";', 11: 'export const next = "new";' }),
+    );
+    const result = verify("local-changed", lock, "v1", REPO);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("changed");
+  });
+
+  test("a local citation with no local row is unrecorded even under entries", async () => {
+    await mkdir(`${BASE}/local-unrecorded`, { recursive: true });
+    await write("skills/local-unrecorded.ts", file(20));
+    await page("local-unrecorded", "local-unrecorded.md", "See `skills/local-unrecorded.ts:10`.");
+    const lock = `${BASE}/local-unrecorded/local-unrecorded.lock.json`;
+    await Bun.write(
+      lock,
+      `${JSON.stringify(
+        {
+          tag: "v1",
+          entries: { "local-unrecorded.md|skills/local-unrecorded.ts:10-10": "0".repeat(64) },
+          local: {},
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    const result = verify("local-unrecorded", lock, "v1", REPO);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("unrecorded");
+  });
+
+  test("a local citation whose file is absent is missing", async () => {
+    await mkdir(`${BASE}/local-missing`, { recursive: true });
+    await page("local-missing", "local-missing.md", "See `skills/local-absent.ts:5`.");
+    const lock = `${BASE}/local-missing/local-missing.lock.json`;
+    await Bun.write(
+      lock,
+      `${JSON.stringify(
+        {
+          tag: "v1",
+          entries: {},
+          local: { "local-missing.md|skills/local-absent.ts:5-5": "0".repeat(64) },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    const result = verify("local-missing", lock, "v1", REPO);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("missing");
   });
 });

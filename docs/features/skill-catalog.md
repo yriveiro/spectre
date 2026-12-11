@@ -168,7 +168,7 @@ NotFoundOutput  = { status: "not-found"; id: string; suggestions: string[] }
 
 `MatchedRow` carries `id`, the taxonomy fields, `score`, `summary`, `description`, and `bodyTokens`. `ListedRow` carries the same fields without `score` and `description`. `total` counts every scored skill, so it can exceed the rows in `items`. `InspectedOutput.references` lists every sibling file in the definition folder except `SKILL.md` and a bare `.ts` file, while the host samples at most 10 (`packages/core/src/skill.ts:178`). The tool writes nothing.
 
-- **Errors:** an unknown id returns `status: "not-found"` with up to five suggestions from token overlap, substring, and Dice bigram similarity. A call with no matching term returns `matched` with `total: 0`. Contradictory filters return `listed` with `count: 0`. A malformed payload fails at the host decode step (`packages/core/src/tool/runtime.ts:90`). A `read` deny keeps the tool out of the snapshot (`packages/core/src/tool.ts:636`). A listed definition whose `SKILL.md` is unreadable raises a defect for every action, because `load()` reads all bodies up front (`skills/definitions/index.ts:235-237`).
+- **Errors:** an unknown id returns `status: "not-found"` with up to five suggestions from token overlap, substring, and Dice bigram similarity. A call with no matching term returns `matched` with `total: 0`. Contradictory filters return `listed` with `count: 0`. A malformed payload fails at the host decode step (`packages/core/src/tool/runtime.ts:90`). A `read` deny keeps the tool out of the snapshot (`packages/core/src/tool.ts:636`). A listed definition whose `SKILL.md` is unreadable raises a defect for every action, because `load()` reads all bodies up front (`skills/definitions/index.ts:237-239`).
 
 ## 6. Lifecycle
 
@@ -191,22 +191,22 @@ sequenceDiagram
   K-->>E: body and base directory
 ```
 
-The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:222-240`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:148-182`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
+The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:226-242`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:149-183`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
 
 ## 7. Failure modes
 
 | Situation | What surfaces | Probe |
 | --- | --- | --- |
 | Unknown id | `status: "not-found"` and up to 5 ids in `suggestions` | `{ id: "ripwir" }` returns `["ripwire"]` |
-| No scoring term | `matched`, `total: 0`, empty `items` | `tools/definitions/skills/rank.ts:247` |
+| No scoring term | `matched`, `total: 0`, empty `items` | `tools/definitions/skills/rank.ts:248` |
 | Contradictory filters | `listed`, `count: 0` | `test/tools/skills.test.ts:72-76` |
 | `limit` above 25 | a decode refusal (`None`) | `limit: 100` returns `None` |
 | `limit` at or below 0 | a decode refusal (`None`) | `limit: 0` and `limit: -3` return `None` |
 | `previewLines` outside `0..80` | a decode refusal (`None`) | `previewLines: -5` and `previewLines: 81` return `None` |
 | Preview cut inside a fence | an unbalanced code fence in the preview | 6 of 88 previews at 24 lines |
 | Both `id` and `query` | decodes to inspect, and `query` disappears | decode yields `{ id: "tdd" }` |
-| Definition without a readable `SKILL.md` | `load()` dies before any action | `skills/definitions/index.ts:235-237` |
-| Unreadable skill folder | `references: []` | `tools/definitions/skills/rank.ts:113-120` |
+| Definition without a readable `SKILL.md` | `load()` dies before any action | `skills/definitions/index.ts:237-239` |
+| Unreadable skill folder | `references: []` | `tools/definitions/skills/rank.ts:114-121` |
 
 ## 8. Evidence
 
@@ -270,7 +270,7 @@ Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.tran
 ## 10. References
 
 - **Entry points:** `tools/definitions/skills/index.ts:235`, `tools/definitions/skills/index.ts:147`, `tools/definitions/skills/index.ts:82`, `tools/index.ts:45`
-- **Internals:** `tools/definitions/skills/rank.ts:235`, `tools/definitions/skills/rank.ts:71`, `tools/definitions/skills/rank.ts:97`, `tools/definitions/skills/rank.ts:109`, `tools/definitions/skills/rank.ts:287`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:78`, `agents/definitions/spectre.ts:26`
+- **Internals:** `tools/definitions/skills/rank.ts:236`, `tools/definitions/skills/rank.ts:72`, `tools/definitions/skills/rank.ts:98`, `tools/definitions/skills/rank.ts:110`, `tools/definitions/skills/rank.ts:288`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:72`, `agents/definitions/spectre.ts:26`
 - **Tests:** `test/tools/skills.test.ts`, `test/skills/catalog.test.ts`, `test/tools/catalog-routing.test.ts`, `test/skills/routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:636`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`
 - **Related:** [skills-system](./skills-system.md), [tools-system](./tools-system.md), [ARCHITECTURE.md](../ARCHITECTURE.md)

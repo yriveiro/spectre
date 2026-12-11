@@ -82,7 +82,7 @@ The host resolves the package's `./tui` export to `tui/index.tsx` and calls `set
 
 ## 3. How it integrates with OpenCode
 
-The pin is `@opencode/plugin` `2.5.1` (`package.json:38`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.5.1:<path>`.
+The pin is `@opencode/plugin` `2.5.1` (`package.json:40`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.5.1:<path>`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ The pin is `@opencode/plugin` `2.5.1` (`package.json:38`). Every OpenCode citati
 | `context.client` | `model.list`, `experimental.artifacts`, `server.info` | `packages/plugin/src/tui/context.ts:557` |
 | `context.renderer` | raw `keypress` for the modal and its pickers | `packages/plugin/src/tui/context.ts:556` |
 
-Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:53-130`). The host sees nine slot claims in that order, and `test/tui/page.test.ts:1748` pins the sequence. The plugin registers no server registry value and replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the four controllers and disposes the gallery UI server (`tui/index.tsx:123-130`). That order is not the reverse of registration, because routing registers first and stops fourth.
+Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:53-130`). The host sees nine slot claims in that order, and `test/tui/page.test.ts:2070` pins the sequence. The plugin registers no server registry value and replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the four controllers and disposes the gallery UI server (`tui/index.tsx:123-130`). That order is not the reverse of registration, because routing registers first and stops fourth.
 
 ## 4. Using it
 
@@ -204,7 +204,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `viewKey` | `string` | yes | none | the durable key, initialized to `{ open: true }` |
 | `compute` | `(messages, boundary) => Report` | transcript only | none | the report both surfaces read |
 
-- **Returns / effects:** two slot claims and a cleanup that stops the panel claim before the sidebar claim (`tui/sidebar.tsx:170-201`). The transcript variant passes `context.data.session.get(id)?.revert?.messageID` as the boundary (`tui/sidebar.tsx:228-229`), so a revert truncates the tallies.
+- **Returns / effects:** two slot claims and a cleanup that stops the panel claim before the sidebar claim (`tui/sidebar.tsx:166-197`). The transcript variant passes `context.data.session.get(id)?.revert?.messageID` as the boundary (`tui/sidebar.tsx:224-225`), so a revert truncates the tallies.
 - **Errors:** none raised. A panel name that no block opens yields a claim that never renders.
 
 ### `spectre.routing.history`
@@ -253,7 +253,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `left`/`right` for the nested selection |
 
 - **Returns / effects:** two sections, the main agent first and then profiles, unrouted runs, and compaction. A child run is booked on the profile whose resolved ref it spent; the run's own agent breaks a tie between profiles that share that ref. The model column is a measured range with `min: 12`. The model sync fires when `model.list` is empty (`tui/subagents/index.tsx:41`). Each sidebar row shows new tokens as `+`, cached tokens as `↺`, and its cost, so a cache-heavy session does not read as raw spend. In the sidebar, an unrouted agent is marked `?`.
-- **Errors:** a config the routing tool would refuse returns no profiles (`tui/subagents/routing.ts:100`), so its runs land in unrouted rows instead of under a ref the tool would never spend. The read config paths are watched (`tui/subagents/routing.ts:47`), so an edit or a fix refreshes the panel on its next render.
+- **Errors:** a config the routing tool would refuse returns no profiles (`tui/subagents/routing.ts:81`), so its runs land in unrouted rows instead of under a ref the tool would never spend. The read config paths are watched (`tui/subagents/routing.ts:28`), so an edit or a fix refreshes the panel on its next render.
 
 ### `spectre.tools`
 
@@ -309,7 +309,7 @@ sequenceDiagram
   P->>R: stop()
 ```
 
-The host keeps the cleanup that `setup` returns and disposes with it when the plugin unloads, in reverse order (`packages/tui/src/plugin/context.tsx:199-211`, `packages/tui/src/plugin/context.tsx:653`). A throw inside `setup` disposes what `setup` already registered before the error leaves the loader. A blade creates its keymap layer inside the component, so the host disposes the keys with the panel. `bindKeyboard` registers its handler on `keypress` and removes it in `onCleanup` (`tui/render.ts:246-268`). Durable state is exactly four view keys and, through the routing editor, the project's `spectre.json`. The four keys are JSON objects, so a restart restores the folds. Reads are live rather than polled. `context.data.session.message.list` returns the client store's array (`packages/client/src/solid/data.ts:2139`), and the client appends to it from server events. A memo over that read re-runs as a message lands.
+The host keeps the cleanup that `setup` returns and disposes with it when the plugin unloads, in reverse order (`packages/tui/src/plugin/context.tsx:199-211`, `packages/tui/src/plugin/context.tsx:653`). A throw inside `setup` disposes what `setup` already registered before the error leaves the loader. A blade creates its keymap layer inside the component, so the host disposes the keys with the panel. `bindKeyboard` registers its handler on `keypress` and removes it in `onCleanup` (`tui/render.ts:291-314`). Durable state is exactly four view keys and, through the routing editor, the project's `spectre.json`. The four keys are JSON objects, so a restart restores the folds. Reads are live rather than polled. `context.data.session.message.list` returns the client store's array (`packages/client/src/solid/data.ts:2139`), and the client appends to it from server events. A memo over that read re-runs as a message lands.
 
 ## 7. Failure modes
 
@@ -371,7 +371,7 @@ grep -n "setPickedAt" tui/blade.tsx
 # 549:                                onMouseUp: () => setPickedAt(position),
 ```
 
-Test names behind the claims: `test/tui/page.test.ts:1592` boots the entrypoint through the host's runtime plugin loader and asserts the nine slot targets at `:1748`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:120` asserts the full skeleton frame, and `test/tui/blade.test.ts:180` asserts the nested arrows move and clamp. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
+Test names behind the claims: `test/tui/page.test.ts:1589` boots the entrypoint through the host's runtime plugin loader and asserts the nine slot targets at `:2070`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:120` asserts the full skeleton frame, and `test/tui/blade.test.ts:180` asserts the nested arrows move and clamp. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
 
 ## 9. Gaps and friction
 
@@ -380,7 +380,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:82`
-- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:131`, `tui/sidebar.tsx:153`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
+- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
 - **Upstream:** `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2139`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)

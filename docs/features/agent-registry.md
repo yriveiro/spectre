@@ -38,11 +38,11 @@ Seven roles carry Spectre's behaviour: a hub, a lean hub, a contract enforcer, a
 | Term | Meaning | Source |
 | --- | --- | --- |
 | Definition | the `Agent.Info` fields Spectre may set, without `permissions` and with a required `id` | `agents/definitions/definition.ts:3` |
-| Registry | the `definitions` array of seven entries, and `agentIds` derived from it | `agents/index.ts:12`, `agents/index.ts:15` |
+| Registry | the `definitions` array of seven entries, and `agentIds` derived from it | `agents/index.ts:12`, `agents/index.ts:16` |
 | Editor | the `AgentEditor` that `ctx.agent.transform` passes to a callback | `packages/plugin/src/effect/agent.ts` line 6 |
 | Mode | `all` for a selectable agent, `subagent` for one that only a parent may spawn | `packages/schema/src/agent.ts` line 39 |
 | Postscript | `dataPermissions` and `brainDeny`, appended to every agent's ruleset | `agents/index.ts:37`, `agents/index.ts:64` |
-| Brain allow | the single `allow` that follows the deny, for `mnemonic` alone | `agents/index.ts:65`, `agents/index.ts:95` |
+| Brain allow | the single `allow` that follows the deny, for `mnemonic` alone | `agents/index.ts:65`, `agents/index.ts:98` |
 | Issues gate | the deny on every agent and the allow after it for the two that may file issues | `agents/index.ts:69`, `agents/index.ts:70`, `agents/index.ts:96` |
 
 ```mermaid Architecture
@@ -116,7 +116,7 @@ Use `sicko` for a comment pass and `nocturna` for a session audit. All four dele
 
 ### Name an agent in a routing profile
 
-A profile's `agent` must appear in `agentIds`, or validation rejects the profile (`tools/definitions/routing/index.ts:484`). The refusal names the profile, not the registry, so a typo reads as a bad config entry.
+A profile's `agent` must appear in `agentIds`, or validation rejects the profile (`tools/definitions/routing/index.ts:483`). The refusal names the profile, not the registry, so a typo reads as a bad config entry.
 
 ## 5. Contract
 
@@ -226,7 +226,7 @@ export const update = (
 - **Signature:** `{ id, description, mode, system }`, with `id: Agent.ID.make("mnemonic")` and `mode: "subagent"`.
 - **Parameters / properties:** all four fields, with their types, required flags, and defaults in [the reference](./agent-registry.references.md#mnemonic).
 
-- **Returns / effects:** registers the only agent that may write the brain. `permissionPostscript` pushes `brainAllow` after `brainDeny` for this id alone (`agents/index.ts:95`), and the matcher takes the last matching rule (`packages/core/src/permission/policy.ts` line 100).
+- **Returns / effects:** registers the only agent that may write the brain. `permissionPostscript` pushes `brainAllow` after `brainDeny` for this id alone (`agents/index.ts:98`), and the matcher takes the last matching rule (`packages/core/src/permission/policy.ts` line 100).
 - **Errors:** none in this file. A refused claim comes from the brain tool, not from registration.
 
 ### `nocturna`
@@ -371,7 +371,7 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The registry uses the ho
 
 ## 10. References
 
-- **Entry points:** `agents/index.ts:99`, `agents/index.ts:15`, `agents/index.ts:12`
+- **Entry points:** `agents/index.ts:99`, `agents/index.ts:16`, `agents/index.ts:12`
 - **Internals:** `agents/definitions/definition.ts:3`, `agents/definitions/spectre.ts:6`, `agents/definitions/spectre-lean.ts:4`, `agents/definitions/wraith.ts:4`, `agents/definitions/operator.ts:4`, `agents/definitions/sicko.ts:4`, `agents/definitions/mnemonic.ts:4`, `agents/definitions/nocturna.ts:4`
 - **Tests:** `test/agents/permissions.test.ts`, `test/agents/wraith.test.ts`, `test/skills/catalog.test.ts`, `test/skills/delegation-contract.test.ts`, `test/skills/resume-rule.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` lines 6 and 15, `packages/schema/src/agent.ts` line 23, `packages/core/src/agent.ts` line 81, `packages/core/src/permission/policy.ts` line 100, `packages/core/src/state.ts` line 263, `packages/core/src/tool/plugin/subagent.ts` line 98

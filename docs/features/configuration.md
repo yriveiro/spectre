@@ -127,7 +127,7 @@ tools.spectre.routing({ profile: "worker" })
 ### `tools.spectre.routing`
 
 - **Kind:** tool
-- **Signature:** `Tool.Info<typeof Input, typeof Output>`, with the input below ([index.ts](tools/definitions/routing/index.ts:622))
+- **Signature:** `Tool.Info<typeof Input, typeof Output>`, with the input below ([index.ts](tools/definitions/routing/index.ts:621))
 
 ```ts
 Schema.Struct({
@@ -143,7 +143,7 @@ Schema.Struct({
 | `task` | `string` | no | absent | The task statement, for the judge to choose the profile. |
 | `setup` | `"accepted" \| "declined"` | no | absent | The answer to the setup question. It writes the file and resolves. |
 
-**Returns.** A union of four shapes ([index.ts](tools/definitions/routing/index.ts:182)).
+**Returns.** A union of four shapes ([index.ts](tools/definitions/routing/index.ts:185)).
 
 | `status` | Shape | When |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ Schema.Struct({
 | `declined` | `source` | A file stores `setup: "declined"`. |
 | `problems` | `problems`, optional `models` and `crosscheck` | A read or a check found at least one problem. |
 
-**Errors.** A config problem never reaches the error channel. It arrives as `status: "problems"` with one line per problem. A decode refusal is a typed problem string, and a write the filesystem refuses is a `Tool.Error` naming the target path ([write.ts](tools/definitions/routing/write.ts:68)). The setup arm asserts `edit` permission for that path before it writes, and a plain read asserts nothing ([index.ts](tools/definitions/routing/index.ts:644)).
+**Errors.** A config problem never reaches the error channel. It arrives as `status: "problems"` with one line per problem. A decode refusal is a typed problem string, and a write the filesystem refuses is a `Tool.Error` naming the target path ([write.ts](tools/definitions/routing/write.ts:68)). The setup arm asserts `edit` permission for that path before it writes, and a plain read asserts nothing ([index.ts](tools/definitions/routing/index.ts:663-673)).
 
 ### `spectre.json`
 
@@ -187,7 +187,7 @@ Other tools import these functions, so their shapes belong to the contract.
 - `loadProject(directory): Effect<Loaded>` reads the project file alone, so a page write cannot copy global settings into the repository ([load.ts](tools/definitions/routing/load.ts:102))
 - `load(directory): Effect<Loaded>` returns `{ tables, sources, paths, problems, configuredProfiles }` ([load.ts](tools/definitions/routing/load.ts:140))
 - `writeConfig(path, config): Effect<void, string | Tool.Error>` refuses a target that does not decode, then writes through a temporary file and a rename ([write.ts](tools/definitions/routing/write.ts:68))
-- `check(tables, catalogue, defaultAgent, spectreAgents): Checked` returns `{ models, profiles, problems }` and collects every problem in one pass ([check.ts](tools/definitions/routing/check.ts:47))
+- `check(tables, catalogue, defaultAgent, spectreAgents): Checked` returns `{ models, profiles, problems }` and collects every problem in one pass ([check.ts](tools/definitions/routing/check.ts:93))
 - `priorityOf(models, priority)` and `crosscheckOf(models, crosscheck, fallback)` return their rows plus one problem per disagreement ([order.ts](tools/definitions/routing/order.ts:34), [order.ts](tools/definitions/routing/order.ts:92))
 
 ## 6. Lifecycle
@@ -223,9 +223,9 @@ sequenceDiagram
   Tool-->>OC: resolved, setup, declined, or problems
 ```
 
-The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/index.ts:651), [index.ts](tools/definitions/routing/index.ts:660)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:189)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:348)). Every read site calls `load` again, so an edit lands on the next call.
+The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/index.ts:674-681), [index.ts](tools/definitions/routing/index.ts:682)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:189)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:348)). Every read site calls `load` again, so an edit lands on the next call.
 
-The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:142)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:389)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:291)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:25)). A config problem surfaces on the routing call that reads it, and never stops registration.
+The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:142)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:453)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:286)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:25)). A config problem surfaces on the routing call that reads it, and never stops registration.
 
 ## 7. Failure modes
 
@@ -238,7 +238,7 @@ The only durable state is the file. `writePath` keeps a linked worktree on the m
 | The session row cannot be read | `problems` page naming the session id | Retry from a live session. |
 | The target file does not decode | `writeConfig` refuses with the decode problem, and the file stands ([write.ts](tools/definitions/routing/write.ts:68)) | Repair the file, then answer the question again. |
 | The target directory is not writable | The call fails with a `Tool.Error` naming the path, and no page | Fix the permission, then call again. |
-| `setup` arrives when a source exists | `problems` page asking the user to remove the file first ([index.ts](tools/definitions/routing/index.ts:651)) | Remove the file, then answer. |
+| `setup` arrives when a source exists | `problems` page asking the user to remove the file first ([index.ts](tools/definitions/routing/index.ts:674-681)) | Remove the file, then answer. |
 
 ## 8. Evidence
 
@@ -381,7 +381,7 @@ for (const part of page.split(fence).filter((one) => one.startsWith("mermaid")))
 # 12353
 ```
 
-Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:348)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/index.ts:651) and the test `the setup answer is refused when routing is already configured`.
+Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:348)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/index.ts:674-681) and the test `the setup answer is refused when routing is already configured`.
 
 ## 9. Gaps and friction
 
@@ -391,8 +391,8 @@ Three statements have no runtime probe. The claim that the guard reads config af
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/routing/index.ts:622` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
-- **Internals:** `tools/definitions/routing/locate.ts:27` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:48` (`oneFile`), `tools/definitions/routing/locate.ts:133` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:142` (`writePath`), `tools/definitions/routing/locate.ts:157` (`configPaths`), `tools/definitions/routing/load.ts:24` (`decode`), `tools/definitions/routing/load.ts:102` (`loadProject`), `tools/definitions/routing/load.ts:140` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:236` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:47` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:68` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/host.ts:55` (`configFacts`), `tools/definitions/routing/guard.ts:398` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
+- **Entry points:** `tools/definitions/routing/index.ts:621` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
+- **Internals:** `tools/definitions/routing/locate.ts:27` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:48` (`oneFile`), `tools/definitions/routing/locate.ts:133` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:142` (`writePath`), `tools/definitions/routing/locate.ts:157` (`configPaths`), `tools/definitions/routing/load.ts:24` (`decode`), `tools/definitions/routing/load.ts:102` (`loadProject`), `tools/definitions/routing/load.ts:140` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:236` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:68` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/host.ts:55` (`configFacts`), `tools/definitions/routing/guard.ts:398` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
 - **Tests:** `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25-36`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:174`, `packages/client/src/effect/api/api.ts:1534`, `packages/client/src/effect/api/api.ts:1538`, `packages/client/src/effect/api/api.ts:3147`, `packages/schema/src/location.ts:25`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:636`
 - **Tables:** [configuration.references.md](./configuration.references.md) holds the profile keys and the seven default profiles

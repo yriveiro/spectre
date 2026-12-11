@@ -130,7 +130,7 @@ await tools.spectre.canvas({
 });
 ```
 
-Use `patch` for a small edit. It reads `.spectre-canvas.json` from `artifact_read`, applies the operations in order, and writes the artifact again (`tools/definitions/canvas/index.ts:262`). A `brain` or `session` canvas has no state file, so publish it again with `update`.
+Use `patch` for a small edit. It reads `.spectre-canvas.json` from `artifact_read`, applies the operations in order, and writes the artifact again (`tools/definitions/canvas/index.ts:258`). A `brain` or `session` canvas has no state file, so publish it again with `update`.
 
 ### Review a pull request
 
@@ -143,7 +143,7 @@ await tools.spectre.canvas({
 });
 ```
 
-`diff` accepts `pr`, `url`, or `base` with `head`, and it never infers a branch (`tools/definitions/canvas/index.ts:40`). The review names paths and lines that the parsed evidence must contain (`tools/definitions/canvas/pr.ts:130`). A wrong line refuses before publish.
+`diff` accepts `pr`, `url`, or `base` with `head`, and it never infers a branch (`tools/definitions/canvas/index.ts:41`). The review names paths and lines that the parsed evidence must contain (`tools/definitions/canvas/pr.ts:130`). A wrong line refuses before publish.
 
 ### Publish the brain and session graphs
 
@@ -199,15 +199,15 @@ The content kinds and their write behaviour:
 | `report` | `title`, `markdown` | yes | `tools/definitions/canvas/compose.ts:55` |
 | `diagram` | `title`, `takeaway`, `mermaid`, optional `caption` | yes | `tools/definitions/canvas/compose.ts:74` |
 | `pr` | `token`, `review` | yes | `tools/definitions/canvas/pr.ts:552` |
-| `board` | `title`, `sections` | yes | `tools/definitions/canvas/board.ts:490` |
-| `brain` | optional `focus` | no | `tools/definitions/canvas/brain.ts:502` |
-| `session` | optional `sessionID`, `includeChildren` | no | `tools/definitions/canvas/session.ts:439` |
-| `nocturna` | optional `days`, `limit`, `includeAnalyzed` | as a board | `tools/definitions/canvas/nocturna.ts:242` |
+| `board` | `title`, `sections` | yes | `tools/definitions/canvas/board.ts:501` |
+| `brain` | optional `focus` | no | `tools/definitions/canvas/brain.ts:501` |
+| `session` | optional `sessionID`, `includeChildren` | no | `tools/definitions/canvas/session.ts:432` |
+| `nocturna` | optional `days`, `limit`, `includeAnalyzed` | as a board | `tools/definitions/canvas/nocturna.ts:244` |
 
 `PatchOp` unions ten operations: `set-title`, `set-summary`, `replace-section`, `append-markdown`, `set-diagram`, `upsert-point`, `remove-point`, `upsert-group`, `upsert-board-section`, and `remove-board-section` (`tools/definitions/canvas/content.ts:336`).
 
-- **Returns / effects:** `Published` carries `status`, `id`, `url`, `provider`, `title`, `bytes`, and `warnings`. `ReadOutput` carries `status`, `token`, `subject`, `totals`, `cross`, `files`, and `warnings` (`tools/definitions/canvas/content.ts:405`). A `publish` or `update` calls the host artifact tool through `context.tool.call` and stores the file map. A `patch` writes a new revision of the same artifact. `execute` is `Tool.durable({ start, wait, cancel })` (`tools/definitions/canvas/index.ts:395-403`): `start` runs the existing publish, update, diff, or patch and returns `{ kind: "answer", output }`; `wait` returns that stored output; `cancel` is a no-op because the data already holds the result. A fresh-process wait therefore never calls `artifact_create` or `artifact_update` a second time.
-- **Errors:** a recoverable problem returns `{ status: "refused", problem }` (`tools/definitions/canvas/content.ts:416`). A blank title, or a blank report body, returns the same refusal before a composer runs (`tools/definitions/canvas/content.ts:444`). A permission decline from `ctx.permission.assert` fails the call as a `Tool.Error` instead, so the host keeps the user's decision (`tools/definitions/canvas/index.ts:255`).
+- **Returns / effects:** `Published` carries `status`, `id`, `url`, `provider`, `title`, `bytes`, and `warnings`. `ReadOutput` carries `status`, `token`, `subject`, `totals`, `cross`, `files`, and `warnings` (`tools/definitions/canvas/content.ts:405`). A `publish` or `update` calls the host artifact tool through `context.tool.call` and stores the file map. A `patch` writes a new revision of the same artifact. `execute` is `Tool.durable({ start, wait, cancel })` (`tools/definitions/canvas/index.ts:394-402`): `start` runs the existing publish, update, diff, or patch and returns `{ kind: "answer", output }`; `wait` returns that stored output; `cancel` is a no-op because the data already holds the result. A fresh-process wait therefore never calls `artifact_create` or `artifact_update` a second time.
+- **Errors:** a recoverable problem returns `{ status: "refused", problem }` (`tools/definitions/canvas/content.ts:416`). A blank title, or a blank report body, returns the same refusal before a composer runs (`tools/definitions/canvas/content.ts:444`). A permission decline from `ctx.permission.assert` fails the call as a `Tool.Error` instead, so the host keeps the user's decision (`tools/definitions/canvas/index.ts:251`).
 
 ### `canvas`, `diagram`, `pr-canvas`
 
@@ -269,7 +269,7 @@ sequenceDiagram
   Tool-->>Model: published (same id)
 ```
 
-The tool is durable (`tools/definitions/canvas/index.ts:395-403`). `start` completes the composer and the host write, then returns `{ kind: "answer", output }` as its job data. `wait` returns that output, and `cancel` is a no-op. The data carries the artifact id and URL, so a wait in a fresh process reports the same publication. It never calls `artifact_create` or `artifact_update` again. The evidence write is content-addressed and idempotent. `deriveToken` hashes the subject, files, cross-check, and problems. A second write for the same token returns the stored manifest without a new file (`tools/definitions/canvas/evidence.ts:111`). Every write prunes token directories older than seven days for the same project (`tools/definitions/canvas/evidence.ts:160`). Nothing durable lands in the project: the only writes are the manifest and per-file JSON under `$HOME/.local/share/spectre/cache/diff` (`tools/definitions/canvas/evidence.ts:13`). A `publish` or `update` of a stored kind adds `.spectre-canvas.json` to the file map, and a `brain` or `session` kind does not (`tools/definitions/canvas/index.ts:349`). An `update` of a session canvas reads the existing artifact first and refuses a non-local provider (`tools/definitions/canvas/index.ts:323`).
+The tool is durable (`tools/definitions/canvas/index.ts:394-402`). `start` completes the composer and the host write, then returns `{ kind: "answer", output }` as its job data. `wait` returns that output, and `cancel` is a no-op. The data carries the artifact id and URL, so a wait in a fresh process reports the same publication. It never calls `artifact_create` or `artifact_update` again. The evidence write is content-addressed and idempotent. `deriveToken` hashes the subject, files, cross-check, and problems. A second write for the same token returns the stored manifest without a new file (`tools/definitions/canvas/evidence.ts:111`). Every write prunes token directories older than seven days for the same project (`tools/definitions/canvas/evidence.ts:160`). Nothing durable lands in the project: the only writes are the manifest and per-file JSON under `$HOME/.local/share/spectre/cache/diff` (`tools/definitions/canvas/evidence.ts:13`). A `publish` or `update` of a stored kind adds `.spectre-canvas.json` to the file map, and a `brain` or `session` kind does not (`tools/definitions/canvas/index.ts:348`). An `update` of a session canvas reads the existing artifact first and refuses a non-local provider (`tools/definitions/canvas/index.ts:319`).
 
 ## 7. Failure modes
 
@@ -277,15 +277,15 @@ The tool is durable (`tools/definitions/canvas/index.ts:395-403`). `start` compl
 | --- | --- | --- |
 | artifact flag off | `refused` with the flag name and the `diff` exception (`tools/definitions/canvas/publish.ts:36`) | turn on `experimental.artifacts` or set `OPENCODE_FLAGS=artifacts` |
 | empty title, or an empty report body | `refused` naming the empty field, before a composer runs (`tools/definitions/canvas/content.ts:444`) | set the title and the body |
-| `patch` on a canvas with no state file | `refused` naming `.spectre-canvas.json` and `update` (`tools/definitions/canvas/patch.ts:17`) | run `update` once, then `patch` |
+| `patch` on a canvas with no state file | `refused` naming `.spectre-canvas.json` and `update` (`tools/definitions/canvas/patch.ts:15`) | run `update` once, then `patch` |
 | `patch` on a brain or session canvas | the same refusal, because neither kind writes state | use `update` |
-| `pr` token missing or expired | `refused` naming the token and asking for `diff` again (`tools/definitions/canvas/index.ts:121`) | run `diff` again |
-| id without the `art_` prefix | `refused` before any host call (`tools/definitions/canvas/index.ts:333`) | pass the id `publish` returned |
+| `pr` token missing or expired | `refused` naming the token and asking for `diff` again (`tools/definitions/canvas/index.ts:117`) | run `diff` again |
+| id without the `art_` prefix | `refused` before any host call (`tools/definitions/canvas/index.ts:329`) | pass the id `publish` returned |
 | d3 missing or unresolvable | `refused` with an install hint (`tools/definitions/canvas/d3.ts:65`) | run `bun install` or `bun update d3` |
-| Mermaid invalid | `refused` with Pele's message and the report line (`tools/definitions/canvas/markdown.ts:193`) | fix the fence |
+| Mermaid invalid | `refused` with Pele's message and the report line (`tools/definitions/canvas/markdown.ts:194`) | fix the fence |
 | page loads an absent artifact file | `refused` naming the path (`tools/definitions/canvas/compose.ts:154`) | add the file to the page or drop the load |
-| Nocturna read denied | the permission decision fails the call, without a refusal value (`tools/definitions/canvas/index.ts:255`) | grant read, or publish another kind |
-| Nocturna collection fails | `refused` with a stable problem and a logged cause (`tools/definitions/canvas/index.ts:293`) | retry, or inspect the log |
+| Nocturna read denied | the permission decision fails the call, without a refusal value (`tools/definitions/canvas/index.ts:251`) | grant read, or publish another kind |
+| Nocturna collection fails | `refused` with a stable problem and a logged cause (`tools/definitions/canvas/index.ts:289`) | retry, or inspect the log |
 
 ## 8. Evidence
 
@@ -351,8 +351,8 @@ None measured.
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/canvas/index.ts:386`, `tools/definitions/canvas/index.ts:161`, `tools/definitions/canvas/index.ts:263`, `tools/definitions/canvas/index.ts:331`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:14`, `commands/definitions/session-dag/index.ts:4`
-- **Internals:** `tools/definitions/canvas/content.ts:311`, `tools/definitions/canvas/publish.ts:43`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:121`, `tools/definitions/canvas/markdown.ts:88`, `tools/definitions/canvas/d3.ts:100`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:389`
+- **Entry points:** `tools/definitions/canvas/index.ts:385`, `tools/definitions/canvas/index.ts:164`, `tools/definitions/canvas/index.ts:259`, `tools/definitions/canvas/index.ts:327`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:14`, `commands/definitions/session-dag/index.ts:4`
+- **Internals:** `tools/definitions/canvas/content.ts:311`, `tools/definitions/canvas/publish.ts:43`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:121`, `tools/definitions/canvas/markdown.ts:89`, `tools/definitions/canvas/d3.ts:100`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:389`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:13`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

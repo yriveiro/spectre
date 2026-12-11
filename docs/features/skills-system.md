@@ -127,7 +127,7 @@ A command can name skills in its prompt. `/brain` admits `canvas`, and the prelo
 
 ### Turn preload off
 
-Set `SPECTRE_SKILL_PRELOAD` to `0` or `false` for a session where the workspace probe is noise. The skill still loads, and only the appended block goes away (`skills/preload.ts:87-92`).
+Set `SPECTRE_SKILL_PRELOAD` to `0` or `false` for a session where the workspace probe is noise. The skill still loads, and only the appended block goes away (`skills/preload.ts:90-93`).
 
 ```sh
 SPECTRE_SKILL_PRELOAD=0 opencode
@@ -141,7 +141,7 @@ SPECTRE_SKILL_PRELOAD=0 opencode
 - **Signature:** `export const update = (ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) =>`
 - **Parameters / properties:** `ctx`, the plugin context, of which `skill`, `session`, `tool`, and `permission` are read.
 - **Returns / effects:** adds 88 skills through `ctx.skill.transform`, attaches the tool contract, attaches the Effect version watch, attaches the preload hooks, and logs `Registered skills` with the id list (`skills/index.ts:12-31`).
-- **Errors:** dies when a `SKILL.md` folder is missing from the definitions array, with `Add these to skills/definitions/index.ts: <folders>` (`skills/definitions/index.ts:232`). Dies when a registered body cannot be read, with `Cannot read the body of <id>` (`skills/definitions/index.ts:215-220`).
+- **Errors:** dies when a `SKILL.md` folder is missing from the definitions array, with `Add these to skills/definitions/index.ts: <folders>` (`skills/definitions/index.ts:234`). Dies when a registered body cannot be read, with `Cannot read the body of <id>` (`skills/definitions/index.ts:217-222`).
 
 ### `Definition` and `SkillCatalog`
 
@@ -187,7 +187,7 @@ export type Definition = Omit<Skill.Info, "content" | "description"> & {
 - **Parameters / properties:** `skills`, the definitions to render. The function filters by tier and group and sorts each group by id.
 - **Returns / effects:** the prompt block. It holds a header, 33 discipline lines, three SDLC gate lines, and a playbook and pull guide. No side effect.
 - **Errors:** none.
-- **Budget:** `CATALOG_TOKEN_CAP = 1_500` (`skills/catalog.ts:5`), measured as `Math.ceil(text.length / 4)` (`skills/catalog.ts:29`). The current catalog measures 1,447 tokens over 5,785 characters.
+- **Budget:** `CATALOG_TOKEN_CAP = 1_500` (`skills/catalog.ts:5`), measured as `Math.ceil(text.length / 4)` (`skills/catalog.ts:29`). The section 8 probe prints the current token and character count from the rendered catalog.
 
 ### `attachSkillToolContract`
 
@@ -209,7 +209,7 @@ export type Definition = Omit<Skill.Info, "content" | "description"> & {
 - **Kind:** hook registration in `skills/preload.ts`
 - **Signature:** `export const attachSkillPreload = (ctx: Plugin.Context, skills: ReadonlyArray<LoadedSkill>): Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** `ctx`, and the loaded skills. Only a skill with a `preload` field enters the map.
-- **Returns / effects:** when at least one skill declares a preload, registers `execute.after`, `prompt`, `context`, and `compaction` hooks. When none does, registers nothing (`skills/preload.ts:892-901`).
+- **Returns / effects:** when at least one skill declares a preload, registers `execute.after`, `prompt`, `context`, and `compaction` hooks. When none does, registers nothing (`skills/preload.ts:899-908`).
 - **Errors:** none reach the caller. Every hook runs inside `guardHook`, which logs a warning and returns.
 
 The preload field itself:
@@ -229,12 +229,12 @@ export interface SkillPreload {
 | --- | --- | --- | --- | --- |
 | `source` | `string` | yes | none | Printed in the `<skill_preload>` header |
 | `readResources` | `string[]` | no | `["package.json"]` | Checked against read permission before the run |
-| `timeoutMs` | `number` | no | `2_500` | Clamped to 100 to 5,000 (`skills/preload.ts:515`) |
-| `maxBytes` | `number` | no | `4_096` | Clamped to 256 to 4,096 in the frame (`skills/preload.ts:190`) |
-| `maxLines` | `number` | no | `80` | Clamped to 10 to 80 in the frame (`skills/preload.ts:191`) |
+| `timeoutMs` | `number` | no | `2_500` | Clamped to 100 to 5,000 (`skills/preload.ts:519-523`) |
+| `maxBytes` | `number` | no | `4_096` | Clamped to 256 to 4,096 in the frame (`skills/preload.ts:192`) |
+| `maxLines` | `number` | no | `80` | Clamped to 10 to 80 in the frame (`skills/preload.ts:192`) |
 | `run` | `(context) => Effect` | yes | none | Receives `directory`, `sessionID`, `signal`, `canRead` |
 
-A run returns `{ kind: "ok", body }` or `{ kind: "skip", reason }`. The outcome becomes `attached` or `omitted`, with status `ok`, `skip`, `timeout`, or `error` (`skills/preload.ts:52-64`). The prompt path admits at most 4 skills and 8,192 bytes per request (`skills/preload.ts:18-19`). The tool path leaves the result alone when the block would push the host result past 50 KiB or 2,000 lines (`skills/preload.ts:570-575`).
+A run returns `{ kind: "ok", body }` or `{ kind: "skip", reason }`. The outcome becomes `attached` or `omitted`, with status `ok`, `skip`, `timeout`, or `error` (`skills/preload.ts:57-69`). The prompt path admits at most 4 skills and 8,192 bytes per request (`skills/preload.ts:23-24`). The tool path leaves the result alone when the block would push the host result past 50 KiB or 2,000 lines (`skills/preload.ts:578-583`).
 
 ### `SPECTRE_SKILL_PRELOAD`
 
@@ -284,7 +284,7 @@ sequenceDiagram
   S-->>H: result with skill_preload block
 ```
 
-The load is idempotent. `load()` caches its result and returns the cache unless a caller passes `{ fresh: true }` (`skills/definitions/index.ts:222-223`). Registration lives for the plugin scope, so the hooks disappear when the project instance ends. Preload state lives in message metadata, not in a process map. The `prompt` hook stores entries under `spectreSkillPreload`. The `context` and `compaction` hooks replay them (`skills/preload.ts:885-888`, `skills/preload.ts:687-704`). The replay skips an entry whose block already follows the skill part, so two context passes do not duplicate text (`skills/preload.ts:637-684`).
+The load is idempotent. `load()` caches its result and returns the cache unless a caller passes `{ fresh: true }` (`skills/definitions/index.ts:226-227`). Registration lives for the plugin scope, so the hooks disappear when the project instance ends. Preload state lives in message metadata, not in a process map. The `prompt` hook stores entries under `spectreSkillPreload`. The `context` and `compaction` hooks replay them (`skills/preload.ts:892-895`, `skills/preload.ts:697-715`). The replay skips an entry whose block already follows the skill part, so two context passes do not duplicate text (`skills/preload.ts:646-653`).
 
 The Effect version watch is a separate registration inside `skills.update`. It subscribes to file changes. It attaches an instruction entry when a workspace pins a different `effect` version than the one `effect-best-practices` records (`skills/index.ts:25`, `skills/definitions/effect-best-practices/watch.ts:22`).
 
@@ -292,14 +292,14 @@ The Effect version watch is a separate registration inside `skills.update`. It s
 
 | What breaks | How it surfaces | What recovers |
 | --- | --- | --- |
-| A `SKILL.md` folder is missing from the definitions array | plugin boot dies with `Add these to skills/definitions/index.ts: <folders>` (`skills/definitions/index.ts:232`) | register the folder |
-| A registered `SKILL.md` cannot be read | plugin boot dies with `Cannot read the body of <id>` (`skills/definitions/index.ts:215-220`) | fix the path or the file |
+| A `SKILL.md` folder is missing from the definitions array | plugin boot dies with `Add these to skills/definitions/index.ts: <folders>` (`skills/definitions/index.ts:234`) | register the folder |
+| A registered `SKILL.md` cannot be read | plugin boot dies with `Cannot read the body of <id>` (`skills/definitions/index.ts:217-222`) | fix the path or the file |
 | No `ripwire` binary and no `SPECTRE_RIPWIRE` | `ripwire` registers with `autoinvoke: false`, and the host guidance omits it (`skills/index.ts:20`) | install the binary or set the variable |
-| A preload exceeds `timeoutMs` | the hook logs `Skill preload timed out` and the block is omitted with status `timeout` (`skills/preload.ts:519-525`) | raise `timeoutMs` within the 5,000 ms cap |
-| A preload throws or dies | the hook logs `Skill preload failed` and returns status `error` (`skills/preload.ts:444-455`) | fix the probe, or return `skip` |
-| Read permission denies a `readResources` entry | the preload never runs (`skills/preload.ts:356-377`) | widen the agent rule, not the skill |
-| A prompt names more than 4 preloaded skills | the extra entries are dropped from the request (`skills/preload.ts:729-745`) | split the prompt |
-| The tool result has no headroom for the block | the result passes through untouched (`skills/preload.ts:570-575`) | none needed |
+| A preload exceeds `timeoutMs` | the hook logs `Skill preload timed out` and the block is omitted with status `timeout` (`skills/preload.ts:527-533`) | raise `timeoutMs` within the 5,000 ms cap |
+| A preload throws or dies | the hook logs `Skill preload failed` and returns status `error` (`skills/preload.ts:448-459`) | fix the probe, or return `skip` |
+| Read permission denies a `readResources` entry | the preload never runs (`skills/preload.ts:360-381`) | widen the agent rule, not the skill |
+| A prompt names more than 4 preloaded skills | the extra entries are dropped from the request (`skills/preload.ts:738-754`) | split the prompt |
+| The tool result has no headroom for the block | the result passes through untouched (`skills/preload.ts:578-583`) | none needed |
 | `skill({ id })` names an unknown id | the host returns `Unable to load skill <id>` (`packages/core/src/tool/plugin/skill.ts:28-29`) | call `tools.spectre.skills` for the real id |
 
 ## 8. Evidence
@@ -341,7 +341,7 @@ bun test test/skills/preload.test.ts
 # 21 pass, 0 fail, 165 expect() calls
 ```
 
-The tests assert the named claims. The partition is 88 into 32 / 1 / 3 / 28 / 24 (`test/skills/catalog.test.ts:114-147`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:149-164`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:181-206`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:238-280`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
+The tests assert the named claims. The partition is 88 into 32 / 1 / 3 / 28 / 24 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:159-174`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:205-230`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:262-304`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
@@ -366,8 +366,8 @@ The feature reaches the host through `ctx.skill.transform`, `ctx.agent.transform
 
 ## 10. References
 
-- **Entry points:** `skills/index.ts:12`, `skills/definitions/index.ts:224`, `skills/catalog.ts:39`, `skills/catalog.ts:119`, `skills/preload.ts:892`
-- **Internals:** `skills/definitions/definition.ts:17-31`, `skills/definitions/definition.ts:65-69`, `skills/definitions/definition.ts:72-79`, `skills/definitions/index.ts:98`, `skills/catalog.ts:5`, `skills/preload.ts:11-21`, `agents/definitions/spectre.ts:14`, `agents/definitions/spectre.ts:26`, `skills/definitions/spectre-mode/SKILL.md:11-35`
+- **Entry points:** `skills/index.ts:12`, `skills/definitions/index.ts:224`, `skills/catalog.ts:39`, `skills/catalog.ts:119`, `skills/preload.ts:899`
+- **Internals:** `skills/definitions/definition.ts:11-25`, `skills/definitions/definition.ts:59-63`, `skills/definitions/definition.ts:72-79`, `skills/definitions/index.ts:99`, `skills/catalog.ts:5`, `skills/preload.ts:16-26`, `agents/definitions/spectre.ts:14`, `agents/definitions/spectre.ts:26`, `skills/definitions/spectre-mode/SKILL.md:11-35`
 - **Tests:** `test/skills/catalog.test.ts`, `test/skills/preload.test.ts`, `test/skills/ripwire-autoinvoke.test.ts`, `test/skills/playbook-hygiene.test.ts`, `test/skills/routing.test.ts`, `test/tools/skills.test.ts`, `test/tools/catalog-routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/skill.ts:6`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:36`, `packages/schema/src/skill.ts:26`, `packages/core/src/skill/instructions.ts:64`, `packages/core/src/tool/plugin/skill.ts:12`
 - **Related:** [skill-catalog](./skill-catalog.md), [agents](./agent-registry.md), [lifecycle-hooks](./lifecycle-hooks.md)

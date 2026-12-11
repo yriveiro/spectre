@@ -341,7 +341,7 @@ const checkCitations = async (body: string, name: string): Promise<ReadonlyArray
     staleReported = true;
     problems.push({ page: name, line: 1, message: staleMessage(lock, OPENCODE_TAG) });
   }
-  const verdicts = verifyCitations([{ page: name, body }], lock, OPENCODE, OPENCODE_TAG);
+  const verdicts = await verifyCitations([{ page: name, body }], lock, OPENCODE, OPENCODE_TAG);
   problems.push(
     ...verdicts
       .filter((verdict) => verdict.kind !== "same")

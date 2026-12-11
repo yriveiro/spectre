@@ -51,7 +51,7 @@ The moment is when the shared checkout stops being the right place to work.
 | Bucket | One of `hold-wip`, `hold-unpushed`, `safe`, `review`. It says whether deleting the directory loses work. |
 | Stray content | Untracked files, which git reports as `??` lines. The survey counts them apart from tracked edits (`tools/definitions/worktrees/classify.ts:56`). |
 | Goal ledger | `.spectre/run.md`, the one untracked file that a landed tree may keep and still read `safe` (`tools/definitions/worktrees/classify.ts:48`). |
-| Escort | The move that puts a caller standing in the target directory back in `main` before the removal (`tools/definitions/worktrees/classify.ts:346`). |
+| Escort | The move that puts a caller standing in the target directory back in `main` before the removal (`tools/definitions/worktrees/classify.ts:349`). |
 | Session return | The hook path that recovers a session whose directory vanished while it worked (`tools/definitions/worktrees/return/standing.ts:88`). |
 
 ```mermaid Architecture
@@ -198,7 +198,7 @@ The `list` row (`tools/definitions/worktrees/index.ts:53`):
 | `pr` | `string` | `#<number>/<state>` for a matching pull request, or `-` |
 | `bucket` | `"hold-wip" \| "hold-unpushed" \| "safe" \| "review"` | The deletion verdict |
 
-- **Errors:** `start` rejects on an invalid name or branch (`tools/definitions/worktrees/classify.ts:19-41`), a call with no session, a session outside `main`, a taken name or branch, and an unresolvable base (`tools/definitions/worktrees/classify.ts:239-296`). `remove` rejects the main worktree (`tools/definitions/worktrees/index.ts:590`), a live or paused goal in the target (`tools/definitions/worktrees/index.ts:498-524`), a caller that cannot move out, and a host removal that needs `force` (`tools/definitions/worktrees/index.ts:563-574`).
+- **Errors:** `start` rejects on an invalid name or branch (`tools/definitions/worktrees/classify.ts:19-41`), a call with no session, a session outside `main`, a taken name or branch, and an unresolvable base (`tools/definitions/worktrees/classify.ts:242-299`). `remove` rejects the main worktree (`tools/definitions/worktrees/index.ts:590`), a live or paused goal in the target (`tools/definitions/worktrees/index.ts:498-524`), a caller that cannot move out, and a host removal that needs `force` (`tools/definitions/worktrees/index.ts:563-574`).
 
 ### `/wt`
 
@@ -287,7 +287,7 @@ Durable state lives in git and in the repository. Git holds the worktree rows an
 | `origin/main` is not fetched | A list `problems` line, and `merged` false everywhere | Run `git fetch origin main` and survey again (`tools/definitions/worktrees/survey.ts:111-117`) |
 | `gh` is absent, unauthenticated, or has no remote | A list `problems` line, `pr` reads `-` | Buckets stay correct, because git decides them (`tools/definitions/worktrees/survey.ts:119-124`) |
 | A worktree directory vanished while git still lists it | A list `problems` line, and the row is dropped | Run `git worktree prune` (`tools/definitions/worktrees/survey.ts:136-141`) |
-| No worktree on `main` exists | `start` rejects. `remove` rejects when the caller stands in the target. Session return holds | Get one checkout onto `main` first (`tools/definitions/worktrees/classify.ts:249-254`, `tools/definitions/worktrees/classify.ts:350-355`) |
+| No worktree on `main` exists | `start` rejects. `remove` rejects when the caller stands in the target. Session return holds | Get one checkout onto `main` first (`tools/definitions/worktrees/classify.ts:252-257`, `tools/definitions/worktrees/classify.ts:353-358`) |
 
 ## 8. Evidence
 
@@ -366,7 +366,7 @@ The registration, scope, permission, schema, suspend, and docs checks pass. The 
 ## 10. References
 
 - **Entry points:** `tools/definitions/worktrees/index.ts:643`, `commands/definitions/wt/index.ts:16`, `skills/definitions/playbook-worktree-init/SKILL.md:1`, `skills/definitions/worktree-cleanup/SKILL.md:1`
-- **Internals:** `tools/definitions/worktrees/index.ts:280`, `tools/definitions/worktrees/index.ts:404`, `tools/definitions/worktrees/index.ts:467`, `tools/definitions/worktrees/index.ts:577`, `tools/definitions/worktrees/classify.ts:133`, `tools/definitions/worktrees/classify.ts:239`, `tools/definitions/worktrees/classify.ts:346`, `tools/definitions/worktrees/read.ts:15`, `tools/definitions/worktrees/survey.ts:95`, `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/worktrees/return/standing.ts:88`
+- **Internals:** `tools/definitions/worktrees/index.ts:280`, `tools/definitions/worktrees/index.ts:404`, `tools/definitions/worktrees/index.ts:467`, `tools/definitions/worktrees/index.ts:577`, `tools/definitions/worktrees/classify.ts:133`, `tools/definitions/worktrees/classify.ts:242`, `tools/definitions/worktrees/classify.ts:349`, `tools/definitions/worktrees/read.ts:15`, `tools/definitions/worktrees/survey.ts:95`, `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/worktrees/return/standing.ts:88`
 - **Tests:** `test/worktrees/audit.test.ts`, `test/worktrees/classify.test.ts`, `test/worktrees/lifecycle.test.ts`, `test/worktrees/refusal.test.ts`, `test/worktrees/remove.test.ts`, `test/worktrees/start.test.ts`, `test/durable/phases.test.ts`, `test/commands/wt.test.ts`, `test/hooks/session-return.test.ts`, `test/skills/worktree-rule.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/worktree.ts:6`, `packages/plugin/src/effect/session.ts:242`, `packages/plugin/src/effect/tool.ts:25`, `packages/core/src/session/move.ts:122`, `packages/core/src/worktree.ts:209`, `packages/core/src/git.ts:1407`, `packages/schema/src/worktree.ts:11`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Lifecycle hooks](./lifecycle-hooks.md), [Goal](./goal.md), [Commands](./commands.md), [Skills system](./skills-system.md), [Documentation contract](../TEMPLATE.md)

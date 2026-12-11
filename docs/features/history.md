@@ -26,7 +26,7 @@ issues: 196
 | Status | built. Read-only, with no config, no cache, and no state |
 | OpenCode surface | `ctx.location.directory` supplies the working tree, and `ctx.tool.transform` registers the tool. The host exposes no commit log, blame, or pickaxe query, so the reader spawns `git` itself |
 | Entry points | `tools.spectre.history` |
-| Configuration | none. Defaults `DEFAULT_LIMIT = 20` and `DEFAULT_MAX_BODY_CHARS = 2000` (tools/definitions/history/read.ts:93-94) |
+| Configuration | none. Defaults `DEFAULT_LIMIT = 20` and `DEFAULT_MAX_BODY_CHARS = 2000` (tools/definitions/history/read.ts:95-96) |
 | Tests | test/history/history.test.ts, test/tools/history.test.ts |
 
 ## 1. Problem
@@ -199,7 +199,7 @@ const Output = Schema.Struct({
 });
 ```
 
-The reader also exports `history(directory: string, input): Promise<Report>` from tools/definitions/history/read.ts:129. `Report` keeps `problems` as a string array and every optional field as `null` (tools/definitions/history/read.ts:37-51). A direct caller handles nulls that the tool adapter already removed, and reads each git failure from the `problems` array.
+The reader also exports `history(directory: string, input): Promise<Report>` from tools/definitions/history/read.ts:133. `Report` keeps `problems` as a string array and every optional field as `null` (tools/definitions/history/read.ts:39-53). A direct caller handles nulls that the tool adapter already removed, and reads each git failure from the `problems` array.
 
 ## 6. Lifecycle
 
@@ -231,13 +231,13 @@ A call runs five subprocesses at most, and each one finishes inside the call. Th
 
 | Condition | Surface | Recovery |
 | --- | --- | --- |
-| The path is not in the repository | `found: false`, `commits: []`, problem `"<path> is not in the repository"` (tools/definitions/history/read.ts:155) | fix the path |
-| The path exists on disk but git does not track it | `found: false`, problem `"<path> exists but git does not track it, so it has no history"` (tools/definitions/history/read.ts:154) | add the file to git |
-| `line` is out of range or negative | `blame` absent, problem with git's own message (tools/definitions/history/read.ts:193) | pick a line inside the file |
-| The main `git log` exits non-zero | `found: true`, `commits: []`, problem `"the commit log could not be read: <git's message>"` (tools/definitions/history/read.ts:89) | read the problem; the history is unread, not empty |
-| A `limit` below 1, or a `maxBodyChars` below 0, or either one fractional | a decode refusal (`None`); the reader also refuses a non-positive integer with a problem (`tools/definitions/history/read.ts:159-160`) | pass `limit` at least 1 and `maxBodyChars` at least 0 |
+| The path is not in the repository | `found: false`, `commits: []`, problem `"<path> is not in the repository"` (tools/definitions/history/read.ts:159) | fix the path |
+| The path exists on disk but git does not track it | `found: false`, problem `"<path> exists but git does not track it, so it has no history"` (tools/definitions/history/read.ts:158) | add the file to git |
+| `line` is out of range or negative | `blame` absent, problem with git's own message (tools/definitions/history/read.ts:211) | pick a line inside the file |
+| The main `git log` exits non-zero | `found: true`, `commits: []`, problem `"the commit log could not be read: <git's message>"` (tools/definitions/history/read.ts:91) | read the problem; the history is unread, not empty |
+| A `limit` below 1, or a `maxBodyChars` below 0, or either one fractional | a decode refusal (`None`); the reader also refuses a non-positive integer with a problem (`tools/definitions/history/read.ts:163-164`) | pass `limit` at least 1 and `maxBodyChars` at least 0 |
 | The filters match no commit | `found: true`, `commits: []`, no problem | widen the filter |
-| More than 90 days of churn covers part of the history | problem `"N of the last M commits to this file are under 90 days old, so its shape is still moving"` (tools/definitions/history/read.ts:202) | treat the newest commits as unstable |
+| More than 90 days of churn covers part of the history | problem `"N of the last M commits to this file are under 90 days old, so its shape is still moving"` (tools/definitions/history/read.ts:211) | treat the newest commits as unstable |
 
 ## 8. Evidence
 
@@ -298,8 +298,8 @@ The seven gap-lens checks return pass for registration, scope, permission, suspe
 
 ## 10. References
 
-- **Entry points:** tools/definitions/history/index.ts:75, tools/definitions/history/read.ts:129
-- **Internals:** tools/definitions/history/parse.ts:26, tools/definitions/history/parse.ts:94, tools/definitions/history/read.ts:21, tools/definitions/history/read.ts:53
+- **Entry points:** tools/definitions/history/index.ts:75, tools/definitions/history/read.ts:133
+- **Internals:** tools/definitions/history/parse.ts:26, tools/definitions/history/parse.ts:94, tools/definitions/history/read.ts:21, tools/definitions/history/read.ts:55
 - **Registration:** tools/index.ts:32, tools/index.ts:52
 - **Tests:** test/history/history.test.ts, test/tools/history.test.ts
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/registration.ts:27`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:147`, `packages/plugin/src/effect/vcs.ts:27`
