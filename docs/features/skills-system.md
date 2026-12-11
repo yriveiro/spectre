@@ -187,7 +187,7 @@ export type Definition = Omit<Skill.Info, "content" | "description"> & {
 - **Parameters / properties:** `skills`, the definitions to render. The function filters by tier and group and sorts each group by id.
 - **Returns / effects:** the prompt block. It holds a header, 33 discipline lines, three SDLC gate lines, and a playbook and pull guide. No side effect.
 - **Errors:** none.
-- **Budget:** `CATALOG_TOKEN_CAP = 1_500` (`skills/catalog.ts:5`), measured as `Math.ceil(text.length / 4)` (`skills/catalog.ts:29`). The current catalog measures 1,447 tokens over 5,785 characters.
+- **Budget:** `CATALOG_TOKEN_CAP = 1_500` (`skills/catalog.ts:5`), measured as `Math.ceil(text.length / 4)` (`skills/catalog.ts:29`). The section 8 probe prints the current token and character count from the rendered catalog.
 
 ### `attachSkillToolContract`
 
