@@ -15,6 +15,10 @@ const STYLE_BLOCK = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
 
 const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi;
 
+const CSS_IMPORT = /@import\s+(?:"([^"]*)"|'([^']*)')/gi;
+
+const REFRESH_URL = /url\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s;]+))/i;
+
 /**
  * The attribute body of one tag. A quoted value may contain `>` — an `href` with
  * `data:text/html,<script>` is the case that found this — so the walk accepts a
@@ -151,6 +155,43 @@ const classify = (
 
 const metadataOnly = new Set(["canonical", "alternate", "author", "license", "me", "prev", "next"]);
 
+const SOURCES: ReadonlyArray<readonly [string, string]> = [
+  ["script", "src"],
+  ["img", "src"],
+  ["iframe", "src"],
+  ["source", "src"],
+  ["object", "data"],
+  ["embed", "src"],
+  ["video", "src"],
+];
+
+const linkTarget = (attrs: string): string | undefined => {
+  const rel = (attr(attrs, "rel") ?? "").toLowerCase().split(/\s+/);
+  if (rel.some((one) => metadataOnly.has(one))) return undefined;
+  return attr(attrs, "href");
+};
+
+const refreshTarget = (attrs: string): string | undefined => {
+  if ((attr(attrs, "http-equiv") ?? "").trim().toLowerCase() !== "refresh") return undefined;
+  const content = attr(attrs, "content");
+  if (content === undefined) return undefined;
+  const match = REFRESH_URL.exec(clean(content));
+  return match?.[1] ?? match?.[2] ?? match?.[3];
+};
+
+const cssLoads = (css: string): ReadonlyArray<string> => {
+  const found: Array<string> = [];
+  for (const match of css.matchAll(CSS_URL)) {
+    const value = match[1] ?? match[2] ?? match[3];
+    if (value !== undefined) found.push(value);
+  }
+  for (const match of css.matchAll(CSS_IMPORT)) {
+    const value = match[1] ?? match[2];
+    if (value !== undefined) found.push(value);
+  }
+  return found;
+};
+
 export const titleOf = (html: string): string | undefined => {
   const found = TITLE.exec(html);
   const text = (found?.[1] ?? "").replace(/\s+/g, " ").trim();
@@ -193,17 +234,10 @@ export const externalLoads = (
     if (one !== undefined) found.push(one);
   };
 
-  for (const attrs of tags(html, "script")) add(attr(attrs, "src"));
-  for (const attrs of tags(html, "img")) add(attr(attrs, "src"));
-  for (const attrs of tags(html, "iframe")) add(attr(attrs, "src"));
-  for (const attrs of tags(html, "source")) add(attr(attrs, "src"));
-  for (const attrs of tags(html, "link")) {
-    const rel = (attr(attrs, "rel") ?? "").toLowerCase().split(/\s+/);
-    if (rel.some((one) => metadataOnly.has(one))) continue;
-    add(attr(attrs, "href"));
-  }
-  for (const css of cssTexts(html))
-    for (const match of css.matchAll(CSS_URL)) add(match[1] ?? match[2] ?? match[3], true);
+  for (const [tag, name] of SOURCES) for (const attrs of tags(html, tag)) add(attr(attrs, name));
+  for (const attrs of tags(html, "meta")) add(refreshTarget(attrs), true);
+  for (const attrs of tags(html, "link")) add(linkTarget(attrs));
+  for (const css of cssTexts(html)) for (const value of cssLoads(css)) add(value, true);
 
   const seen = new Set<string>();
   return found.filter((one) => {
