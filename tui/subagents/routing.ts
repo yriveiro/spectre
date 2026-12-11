@@ -1,5 +1,4 @@
-import { Model as ModelSchema } from "@opencode/plugin/effect";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
 import {
   candidates,
   configWatchPaths,
@@ -7,31 +6,13 @@ import {
   DEFAULT_AGENT,
   DEFAULT_PROFILES,
   defaultAgentFor,
-  known,
   load,
   priorityOf,
   resolveProfile,
   writePath,
 } from "../../tools/definitions/routing/index.ts";
+import { catalogue, spendRef } from "../render.ts";
 import type { ProfileRouting } from "./usage.ts";
-
-const decodeInfo = Schema.decodeUnknownOption(ModelSchema.Info);
-
-const catalogue = (models: ReadonlyArray<unknown>) =>
-  models.flatMap((info) =>
-    Option.match(decodeInfo(info), {
-      onNone: () => [],
-      onSome: (decoded) => [known(decoded)],
-    }),
-  );
-
-type Spent = {
-  readonly ref: string;
-  readonly rung?: string | undefined;
-};
-
-const spendRef = (one: Spent): string =>
-  one.rung === undefined || one.ref.includes("#") ? one.ref : `${one.ref}#${one.rung}`;
 
 export type ProfileCatalog = {
   readonly profiles: ReadonlyArray<ProfileRouting>;

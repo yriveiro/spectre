@@ -1,4 +1,5 @@
 import type { SessionMessageInfo } from "@opencode/client";
+import { Model as ModelSchema } from "@opencode/plugin/effect";
 import type { ResolvedTheme } from "@opencode/theme/tui";
 import { type KeyEvent, RGBA } from "@opentui/core";
 import {
@@ -12,6 +13,8 @@ import {
   setProp,
   useRenderer,
 } from "@opentui/solid";
+import { Option, Schema } from "effect";
+import { known, type Known } from "../tools/definitions/routing/index.ts";
 import { onCleanup } from "solid-js";
 
 /**
@@ -190,6 +193,31 @@ export type TokenTotals = {
 
 export const totalTokens = (tokens: TokenTotals): number =>
   tokens.input + tokens.output + tokens.reasoning + tokens.cacheRead + tokens.cacheWrite;
+
+/**
+ * The catalogue decoder every TUI surface reads: the host lists models as
+ * unknown rows, and only the ones that decode as `Model.Info` are spendable.
+ * One definition in the shared render module both features already import, so
+ * the routing page and the subagent panel cannot disagree about what the
+ * catalogue holds. The folder rule forbids a cross-feature import, hence the
+ * shared home.
+ */
+const decodeInfo = Schema.decodeUnknownOption(ModelSchema.Info);
+
+export const catalogue = (models: ReadonlyArray<unknown>): ReadonlyArray<Known> =>
+  models.flatMap((info) =>
+    Option.match(decodeInfo(info), {
+      onNone: () => [],
+      onSome: (decoded) => [known(decoded)],
+    }),
+  );
+
+/** `provider/model#rung`, or the bare ref when there is no rung to spend. */
+export const spendRef = (one: {
+  readonly ref: string;
+  readonly rung?: string | undefined;
+}): string =>
+  one.rung === undefined || one.ref.includes("#") ? one.ref : `${one.ref}#${one.rung}`;
 
 /**
  * The messages a session actually stands on, cut at its revert boundary:

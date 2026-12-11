@@ -1,7 +1,6 @@
 import type { SessionInfo } from "@opencode/client";
-import { Model as ModelSchema } from "@opencode/plugin/effect";
 import type { Route } from "@opencode/plugin/tui/context";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
 import {
   candidates,
   clampEffort,
@@ -13,18 +12,18 @@ import {
   JEV_MODEL,
   type JudgeConfig,
   type Known,
-  known,
   ladder,
   loadProject,
   modelNames,
   priorityOf,
   proposeAlias,
   resolveProfile,
-  type Pick as Spent,
   serialise,
   writeConfig,
   writePath,
 } from "../../tools/definitions/routing/index.ts";
+import { catalogue, spendRef } from "../render.ts";
+export { catalogue, spendRef };
 
 export { DEFAULT_PROFILES, isDefaultProfile };
 
@@ -255,8 +254,7 @@ export const normalizeCost = (cost: string | undefined): string | undefined => {
   return cost;
 };
 
-export const spendRef = (one: Spent): string =>
-  one.rung === undefined || one.ref.includes("#") ? one.ref : `${one.ref}#${one.rung}`;
+
 
 /** The part of a session the page reads: where the session is. */
 export type SessionAt = Pick<SessionInfo, "location">;
@@ -351,15 +349,7 @@ export const read = async (directory: string): Promise<Draft> => {
   };
 };
 
-const decodeInfo = Schema.decodeUnknownOption(ModelSchema.Info);
 
-export const catalogue = (models: ReadonlyArray<unknown>): ReadonlyArray<Model> =>
-  models.flatMap((info) =>
-    Option.match(decodeInfo(info), {
-      onNone: () => [],
-      onSome: (decoded) => [known(decoded)],
-    }),
-  );
 
 export const resolve = (draft: Draft, models: ReadonlyArray<Model>): ReadonlyArray<Resolution> => {
   const kept = candidates(
