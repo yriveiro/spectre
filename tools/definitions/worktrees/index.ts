@@ -25,6 +25,7 @@ import {
   currentBranch,
   detachHead,
   firstResolving,
+  git,
   head,
   hostRefusal,
   isWorktree,
@@ -539,6 +540,43 @@ const runStanding = (directory: string, rows: ReadonlyArray<ListedWorktree>) =>
     };
   });
 
+/**
+ * A detached HEAD is the only ref to the commits made on it. `git worktree remove`
+ * deletes the directory and leaves no branch behind, so a clean worktree whose HEAD
+ * carries commits no branch holds loses them, and "clean" only ever said the tree had
+ * no edits. The removal proceeds only when git proves the commit is already on the
+ * trunk; a check that did not answer is not that proof.
+ */
+const detachedRefusal = (directory: string, rows: ReadonlyArray<ListedWorktree>) =>
+  Effect.gen(function* () {
+    const target = rows.find((one) => one.directory === directory);
+    const at = target?.head;
+    const trunk = mainOf(rows);
+    if (at === undefined || trunk === undefined) {
+      const missing =
+        at === undefined
+          ? "git lists no HEAD commit for it"
+          : "git lists no worktree on main to compare it against";
+      return `This worktree is detached, and ${missing}, so whether its commit is already on the trunk could not be read. A detached HEAD is the only ref to the commits made on it, and an unread answer is not proof that it holds none. Nothing was removed.`;
+    }
+
+    const short = at.slice(0, 7);
+    const trunkHead = yield* Effect.promise(() => head(trunk));
+    if (trunkHead.kind !== "read")
+      return `This worktree is detached at ${short}, and HEAD could not be read in ${trunk}: ${trunkHead.why}. An unread trunk is not proof that the commit is merged. Nothing was removed.`;
+
+    const ancestry = yield* Effect.promise(() =>
+      git(trunk, ["merge-base", "--is-ancestor", at, trunkHead.value]),
+    );
+    if (!ancestry.ran)
+      return `This worktree is detached at ${short}, and \`git merge-base --is-ancestor\` could not run in ${trunk}: ${ancestry.err}. An unread answer is not proof that the commit is merged. Nothing was removed.`;
+    if (ancestry.code === 0) return undefined;
+    if (ancestry.code !== 1)
+      return `This worktree is detached at ${short}, and \`git merge-base --is-ancestor\` could not answer in ${trunk}: ${ancestry.err || `exit ${ancestry.code}`}. An unread answer is not proof that the commit is merged. Nothing was removed.`;
+
+    return `${directory} is detached at ${short}, and no branch contains that commit, so removing it would delete the only ref to it. Name a branch for the work first (\`git -C ${directory} switch -c <name>\`) and remove it again. Nothing was removed.`;
+  });
+
 const removeDirectoryWithLedgerRollback = (
   ctx: Plugin.Context,
   directory: string,
@@ -605,6 +643,11 @@ const runRemove = (ctx: Plugin.Context) =>
             }
           : {}),
       };
+
+    if (standing.branch === undefined) {
+      const refusal = yield* detachedRefusal(input.directory, rows);
+      if (refusal !== undefined) return rejected(refusal);
+    }
 
     const escorted = yield* runEscort(ctx)(sessionID, input.directory, rows);
     if (escorted.kind === "refused") return rejected(escorted.problems);
