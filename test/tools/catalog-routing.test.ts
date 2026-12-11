@@ -52,7 +52,7 @@ type RegisteredTool = {
 const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   brain(ctx),
   canvases(ctx),
-  comments(directory),
+  comments(ctx),
   goal(ctx),
   historyTool(directory),
   issues(ctx),

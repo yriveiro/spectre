@@ -1,7 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import type { Tool } from "@opencode/plugin/effect";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
 import { comments } from "../../tools/definitions/comments";
+import { allowPermission } from "../permission";
+import { toolContext } from "../tool-context";
 
 type Hit = { file: string; line: number; kind: string; text: string };
 type Page = {
@@ -14,15 +16,24 @@ type Page = {
   truncated: boolean;
 };
 
-const TMP = Bun.env.TMPDIR ?? "/tmp";
+const TMP = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
 const roots: Array<string> = [];
 let seq = 0;
 
-const context = { progress: () => Effect.void } as unknown as Tool.Context;
+const context = toolContext("ses_test");
+
+const ctxFor = (
+  dir: string,
+  permission: Plugin.Context["permission"] = allowPermission(),
+): Plugin.Context =>
+  ({
+    location: { directory: dir },
+    permission,
+  }) as unknown as Plugin.Context;
 
 describe("comments input schema", () => {
   const decode = (payload: unknown) =>
-    Schema.decodeUnknownOption(comments("/" as never).input)(payload)._tag;
+    Schema.decodeUnknownOption(comments(ctxFor("/")).input)(payload)._tag;
 
   test("refuses a negative or fractional limit and offset", () => {
     expect(decode({ targets: ["a.ts"] })).toBe("Some");
@@ -34,6 +45,18 @@ describe("comments input schema", () => {
   });
 });
 
+const execute = async (
+  root: string,
+  targets: ReadonlyArray<string>,
+  options: { limit?: number; offset?: number } = {},
+  permission: Plugin.Context["permission"] = allowPermission(),
+) => {
+  const result = await Effect.runPromise(
+    comments(ctxFor(root, permission)).execute({ targets: [...targets], ...options }, context),
+  );
+  return result.output as Page;
+};
+
 const run = async (
   files: Record<string, string>,
   options: { limit?: number; offset?: number } = {},
@@ -41,10 +64,13 @@ const run = async (
   const root = `${TMP}/spectre-comments-${process.pid}-${seq++}`;
   roots.push(root);
   for (const [name, body] of Object.entries(files)) await Bun.write(`${root}/${name}`, body);
-  const result = await Effect.runPromise(
-    comments(root as never).execute({ targets: Object.keys(files), ...options }, context),
-  );
-  return result.output as Page;
+  return execute(root, Object.keys(files), options);
+};
+
+const scratchRoot = async (): Promise<string> => {
+  const root = `${TMP}/spectre-comments-${process.pid}-${seq++}`;
+  roots.push(root);
+  return root;
 };
 
 const scan = async (files: Record<string, string>, options?: { limit?: number; offset?: number }) =>
@@ -52,6 +78,68 @@ const scan = async (files: Record<string, string>, options?: { limit?: number; o
 
 afterAll(async () => {
   for (const root of roots) await Bun.$`rm -rf ${root}`.quiet();
+});
+
+describe("the read gate", () => {
+  test("fails before scanning when the host denies read", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/a.ts`, "// note\n");
+    const calls: Array<{ action: string; resources: ReadonlyArray<string> }> = [];
+    const deny = {
+      assert: (input: { action: string; resources: ReadonlyArray<string> }) => {
+        calls.push({ action: input.action, resources: input.resources });
+        return Effect.fail(new Tool.Error({ message: "denied by policy" }));
+      },
+    } as unknown as Plugin.Context["permission"];
+
+    const exit = await Effect.runPromiseExit(
+      comments(ctxFor(root, deny)).execute({ targets: ["a.ts"] }, context),
+    );
+
+    expect(exit._tag).toBe("Failure");
+    expect(calls).toEqual([{ action: "read", resources: [`${root}/a.ts`] }]);
+  });
+});
+
+describe("the boundary", () => {
+  test("refuses an absolute target outside the project without returning its text", async () => {
+    const root = await scratchRoot();
+    const outside = `${root}-outside`;
+    roots.push(outside);
+    await Bun.write(`${outside}/credentials.ts`, "// top-secret-body\n");
+
+    const page = await execute(root, [`${outside}/credentials.ts`]);
+
+    expect(page.errors).toEqual([
+      { target: `${outside}/credentials.ts`, reason: "outside-project" },
+    ]);
+    expect(page.hits).toEqual([]);
+    expect(JSON.stringify(page)).not.toContain("top-secret-body");
+  });
+
+  test("refuses a relative target that climbs out of the project", async () => {
+    const base = await scratchRoot();
+    const root = `${base}/project`;
+    const outside = `${base}/outside`;
+    await Bun.write(`${outside}/leak.ts`, "// top-secret-body\n");
+    await Bun.write(`${root}/a.ts`, "// one\n");
+
+    const page = await execute(root, ["../outside"]);
+
+    expect(page.errors).toEqual([{ target: "../outside", reason: "outside-project" }]);
+    expect(page.hits).toEqual([]);
+    expect(JSON.stringify(page)).not.toContain("top-secret-body");
+  });
+
+  test("scans an absolute target inside the project", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/a.ts`, "// one\n");
+
+    const page = await execute(root, [`${root}/a.ts`]);
+
+    expect(page.hits.map((hit) => hit.file)).toEqual(["a.ts"]);
+    expect(page.errors).toEqual([]);
+  });
 });
 
 describe("c style", () => {
@@ -296,17 +384,13 @@ describe("page", () => {
   unreadable("a bad target lands in errors and the call still succeeds", async () => {
     // The `errors` branch needs a target the scan cannot read. An unreadable
     // file fails the read, and an unreadable directory fails the walk.
-    const root = `${TMP}/spectre-comments-${process.pid}-${seq++}`;
-    roots.push(root);
+    const root = await scratchRoot();
     await Bun.write(`${root}/a.ts`, "// one\n");
     await Bun.write(`${root}/secret.ts`, "// hidden\n");
     await Bun.write(`${root}/denied/inside.ts`, "// hidden\n");
     await Bun.$`chmod 000 ${root}/secret.ts ${root}/denied`.quiet();
     try {
-      const result = await Effect.runPromise(
-        comments(root as never).execute({ targets: ["a.ts", "secret.ts", "denied"] }, context),
-      );
-      const page = result.output as Page;
+      const page = await execute(root, ["a.ts", "secret.ts", "denied"]);
       expect(page.errors.map((one) => one.target)).toEqual(["secret.ts", "denied"]);
       expect(page.errors[0]?.reason).toContain("EACCES");
       expect(page.errors[1]?.reason).toContain("EACCES");

@@ -24,8 +24,8 @@ export const NAMESPACE_DESCRIPTION =
 
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
-    const listed = comments(ctx.location.directory);
-    const snapshot = files(ctx.location.directory);
+    const listed = comments(ctx);
+    const snapshot = files(ctx);
     const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
     const route = routing(ctx);
     const trees = worktrees(ctx);
