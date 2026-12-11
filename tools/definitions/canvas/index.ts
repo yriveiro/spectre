@@ -5,6 +5,7 @@ import { snapshot as snapshotBrain } from "../brain";
 import { collectNocturna } from "../nocturna";
 import { board } from "./board";
 import { composeBrain } from "./brain";
+import { bytesOf } from "./check";
 import { diagram, page, report } from "./compose";
 import {
   type Composed,
@@ -48,11 +49,6 @@ const subjectOf = (
   if (input.base === undefined || input.head === undefined)
     return { ok: false, problem: "a local diff needs both `base` and `head`; neither is inferred" };
   return { ok: true, input: { base: input.base, head: input.head } };
-};
-
-const bytesOf = (files: Readonly<Record<string, string>>): number => {
-  const encoder = new TextEncoder();
-  return Object.values(files).reduce((total, file) => total + encoder.encode(file).byteLength, 0);
 };
 
 const causeMessage = (cause: unknown): string =>
