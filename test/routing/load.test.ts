@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { decode, load } from "../../tools/definitions/routing/load";
+import { decode, load, loadProject } from "../../tools/definitions/routing/load";
 import { writePath } from "../../tools/definitions/routing/locate";
+import { DEFAULT_PROFILES } from "../../tools/definitions/routing/types";
 import { useScratch } from "./fixture";
 
 const scratch = useScratch();
@@ -361,6 +362,67 @@ describe("the dictionary path", () => {
     await scratch.writeProject(JSON.stringify({ dictionary: 7 }));
     const found = await run(scratch.projectDir());
     expect(found.problems.join("\n")).toContain("dictionary");
+  });
+});
+
+describe("loadProject", () => {
+  const projectOf = (directory: string) => Effect.runPromise(loadProject(directory));
+
+  test("the project's own file is read without the global models or profiles", async () => {
+    await scratch.writeGlobal(
+      JSON.stringify({
+        models: { global: "acme/falcon-max" },
+        profiles: { explorer: { effort: "high" } },
+      }),
+    );
+    await scratch.writeProject(
+      JSON.stringify({
+        models: { project: "acme/falcon-mini" },
+        profiles: { worker: { effort: "medium" } },
+      }),
+    );
+
+    const found = await projectOf(scratch.projectDir());
+    expect(found.sources).toEqual([`${scratch.projectDir()}/spectre.json`]);
+    expect(found.tables.models).toEqual({ project: "acme/falcon-mini" });
+    expect(Object.keys(found.tables.profiles)).toEqual(["worker"]);
+
+    const merged = await run(scratch.projectDir());
+    expect(merged.tables.models).toEqual({
+      global: "acme/falcon-max",
+      project: "acme/falcon-mini",
+    });
+  });
+
+  test("a broken project file reports its own path", async () => {
+    await scratch.writeProject("{ broken");
+    const found = await projectOf(scratch.projectDir());
+
+    expect(found.problems).toHaveLength(1);
+    expect(found.problems[0]).toContain(`${scratch.projectDir()}/spectre.json`);
+    expect(found.sources).toEqual([]);
+    expect(found.paths).toEqual([`${scratch.projectDir()}/spectre.json`]);
+  });
+
+  test("a stored decline returns the default profiles, where the merged read returns none", async () => {
+    await scratch.writeProject(JSON.stringify({ setup: "declined" }));
+    const found = await projectOf(scratch.projectDir());
+
+    expect(found.tables.setup).toEqual({ from: `${scratch.projectDir()}/spectre.json` });
+    expect(found.tables.profiles).toEqual({ ...DEFAULT_PROFILES });
+
+    const merged = await run(scratch.projectDir());
+    expect(merged.tables.profiles).toEqual({});
+  });
+
+  test("a relative dictionary path resolves beside the project file", async () => {
+    await scratch.writeProject(JSON.stringify({ dictionary: "refs/ste100.json" }));
+    const found = await projectOf(scratch.projectDir());
+
+    expect(found.tables.dictionary).toEqual({
+      path: `${scratch.projectDir()}/refs/ste100.json`,
+      from: `${scratch.projectDir()}/spectre.json`,
+    });
   });
 });
 
