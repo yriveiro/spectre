@@ -93,13 +93,11 @@ const run = Effect.fn("Canvas.artifact.run")(function* (
   input: Record<string, unknown>,
   context: Tool.Context,
 ) {
-  const outcome: RunOutcome = yield* context.tool.call(name, input).pipe(
-    Effect.map((result): RunOutcome => ({ ok: true, value: toPublished(result.output) })),
-    Effect.catch(
-      (error): Effect.Effect<RunOutcome> =>
-        Effect.succeed({ ok: false, problem: messageOf(error) }),
-    ),
-  );
+  const called = yield* Effect.result(context.tool.call(name, input));
+  const outcome: RunOutcome =
+    called._tag === "Success"
+      ? { ok: true, value: toPublished(called.success.output) }
+      : { ok: false, problem: messageOf(called.failure) };
   if (!outcome.ok) return { status: "failed", problem: outcome.problem } satisfies Publication;
   return outcome.value;
 });
@@ -181,13 +179,13 @@ export const readArtifact = Effect.fn("Canvas.artifact.read")(function* (input: 
   const tool = yield* findArtifactTool(input.ctx, "artifact_read");
   if (tool === undefined)
     return { status: "unavailable", problem: unavailableProblem } satisfies ReadArtifact;
-  const outcome = yield* input.context.tool.call(tool.name, { id: input.id }).pipe(
-    Effect.map((result): { readonly ok: true; readonly value: ReadArtifact } => ({
-      ok: true,
-      value: toReadArtifact(result.output),
-    })),
-    Effect.catch((error) => Effect.succeed({ ok: false as const, problem: messageOf(error) })),
-  );
+  const called = yield* Effect.result(input.context.tool.call(tool.name, { id: input.id }));
+  const outcome:
+    | { readonly ok: true; readonly value: ReadArtifact }
+    | { readonly ok: false; readonly problem: string } =
+    called._tag === "Success"
+      ? { ok: true, value: toReadArtifact(called.success.output) }
+      : { ok: false as const, problem: messageOf(called.failure) };
   if (!outcome.ok) return { status: "failed", problem: outcome.problem } satisfies ReadArtifact;
   return outcome.value;
 });

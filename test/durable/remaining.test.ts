@@ -251,7 +251,7 @@ describe("canvas across a suspend", () => {
   test("publish calls artifact_create once, and a fresh-process wait returns the stored id", async () => {
     const calls: Array<string> = [];
     const host = canvasHost(calls);
-    const found = phases(canvases(host.ctx, () => NOW));
+    const found = phases(canvases(host.ctx, undefined, () => NOW));
 
     const data = await run(
       found.start(

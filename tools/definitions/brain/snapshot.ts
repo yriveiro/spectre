@@ -1,6 +1,6 @@
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
-import { Process } from "#tools/process";
+import type { Process } from "#tools/process";
 import { CORTEX_CAP, cortexWindow, headline, newestFirst, tokens } from "./cortex";
 import { type Evidence, evidence } from "./evidence";
 import { type Edge, type LedgerError, ledger } from "./ledger";
@@ -331,12 +331,12 @@ const buildTotals = (
   missingSubjects: missingCount,
 });
 
-export const snapshot = (directory: string): Effect.Effect<BrainSnapshot, LedgerError> =>
+export const snapshot = (directory: string): Effect.Effect<BrainSnapshot, LedgerError, Process> =>
   Effect.gen(function* () {
     const held = yield* ledger(AbsolutePath.make(directory)).read();
     const state = standing(held.claims, held.edges);
     const allSubjects = [...new Set(held.claims.flatMap((one) => one.subject))];
-    const ev = yield* evidence(directory, allSubjects).pipe(Effect.provide(Process.layer));
+    const ev = yield* evidence(directory, allSubjects);
     const cortex = rankCortex(state.active.toSorted(newestFirst));
     const bodies = yield* Effect.forEach(
       held.claims,

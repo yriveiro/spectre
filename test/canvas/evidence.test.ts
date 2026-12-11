@@ -1,7 +1,16 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, rm, utimes } from "node:fs/promises";
 import { join } from "node:path";
-import { CACHE_ROOT, load, write } from "../../tools/definitions/canvas/evidence";
+import { Effect } from "effect";
+import {
+  CACHE_ROOT,
+  load as loadEffect,
+  write as writeEffect,
+} from "../../tools/definitions/canvas/evidence";
+
+const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
+const load = (...args: Parameters<typeof loadEffect>) => Effect.runPromise(loadEffect(...args));
+
 import type { ParsedFile } from "../../tools/definitions/canvas/parse";
 import type { CrossCheck, Read } from "../../tools/definitions/canvas/read";
 
@@ -160,7 +169,7 @@ describe("evidence", () => {
     expect(loaded.cross).toEqual(e.cross);
     expect(loaded.problems).toEqual(e.problems);
     expect(loaded.rows).toEqual(e.rows);
-    expect(loaded.files).toEqual(e.files);
+    expect(loaded.files).toEqual([...e.files]);
     await rm(join(CACHE_ROOT, digestOf(projectA)), { recursive: true, force: true });
   });
 

@@ -20,6 +20,15 @@ files:
   - tools/definitions/routing/host.ts
   - tools/definitions/routing/service.ts
   - tools/definitions/routing/guard.ts
+  - tools/definitions/canvas/service.ts
+  - tools/definitions/canvas/board.ts
+  - tools/definitions/canvas/evidence.ts
+  - tools/definitions/canvas/d3.ts
+  - tools/definitions/canvas/read.ts
+  - tools/definitions/canvas/compose.ts
+  - tools/definitions/canvas/brain.ts
+  - tools/definitions/canvas/session.ts
+  - tools/definitions/canvas/publish.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

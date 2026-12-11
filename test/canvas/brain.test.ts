@@ -1,9 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
 import { snapshot } from "../../tools/definitions/brain";
 import { ledger } from "../../tools/definitions/brain/ledger";
-import { composeBrain } from "../../tools/definitions/canvas/brain";
+import { composeBrain as composeBrainEffect } from "../../tools/definitions/canvas/brain";
+
+const composeBrain = (
+  snap: Parameters<typeof composeBrainEffect>[0],
+  content: Parameters<typeof composeBrainEffect>[1],
+  d3: Parameters<typeof composeBrainEffect>[2],
+) => Effect.runPromise(composeBrainEffect(snap, content, d3));
+
 import { bundle } from "../../tools/definitions/canvas/d3";
 import { useTempDirs } from "../fixture";
 
@@ -23,7 +31,7 @@ describe("composeBrain", () => {
       }),
     );
 
-    const snap = await Effect.runPromise(snapshot(dir));
+    const snap = await Effect.runPromise(snapshot(dir).pipe(Effect.provide(Process.layer)));
     const built = await composeBrain(
       snap,
       { kind: "brain", focus: hostile.id.slice(0, 8) },
@@ -63,7 +71,7 @@ describe("composeBrain", () => {
       }),
     );
 
-    const snap = await Effect.runPromise(snapshot(dir));
+    const snap = await Effect.runPromise(snapshot(dir).pipe(Effect.provide(Process.layer)));
     const built = await composeBrain(snap, { kind: "brain" }, bundle);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
@@ -77,7 +85,7 @@ describe("composeBrain", () => {
 
   test("refuses an unknown focus prefix instead of silently dropping it", async () => {
     const dir = temp();
-    const snap = await Effect.runPromise(snapshot(dir));
+    const snap = await Effect.runPromise(snapshot(dir).pipe(Effect.provide(Process.layer)));
     const built = await composeBrain(snap, { kind: "brain", focus: "0199deadbeef" }, bundle);
     expect(built.ok).toBe(false);
     if (!built.ok) expect(built.problem).toContain("0199deadbeef");

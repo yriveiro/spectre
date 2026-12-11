@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { bundle, readBundle, version } from "../../tools/definitions/canvas/d3";
+import { Effect } from "effect";
+import {
+  bundle as bundleEffect,
+  readBundle as readBundleEffect,
+  version as versionEffect,
+} from "../../tools/definitions/canvas/d3";
+
+const readBundle = (root: string) => Effect.runPromise(readBundleEffect(root));
+const bundle = () => Effect.runPromise(bundleEffect());
+const version = () => Effect.runPromise(versionEffect());
 
 const scratchRoot = (): string =>
   join(

@@ -1,6 +1,7 @@
+import { Effect } from "effect";
 import type { BrainSnapshot, NeuronNode } from "../brain";
 import { generated } from "./compose";
-import type { BrainContent, Composed } from "./content";
+import type { BrainContent } from "./content";
 import type { D3Resolver } from "./d3";
 import { safeJson } from "./json";
 import { render as renderMarkdown } from "./markdown";
@@ -23,16 +24,19 @@ const resolveFocus = (
   const trimmed = asked?.trim() ?? "";
   if (trimmed === "") {
     const firstActive = neurons.find((one) => one.status === "active") ?? neurons[0];
-    return { ok: true, id: firstActive?.id ?? null };
+    return { ok: true as const, id: firstActive?.id ?? null };
   }
   const exact = neurons.find((one) => one.id === trimmed);
-  if (exact !== undefined) return { ok: true, id: exact.id };
+  if (exact !== undefined) return { ok: true as const, id: exact.id };
   const matches = neurons.filter((one) => one.id.startsWith(trimmed));
-  if (matches.length === 1) return { ok: true, id: matches[0]?.id ?? null };
+  if (matches.length === 1) return { ok: true as const, id: matches[0]?.id ?? null };
   if (matches.length === 0)
-    return { ok: false, problem: `focus "${trimmed}" matches no neuron in .spectre/brain` };
+    return {
+      ok: false as const,
+      problem: `focus "${trimmed}" matches no neuron in .spectre/brain`,
+    };
   return {
-    ok: false,
+    ok: false as const,
     problem: `focus "${trimmed}" matches ${matches.length} neurons (${matches.map((m) => m.short).join(", ")}); give a longer prefix`,
   };
 };
@@ -498,16 +502,16 @@ const buildBrainDocument = (title: string, version: string, payload: ClientPaylo
   ].join("\n");
 };
 
-export const composeBrain = async (
+export const composeBrain = Effect.fn("spectre.canvas.composeBrain")(function* (
   snap: BrainSnapshot,
   content: BrainContent,
   d3: D3Resolver,
-): Promise<Composed> => {
+) {
   const focus = resolveFocus(snap.neurons, content.focus);
   if (!focus.ok) return focus;
 
-  const resolvedD3 = await d3();
-  if (!resolvedD3.ok) return { ok: false, problem: resolvedD3.problem };
+  const resolvedD3 = yield* d3();
+  if (!resolvedD3.ok) return { ok: false as const, problem: resolvedD3.problem };
 
   const warnings: Array<string> = [
     `attached the installed d3 ${resolvedD3.value.version} at vendor/d3.min.js`,
@@ -538,9 +542,9 @@ export const composeBrain = async (
   if (!guarded.ok) return guarded;
 
   return {
-    ok: true,
+    ok: true as const,
     title,
     files,
     warnings: [...warnings, ...guarded.warnings],
   };
-};
+});

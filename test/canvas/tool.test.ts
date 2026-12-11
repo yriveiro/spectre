@@ -10,7 +10,10 @@ import {
   type Output,
   type Review,
 } from "#tools/definitions/canvas/content";
-import { CACHE_ROOT, write } from "#tools/definitions/canvas/evidence";
+import { CACHE_ROOT, write as writeEffect } from "#tools/definitions/canvas/evidence";
+
+const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
+
 import { parseDiff } from "#tools/definitions/canvas/parse";
 import { decodeCanvasState } from "#tools/definitions/canvas/patch";
 import type { Read } from "#tools/definitions/canvas/read";
@@ -269,7 +272,7 @@ const run = async (
   clock?: () => number,
   context: Tool.Context = toolContext(ctx),
 ): Promise<Output> => {
-  const result = await Effect.runPromise(canvases(ctx, clock).execute(input, context));
+  const result = await Effect.runPromise(canvases(ctx, undefined, clock).execute(input, context));
   if (result.output === undefined) throw new Error("canvas returned no output");
   return result.output;
 };
@@ -504,7 +507,7 @@ describe("publish and update through the host artifact tools", () => {
     });
 
     const exit = await Effect.runPromiseExit(
-      canvases(fixture.ctx, fixture.clock).execute(
+      canvases(fixture.ctx, undefined, fixture.clock).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
         toolContext(fixture.ctx),
       ),
@@ -579,7 +582,7 @@ describe("publish and update through the host artifact tools", () => {
       wrappedDecline: true,
     });
     const declinedExit = await Effect.runPromiseExit(
-      canvases(declined.ctx, declined.clock).execute(
+      canvases(declined.ctx, undefined, declined.clock).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
         toolContext(declined.ctx),
       ),
@@ -596,7 +599,7 @@ describe("publish and update through the host artifact tools", () => {
     });
 
     const exit = await Effect.runPromiseExit(
-      canvases(fixture.ctx, fixture.clock).execute(
+      canvases(fixture.ctx, undefined, fixture.clock).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
         toolContext(fixture.ctx),
       ),

@@ -119,7 +119,7 @@ skill({ id: "playbook-perf-issue" })
 
 ### Admit a skill from a command
 
-A command can name skills in its prompt. `/brain` admits `canvas`, and the preload prompt hook then sees that id (`commands/definitions/brain/index.ts:18`).
+A command can name skills in its prompt. `/brain` admits `canvas`, and the preload prompt hook then sees that id (`commands/definitions/brain/index.ts:22`).
 
 ```text
 /brain

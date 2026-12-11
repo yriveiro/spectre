@@ -86,7 +86,7 @@ flowchart LR
 | `isPinned` | nothing, so the catalog lists no Spectre signature inline | OpenCode `v2.5.1` `packages/core/src/codemode/tool.ts:1173` |
 | `ctx.tool.hook` | `execute.before` and `execute.after` handlers owned by other features | `@opencode/plugin` `v2.5.1` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:21` |
 
-`index.ts:36` calls `tools.update(ctx)` third in the plugin effect, after agents and skills. Inside `update`, the transform is the only registration call. The five attachments in `tools/index.ts:76` belong to other features: the worktree session return, the brain prompt injection, the search guard, the routing guard, and nocturna skill telemetry. Each of those owns a page in this set.
+`index.ts:36` calls `tools.update(ctx)` third in the plugin effect, after agents and skills. Inside `update`, the transform is the only registration call. The five attachments in `tools/index.ts:77` belong to other features: the worktree session return, the brain prompt injection, the search guard, the routing guard, and nocturna skill telemetry. Each of those owns a page in this set.
 
 The host stores a tool under its effective name, so a second registration with the same name replaces the first (`packages/core/src/tool.ts:900`). A tool whose namespace fails the host check is skipped, and the host logs `Skipping invalid tool registration` (`packages/core/src/tool.ts:565`, `packages/core/src/tool.ts:599`). Spectre registers no built-in id and does not touch the host `execute` tool, which stays the only Code Mode entry.
 
@@ -136,9 +136,9 @@ return { history, comments }
 ### `tools.update(ctx)`
 
 - **Kind:** registration function
-- **Signature:** `export const update = (ctx: Plugin.Context) => register(ctx)` (`tools/index.ts:98`)
+- **Signature:** `export const update = (ctx: Plugin.Context) => register(ctx)` (`tools/index.ts:99`)
 - **Parameters / properties:** `ctx` is required and supplies `location.directory`, `tool`, `storage`, `session`, and `permission`.
-- **Returns / effects:** one `ctx.tool.transform` call that adds 19 tools and one namespace, then four hook attachments. It logs `Registered tools` with the 19 effective names (`tools/index.ts:69`).
+- **Returns / effects:** one `ctx.tool.transform` call that adds 19 tools and one namespace, then four hook attachments. It logs `Registered tools` with the 19 effective names (`tools/index.ts:70`).
 - **Errors:** none declared. Registration reads no config. A malformed file surfaces on the prose or routing call that reads it (`tools/index.ts:25`).
 
 ### `NAMESPACE_DESCRIPTION`
@@ -172,7 +172,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | Tool | `codemode` | `permission` | Purpose | Declared at |
 | --- | --- | --- | --- | --- |
 | `brain` | `true` | `read` | Query and record project memory in `.spectre/brain`. | `tools/definitions/brain/index.ts:43` |
-| `canvas` | `true` | `canvas` | Publish or patch HTML, diagram, and review artifacts. | `tools/definitions/canvas/index.ts:384` |
+| `canvas` | `true` | `canvas` | Publish or patch HTML, diagram, and review artifacts. | `tools/definitions/canvas/index.ts:19` |
 | `comments` | `{ idempotent: true }` | `read` | Inventory comments, docblocks, and suppressions. | `tools/definitions/comments/index.ts:186` |
 | `files` | `{ idempotent: true }` | `read` | Read project files in one call under a byte budget. | `tools/definitions/files/index.ts` |
 | `goal` | `true` | `goal` | Arm or inspect the session `/goal` loop ledger. | `tools/definitions/goal/index.ts:271` |
@@ -308,7 +308,7 @@ None measured. Every mutating tool asserts its declared action before the first 
 
 ## 10. References
 
-- **Entry points:** `tools/index.ts:20`, `tools/index.ts:22`, `tools/index.ts:47`, `tools/index.ts:64`, `tools/index.ts:76`
+- **Entry points:** `tools/index.ts:20`, `tools/index.ts:22`, `tools/index.ts:48`, `tools/index.ts:65`, `tools/index.ts:77`
 - **Internals:** `tools/FOR_AGENTS.md:7`, `tools/FOR_AGENTS.md:41`, `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53`, `node_modules/@opencode/schema/dist/tool.d.ts:65`
 - **Tests:** `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts`
 - **Upstream:** OpenCode `v2.5.1` `packages/core/src/tool/runtime.ts:379`, `packages/core/src/tool.ts:636`, `packages/core/src/codemode/tool.ts:1281`, `packages/core/src/codemode/catalog.ts:53`

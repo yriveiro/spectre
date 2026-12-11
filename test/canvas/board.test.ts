@@ -3,8 +3,13 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
+import { brainAppLayer } from "../../tools/definitions/brain";
 import { ledger as brainLedger } from "../../tools/definitions/brain/ledger";
-import { board } from "../../tools/definitions/canvas/board";
+import { board as boardEffect } from "../../tools/definitions/canvas/board";
+
+const board = (project: string, content: Parameters<typeof boardEffect>[1]) =>
+  Effect.runPromise(boardEffect(project, content).pipe(Effect.provide(brainAppLayer({} as never))));
+
 import { nocturnaBoard } from "../../tools/definitions/canvas/nocturna";
 
 const PROJECT = join(Bun.env.TMPDIR ?? "/tmp", `canvas-board-${process.pid}`);

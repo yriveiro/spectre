@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { DateTime, Effect, Schema } from "effect";
 import { canvases } from "#tools/definitions/canvas";
-import { composeSession } from "#tools/definitions/canvas/session";
+import { composeSession as composeSessionEffect } from "#tools/definitions/canvas/session";
+
+const composeSession = (
+  payload: Parameters<typeof composeSessionEffect>[0],
+  d3: Parameters<typeof composeSessionEffect>[1],
+) => Effect.runPromise(composeSessionEffect(payload, d3));
+
 import {
   buildSessionDag,
   readSessionTree,
@@ -434,10 +440,12 @@ describe("composeSession", () => {
       { ...tree(rootId, [user(hostile)]), info: info(rootId, { title: hostile }) },
       clock,
     );
-    const composed = await composeSession(payload, async () => ({
-      ok: true,
-      value: { version: "7.9.0", content: "/* bundled d3 */" },
-    }));
+    const composed = await composeSession(payload, () =>
+      Effect.succeed({
+        ok: true as const,
+        value: { version: "7.9.0", content: "/* bundled d3 */" },
+      }),
+    );
     if (!composed.ok) throw new Error(composed.problem);
     const html = composed.files["index.html"] ?? "";
     expect(composed.files["vendor/d3.min.js"]).toBe("/* bundled d3 */");
@@ -458,20 +466,18 @@ describe("composeSession", () => {
 
   test("refuses if the local D3 bundle is unavailable", async () => {
     expect(
-      await composeSession(buildSessionDag(tree(rootId, []), clock), async () => ({
-        ok: false,
-        problem: "no D3",
-      })),
+      await composeSession(buildSessionDag(tree(rootId, []), clock), () =>
+        Effect.succeed({ ok: false as const, problem: "no D3" }),
+      ),
     ).toEqual({ ok: false, problem: "no D3" });
   });
 
   test("publishes partial-tree warnings in the banner and tool warnings", async () => {
     const warning = "Could not read child session ses_missing.";
     const dag = buildSessionDag({ ...tree(rootId, []), warnings: [warning] }, clock);
-    const composed = await composeSession(dag, async () => ({
-      ok: true,
-      value: { version: "7.9.0", content: "/* D3 */" },
-    }));
+    const composed = await composeSession(dag, () =>
+      Effect.succeed({ ok: true as const, value: { version: "7.9.0", content: "/* D3 */" } }),
+    );
     if (!composed.ok) throw new Error(composed.problem);
     expect(composed.warnings).toContain(warning);
     expect(composed.files["index.html"]).toContain(
@@ -544,7 +550,7 @@ describe("canvas session dispatch", () => {
       },
     } as unknown as Plugin.Context;
     const context = hostContext(ctx, rootId);
-    const tool = canvases(ctx, clock);
+    const tool = canvases(ctx, undefined, clock);
     const decode = Schema.decodeUnknownSync(tool.input);
     const publish = await Effect.runPromise(
       tool.execute(decode({ action: "publish", content: { kind: "session" } }), context),
@@ -601,7 +607,7 @@ describe("canvas session dispatch", () => {
       },
     } as unknown as Plugin.Context;
     const result = await Effect.runPromise(
-      canvases(ctx, clock).execute(
+      canvases(ctx, undefined, clock).execute(
         { action: "update", id: "art_remote", content: { kind: "session" } },
         hostContext(ctx, rootId),
       ),

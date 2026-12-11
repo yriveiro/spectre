@@ -269,7 +269,7 @@ sequenceDiagram
   Goal->>Goal: settle on done, blocked or paused
 ```
 
-Registration happens once per project instance. The tool joins the registry in `ctx.tool.transform` (`tools/index.ts:47`), and the two commands join in `ctx.command.transform` (`commands/index.ts:17`). A transform needs a `Scope` and returns a `Registration` (`packages/plugin/src/effect/registration.ts:27`), so both end with the project instance.
+Registration happens once per project instance. The tool joins the registry in `ctx.tool.transform` (`tools/index.ts:48`), and the two commands join in `ctx.command.transform` (`commands/index.ts:17`). A transform needs a `Scope` and returns a `Registration` (`packages/plugin/src/effect/registration.ts:27`), so both end with the project instance.
 
 `arm` is idempotent for the same objective. A second call finds an active goal with the same composed text, sends no second command, and writes no second ledger section (`test/goal/arm.test.ts:139`). A command that fails after the host writes the goal still returns `armed` with `problems`, because the state read back is the proof that the loop runs (`tools/definitions/goal/index.ts:196`).
 
@@ -357,7 +357,7 @@ The host answers first. `ctx.location.project.canonical` is the main checkout (`
 The seven gap-lens checks, with the result each one returned:
 
 1. **Primitive.** Pass. The host RPC publishes `get` alone (`packages/schema/src/goal.ts:33`), so `ctx.session.command` is the only arm path. The canonical directory and the VCS branch answer the place question, and git answers it only when the host read fails (probe above).
-2. **Registration.** Pass. Both surfaces register through `ctx.tool.transform` (`tools/index.ts:47`) and `ctx.command.transform` (`commands/index.ts:17`). Neither shadows a built-in id.
+2. **Registration.** Pass. Both surfaces register through `ctx.tool.transform` (`tools/index.ts:48`) and `ctx.command.transform` (`commands/index.ts:17`). Neither shadows a built-in id.
 3. **Scope.** Pass. The goal module starts no timer and subscribes to nothing (probe above).
 4. **Permission.** Pass. The place refusal lives in `execute` at `tools/definitions/goal/index.ts:158`, and the tool declares `permission: "goal"` at `tools/definitions/goal/index.ts:271`.
 5. **Schema.** Pass. A missing field and an unknown action both fail decode (probe above), and the values are JSON-safe.

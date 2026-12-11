@@ -182,10 +182,10 @@ The one variation that matters is the bare command. Type `/pr` alone and the mar
 ### `/brain`
 
 - **Kind:** command
-- **Signature:** `export const brain = (ctx: Pick<Plugin.Context, "session">) => promptCommand(ctx, import.meta.dir, { name: "brain", description: "publish or update the canonical Brain connectome canvas for .spectre/brain", skills: [Skill.ID.make("canvas")], context: summarizeBrain })` at `commands/definitions/brain/index.ts:14`
+- **Signature:** `export const brain = (ctx: Pick<Plugin.Context, "session">) => promptCommand(ctx, import.meta.dir, { name: "brain", description: "publish or update the canonical Brain connectome canvas for .spectre/brain", skills: [Skill.ID.make("canvas")], context: summarizeBrain })` at `commands/definitions/brain/index.ts:18`
 - **Parameters / properties:** `name: "brain"`, `skills: ["canvas"]`, `context: summarizeBrain`. The first token of typed text is an optional neuron focus at `commands/definitions/brain/prompt.md:6`.
-- **Returns / effects:** one `ctx.session.prompt` call. The context block is one line of live counts, `active/total` neurons, synapses, and curation alerts at `commands/definitions/brain/index.ts:11`.
-- **Errors:** `summarizeBrain` catches its own failure and returns `undefined` at `commands/definitions/brain/index.ts:8`, so an unreadable brain delivers the prompt without the block.
+- **Returns / effects:** one `ctx.session.prompt` call. The context block is one line of live counts, `active/total` neurons, synapses, and curation alerts at `commands/definitions/brain/index.ts:15`.
+- **Errors:** `summarizeBrain` catches its own failure and returns `undefined` at `commands/definitions/brain/index.ts:11`, so an unreadable brain delivers the prompt without the block.
 
 ### `/session-dag`
 
@@ -309,7 +309,7 @@ Registration and permission pass. A command registers through the host transform
 ## 10. References
 
 - **Entry points:** `commands/index.ts:13`, `commands/definition.ts:21`
-- **Internals:** `commands/definition.ts:10`, `commands/definition.ts:35`, `commands/definitions/pr/preflight.ts:88`, `commands/definitions/brain/index.ts:6`
+- **Internals:** `commands/definition.ts:10`, `commands/definition.ts:35`, `commands/definitions/pr/preflight.ts:88`, `commands/definitions/brain/index.ts:7`
 - **Tests:** `test/commands/pr.test.ts`, `test/commands/wt.test.ts`, `test/commands/drive.test.ts`, `test/commands/brain.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/command.ts` line 8 and line 24, `packages/core/src/session/command.ts` line 11, `packages/core/src/command.ts` line 62, `packages/schema/src/prompt-input.ts` line 28, `packages/schema/src/session-inbox.ts` line 11
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [TEMPLATE.md](../TEMPLATE.md)

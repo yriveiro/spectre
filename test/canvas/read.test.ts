@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
+import { Process } from "#tools/process";
 import {
   crossChecked,
   diffArgs,
@@ -12,6 +14,9 @@ import {
   totalsOf,
   viewArgs,
 } from "../../tools/definitions/canvas/read";
+
+const ask = (cwd: string, input: Parameters<typeof read>[1]) =>
+  Effect.runPromise(read(cwd, input).pipe(Effect.provide(Process.layer)));
 
 describe("stateOf", () => {
   // `gh pr view --json state` reports these three, uppercase. Asserted against
@@ -208,19 +213,19 @@ describe("refusals returned as data", () => {
   // this function runs. They reach the guard on purpose: a guard no input can
   // reach is a check that cannot fail.
   test("a local diff without both refs is refused, and neither is inferred", async () => {
-    const one = await read(process.cwd(), { base: "main" } as never);
+    const one = await ask(process.cwd(), { base: "main" } as never);
     expect(one.status).toBe("refused");
     if (one.status !== "refused") throw new Error("unreachable");
     expect(one.problem).toContain("both `base` and `head`");
 
-    const two = await read(process.cwd(), { head: "main" } as never);
+    const two = await ask(process.cwd(), { head: "main" } as never);
     expect(two.status).toBe("refused");
     if (two.status !== "refused") throw new Error("unreachable");
     expect(two.problem).toContain("both `base` and `head`");
   });
 
   test("a base outside the allowlist is refused before git is run", async () => {
-    const result = await read(process.cwd(), {
+    const result = await ask(process.cwd(), {
       base: "--upload-pack=touch /tmp/pwned",
       head: "main",
     });
@@ -230,28 +235,28 @@ describe("refusals returned as data", () => {
   });
 
   test("a head outside the allowlist is refused before git is run", async () => {
-    const result = await read(process.cwd(), { base: "main", head: "-x" });
+    const result = await ask(process.cwd(), { base: "main", head: "-x" });
     expect(result.status).toBe("refused");
     if (result.status !== "refused") throw new Error("unreachable");
     expect(result.problem).toContain("head ref is not an allowlisted ref");
   });
 
   test("a head that resolves to no commit is refused, not read as empty", async () => {
-    const result = await read(process.cwd(), { base: "main", head: "no-such-ref-here" });
+    const result = await ask(process.cwd(), { base: "main", head: "no-such-ref-here" });
     expect(result.status).toBe("refused");
     if (result.status !== "refused") throw new Error("unreachable");
     expect(result.problem).toContain("does not resolve to a commit");
   });
 
   test("a url that is not a pull request URL is refused without calling gh", async () => {
-    const result = await read(process.cwd(), { url: "https://example.com/not/a/pr" });
+    const result = await ask(process.cwd(), { url: "https://example.com/not/a/pr" });
     expect(result.status).toBe("refused");
     if (result.status !== "refused") throw new Error("unreachable");
     expect(result.problem).toContain("not a GitHub pull request URL");
   });
 
   test("a number that is not a pull request number is refused", async () => {
-    const result = await read(process.cwd(), { pr: 0 });
+    const result = await ask(process.cwd(), { pr: 0 });
     expect(result.status).toBe("refused");
     if (result.status !== "refused") throw new Error("unreachable");
     expect(result.problem).toContain("not a pull request number");
@@ -277,7 +282,7 @@ describe("a local diff that is real", () => {
   // head sha.
   test("reads a local diff and claims no pull request", async () => {
     const { base, head } = await parentAndHead();
-    const result = await read(process.cwd(), { base, head });
+    const result = await ask(process.cwd(), { base, head });
     if (result.status !== "read") throw new Error(`refused: ${result.problem}`);
     if (result.subject.kind !== "local-diff") throw new Error("unreachable");
     expect(result.subject.base).toBe(base);
@@ -288,7 +293,7 @@ describe("a local diff that is real", () => {
 
   test("a local diff has no cross-check to pass, and says so", async () => {
     const { base, head } = await parentAndHead();
-    const result = await read(process.cwd(), { base, head });
+    const result = await ask(process.cwd(), { base, head });
     if (result.status !== "read") throw new Error(`refused: ${result.problem}`);
     expect(result.cross.kind).toBe("no-oracle");
     if (result.cross.kind !== "no-oracle") throw new Error("unreachable");
@@ -300,7 +305,7 @@ describe("a local diff that is real", () => {
 
   test("the local-diff subject carries no number, url, title, author or state", async () => {
     const { base, head } = await parentAndHead();
-    const result = await read(process.cwd(), { base, head });
+    const result = await ask(process.cwd(), { base, head });
     if (result.status !== "read") throw new Error(`refused: ${result.problem}`);
     if (result.subject.kind !== "local-diff") throw new Error("unreachable");
     expect(Object.keys(result.subject).toSorted()).toEqual(["base", "head", "headSha", "kind"]);

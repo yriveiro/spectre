@@ -1,7 +1,7 @@
 import type { Plugin } from "@opencode/plugin/effect";
-import { Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { attach, brain, brainAppLayer } from "./definitions/brain";
-import { canvases } from "./definitions/canvas";
+import { canvases, canvasLayer } from "./definitions/canvas";
 import { comments } from "./definitions/comments";
 import { files } from "./definitions/files";
 import { goal } from "./definitions/goal";
@@ -25,6 +25,7 @@ export const NAMESPACE_DESCRIPTION =
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
     const brainContext = yield* Layer.build(brainAppLayer(ctx));
+    const canvasContext = Context.merge(brainContext, yield* Layer.build(canvasLayer(ctx)));
     const searchContext = yield* Layer.build(searchAppLayer(ctx));
     const listed = comments(ctx);
     const snapshot = files(ctx);
@@ -36,7 +37,7 @@ const register = (ctx: Plugin.Context) =>
     const opening = pr(ctx);
     const filed = issues(ctx);
     const why = historyTool(ctx.location.directory);
-    const pages = canvases(ctx);
+    const pages = canvases(ctx, canvasContext);
     const memory = brain(ctx, brainContext);
     const loop = goal(ctx);
     const solid = solidjs(ctx.location.directory);

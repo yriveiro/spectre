@@ -1,6 +1,7 @@
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect } from "effect";
-import { ledger as brainLedger } from "../brain/ledger";
+import { Duration, Effect } from "effect";
+import { Process } from "#tools/process";
+import { BrainService } from "../brain";
 import { deadAnchors, externalLoads, outboundLinks, unsafeLinks } from "./check";
 import type {
   BoardContent,
@@ -9,7 +10,6 @@ import type {
   ChartSection,
   Citation,
   CodeSection,
-  Composed,
   DiagramSection,
   EvidenceSection,
   KpiSection,
@@ -33,42 +33,52 @@ type SectionOutcome =
   | { readonly ok: true; readonly html: string; readonly warnings: ReadonlyArray<string> }
   | { readonly ok: false; readonly problem: string };
 
-const verifyCitation = async (
+const verifyCitation = Effect.fn("spectre.canvas.board.verifyCitation")(function* (
   project: string,
   at: Citation | undefined,
   where: string,
-): Promise<
-  { readonly ok: true; readonly html: string } | { readonly ok: false; readonly problem: string }
-> => {
-  if (at === undefined) return { ok: true, html: "" };
+) {
+  if (at === undefined) return { ok: true as const, html: "" };
   const clean = at.path.trim().replace(/^\.\//, "");
   if (clean === "" || clean.startsWith("/") || clean.includes("..")) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `${where} cites "${at.path}", which must be a relative path inside the project`,
     };
   }
   const file = Bun.file(`${project}/${clean}`);
-  if (!(await file.exists())) {
+  const present = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
+  );
+  if (present._tag === "Failure" || !present.success) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `${where} cites "${clean}", which does not exist in ${project}`,
     };
   }
-  const text = await file.text();
-  const lines = text.split("\n");
+  const text = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.text(), catch: (cause) => cause }),
+  );
+  if (text._tag === "Failure") {
+    return {
+      ok: false as const,
+      problem: `${where} cites "${clean}", which could not be read in ${project}`,
+    };
+  }
+  const body = text.success;
+  const lines = body.split("\n");
   if (at.line !== undefined) {
     if (!Number.isInteger(at.line) || at.line < 1 || at.line > lines.length) {
       return {
-        ok: false,
+        ok: false as const,
         problem: `${where} cites ${clean}:${at.line}, which is outside the file's 1-${lines.length} line range`,
       };
     }
   }
   if (at.symbol !== undefined && at.symbol.trim() !== "") {
-    if (!text.includes(at.symbol.trim())) {
+    if (!body.includes(at.symbol.trim())) {
       return {
-        ok: false,
+        ok: false as const,
         problem: `${where} cites symbol "${at.symbol.trim()}" in ${clean}, which was not found in that file`,
       };
     }
@@ -77,14 +87,14 @@ const verifyCitation = async (
   const symPart =
     at.symbol === undefined || at.symbol.trim() === "" ? "" : ` · ${at.symbol.trim()}`;
   return {
-    ok: true,
+    ok: true as const,
     html: `<p><span class="citation-badge">${esc(clean)}${linePart}${esc(symPart)}</span></p>`,
   };
-};
+});
 
 const renderKpiSection = (section: KpiSection, id: string): SectionOutcome => {
   if (section.items.length === 0) {
-    return { ok: false, problem: `KPI section "${section.heading}" has no items` };
+    return { ok: false as const, problem: `KPI section "${section.heading}" has no items` };
   }
   const cards = section.items
     .map((item) => {
@@ -101,7 +111,7 @@ ${delta}
     })
     .join("\n");
   return {
-    ok: true,
+    ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
 <h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
 <div class="kpi-grid">${cards}</div>
@@ -164,14 +174,14 @@ const renderChartSvg = (section: ChartSection): string => {
 
 const renderChartSection = (section: ChartSection, id: string): SectionOutcome => {
   if (section.data.length === 0) {
-    return { ok: false, problem: `Chart section "${section.heading}" has no data points` };
+    return { ok: false as const, problem: `Chart section "${section.heading}" has no data points` };
   }
   const note =
     section.note === undefined || section.note.trim() === ""
       ? ""
       : `<figcaption>${esc(section.note)}</figcaption>`;
   return {
-    ok: true,
+    ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
 <h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
 <figure class="chart-figure">${renderChartSvg(section)}${note}</figure>
@@ -214,10 +224,10 @@ ${trs}
 
 const renderTableSection = (section: TableSection, id: string): SectionOutcome => {
   if (section.columns.length === 0) {
-    return { ok: false, problem: `Table section "${section.heading}" has no columns` };
+    return { ok: false as const, problem: `Table section "${section.heading}" has no columns` };
   }
   return {
-    ok: true,
+    ok: true as const,
     html: renderTableHtml(section.heading, id, section.columns, section.rows, section.note),
     warnings: [],
   };
@@ -227,12 +237,12 @@ const renderDiagramSection = (section: DiagramSection, id: string): SectionOutco
   const built = figure(section.mermaid, section.caption);
   if (!built.ok) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `Diagram section "${section.heading}" failed: ${built.problem}`,
     };
   }
   return {
-    ok: true,
+    ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
 <h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
 ${built.value}
@@ -241,18 +251,18 @@ ${built.value}
   };
 };
 
-const renderCodeSection = async (
+const renderCodeSection = Effect.fn("spectre.canvas.board.code")(function* (
   project: string,
   section: CodeSection,
   id: string,
-): Promise<SectionOutcome> => {
-  const cited = await verifyCitation(project, section.at, `Code section "${section.heading}"`);
+) {
+  const cited = yield* verifyCitation(project, section.at, `Code section "${section.heading}"`);
   if (!cited.ok) return cited;
   const lang =
     section.language ?? (section.at !== undefined ? languageForPath(section.at.path) : "plain");
   const copyBtn = `<button type="button" class="code-copy" data-code-copy aria-label="Copy code">Copy</button>`;
   return {
-    ok: true,
+    ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
 <h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
 ${cited.html}
@@ -260,25 +270,25 @@ ${cited.html}
 </section>`,
     warnings: [],
   };
-};
+});
 
-const renderCalloutSection = async (
+const renderCalloutSection = Effect.fn("spectre.canvas.board.callout")(function* (
   project: string,
   section: CalloutSection,
   id: string,
-): Promise<SectionOutcome> => {
-  const cited = await verifyCitation(project, section.at, `Callout section "${section.heading}"`);
+) {
+  const cited = yield* verifyCitation(project, section.at, `Callout section "${section.heading}"`);
   if (!cited.ok) return cited;
   const rendered = renderMarkdown(section.markdown);
   if (!rendered.ok) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `Callout section "${section.heading}" could not render Markdown: ${rendered.problem}`,
     };
   }
   const tone = section.tone ?? "info";
   return {
-    ok: true,
+    ok: true as const,
     html: `<section class="board-section callout" id="${esc(id)}" data-tone="${esc(tone)}">
 <h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
 ${cited.html}
@@ -286,38 +296,38 @@ ${rendered.value.html}
 </section>`,
     warnings: rendered.value.warnings,
   };
-};
+});
 
-const runRipwireXml = async (
+const runRipwireXml = Effect.fn("spectre.canvas.board.ripwire")(function* (
   project: string,
   args: ReadonlyArray<string>,
-): Promise<string | undefined> => {
+) {
   const bin = Bun.env.SPECTRE_RIPWIRE ?? Bun.which("ripwire");
   if (!bin) return undefined;
-  try {
-    const proc = Bun.spawn([bin, project, ...args, "--legend=compact"], {
-      cwd: project,
-      stdout: "pipe",
-      stderr: "pipe",
-      signal: AbortSignal.timeout(15_000),
-    });
-    const [stdout, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-    if (code !== 0 && code !== 2) return undefined;
-    return stdout;
-  } catch {
-    return undefined;
-  }
-};
+  const process = yield* Process;
+  const ran = yield* Effect.result(
+    process.run({ command: bin, args: [project, ...args, "--legend=compact"], cwd: project }).pipe(
+      Effect.timeoutOrElse({
+        duration: Duration.seconds(15),
+        orElse: () => Effect.succeed(undefined),
+      }),
+    ),
+  );
+  if (ran._tag === "Failure" || ran.success === undefined) return undefined;
+  if (ran.success.code !== 0 && ran.success.code !== 2) return undefined;
+  return ran.success.out;
+});
 
 const attrOf = (tag: string, name: string): string =>
   new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? "";
 
-const collectBrainEvidence = async (
+const collectBrainEvidence = Effect.fn("spectre.canvas.board.brainEvidence")(function* (
   project: string,
   section: EvidenceSection,
   id: string,
-): Promise<SectionOutcome> => {
-  const loaded = await Effect.runPromise(brainLedger(AbsolutePath.make(project)).read());
+) {
+  const trees = yield* BrainService;
+  const loaded = yield* trees.held(AbsolutePath.make(project));
   const limit = section.limit ?? 25;
   const rows = loaded.claims
     .slice(0, limit)
@@ -326,43 +336,50 @@ const collectBrainEvidence = async (
     section.note ??
     `${loaded.claims.length} active claims and ${loaded.edges.length} live synapses in .spectre/brain`;
   return {
-    ok: true,
+    ok: true as const,
     html: renderTableHtml(section.heading, id, ["Kind", "Claim", "Subjects", "ID"], rows, note),
     warnings: [],
   };
-};
+});
 
-const collectGoalEvidence = async (
+const collectGoalEvidence = Effect.fn("spectre.canvas.board.goalEvidence")(function* (
   project: string,
   section: EvidenceSection,
   id: string,
-): Promise<SectionOutcome> => {
+) {
   const file = Bun.file(`${project}/.spectre/run.md`);
-  const text = (await file.exists())
-    ? await file.text()
-    : "No `.spectre/run.md` ledger found in this worktree.";
+  const present = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
+  );
+  const read = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.text(), catch: (cause) => cause }),
+  );
+  const text =
+    present._tag === "Success" && present.success && read._tag === "Success"
+      ? read.success
+      : "No `.spectre/run.md` ledger found in this worktree.";
   const rendered = renderMarkdown(text);
-  if (!rendered.ok) return { ok: false, problem: rendered.problem };
+  if (!rendered.ok) return { ok: false as const, problem: rendered.problem };
   return {
-    ok: true,
+    ok: true as const,
     html: `<section class="board-section callout" id="${esc(id)}">
 <h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
 ${rendered.value.html}
 </section>`,
     warnings: rendered.value.warnings,
   };
-};
+});
 
-const collectHotspotsEvidence = async (
+const collectHotspotsEvidence = Effect.fn("spectre.canvas.board.hotspots")(function* (
   project: string,
   section: EvidenceSection,
   id: string,
   limit: number,
-): Promise<SectionOutcome> => {
-  const xml = await runRipwireXml(project, ["--hotspots", `--limit=${limit}`]);
+) {
+  const xml = yield* runRipwireXml(project, ["--hotspots", `--limit=${limit}`]);
   if (xml === undefined) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `Evidence section "${section.heading}" could not run ripwire --hotspots`,
     };
   }
@@ -374,7 +391,7 @@ const collectHotspotsEvidence = async (
     attrOf(m[0], "top"),
   ]);
   return {
-    ok: true,
+    ok: true as const,
     html: renderTableHtml(
       section.heading,
       id,
@@ -384,25 +401,25 @@ const collectHotspotsEvidence = async (
     ),
     warnings: [],
   };
-};
+});
 
-const collectImpactEvidence = async (
+const collectImpactEvidence = Effect.fn("spectre.canvas.board.impact")(function* (
   project: string,
   section: EvidenceSection,
   id: string,
   limit: number,
-): Promise<SectionOutcome> => {
+) {
   const target = (section.target ?? "").trim();
   if (target === "") {
     return {
-      ok: false,
+      ok: false as const,
       problem: `Evidence section "${section.heading}" uses source "ripwire-impact" and requires a symbol name in \`target\``,
     };
   }
-  const xml = await runRipwireXml(project, [`--impact=${target}`, `--limit=${limit}`]);
+  const xml = yield* runRipwireXml(project, [`--impact=${target}`, `--limit=${limit}`]);
   if (xml === undefined) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `Evidence section "${section.heading}" could not run ripwire --impact=${target}`,
     };
   }
@@ -413,7 +430,7 @@ const collectImpactEvidence = async (
     attrOf(m[0], "d") || "1",
   ]);
   return {
-    ok: true,
+    ok: true as const,
     html: renderTableHtml(
       section.heading,
       id,
@@ -423,22 +440,22 @@ const collectImpactEvidence = async (
     ),
     warnings: [],
   };
-};
+});
 
-const collectRipwireEvidence = async (
+const collectRipwireEvidence = Effect.fn("spectre.canvas.board.ripwireEvidence")(function* (
   project: string,
   section: EvidenceSection,
   id: string,
-): Promise<SectionOutcome> => {
+) {
   const limit = Math.max(1, Math.min(50, section.limit ?? 10));
   if (section.source === "ripwire-hotspots")
-    return collectHotspotsEvidence(project, section, id, limit);
+    return yield* collectHotspotsEvidence(project, section, id, limit);
   if (section.source === "ripwire-impact")
-    return collectImpactEvidence(project, section, id, limit);
-  const xml = await runRipwireXml(project, ["--quality-delta"]);
+    return yield* collectImpactEvidence(project, section, id, limit);
+  const xml = yield* runRipwireXml(project, ["--quality-delta"]);
   if (xml === undefined) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `Evidence section "${section.heading}" could not run ripwire --quality-delta`,
     };
   }
@@ -453,7 +470,7 @@ const collectRipwireEvidence = async (
       attrOf(m[0], "p"),
     ]);
   return {
-    ok: true,
+    ok: true as const,
     html: renderTableHtml(
       section.heading,
       id,
@@ -463,13 +480,13 @@ const collectRipwireEvidence = async (
     ),
     warnings: [],
   };
-};
+});
 
-const renderSection = async (
+const renderSection = Effect.fn("spectre.canvas.board.section")(function* (
   project: string,
   section: BoardSection,
   index: number,
-): Promise<SectionOutcome> => {
+) {
   const id =
     section.id !== undefined && section.id.trim() !== ""
       ? section.id.trim()
@@ -484,26 +501,29 @@ const renderSection = async (
     case "diagram":
       return renderDiagramSection(section, id);
     case "code":
-      return renderCodeSection(project, section, id);
+      return yield* renderCodeSection(project, section, id);
     case "callout":
-      return renderCalloutSection(project, section, id);
+      return yield* renderCalloutSection(project, section, id);
     case "evidence":
-      if (section.source === "brain") return collectBrainEvidence(project, section, id);
-      if (section.source === "goal") return collectGoalEvidence(project, section, id);
-      return collectRipwireEvidence(project, section, id);
+      if (section.source === "brain") return yield* collectBrainEvidence(project, section, id);
+      if (section.source === "goal") return yield* collectGoalEvidence(project, section, id);
+      return yield* collectRipwireEvidence(project, section, id);
     default: {
       const _exhaustive: never = section;
       return _exhaustive;
     }
   }
-};
+});
 
-export const board = async (project: string, content: BoardContent): Promise<Composed> => {
+export const board = Effect.fn("spectre.canvas.board")(function* (
+  project: string,
+  content: BoardContent,
+) {
   if (content.title.trim() === "") {
-    return { ok: false, problem: "the board title must not be empty" };
+    return { ok: false as const, problem: "the board title must not be empty" };
   }
   if (content.sections.length === 0) {
-    return { ok: false, problem: "the board must contain at least one section" };
+    return { ok: false as const, problem: "the board must contain at least one section" };
   }
 
   const warnings: Array<string> = [];
@@ -512,14 +532,17 @@ export const board = async (project: string, content: BoardContent): Promise<Com
   if (content.summary !== undefined && content.summary.trim() !== "") {
     const rendered = renderMarkdown(content.summary);
     if (!rendered.ok) {
-      return { ok: false, problem: `the board summary could not be rendered: ${rendered.problem}` };
+      return {
+        ok: false as const,
+        problem: `the board summary could not be rendered: ${rendered.problem}`,
+      };
     }
     blocks.push(`<section class="summary">${rendered.value.html}</section>`);
     warnings.push(...rendered.value.warnings);
   }
 
   for (const [index, section] of content.sections.entries()) {
-    const built = await renderSection(project, section, index);
+    const built = yield* renderSection(project, section, index);
     if (!built.ok) return built;
     blocks.push(built.html);
     warnings.push(...built.warnings);
@@ -532,27 +555,27 @@ export const board = async (project: string, content: BoardContent): Promise<Com
   const external = externalLoads(html, files);
   if (external.length > 0) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `the generated board page loads an external asset: ${external.map((one) => one.target).join(", ")}`,
     };
   }
   const unsafe = unsafeLinks(html);
   if (unsafe.length > 0) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `the generated board page has an unsafe link: ${unsafe.join(", ")}`,
     };
   }
   const dead = deadAnchors(html);
   if (dead.length > 0) {
     return {
-      ok: false,
+      ok: false as const,
       problem: `the generated board page has a dead in-page anchor: ${dead.map((one) => `#${one}`).join(", ")}`,
     };
   }
 
   return {
-    ok: true,
+    ok: true as const,
     title: content.title,
     files,
     warnings: [
@@ -560,4 +583,4 @@ export const board = async (project: string, content: BoardContent): Promise<Com
       ...outboundLinks(html).map((link) => `outbound link stays a dependency: ${link}`),
     ],
   };
-};
+});

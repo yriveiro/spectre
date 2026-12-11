@@ -1,4 +1,5 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { Process } from "#tools/process";
 import type { Cross, LocalDiffSubject, PullRequestSubject, Subject, Totals } from "./content";
 import { type ParsedFile, parseDiff } from "./parse";
 
@@ -188,21 +189,23 @@ export type Spawned =
  * rather than exiting non-zero, measured on Bun 1.4.2. A missing checkout is an
  * answer here and not an exception, so it comes back as `ran: false`.
  */
-export const run = async (cwd: string, argv: ReadonlyArray<string>): Promise<Spawned> => {
-  let proc: Bun.Subprocess<"pipe", "pipe", "pipe">;
-  try {
-    proc = Bun.spawn([...argv], { cwd, stdout: "pipe", stderr: "pipe" });
-  } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause);
-    return { ran: false, err: `${argv[0] ?? "?"} in ${cwd}: ${why}` };
-  }
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { ran: true, out: out.trim(), err: err.trim(), code };
-};
+export const run = Effect.fn("spectre.canvas.read.run")(function* (
+  cwd: string,
+  argv: ReadonlyArray<string>,
+) {
+  const process = yield* Process;
+  const [binary, ...rest] = argv;
+  if (binary === undefined) return { ran: false as const, err: `? in ${cwd}: no program given` };
+  const ran = yield* Effect.result(process.run({ command: binary, args: rest, cwd }));
+  if (ran._tag === "Failure")
+    return { ran: false as const, err: `${binary} in ${cwd}: ${ran.failure.message}` };
+  return {
+    ran: true as const,
+    out: ran.success.out.trim(),
+    err: ran.success.err.trim(),
+    code: ran.success.code,
+  };
+});
 
 const firstLine = (err: string, code: number): string => {
   const line = err.split("\n").find((one) => one.trim() !== "");
@@ -238,40 +241,52 @@ export const crossChecked = (parsed: Totals, reported: Totals): CrossCheck => {
   return { kind: "matched", parsed, reported };
 };
 
-const readPullRequest = async (cwd: string, target: PrTarget): Promise<Read> => {
+const readPullRequest = Effect.fn("spectre.canvas.read.pullRequest")(function* (
+  cwd: string,
+  target: PrTarget,
+) {
   const selector = target.kind === "number" ? String(target.number) : target.url;
 
-  const viewed = await run(cwd, ["gh", ...viewArgs(selector)]);
-  if (!viewed.ran) return { status: "refused", problem: viewed.err };
+  const viewed = yield* run(cwd, ["gh", ...viewArgs(selector)]);
+  if (!viewed.ran) return { status: "refused" as const, problem: viewed.err };
   if (viewed.code !== 0)
-    return { status: "refused", problem: `gh pr view: ${firstLine(viewed.err, viewed.code)}` };
+    return {
+      status: "refused" as const,
+      problem: `gh pr view: ${firstLine(viewed.err, viewed.code)}`,
+    };
 
   const facts = factsOf(viewed.out);
   if (facts === undefined)
-    return { status: "refused", problem: "gh pr view returned output this reader does not accept" };
+    return {
+      status: "refused" as const,
+      problem: "gh pr view returned output this reader does not accept",
+    };
 
   const state = stateOf(facts.state);
   if (state === undefined)
     return {
-      status: "refused",
+      status: "refused" as const,
       problem: `gh reported a pull request state this reader does not know: ${facts.state}`,
     };
 
   const headSha = facts.headRefOid;
 
-  const diffed = await run(cwd, ["gh", ...diffArgs(selector)]);
-  if (!diffed.ran) return { status: "refused", problem: diffed.err };
+  const diffed = yield* run(cwd, ["gh", ...diffArgs(selector)]);
+  if (!diffed.ran) return { status: "refused" as const, problem: diffed.err };
   if (diffed.code !== 0)
-    return { status: "refused", problem: `gh pr diff: ${firstLine(diffed.err, diffed.code)}` };
+    return {
+      status: "refused" as const,
+      problem: `gh pr diff: ${firstLine(diffed.err, diffed.code)}`,
+    };
 
   const parsed = parseDiff(diffed.out);
-  if (parsed.status === "unreadable") return { status: "refused", problem: parsed.reason };
+  if (parsed.status === "unreadable") return { status: "refused" as const, problem: parsed.reason };
 
   // The pin, checked. `gh pr diff` describes whatever the head is at the moment
   // it runs, so the head is read again afterwards: a pull request that moved
   // mid-gather would otherwise be described as one commit while the diff on the
   // table is another.
-  const after = await run(cwd, ["gh", ...viewArgs(selector)]);
+  const after = yield* run(cwd, ["gh", ...viewArgs(selector)]);
   const reread = after.ran && after.code === 0 ? factsOf(after.out) : undefined;
   const problems =
     reread !== undefined && reread.headRefOid === headSha
@@ -281,9 +296,9 @@ const readPullRequest = async (cwd: string, target: PrTarget): Promise<Read> => 
         ];
 
   const read: Read = {
-    status: "read",
+    status: "read" as const,
     subject: {
-      kind: "pull-request",
+      kind: "pull-request" as const,
       number: facts.number,
       repository: repositoryOf(target, facts.url),
       url: facts.url,
@@ -308,7 +323,7 @@ const readPullRequest = async (cwd: string, target: PrTarget): Promise<Read> => 
     problems,
   };
   return read;
-};
+});
 
 const factsOf = (raw: string): Facts | undefined => {
   let decoded: unknown;
@@ -340,75 +355,88 @@ const repositoryOf = (target: PrTarget, reported: string): string => {
   );
 };
 
-const readLocalDiff = async (cwd: string, base: string, head: string): Promise<Read> => {
+const readLocalDiff = Effect.fn("spectre.canvas.read.localDiff")(function* (
+  cwd: string,
+  base: string,
+  head: string,
+) {
   const safeBase = refOf(base);
   const safeHead = refOf(head);
   if (safeBase === undefined)
-    return { status: "refused", problem: `base ref is not an allowlisted ref: ${base}` };
+    return { status: "refused" as const, problem: `base ref is not an allowlisted ref: ${base}` };
   if (safeHead === undefined)
-    return { status: "refused", problem: `head ref is not an allowlisted ref: ${head}` };
+    return { status: "refused" as const, problem: `head ref is not an allowlisted ref: ${head}` };
 
-  const rev = await run(cwd, ["git", ...revParseArgs(safeHead)]);
-  if (!rev.ran) return { status: "refused", problem: rev.err };
+  const rev = yield* run(cwd, ["git", ...revParseArgs(safeHead)]);
+  if (!rev.ran) return { status: "refused" as const, problem: rev.err };
   if (rev.code !== 0 || rev.out === "")
     return {
-      status: "refused",
+      status: "refused" as const,
       problem: `head ${safeHead} does not resolve to a commit in this repository`,
     };
 
-  const diffed = await run(cwd, ["git", ...gitDiffArgs(safeBase, safeHead)]);
-  if (!diffed.ran) return { status: "refused", problem: diffed.err };
+  const diffed = yield* run(cwd, ["git", ...gitDiffArgs(safeBase, safeHead)]);
+  if (!diffed.ran) return { status: "refused" as const, problem: diffed.err };
   if (diffed.code !== 0)
     return {
-      status: "refused",
+      status: "refused" as const,
       problem: `git diff ${safeBase}...${safeHead}: ${firstLine(diffed.err, diffed.code)}`,
     };
 
   const parsed = parseDiff(diffed.out);
-  if (parsed.status === "unreadable") return { status: "refused", problem: parsed.reason };
+  if (parsed.status === "unreadable") return { status: "refused" as const, problem: parsed.reason };
 
   const totals = totalsOf(parsed.files);
   return {
-    status: "read",
-    subject: { kind: "local-diff", base: safeBase, head: safeHead, headSha: rev.out },
+    status: "read" as const,
+    subject: { kind: "local-diff" as const, base: safeBase, head: safeHead, headSha: rev.out },
     files: parsed.files,
     cross: {
-      kind: "no-oracle",
+      kind: "no-oracle" as const,
       parsed: totals,
       why: "a local diff has no pull request to check its counts against, so these are the parser's own",
     },
     problems: [],
   };
-};
+});
 
 /**
  * `Bun.which` is checked before anything else, and its absence is a refusal
  * rather than an empty read: a canvas built from a read that never ran would
  * claim an empty diff where there is an unreadable one.
  */
-export const read = async (cwd: string, input: Input): Promise<Read> => {
+export const read = Effect.fn("spectre.canvas.read.diff")(function* (cwd: string, input: Input) {
   if (Bun.which("git") === null)
-    return { status: "refused", problem: "`git` is not on PATH, so no diff could be read" };
+    return {
+      status: "refused" as const,
+      problem: "`git` is not on PATH, so no diff could be read",
+    };
 
   if ("base" in input || "head" in input) {
     if (!("base" in input) || !("head" in input))
       return {
-        status: "refused",
+        status: "refused" as const,
         problem: "a local diff needs both `base` and `head`; neither is inferred",
       };
-    return readLocalDiff(cwd, input.base, input.head);
+    return yield* readLocalDiff(cwd, input.base, input.head);
   }
 
   if (Bun.which("gh") === null)
-    return { status: "refused", problem: "`gh` is not on PATH, so no pull request could be read" };
+    return {
+      status: "refused" as const,
+      problem: "`gh` is not on PATH, so no pull request could be read",
+    };
 
   if ("pr" in input) {
     if (!Number.isInteger(input.pr) || input.pr < 1)
-      return { status: "refused", problem: `not a pull request number: ${String(input.pr)}` };
-    return readPullRequest(cwd, { kind: "number", number: input.pr });
+      return {
+        status: "refused" as const,
+        problem: `not a pull request number: ${String(input.pr)}`,
+      };
+    return yield* readPullRequest(cwd, { kind: "number", number: input.pr });
   }
 
   const url = pullRequestUrl(input.url);
-  if (!url.ok) return { status: "refused", problem: url.why };
-  return readPullRequest(cwd, { kind: "url", url: input.url });
-};
+  if (!url.ok) return { status: "refused" as const, problem: url.why };
+  return yield* readPullRequest(cwd, { kind: "url", url: input.url });
+});
