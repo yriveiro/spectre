@@ -44,18 +44,20 @@ export type ShuntUsage = typeof ShuntUsage.Type;
 export const UsageRecord = Schema.Struct({
   session: Schema.String,
   project: Schema.String,
-  parent: Schema.optional(Schema.String),
+  parent: Schema.optionalKey(Schema.String),
   lookups: Schema.Number,
   reads: Schema.Number,
   edits: Schema.Number,
   subagents: Schema.Number,
   packed: Schema.Number,
   measured: Schema.Struct({
-    delta: Schema.optional(Schema.Number),
-    affected: Schema.optional(Schema.Number),
+    delta: Schema.optionalKey(Schema.Number),
+    affected: Schema.optionalKey(Schema.Number),
   }),
-  outcome: Schema.optional(Schema.Literals(["answered", "empty", "partial", "absent", "refused"])),
-  shunt: Schema.optional(ShuntUsage),
+  outcome: Schema.optionalKey(
+    Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
+  ),
+  shunt: Schema.optionalKey(ShuntUsage),
 });
 export type UsageRecord = typeof UsageRecord.Type;
 

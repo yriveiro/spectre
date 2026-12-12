@@ -178,6 +178,23 @@ export const buildLiveEnv = (input: {
   return child;
 };
 
+/**
+ * The provider-key slice of a caller env worth forwarding into the live
+ * server: direct API keys (including OPENCODE_API_KEY) for providers whose
+ * key OpenCode reads from the environment. The host login in opencode.db
+ * never crosses; a supplied key is the supported way to authenticate an arm
+ * whose provider the copied auth.json cannot serve.
+ */
+export const providerKeyEnv = (
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> => {
+  const picked: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined && value !== "" && key.endsWith("_API_KEY")) picked[key] = value;
+  }
+  return picked;
+};
+
 export class LiveAuthMissingError extends Error {
   constructor() {
     super(
@@ -268,14 +285,79 @@ export const createLiveRoot = async (): Promise<string> => {
   return root;
 };
 
+export type CredentialPlan =
+  | "env-only"
+  | "import"
+  | "legacy-copy"
+  | "database-error"
+  | "missing-error";
+
 /**
- * Only the two credential files, not the data directory: the host DB is GBs.
- * The server reads them from `$XDG_DATA_HOME/opencode`, so they land there.
+ * The one decision credential transfer makes. Credentials exported from the
+ * host store win first: they authenticate generation, and the export is
+ * regenerated on every run while an auth.json file beside a database-backed
+ * login may be months stale. A forwarded OPENCODE_API_KEY is the fallback
+ * source (env-only) and also makes its provider visible in the catalogue.
+ * Copying the legacy file is the last resort; with neither source the
+ * failure names what is missing.
  */
-export const copyHostAuth = async (input: {
+export const credentialPlan = (input: {
+  readonly hasOpencodeKey: boolean;
+  readonly exported: number;
+  readonly authExists: boolean;
+  readonly databaseExists: boolean;
+}): CredentialPlan => {
+  // Imported credentials authenticate generation; a forwarded key alone only
+  // makes its provider visible in the catalogue and is rejected by free
+  // models that require the account session. Export therefore wins over
+  // env-only whenever the host store yields credentials.
+  if (input.exported > 0) return "import";
+  if (input.hasOpencodeKey) return "env-only";
+  if (input.authExists) return "legacy-copy";
+  return input.databaseExists ? "database-error" : "missing-error";
+};
+
+export type CredentialRun = (
+  argv: ReadonlyArray<string>,
+  env: Readonly<Record<string, string | undefined>>,
+) => Promise<{ readonly exitCode: number; readonly stdout: string }>;
+
+const spawnCredentialRun: CredentialRun = async (argv, env) => {
+  const proc = Bun.spawn([...argv], {
+    env: env as Record<string, string>,
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  const stdout = await new Response(proc.stdout).text();
+  return { exitCode: await proc.exited, stdout };
+};
+
+const exportedCount = (stdout: string): number => {
+  try {
+    const parsed: unknown = JSON.parse(stdout);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+};
+
+/**
+ * Put host credentials into the isolated root without copying the host data
+ * directory (the DB is gigabytes). The host CLI exports its stored
+ * credentials and the same CLI imports them under the live env, so the
+ * transfer is regenerated on every run and never rides a stale file. The
+ * export payload exists only as a 0600 file inside the 0700 root for the
+ * import call and is deleted immediately after.
+ */
+export const transferHostCredentials = async (input: {
   readonly root: string;
+  readonly password: string;
+  readonly command: string;
   readonly hostDir?: string;
-}): Promise<void> => {
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly run?: CredentialRun;
+}): Promise<CredentialPlan> => {
+  const run = input.run ?? spawnCredentialRun;
   const home = Bun.env.HOME;
   const dataHome =
     Bun.env.XDG_DATA_HOME ??
@@ -283,19 +365,53 @@ export const copyHostAuth = async (input: {
   const hostDir =
     input.hostDir ?? (dataHome === undefined ? undefined : join(dataHome, "opencode"));
   const auth = hostDir === undefined ? undefined : join(hostDir, "auth.json");
-  if (auth === undefined || !(await Bun.file(auth).exists())) {
-    const database =
-      hostDir !== undefined && (await Bun.file(join(hostDir, "opencode.db")).exists());
-    throw database ? new LiveAuthDatabaseError() : new LiveAuthMissingError();
+  const databaseExists =
+    hostDir !== undefined && (await Bun.file(join(hostDir, "opencode.db")).exists());
+  const authExists = auth !== undefined && (await Bun.file(auth).exists());
+  const hasOpencodeKey =
+    input.env?.OPENCODE_API_KEY !== undefined && input.env.OPENCODE_API_KEY !== "";
+
+  let exported = 0;
+  let payload = "";
+  const attempt = await run([input.command, "auth", "export"], { ...Bun.env }).catch(
+    () => undefined,
+  );
+  if (attempt !== undefined && attempt.exitCode === 0) {
+    exported = exportedCount(attempt.stdout);
+    payload = attempt.stdout;
   }
 
-  const target = join(input.root, "data", "opencode");
-  await mkdirp(target);
-  await copyPrivate(auth, join(target, "auth.json"));
+  let plan = credentialPlan({ hasOpencodeKey, exported, authExists, databaseExists });
+  if (plan === "import") {
+    const file = join(input.root, "auth-export.json");
+    await Bun.write(file, payload);
+    await chmod(file, "600");
+    const imported = await run(
+      [input.command, "auth", "import", file],
+      buildLiveEnv({
+        root: input.root,
+        password: input.password,
+        ...(input.env === undefined ? {} : { env: input.env }),
+      }),
+    ).catch(() => undefined);
+    await Bun.file(file)
+      .delete()
+      .catch(() => undefined);
+    if (imported?.exitCode !== 0)
+      plan = credentialPlan({ hasOpencodeKey, exported: 0, authExists, databaseExists });
+  }
 
-  const account = hostDir === undefined ? undefined : join(hostDir, "account.json");
-  if (account !== undefined && (await Bun.file(account).exists()))
-    await copyPrivate(account, join(target, "account.json"));
+  if (plan === "database-error") throw new LiveAuthDatabaseError();
+  if (plan === "missing-error") throw new LiveAuthMissingError();
+  if (plan === "legacy-copy" && auth !== undefined) {
+    const target = join(input.root, "data", "opencode");
+    await mkdirp(target);
+    await copyPrivate(auth, join(target, "auth.json"));
+    const account = hostDir === undefined ? undefined : join(hostDir, "account.json");
+    if (account !== undefined && (await Bun.file(account).exists()))
+      await copyPrivate(account, join(target, "account.json"));
+  }
+  return plan;
 };
 
 const removeAuth = async (root: string): Promise<void> => {
@@ -580,7 +696,7 @@ export const startLive = async (input: StartLiveInput): Promise<Live> => {
   try {
     await copyTree(input.workspace, workspace);
     await Bun.write(join(root, "config", "opencode.json"), renderLiveConfig(input));
-    await copyHostAuth({ root });
+    await transferHostCredentials({ root, password, command, env: input.env });
     const running = await launch({
       command,
       workspace,

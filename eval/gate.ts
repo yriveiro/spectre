@@ -13,13 +13,13 @@
 import { Effect } from "effect";
 import { boot } from "./boot";
 import { gateMetrics } from "./gate-metrics";
-import { ref, select } from "./models";
+import { PINNED, ref, select } from "./models";
 
 const BATCH = Bun.env.SPECTRE_GATE_BATCH ?? "eval/blind6.json";
 const REVIEW = Bun.env.SPECTRE_GATE_REVIEW;
 const PORT = Number(Bun.env.SPECTRE_GATE_PORT ?? 4620);
 const CONCURRENCY = Number(Bun.env.SPECTRE_GATE_CONCURRENCY ?? 4);
-const MODEL = Bun.env.SPECTRE_GATE_MODEL ?? "opencode-go/deepseek-v4.1-flash";
+const MODEL = Bun.env.SPECTRE_GATE_MODEL ?? PINNED;
 const VARIANT = Bun.env.SPECTRE_GATE_VARIANT ?? "high";
 
 type Slice = { rows: Array<{ prompt: string; label: string }> };

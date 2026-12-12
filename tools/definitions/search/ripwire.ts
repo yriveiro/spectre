@@ -13,14 +13,14 @@ import { codePath } from "./signals";
 import { memoryOf, remember } from "./state";
 
 export const RipwireInput = Schema.Struct({
-  action: Schema.optional(Schema.Literals(["check", "report"])).annotate({
+  action: Schema.optionalKey(Schema.Literals(["check", "report"])).annotate({
     description:
       "Defaults to `check` (run --quality-delta and --affected on edited code). `report` audits session usage records.",
   }),
-  paths: Schema.optional(Schema.Array(Schema.String)).annotate({
+  paths: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
     description: "Optional project-relative code paths to check instead of session memory.",
   }),
-  range: Schema.optional(Schema.String).annotate({
+  range: Schema.optionalKey(Schema.String).annotate({
     description:
       "Optional git revision or two-dot range (such as `main..HEAD`) for `--quality-delta=<range>`.",
   }),
@@ -28,7 +28,7 @@ export const RipwireInput = Schema.Struct({
 
 const Finding = Schema.Struct({
   session: Schema.String,
-  parent: Schema.optional(Schema.String),
+  parent: Schema.optionalKey(Schema.String),
   count: Schema.Number,
   missing: Schema.String,
 });

@@ -15,8 +15,8 @@ export type D3Resolver = () => Effect.Effect<BundleResult, never, never>;
 const INSTALL_HINT = "run `bun install` (or `bun update d3` to upgrade the installed copy)";
 
 const PackageMeta = Schema.Struct({
-  name: Schema.optional(Schema.String),
-  version: Schema.optional(Schema.String),
+  name: Schema.optionalKey(Schema.String),
+  version: Schema.optionalKey(Schema.String),
 });
 type PackageMeta = Schema.Schema.Type<typeof PackageMeta>;
 

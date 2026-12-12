@@ -16,8 +16,8 @@ export const effectStack = Effect.fn("spectre.stackProfile.effect")(function* (
   const declaredPackages = dependencyNames(context.manifest).filter(isEffectPackage);
   if (declaredPackages.length === 0) return undefined;
 
-  const declared = dependencyVersion(context.manifest, "effect", context.problems);
-  const installed = yield* installedVersion(context.workspace, "effect", context.problems);
+  const declared = dependencyVersion(context.manifest, "effect", context.reportProblem);
+  const installed = yield* installedVersion(context.workspace, "effect", context.reportProblem);
   const evidence: Array<EvidenceItem> = [];
   if (declared !== undefined) {
     evidence.push({ file: "package.json", detail: `effect ${declared}` });

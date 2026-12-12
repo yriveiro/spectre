@@ -70,7 +70,7 @@ The compile node is a different mechanism, so it catches a different bump. A sta
 
 OpenCode registers the redirect once, at CLI start, before it loads any plugin `[packages/cli/src/index.ts:38](packages/cli/src/index.ts:38)`. The redirect is a Bun plugin that maps the two runtime packages to loaders built from the host install `[packages/plugin/src/runtime.ts:17](packages/plugin/src/runtime.ts:17)`. A module path that points at a plugin-local copy of either package hits an `onLoad` filter and fails with a named error `[packages/plugin/src/runtime.ts:31](packages/plugin/src/runtime.ts:31)`. The module list holds exactly two names, `effect` and `@opencode/plugin` `[packages/plugin/src/runtime-modules.ts:7](packages/plugin/src/runtime-modules.ts:7)`. Spectre adds nothing to this mechanism. The contract is a matching pin, so the host copy and the typechecked copy carry the same version.
 
-The `effect` pin follows the host catalog. At `v2.5.1` the plugin takes `effect` from the workspace catalog `[packages/plugin/package.json:50](packages/plugin/package.json:50)`. The catalog resolves that entry to `4.1.0`, and `devDependencies` holds the same string `[package.json:55](package.json:55)`. The probe in section 8 prints the catalog value. The peer range stays `^4.0.0` because a published plugin must declare a range `[package.json:63](package.json:63)`. `VERSIONING.md` states the split between the range a consumer sees and the exact build the repository tests `[VERSIONING.md:26](VERSIONING.md:26)`.
+The `effect` pin follows the host catalog. At `v2.5.1` the plugin takes `effect` from the workspace catalog `[packages/plugin/package.json:50](packages/plugin/package.json:50)`. The catalog resolves that entry to `4.1.0`, and `devDependencies` holds the same string `[package.json:56](package.json:56)`. The probe in section 8 prints the catalog value. The peer range stays `^4.0.0` because a published plugin must declare a range `[package.json:64](package.json:64)`. `VERSIONING.md` states the split between the range a consumer sees and the exact build the repository tests `[VERSIONING.md:26](VERSIONING.md:26)`.
 
 The plugin reads `ctx.app.version` at load and compares it to `engines.opencode` `[index.ts:40-49](index.ts:40-49)`. `App` declares that field as a string `[packages/plugin/src/app.ts:3](packages/plugin/src/app.ts:3)`, and `Context` exposes it as `readonly app` `[packages/plugin/src/effect/plugin.ts:29](packages/plugin/src/effect/plugin.ts:29)`. No host code reads the floor: OpenCode hands the value to the plugin and stops there. The plugin logs a warning with both versions when the host is older, then continues registration.
 
@@ -78,7 +78,7 @@ The plugin reads `ctx.app.version` at load and compares it to `engines.opencode`
 
 ### Bump OpenCode
 
-1. Set `engines.opencode` and every `@opencode/*` pin to the new version `[package.json:22](package.json:22)`, `[package.json:39](package.json:39)`, `[package.json:48](package.json:48)`.
+1. Set `engines.opencode` and every `@opencode/*` pin to the new version `[package.json:22](package.json:22)`, `[package.json:40](package.json:40)`, `[package.json:49](package.json:49)`.
 2. Set `VERIFIED.opencode` to the same string `[skills/definitions/effect-best-practices/verified.ts:19](skills/definitions/effect-best-practices/verified.ts:19)`.
 3. Run `bun install`, then `bun test test/skills/effect-version.test.ts`. A pin left behind produces one finding per package, such as `@opencode/client is 2.4.4, stamp is 2.4.5` `[test/skills/effect-version.test.ts:118](test/skills/effect-version.test.ts:118)`.
 4. Run `bun run typecheck`. The compiler reads every `@opencode` import, and a moved export fails at the import site.
@@ -90,7 +90,7 @@ grep -rn '2\.4\.4' --include='*.json' --include='*.md' --include='*.ts' . | grep
 
 ### Bump effect alone
 
-Change the dev pin `[package.json:55](package.json:55)`, leave the peer range alone, then run `/effect-align`. That command reads the pin, reads the installed build, and lets the compiler name each moved symbol `[commands/definitions/effect-align/prompt.md:6](commands/definitions/effect-align/prompt.md:6)`. The gate fails until `VERIFIED.effect` and the body agree with the new build.
+Change the dev pin `[package.json:56](package.json:56)`, leave the peer range alone, then run `/effect-align`. That command reads the pin, reads the installed build, and lets the compiler name each moved symbol `[commands/definitions/effect-align/prompt.md:6](commands/definitions/effect-align/prompt.md:6)`. The gate fails until `VERIFIED.effect` and the body agree with the new build.
 
 ### Add a node import
 
@@ -274,7 +274,7 @@ bun -e 'import { render } from "pele"; render(`flowchart TD\n  A --> B`)'
 
 ## 10. References
 
-- **Entry points:** `package.json:22` (`engines.opencode`), `package.json:39` (`dependencies`), `package.json:47` (`devDependencies`), `package.json:59` (`peerDependencies`), `skills/definitions/effect-best-practices/verified.ts:18` (`VERIFIED`), `commands/definitions/effect-align/index.ts:13` (`/effect-align`)
+- **Entry points:** `package.json:22` (`engines.opencode`), `package.json:40` (`dependencies`), `package.json:48` (`devDependencies`), `package.json:60` (`peerDependencies`), `skills/definitions/effect-best-practices/verified.ts:18` (`VERIFIED`), `commands/definitions/effect-align/index.ts:13` (`/effect-align`)
 - **Internals:** `skills/definitions/effect-best-practices/probe.ts:16` (the `effect` imports), `skills/definitions/effect-best-practices/watch.ts:147` (`attach`), `skills/definitions/effect-best-practices/watch.ts:163` (the prompt hook), `skills/index.ts:27` (the wiring), `tsconfig.json:19` (the `include` that compiles the probe), `AGENTS.md:17` (the `node:path` grant), `AGENTS.md:18` (the `node:fs/promises` grant)
 - **Tests:** `test/skills/effect-version.test.ts`, `test/runtime-exceptions.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/runtime.ts:12`, `packages/plugin/src/runtime.ts:28`, `packages/plugin/src/runtime.ts:31`, `packages/plugin/src/runtime-modules.ts:7`, `packages/plugin/package.json:50`, `packages/plugin/src/effect/plugin.ts:29`, `packages/plugin/src/app.ts:3`, `packages/cli/src/index.ts:38`, `packages/core/src/plugin.ts:80`

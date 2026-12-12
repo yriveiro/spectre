@@ -2,14 +2,9 @@ import { Schema } from "effect";
 
 /**
  * The public shape of `tools.spectre.canvas`, and the only place the input and
- * output unions are written. The declaration, the dispatch and every composer
- * read these schemas, so a field an outcome cannot carry is not on its type.
- *
- * Everything here stays inside the tool boundary subset measured in
- * `tools/FOR_AGENTS.md`: `Struct`, `Union`, `Literals`, `String`, `Number`,
- * `Array`, `optionalKey`. A non-empty title or body is checked in `execute`, not
- * by a schema refinement, because the schema describes the JSON shape. Only the
- * numeric ranges the descriptions state are enforced here.
+ * output unions are written. Schema subset per `tools/FOR_AGENTS.md`. A
+ * non-empty title or body is checked in `execute`, not by a schema refinement,
+ * because the schema describes the JSON shape.
  */
 
 const PullRequestSubjectSchema = Schema.Struct({

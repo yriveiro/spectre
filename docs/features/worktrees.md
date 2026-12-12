@@ -46,8 +46,8 @@ The moment is when the shared checkout stops being the right place to work.
 | Worktree | A directory with its own checked-out branch, backed by the same git object store as every other worktree. |
 | Main worktree | The worktree on branch `main`. A start may only begin there, and a removal sends the caller there. |
 | Linked worktree | Any other worktree git lists. Each one is a separate directory, usually on its own branch. |
-| Bare repository | A repository with no checked-out tree. Git lists it first, and it holds no branch (`tools/definitions/worktrees/read.ts:116`). |
-| Worktree root | The parent for new worktrees: a sibling of the repository, named `<repository>-worktrees` (`tools/definitions/worktrees/read.ts:89`). |
+| Bare repository | A repository with no checked-out tree. Git lists it first, and it holds no branch (`tools/definitions/worktrees/read.ts:106`). |
+| Worktree root | The parent for new worktrees: a sibling of the repository, named `<repository>-worktrees` (`tools/definitions/worktrees/read.ts:87`). |
 | Bucket | One of `hold-wip`, `hold-unpushed`, `safe`, `review`. It says whether deleting the directory loses work. |
 | Stray content | Untracked files, which git reports as `??` lines. The survey counts them apart from tracked edits (`tools/definitions/worktrees/classify.ts:56`). |
 | Goal ledger | `.spectre/run.md`, the one untracked file that a landed tree may keep and still read `safe` (`tools/definitions/worktrees/classify.ts:48`). |
@@ -358,8 +358,8 @@ Both Mermaid fences render through `pele`, and every `path:line` above resolves,
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `ctx.worktree.create` always detaches, so `start` runs one raw `git switch` as a second step. The host input names a `branch`, but the git strategy passes it as the detach ref. | `packages/schema/src/worktree.ts:14` names `branch`, `packages/core/src/worktree/git.ts:19` passes it as `ref`, and `packages/core/src/git.ts:1407` runs `worktree add --detach`. The plugin supplements the host contract with `git switch`, which puts the branch on the new worktree (`tools/definitions/worktrees/read.ts:217`). | #227 |
-| `ctx.worktree.list` returns `directory` and `type` only, so the survey cannot read branch and HEAD from the host. | `packages/schema/src/worktree.ts:35` and `packages/schema/src/worktree.ts:52` define the payload, and `packages/plugin/src/effect/worktree.ts:10` returns it. The plugin supplements the host contract with `git worktree list --porcelain` (`tools/definitions/worktrees/read.ts:90`). | #227 |
+| `ctx.worktree.create` always detaches, so `start` runs one raw `git switch` as a second step. The host input names a `branch`, but the git strategy passes it as the detach ref. | `packages/schema/src/worktree.ts:14` names `branch`, `packages/core/src/worktree/git.ts:19` passes it as `ref`, and `packages/core/src/git.ts:1407` runs `worktree add --detach`. The plugin supplements the host contract with `git switch`, which puts the branch on the new worktree (`tools/definitions/worktrees/read.ts:207`). | #227 |
+| `ctx.worktree.list` returns `directory` and `type` only, so the survey cannot read branch and HEAD from the host. | `packages/schema/src/worktree.ts:35` and `packages/schema/src/worktree.ts:52` define the payload, and `packages/plugin/src/effect/worktree.ts:10` returns it. The plugin supplements the host contract with `git worktree list --porcelain` (`tools/definitions/worktrees/read.ts:88`). | #227 |
 
 The registration, scope, permission, schema, suspend, and docs checks pass. The tool reaches the host only through `ctx.tool.transform`, declares its permission, and keeps every hook in the plugin scope. Its input and output are JSON-safe Effect schemas. It is a writer, so it declares `Tool.durable` instead of `codemode.idempotent`, and every action carries `start`, `wait`, and `cancel` at `tools/definitions/worktrees/index.ts:25`. Refusals arrive as `{ kind: "answer", output }` from `start` and are returned by `wait`, so a caller still reads `status` rather than catching.
 

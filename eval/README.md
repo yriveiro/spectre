@@ -79,7 +79,7 @@ bun run eval:routing -- --rows=12        # a head of the corpus
 bun run eval:routing -- --no-model       # drop the model arms, not the judge
 ```
 
-The default is `opencode-go/minimax-m3.1-flash-free`, which
+The default is `opencode-go/muse-ember-1.1-free`, which
 `eval/models.ts` pins, and the run sweeps that model's variants unless `--model`
 overrides it. `--tuned` reads `eval/routing/fixture.ts`, where `tuned` is an empty
 array: no in-sample row anchors the surface, so the blind slice is the measured

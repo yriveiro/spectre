@@ -1,4 +1,5 @@
 import { preparePlugin, REPO } from "../container";
+import { PINNED_HIGH } from "../models";
 import type { Transcript } from "../opencode";
 import { type Live, startLive } from "../resume/live";
 import type { WorkspacePath } from "../resume/scenario";
@@ -46,7 +47,7 @@ export const defaultLiveModel = async (): Promise<string> => {
     const first = Object.values(parsed.models ?? {})[0];
     if (first !== undefined) return first;
   }
-  return "opencode-go/kimi-k3";
+  return PINNED_HIGH;
 };
 
 const loadSpectreConfigFile = async (

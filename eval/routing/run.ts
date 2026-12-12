@@ -27,7 +27,9 @@ import {
   resolveProfile,
 } from "../../tools/definitions/routing";
 import { systemic } from "../guard";
+import { PINNED } from "../models";
 import { progress } from "../progress";
+import { providerKeyEnv } from "../resume/live";
 import { startHost } from "../subject";
 import { ask, type Description, jev, lexical } from "./arms";
 import { blind, tuned } from "./fixture";
@@ -44,7 +46,7 @@ const BLIND = Bun.argv.includes("--blind");
 const TUNED = Bun.argv.includes("--tuned");
 const NO_MODEL = Bun.argv.includes("--no-model");
 const ROWS = Number(Bun.argv.find((a) => a.startsWith("--rows="))?.slice("--rows=".length) ?? 0);
-const ARM_MODEL = Bun.env.SPECTRE_ROUTING_MODEL ?? "opencode-go/minimax-m3.1-flash-free";
+const ARM_MODEL = Bun.env.SPECTRE_ROUTING_MODEL ?? PINNED;
 // `Model.Ref` on the wire is a struct of provider, id and an optional variant
 // (`packages/schema/src/model.ts:19-23` at `v2.1.1`), even though its `parse`
 // takes a string. The written ref is split once, here, and sent split.
@@ -155,7 +157,10 @@ say(
 
 const scratch = join(Bun.env.TMPDIR ?? "/tmp", `spectre-routing-eval-${process.pid}`);
 const booting = progress({ label: "starting opencode", total: 1 });
-const { client, stop } = await startHost({ directory: scratch });
+const { client, stop } = await startHost({
+  directory: scratch,
+  env: providerKeyEnv(Bun.env),
+});
 booting.advance();
 booting.finish("listening");
 

@@ -9,6 +9,7 @@ import {
   MAX_EVIDENCE,
   MAX_ROWS,
   type Manifest,
+  type ReportProblem,
   type Row,
   RowSchema,
   readJson,
@@ -50,7 +51,7 @@ interface SuppliedPath {
 
 const loadManifest = Effect.fn("spectre.stackProfile.loadManifest")(function* (
   workspace: string,
-  problems: Array<string>,
+  reportProblem: ReportProblem,
 ) {
   const result = yield* readJson<Manifest>(
     join(workspace, "package.json"),
@@ -59,15 +60,15 @@ const loadManifest = Effect.fn("spectre.stackProfile.loadManifest")(function* (
   );
   if (result.status === "ok") return result.value;
   if (result.status === "missing") return undefined;
-  problems.push(result.detail);
+  reportProblem(result.detail);
   return undefined;
 });
 
 const suppliedPaths = Effect.fn("spectre.stackProfile.suppliedPaths")(function* (
   workspace: string,
   raw: ReadonlyArray<string>,
-  problems: Array<string>,
-  unknown: Array<string>,
+  reportProblem: ReportProblem,
+  reportUnknown: (path: string) => void,
 ) {
   const found: Array<SuppliedPath> = [];
   for (const entry of raw) {
@@ -75,18 +76,18 @@ const suppliedPaths = Effect.fn("spectre.stackProfile.suppliedPaths")(function* 
     const rel = relative(workspace, absolute);
     const outside = rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
     if (outside) {
-      unknown.push(entry);
+      reportUnknown(entry);
       continue;
     }
     const stat = yield* statFile(absolute);
     if (stat instanceof Error) {
-      problems.push(`Cannot read ${entry}: ${stat.message}`);
-      unknown.push(entry);
+      reportProblem(`Cannot read ${entry}: ${stat.message}`);
+      reportUnknown(entry);
       continue;
     }
     if (!stat.isFile()) {
-      problems.push(`Not a file: ${entry}`);
-      unknown.push(entry);
+      reportProblem(`Not a file: ${entry}`);
+      reportUnknown(entry);
       continue;
     }
     found.push({ raw: entry, path: rel === "" ? "." : rel.split(sep).join("/") });
@@ -119,10 +120,16 @@ export const executeStackProfile = (directory: AbsolutePath) =>
   Effect.fn("spectre.stackProfile.execute")(function* (input: typeof Input.Type) {
     const workspace = resolve(directory);
     const problems: Array<string> = [];
+    const reportProblem: ReportProblem = (problem) => {
+      problems.push(problem);
+    };
+    const reportUnknown = (path: string) => {
+      unknown.push(path);
+    };
     const unknown: Array<string> = [];
-    const manifest = yield* loadManifest(workspace, problems);
+    const manifest = yield* loadManifest(workspace, reportProblem);
     const requested = input.paths ?? [];
-    const supplied = yield* suppliedPaths(workspace, requested, problems, unknown);
+    const supplied = yield* suppliedPaths(workspace, requested, reportProblem, reportUnknown);
     const paths = supplied.map((entry) => entry.path);
     const context: StackContext = {
       workspace,
@@ -131,7 +138,7 @@ export const executeStackProfile = (directory: AbsolutePath) =>
       tsPaths: paths.filter(isTypeScriptPath),
       noPaths: requested.length === 0,
       registered: new Set(definitions.map((definition) => definition.id)),
-      problems,
+      reportProblem,
     };
 
     const rows: Array<Row> = [];
@@ -141,7 +148,7 @@ export const executeStackProfile = (directory: AbsolutePath) =>
     }
 
     for (const entry of supplied) {
-      if (!isTypeScriptPath(entry.path)) unknown.push(entry.raw);
+      if (!isTypeScriptPath(entry.path)) reportUnknown(entry.raw);
     }
 
     const output: typeof Output.Type = {

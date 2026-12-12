@@ -244,7 +244,7 @@ const Profile = Schema.Struct({
 })
 ```
 
-- **Parameters / properties:** `agent` must name an id in `agentIds`. When it is absent, `defaultAgentFor` returns `operator` for `mechanical`, `search`, and `worker`, and `spectre` otherwise (`tools/definitions/routing/types.ts:219`).
+- **Parameters / properties:** `agent` must name an id in `agentIds`. When it is absent, `defaultAgentFor` returns `operator` for `mechanical`, `search`, and `worker`, and `spectre` otherwise (`tools/definitions/routing/types.ts:221`).
 - **Returns / effects:** the routing answer carries the resolved `agent` and `model.ref` on each profile row (`tools/definitions/routing/contract.ts:50`).
 - **Errors:** an `agent` outside `agentIds` makes the profile fail validation, and the answer reports `problems` (`tools/definitions/routing/service.ts:329`).
 
@@ -355,7 +355,7 @@ The other checks in the gap lens pass. The feature uses `ctx.tool.hook`, `ctx.se
 ## 10. References
 
 - **Entry points:** `tools/definitions/routing/guard.ts:389`, `tools/definitions/routing/guard.ts:160`, `tools/definitions/routing/guard.ts:372`, `tools/index.ts:94`, `agents/definitions/operator.ts:4`, `agents/definitions/spectre.ts:21`, `skills/definitions/model-router/SKILL.md:130`
-- **Internals:** `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:219`, `tools/definitions/routing/service.ts:706`
+- **Internals:** `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:221`, `tools/definitions/routing/service.ts:706`
 - **Tests:** `test/routing/delegation.test.ts`, `test/routing/guard.test.ts`, `test/skills/delegation-contract.test.ts`, `test/tools/catalog-routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/session.ts:41`, `packages/plugin/src/effect/agent.ts:15`, `packages/core/src/tool/plugin/subagent.ts:37`, `packages/core/src/session/subagent-depth.ts:14`, `packages/core/src/session/instruction-entry.ts:80`, `packages/core/src/config/normalize.ts:46`
 - **Related:** [Model routing](./model-routing.md), [Agent registry](./agent-registry.md), [Configuration](./configuration.md), [Lifecycle hooks](./lifecycle-hooks.md), [Eval harness](./eval-harness.md)

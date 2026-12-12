@@ -1,4 +1,5 @@
 import { ensureImage, preparePlugin, type Running, start } from "../container";
+import { PINNED_HIGH } from "../models";
 import { type Live, startLive } from "./live";
 import { type Mock, startMock } from "./mock";
 import { assertScenario, type Observed, observed, readFiles, subagentCalls } from "./observe";
@@ -16,8 +17,7 @@ const KEEP = flagged("keep");
 const LIVE = flagged("live");
 const MODE = LIVE ? "live" : "mock";
 const ONLY = value("scenario");
-const LIVE_MODEL =
-  value("model") ?? Bun.env.SPECTRE_EVAL_LIVE_MODEL ?? "opencode-go/deepseek-v4.1-flash#high";
+const LIVE_MODEL = value("model") ?? Bun.env.SPECTRE_EVAL_LIVE_MODEL ?? PINNED_HIGH;
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const RUNS = `${import.meta.dir}/.runs/${stamp}`;

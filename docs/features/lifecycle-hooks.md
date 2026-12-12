@@ -202,10 +202,10 @@ Identity gate: `isSpectre(event.agent)` (`tools/definitions/search/apply.ts:339`
 - **Kind:** hook attach, `tool.execute.after`
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** the after event carries `tool`, `agent`, `sessionID`, `input`, and a `status` with `result` or `error`.
-- **Returns / effects:** shunts a large read or edit result, writes a change record through `ctx.storage`, and advances the end-of-work sync (`tools/definitions/search/measure.ts:402`).
-- **Errors:** never. A defect is logged as `search measurement failed` (`tools/definitions/search/measure.ts:433`).
+- **Returns / effects:** shunts a large read or edit result, writes a change record through `ctx.storage`, and advances the end-of-work sync (`tools/definitions/search/measure.ts:404`).
+- **Errors:** never. A defect is logged as `search measurement failed` (`tools/definitions/search/measure.ts:435`).
 
-Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:318`, `tools/definitions/search/measure.ts:404`).
+Identity gate: `isShuntAgent`, which is the seven ids minus `nocturna` and `sicko` (`tools/definitions/search/apply.ts:318`, `tools/definitions/search/measure.ts:406`).
 
 ### `attach` (brain)
 
@@ -387,7 +387,7 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 
 - **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:113`
 - **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:12`, `tools/definitions/search/apply.ts:724`, `tools/definitions/routing/guard.ts:389`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
-- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:55`, `tools/definitions/search/apply.ts:736`, `tools/definitions/search/measure.ts:433`, `tools/definitions/routing/guard.ts:410`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
+- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:55`, `tools/definitions/search/apply.ts:736`, `tools/definitions/search/measure.ts:435`, `tools/definitions/routing/guard.ts:410`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/service.ts:676`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/service.ts:238`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`

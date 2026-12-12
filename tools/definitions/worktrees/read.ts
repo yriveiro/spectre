@@ -45,15 +45,13 @@ export const isAncestor = Effect.fn("worktrees.read.isAncestor")(function* (
   return answered(result) ? true : result.ran ? false : undefined;
 });
 
-const Listed = Schema.Struct({
-  directory: Schema.String,
-  branch: Schema.optional(Schema.String),
-  head: Schema.optional(Schema.String),
-  bare: Schema.optional(Schema.Boolean),
-  trunk: Schema.optional(Schema.Boolean),
-});
-
-export type ListedWorktree = typeof Listed.Type;
+export interface ListedWorktree {
+  readonly directory: string;
+  readonly branch?: string;
+  readonly head?: string;
+  readonly bare?: boolean;
+  readonly trunk?: boolean;
+}
 
 const parse = (porcelain: string): ReadonlyArray<ListedWorktree> => {
   const found: Array<ListedWorktree> = [];
@@ -61,7 +59,7 @@ const parse = (porcelain: string): ReadonlyArray<ListedWorktree> => {
   let head = "";
 
   const flush = () => {
-    if (current !== undefined) found.push({ ...current, head: head === "" ? undefined : head });
+    if (current !== undefined) found.push({ ...current, ...(head === "" ? {} : { head }) });
     current = undefined;
     head = "";
   };
@@ -98,15 +96,7 @@ export const listed = Effect.fn("worktrees.read.listed")(function* (cwd: string)
       why: result.err || `git worktree list exited ${result.code}`,
     };
 
-  const decoded = yield* Effect.result(
-    Schema.decodeUnknownEffect(Schema.Array(Listed))(parse(result.out)),
-  );
-  if (decoded._tag === "Failure")
-    return {
-      kind: "no-repository" as const,
-      why: `git worktree list could not be decoded: ${String(decoded.failure)}`,
-    };
-  const rows = decoded.success;
+  const rows = parse(result.out);
   // `origin/HEAD` is git's own answer to which branch the remote considers the trunk,
   // and it is the only one that survives a project calling it something else. A
   // repository with no remote exits non-zero here, and then nothing is marked rather

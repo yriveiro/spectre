@@ -3,14 +3,16 @@ import { join } from "node:path";
 import {
   buildLiveEnv,
   checkOpencodeVersion,
-  copyHostAuth,
   createLiveRoot,
+  credentialPlan,
   LiveAuthDatabaseError,
   LiveAuthMissingError,
   LiveVersionError,
   mirrorTree,
+  providerKeyEnv,
   renderLiveConfig,
   startLive,
+  transferHostCredentials,
   waitForCatalogue,
 } from "../live";
 
@@ -121,6 +123,19 @@ describe("the live environment", () => {
     }
   });
 
+  test("providerKeyEnv forwards only direct provider keys", () => {
+    expect(
+      providerKeyEnv({
+        OPENCODE_API_KEY: "zen-key",
+        ANTHROPIC_API_KEY: "anthropic-key",
+        PATH: "/usr/bin",
+        EMPTY_API_KEY: "",
+        UNSET_API_KEY: undefined,
+        SPECTRE_EVAL_MODELS: "opencode-go/muse-ember-1.1-free",
+      }),
+    ).toEqual({ OPENCODE_API_KEY: "zen-key", ANTHROPIC_API_KEY: "anthropic-key" });
+  });
+
   test("an explicit env wins, except HOME and XDG which stay under the root", () => {
     const env = buildLiveEnv({
       root: "/tmp/live-root",
@@ -200,16 +215,75 @@ describe("the live config", () => {
   });
 });
 
-describe("the host auth copy", () => {
-  test("copies auth and account into the isolated data dir at 0600", async () => {
+describe("credential transfer", () => {
+  const fakeRun = (exported: string, importExit = 0) => {
+    const calls: Array<ReadonlyArray<string>> = [];
+    const run = async (argv: ReadonlyArray<string>) => {
+      calls.push(argv);
+      if (argv[2] === "export") return { exitCode: 0, stdout: exported };
+      return { exitCode: importExit, stdout: "" };
+    };
+    return { calls, run };
+  };
+  const noExport = fakeRun("[]");
+
+  test("the plan is import, then env-only, then legacy copy, then named errors", () => {
+    expect(
+      credentialPlan({ hasOpencodeKey: true, exported: 3, authExists: true, databaseExists: true }),
+    ).toBe("import");
+    expect(
+      credentialPlan({ hasOpencodeKey: true, exported: 0, authExists: true, databaseExists: true }),
+    ).toBe("env-only");
+    expect(
+      credentialPlan({
+        hasOpencodeKey: false,
+        exported: 1,
+        authExists: true,
+        databaseExists: true,
+      }),
+    ).toBe("import");
+    expect(
+      credentialPlan({
+        hasOpencodeKey: false,
+        exported: 0,
+        authExists: true,
+        databaseExists: true,
+      }),
+    ).toBe("legacy-copy");
+    expect(
+      credentialPlan({
+        hasOpencodeKey: false,
+        exported: 0,
+        authExists: false,
+        databaseExists: true,
+      }),
+    ).toBe("database-error");
+    expect(
+      credentialPlan({
+        hasOpencodeKey: false,
+        exported: 0,
+        authExists: false,
+        databaseExists: false,
+      }),
+    ).toBe("missing-error");
+  });
+
+  test("an empty export falls back to copying auth and account at 0600", async () => {
     const host = await tempDir();
     const root = await tempDir();
     await Bun.write(join(host, "auth.json"), '{"token":"one"}');
     await Bun.write(join(host, "account.json"), '{"account":"two"}');
     await Bun.$`chmod 644 ${join(host, "auth.json")} ${join(host, "account.json")}`.quiet();
 
-    await copyHostAuth({ root, hostDir: host });
+    const plan = await transferHostCredentials({
+      root,
+      password: "pw",
+      command: "opencode",
+      hostDir: host,
+      run: noExport.run,
+    });
 
+    expect(plan).toBe("legacy-copy");
     const auth = Bun.file(join(root, "data", "opencode", "auth.json"));
     const account = Bun.file(join(root, "data", "opencode", "account.json"));
     expect(await auth.text()).toBe('{"token":"one"}');
@@ -228,7 +302,12 @@ describe("the host auth copy", () => {
     Bun.env.XDG_DATA_HOME = data;
     Bun.env.HOME = home;
     try {
-      await copyHostAuth({ root });
+      await transferHostCredentials({
+        root,
+        password: "pw",
+        command: "opencode",
+        run: noExport.run,
+      });
     } finally {
       restoreEnv("XDG_DATA_HOME", beforeXdg);
       restoreEnv("HOME", beforeHome);
@@ -239,24 +318,104 @@ describe("the host auth copy", () => {
     );
   });
 
-  test("a database-backed host login names the database problem", async () => {
+  test("a non-empty export is imported into the live root and the payload file deleted", async () => {
+    const host = await tempDir();
+    const root = await tempDir();
+    await Bun.write(join(host, "opencode.db"), "");
+    await Bun.write(join(host, "auth.json"), '{"stale":"key"}');
+    const fake = fakeRun(
+      '[{"id":"cred_1","integrationID":"opencode","active":true,"value":{"type":"api","key":"k"}}]',
+    );
+
+    const plan = await transferHostCredentials({
+      root,
+      password: "pw",
+      command: "opencode",
+      hostDir: host,
+      run: fake.run,
+    });
+
+    expect(plan).toBe("import");
+    expect(fake.calls.map((argv) => argv[2])).toEqual(["export", "import"]);
+    expect(fake.calls[1]?.[3]).toContain("auth-export.json");
+    expect(await Bun.file(join(root, "auth-export.json")).exists()).toBe(false);
+    expect(await Bun.file(join(root, "data", "opencode", "auth.json")).exists()).toBe(false);
+  });
+
+  test("a failed import falls back to the legacy copy", async () => {
+    const host = await tempDir();
+    const root = await tempDir();
+    await Bun.write(join(host, "auth.json"), '{"legacy":"key"}');
+    const fake = fakeRun('[{"id":"cred_1"}]', 1);
+
+    const plan = await transferHostCredentials({
+      root,
+      password: "pw",
+      command: "opencode",
+      hostDir: host,
+      run: fake.run,
+    });
+
+    expect(plan).toBe("legacy-copy");
+    expect(await Bun.file(join(root, "data", "opencode", "auth.json")).text()).toBe(
+      '{"legacy":"key"}',
+    );
+    expect(await Bun.file(join(root, "auth-export.json")).exists()).toBe(false);
+  });
+
+  test("a forwarded OPENCODE_API_KEY with nothing exportable is the sole source", async () => {
+    const host = await tempDir();
+    const root = await tempDir();
+    await Bun.write(join(host, "opencode.db"), "");
+    await Bun.write(join(host, "auth.json"), '{"stale":"key"}');
+    await Bun.write(join(host, "account.json"), '{"account":"two"}');
+    const fake = fakeRun("[]");
+
+    const plan = await transferHostCredentials({
+      root,
+      password: "pw",
+      command: "opencode",
+      hostDir: host,
+      env: { OPENCODE_API_KEY: "fresh-key" },
+      run: fake.run,
+    });
+
+    expect(plan).toBe("env-only");
+    expect(fake.calls.map((argv) => argv[2])).toEqual(["export"]);
+    expect(await Bun.file(join(root, "data", "opencode", "auth.json")).exists()).toBe(false);
+    expect(await Bun.file(join(root, "data", "opencode", "account.json")).exists()).toBe(false);
+  });
+
+  test("a database with no exportable credential names the database problem", async () => {
     const host = await tempDir();
     const root = await tempDir();
     await Bun.write(join(host, "opencode.db"), "");
 
-    const error = await copyHostAuth({ root, hostDir: host }).catch((cause: unknown) => cause);
+    const error = await transferHostCredentials({
+      root,
+      password: "pw",
+      command: "opencode",
+      hostDir: host,
+      run: noExport.run,
+    }).catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(LiveAuthDatabaseError);
     expect((error as Error).message).toContain("database-backed");
     expect((error as Error).message).not.toContain("opencode auth login");
   });
 
-  test("a host without auth names the command that fixes it", async () => {
+  test("a host without any credential source names the command that fixes it", async () => {
     const host = await tempDir();
     const root = await tempDir();
 
-    const copy = copyHostAuth({ root, hostDir: host });
-    await expect(copy).rejects.toBeInstanceOf(LiveAuthMissingError);
-    await expect(copyHostAuth({ root, hostDir: host })).rejects.toThrow("opencode auth login");
+    const attempt = transferHostCredentials({
+      root,
+      password: "pw",
+      command: "opencode",
+      hostDir: host,
+      run: noExport.run,
+    });
+    await expect(attempt).rejects.toBeInstanceOf(LiveAuthMissingError);
+    await expect(attempt).rejects.toThrow("opencode auth login");
   });
 });
 

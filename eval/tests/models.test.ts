@@ -16,16 +16,10 @@ const info = (providerID: string, id: string, variants: ReadonlyArray<string> = 
   limit: { context: 128_000, output: 8_192 },
 });
 
-const free = info("opencode-go", "minimax-m3.1-flash-free", [
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-]);
+const free = info("opencode-go", "muse-ember-1.1-free", ["low", "medium", "high", "xhigh", "max"]);
 const catalogue: ReadonlyArray<ModelInfo> = [
   free,
-  info("opencode", "minimax-m3.1-flash-free"),
+  info("opencode", "muse-ember-1.1-free"),
   info("opencode-go", "muse-spark-1.3-contributor", ["minimal", "low", "medium", "high", "xhigh"]),
   info("opencode-go", "longcat-2.5-preview-free"),
   info("opencode", "mimo-v2.6-flash-free"),
@@ -34,11 +28,11 @@ const catalogue: ReadonlyArray<ModelInfo> = [
 describe("select", () => {
   test("the pinned model is the default and nothing else runs", () => {
     expect(select(catalogue).models.map(ref)).toEqual([
-      "opencode-go/minimax-m3.1-flash-free#high",
-      "opencode-go/minimax-m3.1-flash-free#low",
-      "opencode-go/minimax-m3.1-flash-free#max",
-      "opencode-go/minimax-m3.1-flash-free#medium",
-      "opencode-go/minimax-m3.1-flash-free#xhigh",
+      "opencode-go/muse-ember-1.1-free#high",
+      "opencode-go/muse-ember-1.1-free#low",
+      "opencode-go/muse-ember-1.1-free#max",
+      "opencode-go/muse-ember-1.1-free#medium",
+      "opencode-go/muse-ember-1.1-free#xhigh",
     ]);
   });
 
@@ -49,12 +43,12 @@ describe("select", () => {
   test("the same model on the other provider is not the one that runs", () => {
     const picked = select(catalogue).models.map(ref);
     expect(picked.every((r) => r.startsWith(PINNED))).toBe(true);
-    expect(picked.some((r) => r === "opencode/minimax-m3.1-flash-free")).toBe(false);
+    expect(picked.some((r) => r === "opencode/muse-ember-1.1-free")).toBe(false);
   });
 
   test("a variant can be pinned to a single arm", () => {
     expect(select(catalogue, { variant: "high" }).models.map(ref)).toEqual([
-      "opencode-go/minimax-m3.1-flash-free#high",
+      "opencode-go/muse-ember-1.1-free#high",
     ]);
   });
 
