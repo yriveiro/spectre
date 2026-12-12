@@ -3,7 +3,7 @@ feature: skill-catalog
 title: Skill catalog lookup
 description: Find, rank, and preview the 88 Spectre skills through a BM25 Code Mode tool.
 status: built
-owner: tools/definitions/skills/index.ts, tools/definitions/skills/rank.ts, tools/index.ts, skills/catalog.ts
+owner: tools/definitions/skills/index.ts, tools/definitions/skills/execute.ts, tools/definitions/skills/rank.ts, tools/index.ts, skills/catalog.ts
 opencode: 2.5.1
 verified: 2026-12-08
 issues: 196, 227
@@ -109,7 +109,7 @@ The call returns `status: "matched"`, `total: 64`, and `pr-canvas` first at `18.
 return tools.spectre.skills({ tier: "pull", category: "stack" })
 ```
 
-The call returns `status: "listed"`, `tier: "pull"`, `count: 5`, with `effect-best-practices`, `elysia-best-practices`, `opencode-platform`, `solidjs-best-practices`, and `typescript-best-practices` sorted by id. Omit `tier` and the default is `pull`. Supply `group` without `tier` and the default becomes `push` (`tools/definitions/skills/execute.ts:192`).
+The call returns `status: "listed"`, `tier: "pull"`, `count: 5`, with `effect-best-practices`, `elysia-best-practices`, `opencode-platform`, `solidjs-best-practices`, and `typescript-best-practices` sorted by id. Omit `tier` and the default is `pull`. Supply `group` without `tier` and the default becomes `push` (`tools/definitions/skills/execute.ts:214`).
 
 ### Preview one skill
 
@@ -140,7 +140,7 @@ export const SkillsOutput = Schema.Union([
 ])
 ```
 
-- **Parameters / properties:** the `action` tag only steers the union decode. `execute` dispatches on the decoded fields: `id` first, then `query`, then list (`tools/definitions/skills/index.ts:9-16`).
+- **Parameters / properties:** the `action` tag only steers the union decode. `execute` dispatches on the decoded fields: `id` first, then `query`, then list (`tools/definitions/skills/execute.ts:246-248`).
 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ sequenceDiagram
   K-->>E: body and base directory
 ```
 
-The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:226-242`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:156`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
+The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:226-242`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:161-190`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
 
 ## 7. Failure modes
 
@@ -265,11 +265,11 @@ Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.tran
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| A tool `execute` has no live skill registry at the pin, so the tool reports the package's definitions and cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/execute.ts:245-252`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`). The tool description states this scope, and [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap | #227 |
+| A tool `execute` has no live skill registry at the pin, so the tool reports the package's definitions and cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/execute.ts:242-249`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`). The tool description states this scope, and [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap | #227 |
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/skills/execute.ts:216`, `tools/definitions/skills/execute.ts:147`, `tools/definitions/skills/execute.ts:67`, `tools/index.ts:64`
+- **Entry points:** `tools/definitions/skills/index.ts:9`, `tools/definitions/skills/index.ts:6`, `tools/definitions/skills/execute.ts:242`, `tools/index.ts:64`
 - **Internals:** `tools/definitions/skills/rank.ts:243`, `tools/definitions/skills/rank.ts:73`, `tools/definitions/skills/rank.ts:99`, `tools/definitions/skills/rank.ts:111`, `tools/definitions/skills/rank.ts:295`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:72`, `agents/definitions/spectre.ts:26`
 - **Tests:** `test/tools/skills.test.ts`, `test/skills/catalog.test.ts`, `test/tools/catalog-routing.test.ts`, `test/skills/routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:636`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`

@@ -24,7 +24,7 @@ const PullCategorySchema = Schema.Literals([
   "writing",
 ]);
 
-export const InspectInput = Schema.Struct({
+const InspectInput = Schema.Struct({
   action: Schema.optionalKey(Schema.Literals(["inspect"])).annotate({
     description:
       "Inspect one skill's full description, headings, opening lines, and reference files before calling skill({ id }).",
@@ -39,7 +39,7 @@ export const InspectInput = Schema.Struct({
   }),
 });
 
-export const SearchInput = Schema.Struct({
+const SearchInput = Schema.Struct({
   action: Schema.optionalKey(Schema.Literals(["search"])).annotate({
     description: "Rank skills against `query`. Default when `query` is provided.",
   }),
@@ -64,7 +64,7 @@ export const SearchInput = Schema.Struct({
   }),
 });
 
-export const ListInput = Schema.Struct({
+const ListInput = Schema.Struct({
   action: Schema.optionalKey(Schema.Literals(["list"])).annotate({
     description:
       "List compact catalog entries without full descriptions. Default when neither `id` nor `query` is provided.",
@@ -108,21 +108,21 @@ const ListedRow = Schema.Struct({
   bodyTokens: Schema.Int,
 });
 
-export const MatchedOutput = Schema.Struct({
+const MatchedOutput = Schema.Struct({
   status: Schema.Literals(["matched"]),
   query: Schema.String,
   total: Schema.Int,
   items: Schema.Array(MatchedRow),
 });
 
-export const ListedOutput = Schema.Struct({
+const ListedOutput = Schema.Struct({
   status: Schema.Literals(["listed"]),
   tier: ListTier,
   count: Schema.Int,
   items: Schema.Array(ListedRow),
 });
 
-export const InspectedOutput = Schema.Struct({
+const InspectedOutput = Schema.Struct({
   status: Schema.Literals(["inspected"]),
   id: Schema.String,
   tier: Tier,
@@ -138,7 +138,7 @@ export const InspectedOutput = Schema.Struct({
   loadWith: Schema.String,
 });
 
-export const NotFoundOutput = Schema.Struct({
+const NotFoundOutput = Schema.Struct({
   status: Schema.Literals(["not-found"]),
   id: Schema.String,
   suggestions: Schema.Array(Schema.String),
@@ -150,9 +150,6 @@ export const SkillsOutput = Schema.Union([
   InspectedOutput,
   NotFoundOutput,
 ]);
-
-export const DESCRIPTION = `Search, list, and inspect registered Spectre skills across push principles, playbooks, hubs, and pull workflows.
-Ranks all 88 skill definitions by BM25 over ids, triggers, summaries, and full descriptions so you can pick the exact id before calling the native skill tool. Filter by tier or pull category (playbook, stack, visual, design, verification, writing), or inspect one id to preview headings, opening lines, and reference files without loading the full SKILL.md body. This tool reports the package's skill definitions, not the host's live registry.`;
 
 const taxonomyFields = (skill: LoadedSkill) => {
   if (skill.catalog.tier === "push") return { tier: "push" as const, group: skill.catalog.group };
