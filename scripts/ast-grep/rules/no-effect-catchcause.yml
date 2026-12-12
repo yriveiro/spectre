@@ -54,6 +54,8 @@ files:
   - tools/definitions/comments/execute.ts
   - tools/definitions/files/execute.ts
   - tools/definitions/files/index.ts
+  - tools/definitions/skills/execute.ts
+  - tools/definitions/skills/rank.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

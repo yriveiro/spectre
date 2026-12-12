@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { LoadedSkill, PullCategory, PushGroup } from "../../../skills/definitions";
 
 export type RankedHit = {
@@ -107,20 +108,26 @@ const isReferenceFile = (entry: string): boolean => {
   return true;
 };
 
-export const siblingReferences = async (skill: LoadedSkill): Promise<ReadonlyArray<string>> => {
+export const siblingReferences = Effect.fn("spectre.skills.siblingReferences")(function* (
+  skill: LoadedSkill,
+) {
   if (!skill.path.endsWith(SKILL_MD_SUFFIX)) return [];
   const directory = skill.path.slice(0, -SKILL_MD_SUFFIX.length);
-  const found: Array<string> = [];
-  try {
-    const glob = new Bun.Glob("**/*").scan({ cwd: directory, onlyFiles: true });
-    for await (const entry of glob) {
-      if (isReferenceFile(entry)) found.push(entry);
-    }
-  } catch {
-    return [];
-  }
-  return found.toSorted();
-};
+  const collected = yield* Effect.result(
+    Effect.tryPromise({
+      try: async () => {
+        const found: Array<string> = [];
+        const glob = new Bun.Glob("**/*").scan({ cwd: directory, onlyFiles: true });
+        for await (const entry of glob) {
+          if (isReferenceFile(entry)) found.push(entry);
+        }
+        return found;
+      },
+      catch: (cause) => cause,
+    }),
+  );
+  return collected._tag === "Success" ? collected.success.toSorted() : [];
+});
 
 type Zone = "id" | "meta" | "description";
 type ZoneTokens = Readonly<Record<Zone, ReadonlyArray<string>>>;

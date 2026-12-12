@@ -23,5 +23,6 @@ files:
   - tools/definitions/prose/**/*.ts
   - tools/definitions/comments/**/*.ts
   - tools/definitions/files/**/*.ts
+  - tools/definitions/skills/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)

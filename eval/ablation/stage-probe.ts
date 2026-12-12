@@ -186,7 +186,7 @@ const run = async (): Promise<void> => {
       leaks,
     );
     scanSurface("catalog", "skills/catalog.ts", renderedCatalog, leaks);
-    scanSurface("tool-schema", "tools/definitions/skills/index.ts", renderedToolSurface, leaks);
+    scanSurface("tool-schema", "tools/definitions/skills/execute.ts", renderedToolSurface, leaks);
 
     for (const skill of loaded) {
       const catalogLine =

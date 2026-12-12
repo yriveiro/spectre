@@ -177,3 +177,36 @@ describe("tools.spectre.skills execution", () => {
     }
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    const search = { action: "search", query: "routing" };
+    expect(Schema.decodeUnknownOption(SkillsInput)(search)._tag).toBe("Some");
+    for (const field of ["tier", "group", "category", "limit"]) {
+      expect(Schema.decodeUnknownOption(SkillsInput)({ ...search, [field]: undefined })._tag).toBe(
+        "None",
+      );
+    }
+    const encoded = Schema.encodeSync(SkillsInput)(search as never) as Record<string, unknown>;
+    for (const field of ["tier", "group", "category", "limit"]) {
+      expect(field in encoded).toBe(false);
+    }
+    expect(() => Schema.encodeSync(SkillsInput)({ ...search, tier: undefined } as never)).toThrow();
+    const inspect = { action: "inspect", id: "routing", previewLines: 0 };
+    expect(Schema.decodeUnknownOption(SkillsInput)(inspect)._tag).toBe("Some");
+    expect(
+      Schema.decodeUnknownOption(SkillsInput)({ ...inspect, previewLines: undefined })._tag,
+    ).toBe("None");
+  });
+
+  test("a real search output encodes and lacks absent optional keys", async () => {
+    const result = await Effect.runPromise(
+      skillsTool().execute({ action: "search", query: "routing" } as never, context),
+    );
+    expect(result.output).toBeDefined();
+    expect(() => Schema.encodeSync(SkillsOutput)(result.output as never)).not.toThrow();
+    const first = result.output?.status === "matched" ? result.output.items[0] : undefined;
+    expect(first).toBeDefined();
+    if (first !== undefined && "group" in first) expect(first.group).toBeDefined();
+  });
+});
