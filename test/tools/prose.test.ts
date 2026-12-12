@@ -609,6 +609,23 @@ describe("with no dictionary configured", () => {
     expect(clean.hard).toBe(0);
     expect(clean.empty).toEqual(["<text>"]);
   });
+
+  test("output encodes through Output when no dictionary answers", async () => {
+    // The host encodes every tool result through the declared output schema
+    // before return. Reading `dictionary` back gives undefined for a missing
+    // key and for an explicit undefined alike, so only the encode tells them apart.
+    const shapes = [
+      { targets: ["skills/definitions/grammar/SKILL.md"] },
+      { text: "Run the bench. The gate fails on a regression." },
+      { text: "Run the bench.", dictionary: "/nonexistent/dictionary.json" },
+      { words: ["check"] },
+    ];
+    for (const input of shapes) {
+      const out = await call(input);
+      const encoded = Schema.encodeSync(Output)(out as never);
+      expect("dictionary" in encoded).toBe(false);
+    }
+  }, 30_000);
 });
 
 describe("optionalKey wire boundary", () => {
