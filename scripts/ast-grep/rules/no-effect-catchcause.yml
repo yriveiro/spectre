@@ -44,6 +44,9 @@ files:
   - tools/definitions/papercuts/store.ts
   - tools/definitions/stack/service.ts
   - tools/definitions/stack/read.ts
+  - tools/definitions/goal/service.ts
+  - tools/definitions/goal/read.ts
+  - tools/definitions/goal/ledger.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

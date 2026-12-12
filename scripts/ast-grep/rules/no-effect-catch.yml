@@ -18,6 +18,7 @@ files:
   - tools/definitions/nocturna/**/*.ts
   - tools/definitions/papercuts/**/*.ts
   - tools/definitions/stack/**/*.ts
+  - tools/definitions/goal/**/*.ts
   - commands/definitions/brain/**/*.ts
 rule:
   pattern: Effect.catch($$$ARGS)

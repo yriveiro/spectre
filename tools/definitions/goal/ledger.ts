@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { Contract, Feature, GoalView } from "./contract";
 import { ledgerPath } from "./contract";
 
@@ -37,31 +38,56 @@ const header = (goal: GoalView, contract: Contract, place: Feature, sessionID: s
  * Append the section once. A second `arm` for the same goal — the idempotent
  * path — finds its id already there and writes nothing.
  */
-export const ensureHeader = async (
+export const ensureHeader = Effect.fn("spectre.goal.ledger.header")(function* (
   goal: GoalView,
   contract: Contract,
   place: Feature,
   sessionID: string,
-): Promise<HeaderWrite> => {
-  try {
-    const path = ledgerPath(place.directory);
-    const file = Bun.file(path);
-
-    if (await file.exists()) {
-      const text = await file.text();
-      const heading = `## Goal ${goal.id}`;
-      if (text.split("\n").some((line) => line.trim() === heading)) return { status: "present" };
-      const tail = text.replace(/\s*$/, "");
-      await Bun.write(
-        path,
-        `${tail === "" ? "" : `${tail}\n\n`}${header(goal, contract, place, sessionID)}\n`,
-      );
-      return { status: "written" };
-    }
-
-    await Bun.write(path, `${header(goal, contract, place, sessionID)}\n`);
-    return { status: "written" };
-  } catch (cause) {
-    return { status: "failed", why: cause instanceof Error ? cause.message : String(cause) };
+) {
+  const path = ledgerPath(place.directory);
+  const file = Bun.file(path);
+  const write = Effect.fn("spectre.goal.ledger.write")(function* (content: string) {
+    yield* Effect.tryPromise({
+      try: () => Bun.write(path, content),
+      catch: (cause) => cause,
+    });
+  });
+  const existing = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
+  );
+  if (existing._tag === "Failure")
+    return {
+      status: "failed" as const,
+      why: existing.failure instanceof Error ? existing.failure.message : String(existing.failure),
+    };
+  if (existing.success) {
+    const text = yield* Effect.result(
+      Effect.tryPromise({ try: () => file.text(), catch: (cause) => cause }),
+    );
+    if (text._tag === "Failure")
+      return {
+        status: "failed" as const,
+        why: text.failure instanceof Error ? text.failure.message : String(text.failure),
+      };
+    const heading = `## Goal ${goal.id}`;
+    if (text.success.split("\n").some((line) => line.trim() === heading))
+      return { status: "present" as const };
+    const tail = text.success.replace(/\s*$/, "");
+    const wrote = yield* Effect.result(
+      write(`${tail === "" ? "" : `${tail}\n\n`}${header(goal, contract, place, sessionID)}\n`),
+    );
+    if (wrote._tag === "Failure")
+      return {
+        status: "failed" as const,
+        why: wrote.failure instanceof Error ? wrote.failure.message : String(wrote.failure),
+      };
+    return { status: "written" as const };
   }
-};
+  const created = yield* Effect.result(write(`${header(goal, contract, place, sessionID)}\n`));
+  if (created._tag === "Failure")
+    return {
+      status: "failed" as const,
+      why: created.failure instanceof Error ? created.failure.message : String(created.failure),
+    };
+  return { status: "written" as const };
+});

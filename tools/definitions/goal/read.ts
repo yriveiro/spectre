@@ -1,6 +1,8 @@
 import type { Plugin } from "@opencode/plugin/effect";
-import { Cause, Effect } from "effect";
+import { Effect } from "effect";
 import { canonicalPath } from "#tools/paths";
+import { Process } from "#tools/process";
+import { degradeOr } from "#tools/result";
 import type { Place } from "./contract";
 
 /**
@@ -29,21 +31,17 @@ type Git =
  * rather than exiting non-zero. A collected directory is an answer here, not an
  * exception.
  */
-const git = async (cwd: string, args: ReadonlyArray<string>): Promise<Git> => {
-  let proc: Bun.Subprocess<"pipe", "pipe", "pipe">;
-  try {
-    proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-  } catch (cause) {
-    const why = cause instanceof Error ? cause.message : String(cause);
-    return { ran: false, err: `${cwd}: ${why}` };
-  }
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { ran: true, out: out.trim(), err: err.trim(), code };
-};
+const git = Effect.fn("spectre.goal.git")(function* (cwd: string, args: ReadonlyArray<string>) {
+  const process = yield* Process;
+  const ran = yield* Effect.result(process.run({ command: "git", args, cwd }));
+  if (ran._tag === "Failure") return { ran: false as const, err: `${cwd}: ${ran.failure.message}` };
+  return {
+    ran: true as const,
+    out: ran.success.out.trim(),
+    err: ran.success.err.trim(),
+    code: ran.success.code,
+  };
+});
 
 const why = (result: Git, fallback: string): string =>
   result.ran ? result.err || `${fallback} exited ${result.code}` : result.err;
@@ -56,8 +54,8 @@ const why = (result: Git, fallback: string): string =>
  * worktree on `main` under `spectre-worktrees/`. Reading only
  * `--git-dir !== --git-common-dir` would accept it.
  */
-const trunk = async (directory: string): Promise<string> => {
-  const head = await git(directory, [
+const trunk = Effect.fn("spectre.goal.trunk")(function* (directory: string) {
+  const head = yield* git(directory, [
     "symbolic-ref",
     "--quiet",
     "--short",
@@ -66,31 +64,35 @@ const trunk = async (directory: string): Promise<string> => {
   if (head.ran && head.code === 0 && head.out.startsWith("origin/"))
     return head.out.slice("origin/".length);
   return "main";
-};
+});
 
-const fromGit = async (directory: string): Promise<Place> => {
-  const top = await git(directory, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
+const fromGit = Effect.fn("spectre.goal.fromGit")(function* (directory: string) {
+  const top = yield* git(directory, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
   if (!top.ran || top.code !== 0 || top.out === "")
     return {
-      kind: "not-a-repository",
+      kind: "not-a-repository" as const,
       directory,
       why: why(top, "git rev-parse --show-toplevel"),
     };
 
   const root = top.out;
-  const dirs = await git(root, [
+  const dirs = yield* git(root, [
     "rev-parse",
     "--path-format=absolute",
     "--git-dir",
     "--git-common-dir",
   ]);
   if (!dirs.ran || dirs.code !== 0)
-    return { kind: "not-a-repository", directory: root, why: why(dirs, "git rev-parse --git-dir") };
+    return {
+      kind: "not-a-repository" as const,
+      directory: root,
+      why: why(dirs, "git rev-parse --git-dir"),
+    };
 
   const [gitDir, commonDir] = dirs.out.split("\n").map((line) => line.trim());
   if (gitDir === undefined || commonDir === undefined || gitDir === "" || commonDir === "")
     return {
-      kind: "not-a-repository",
+      kind: "not-a-repository" as const,
       directory: root,
       why: "git did not report both the git directory and the common directory",
     };
@@ -98,47 +100,51 @@ const fromGit = async (directory: string): Promise<Place> => {
   // The main working tree of an ordinary repository: one directory, and no
   // linked worktree to move the session into. A goal armed here is the branch
   // in the checkout being edited, which the rule forbids.
-  if (gitDir === commonDir) return { kind: "main-worktree", directory: root };
+  if (gitDir === commonDir) return { kind: "main-worktree" as const, directory: root };
 
-  const branch = await git(root, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const branch = yield* git(root, ["rev-parse", "--abbrev-ref", "HEAD"]);
   if (!branch.ran || branch.code !== 0)
     return {
-      kind: "not-a-repository",
+      kind: "not-a-repository" as const,
       directory: root,
       why: why(branch, "git rev-parse --abbrev-ref HEAD"),
     };
 
   const name = branch.out.trim();
-  if (name === "" || name === "HEAD") return { kind: "detached", directory: root };
-  if (name === (await trunk(root))) return { kind: "main-branch", directory: root, branch: name };
-  return { kind: "feature", directory: root, branch: name };
-};
+  if (name === "" || name === "HEAD") return { kind: "detached" as const, directory: root };
+  if (name === (yield* trunk(root)))
+    return { kind: "main-branch" as const, directory: root, branch: name };
+  return { kind: "feature" as const, directory: root, branch: name };
+});
 
 export type PlaceContext = Pick<Plugin.Context, "vcs" | "location">;
 
 const fromHost = (ctx: PlaceContext, directory: string): Effect.Effect<Place | undefined> =>
-  Effect.gen(function* () {
-    const canonical = ctx.location?.project?.canonical;
-    if (canonical === undefined) return undefined;
-    const branch = (yield* ctx.vcs.get({ location: { directory } })).data.branch;
-    const [at, main] = yield* Effect.promise(() =>
-      Promise.all([canonicalPath(directory), canonicalPath(canonical)]),
-    );
-    if (at === main) return { kind: "main-worktree" as const, directory: at };
-    const current = branch.current;
-    if (current === undefined || current === "" || current === "HEAD")
-      return { kind: "detached" as const, directory: at };
-    if (branch.default !== undefined && current === branch.default)
-      return { kind: "main-branch" as const, directory: at, branch: current };
-    return { kind: "feature" as const, directory: at, branch: current };
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Cause.hasInterruptsOnly(cause) ? Effect.interrupt : Effect.succeed(undefined),
-    ),
+  degradeOr(
+    Effect.gen(function* () {
+      const canonical = ctx.location?.project?.canonical;
+      if (canonical === undefined) return undefined;
+      const branch = (yield* ctx.vcs.get({ location: { directory } })).data.branch;
+      const [at, main] = yield* Effect.all(
+        [
+          Effect.tryPromise({ try: () => canonicalPath(directory), catch: (cause) => cause }),
+          Effect.tryPromise({ try: () => canonicalPath(canonical), catch: (cause) => cause }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      if (at === main) return { kind: "main-worktree" as const, directory: at };
+      const current = branch.current;
+      if (current === undefined || current === "" || current === "HEAD")
+        return { kind: "detached" as const, directory: at };
+      if (branch.default !== undefined && current === branch.default)
+        return { kind: "main-branch" as const, directory: at, branch: current };
+      return { kind: "feature" as const, directory: at, branch: current };
+    }),
+    () => Effect.succeed(undefined),
   );
 
-export const place = (ctx: PlaceContext, directory: string): Effect.Effect<Place> =>
-  Effect.gen(function* () {
+export const place = (ctx: PlaceContext, directory: string) =>
+  Effect.fn("spectre.goal.place")(function* () {
     const host = yield* fromHost(ctx, directory);
-    return host ?? (yield* Effect.promise(() => fromGit(directory)));
-  });
+    return host ?? (yield* fromGit(directory));
+  })();

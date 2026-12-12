@@ -42,3 +42,53 @@ describe("the goal tool's input schema", () => {
     expect(Option.isNone(decode({ action: "pause" }))).toBe(true);
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  const arm = {
+    action: "arm",
+    objective: "Make the queue pass",
+    predicate: "bun test returns zero failures",
+    check: "bun test",
+  };
+
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(decode(arm)._tag).toBe("Some");
+    for (const field of ["evidence", "playbook"]) {
+      expect(decode({ ...arm, [field]: undefined })._tag).toBe("None");
+    }
+    const encoded = Schema.encodeSync(Input)(arm as never) as Record<string, unknown>;
+    expect("evidence" in encoded).toBe(false);
+    expect("playbook" in encoded).toBe(false);
+    expect(() => Schema.encodeSync(Input)({ ...arm, evidence: undefined } as never)).toThrow();
+  });
+
+  test("output optionals encode absent and refuse explicit undefined", async () => {
+    const { Output } = await import("../../tools/definitions/goal/service");
+    const armed = {
+      status: "armed",
+      goal: {
+        id: "g1",
+        objective: "o",
+        status: "active",
+        rounds: 0,
+        maxRounds: 10,
+        updatedAt: 1,
+      },
+      ledger: "/repo/.spectre/run.md",
+    };
+    expect(() => Schema.encodeSync(Output)(armed as never)).not.toThrow();
+    expect(() => Schema.encodeSync(Output)({ ...armed, problems: undefined } as never)).toThrow();
+    expect(() =>
+      Schema.encodeSync(Output)({
+        ...armed,
+        goal: { ...armed.goal, reason: undefined },
+      } as never),
+    ).toThrow();
+    expect(() =>
+      Schema.encodeSync(Output)({
+        ...armed,
+        goal: { ...armed.goal, stalls: undefined },
+      } as never),
+    ).toThrow();
+  });
+});

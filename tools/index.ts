@@ -4,7 +4,7 @@ import { attach, brain, brainAppLayer } from "./definitions/brain";
 import { canvases, canvasLayer } from "./definitions/canvas";
 import { comments } from "./definitions/comments";
 import { files } from "./definitions/files";
-import { goal } from "./definitions/goal";
+import { goal, goalAppLayer } from "./definitions/goal";
 import { historyTool } from "./definitions/history";
 import { issues, issuesAppLayer } from "./definitions/issues";
 import { attachSkillTelemetry, nocturnaLayer, nocturnaTool } from "./definitions/nocturna";
@@ -46,7 +46,7 @@ const register = (ctx: Plugin.Context) =>
     const why = historyTool(ctx.location.directory);
     const pages = canvases(ctx, canvasContext);
     const memory = brain(ctx, brainContext);
-    const loop = goal(ctx);
+    const loop = goal(ctx, yield* Layer.build(goalAppLayer(ctx)));
     const solid = solidjs(ctx.location.directory);
     const found = search(ctx, searchContext);
     const checked = ripwire(ctx, searchContext);
