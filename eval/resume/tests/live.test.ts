@@ -14,6 +14,7 @@ import {
   startLive,
   transferHostCredentials,
   waitForCatalogue,
+  withoutRefreshTokens,
 } from "../live";
 
 const temporary: Array<string> = [];
@@ -212,6 +213,25 @@ describe("the live config", () => {
     ) as Record<string, unknown>;
     expect("plugins" in config).toBe(false);
     expect(config.provider).toEqual({});
+  });
+});
+
+describe("withoutRefreshTokens", () => {
+  test("strips refresh fields and keeps access tokens", () => {
+    const payload = JSON.stringify([
+      { id: "a", value: { type: "oauth", access: "tok", refresh: "ref", expires: 1 } },
+      { id: "b", value: { type: "api", key: "k" } },
+    ]);
+    const stripped = JSON.parse(withoutRefreshTokens(payload)) as Array<{
+      value: Record<string, unknown>;
+    }>;
+    expect(stripped[0]?.value).toEqual({ type: "oauth", access: "tok", expires: 1 });
+    expect(stripped[1]?.value).toEqual({ type: "api", key: "k" });
+  });
+
+  test("non-array and invalid payloads pass through unchanged", () => {
+    expect(withoutRefreshTokens('{"x":1}')).toBe('{"x":1}');
+    expect(withoutRefreshTokens("not json")).toBe("not json");
   });
 });
 

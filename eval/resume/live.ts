@@ -332,6 +332,38 @@ const spawnCredentialRun: CredentialRun = async (argv, env) => {
   return { exitCode: await proc.exited, stdout };
 };
 
+/**
+ * The imported copy carries access tokens only, never refresh tokens. One
+ * host login serves every opencode instance on the machine, and a refresh
+ * performed inside an eval root could rotate the shared chain and disturb
+ * the host session. Access tokens expire on their own; when one lapses the
+ * next run re-exports a fresh payload.
+ */
+export const withoutRefreshTokens = (payload: string): string => {
+  try {
+    const parsed: unknown = JSON.parse(payload);
+    if (!Array.isArray(parsed)) return payload;
+    for (const entry of parsed) {
+      if (entry !== null && typeof entry === "object") {
+        const value = (entry as { value?: unknown }).value;
+        if (value !== null && typeof value === "object")
+          delete (value as Record<string, unknown>).refresh;
+      }
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return payload;
+  }
+};
+
+export const exportHostPayload = async (
+  command: string,
+  run: CredentialRun = spawnCredentialRun,
+): Promise<string> => {
+  const attempt = await run([command, "auth", "export"], { ...Bun.env }).catch(() => undefined);
+  return attempt !== undefined && attempt.exitCode === 0 ? attempt.stdout : "";
+};
+
 const exportedCount = (stdout: string): number => {
   try {
     const parsed: unknown = JSON.parse(stdout);
@@ -373,18 +405,13 @@ export const transferHostCredentials = async (input: {
 
   let exported = 0;
   let payload = "";
-  const attempt = await run([input.command, "auth", "export"], { ...Bun.env }).catch(
-    () => undefined,
-  );
-  if (attempt !== undefined && attempt.exitCode === 0) {
-    exported = exportedCount(attempt.stdout);
-    payload = attempt.stdout;
-  }
+  payload = await exportHostPayload(input.command, run);
+  exported = exportedCount(payload);
 
   let plan = credentialPlan({ hasOpencodeKey, exported, authExists, databaseExists });
   if (plan === "import") {
     const file = join(input.root, "auth-export.json");
-    await Bun.write(file, payload);
+    await Bun.write(file, withoutRefreshTokens(payload));
     await chmod(file, "600");
     const imported = await run(
       [input.command, "auth", "import", file],
