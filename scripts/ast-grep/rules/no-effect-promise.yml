@@ -25,5 +25,6 @@ files:
   - tools/definitions/files/**/*.ts
   - tools/definitions/skills/**/*.ts
   - tools/definitions/solidjs/**/*.ts
+  - tools/definitions/stack-profile/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)

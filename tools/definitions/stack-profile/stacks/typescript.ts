@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { Effect } from "effect";
 import {
   confidenceOf,
   dependencyVersion,
@@ -10,8 +11,10 @@ import {
   type StackContext,
 } from "../detect";
 
-export const typescriptStack = async (context: StackContext): Promise<Row | undefined> => {
-  const hasConfig = await fileExists(
+export const typescriptStack = Effect.fn("spectre.stackProfile.typescript")(function* (
+  context: StackContext,
+) {
+  const hasConfig = yield* fileExists(
     join(context.workspace, "tsconfig.json"),
     "tsconfig.json",
     context.problems,
@@ -44,4 +47,4 @@ export const typescriptStack = async (context: StackContext): Promise<Row | unde
     oracle: "tsconfig.json + bun run typecheck",
     evidence: evidence.slice(0, MAX_EVIDENCE),
   };
-};
+});

@@ -58,6 +58,10 @@ files:
   - tools/definitions/skills/rank.ts
   - tools/definitions/solidjs/execute.ts
   - tools/definitions/solidjs/index.ts
+  - tools/definitions/stack-profile/execute.ts
+  - tools/definitions/stack-profile/index.ts
+  - tools/definitions/stack-profile/detect.ts
+  - tools/definitions/stack-profile/stacks/solidjs.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

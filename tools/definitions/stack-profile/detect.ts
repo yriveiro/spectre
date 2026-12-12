@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { Effect } from "effect";
 
 export const MANIFEST_BYTES = 256 * 1024;
 export const MAX_ROWS = 20;
@@ -50,48 +51,61 @@ export type ReadResult<T> =
   | { readonly status: "oversized"; readonly detail: string }
   | { readonly status: "unreadable"; readonly detail: string };
 
-export const readJson = async <T>(
+export const readJson = <T>(
   path: string,
   limit: number,
   label: string = path,
-): Promise<ReadResult<T>> => {
-  const file = Bun.file(path);
-  const stat = await file
-    .stat()
-    .catch((cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))));
-  if (stat instanceof Error) {
-    const code = "code" in stat ? (stat as { code?: unknown }).code : undefined;
-    if (code === "ENOENT") return { status: "missing" };
-    return { status: "unreadable", detail: stat.message };
-  }
-  if (!stat.isFile()) return { status: "unreadable", detail: `${label} is not a file` };
-  if (stat.size > limit) {
-    return { status: "oversized", detail: `${label} is ${stat.size} bytes (cap ${limit})` };
-  }
-  const body = await file
-    .text()
-    .catch((cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))));
-  if (body instanceof Error) return { status: "unreadable", detail: body.message };
-  try {
-    return { status: "ok", value: JSON.parse(body) as T };
-  } catch {
-    return { status: "invalid", detail: `${label} is not valid JSON` };
-  }
-};
+): Effect.Effect<ReadResult<T>> =>
+  Effect.gen(function* () {
+    const file = Bun.file(path);
+    const statAttempt = yield* Effect.result(
+      Effect.tryPromise({
+        try: () => file.stat(),
+        catch: (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))),
+      }),
+    );
+    const stat = statAttempt._tag === "Success" ? statAttempt.success : statAttempt.failure;
+    if (stat instanceof Error) {
+      const code = "code" in stat ? (stat as { code?: unknown }).code : undefined;
+      if (code === "ENOENT") return { status: "missing" };
+      return { status: "unreadable", detail: stat.message };
+    }
+    if (!stat.isFile()) return { status: "unreadable", detail: `${label} is not a file` };
+    if (stat.size > limit) {
+      return { status: "oversized", detail: `${label} is ${stat.size} bytes (cap ${limit})` };
+    }
+    const bodyAttempt = yield* Effect.result(
+      Effect.tryPromise({
+        try: () => file.text(),
+        catch: (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))),
+      }),
+    );
+    const body = bodyAttempt._tag === "Success" ? bodyAttempt.success : bodyAttempt.failure;
+    if (body instanceof Error) return { status: "unreadable", detail: body.message };
+    try {
+      return { status: "ok", value: JSON.parse(body) as T };
+    } catch {
+      return { status: "invalid", detail: `${label} is not valid JSON` };
+    }
+  });
 
 /**
  * A bounded existence check for a fixed workspace file. A missing file is
  * silent; a directory or an unreadable entry is a problem, because both look
  * like a missing file to `Bun.file(path).exists()`.
  */
-export const fileExists = async (
+export const fileExists = Effect.fn("spectre.stackProfile.fileExists")(function* (
   path: string,
   label: string,
   problems: string[],
-): Promise<boolean> => {
-  const stat = await Bun.file(path)
-    .stat()
-    .catch((cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))));
+) {
+  const statAttempt = yield* Effect.result(
+    Effect.tryPromise({
+      try: () => Bun.file(path).stat(),
+      catch: (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))),
+    }),
+  );
+  const stat = statAttempt._tag === "Success" ? statAttempt.success : statAttempt.failure;
   if (stat instanceof Error) {
     const code = "code" in stat ? (stat as { code?: unknown }).code : undefined;
     if (code !== "ENOENT") problems.push(`Cannot read ${label}: ${stat.message}`);
@@ -102,7 +116,7 @@ export const fileExists = async (
     return false;
   }
   return true;
-};
+});
 
 export const dependencyVersion = (
   manifest: Manifest | undefined,
@@ -133,13 +147,13 @@ export const dependencyNames = (manifest: Manifest | undefined): ReadonlyArray<s
   return [...names];
 };
 
-export const installedVersion = async (
+export const installedVersion = Effect.fn("spectre.stackProfile.installedVersion")(function* (
   workspace: string,
   name: string,
   problems: string[],
-): Promise<string | undefined> => {
+) {
   const label = `node_modules/${name}/package.json`;
-  const result = await readJson<{ version?: unknown }>(
+  const result = yield* readJson<{ version?: unknown }>(
     join(workspace, "node_modules", name, "package.json"),
     MANIFEST_BYTES,
     label,
@@ -152,7 +166,7 @@ export const installedVersion = async (
   if (typeof result.value.version === "string") return result.value.version;
   problems.push(`${label} has no string version`);
   return undefined;
-};
+});
 
 export const isTypeScriptPath = (path: string): boolean =>
   path.endsWith(".ts") || path.endsWith(".tsx");

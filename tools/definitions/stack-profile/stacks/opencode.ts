@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   dependencyVersion,
   frameworkRow,
@@ -6,14 +7,16 @@ import {
   type StackContext,
 } from "../detect";
 
-export const opencodeStack = async (context: StackContext): Promise<Row | undefined> => {
+export const opencodeStack = Effect.fn("spectre.stackProfile.opencode")(function* (
+  context: StackContext,
+) {
   const plugin = dependencyVersion(context.manifest, "@opencode/plugin", context.problems);
   const sdk = dependencyVersion(context.manifest, "@opencode/sdk", context.problems);
   if (plugin === undefined && sdk === undefined) return undefined;
 
   const installedPackage = plugin !== undefined ? "@opencode/plugin" : "@opencode/sdk";
   const declared = plugin ?? sdk;
-  const installed = await installedVersion(context.workspace, installedPackage, context.problems);
+  const installed = yield* installedVersion(context.workspace, installedPackage, context.problems);
   const evidence: Row["evidence"] = [];
   if (plugin !== undefined) {
     evidence.push({ file: "package.json", detail: `@opencode/plugin ${plugin}` });
@@ -35,4 +38,4 @@ export const opencodeStack = async (context: StackContext): Promise<Row | undefi
     installed,
     evidence,
   });
-};
+});

@@ -239,3 +239,55 @@ describe("stackProfile resolves the workspace stack", () => {
     }
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  test("paths: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({})._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(Input)({ paths: undefined })._tag).toBe("None");
+    const encoded = Schema.encodeSync(Input)({}) as Record<string, unknown>;
+    expect("paths" in encoded).toBe(false);
+    expect(() => Schema.encodeSync(Input)({ paths: undefined } as never)).toThrow();
+  });
+
+  test("a real profiled output encodes with absent optionals absent and refuses explicit undefined", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({
+        dependencies: { effect: "^3.0.0" },
+        devDependencies: { typescript: "^5.0.0" },
+      }),
+      "tsconfig.json": "{}",
+      "src/a.ts": "export const a = 1;\n",
+    });
+    try {
+      const result = await run(root, { paths: ["src/a.ts"] });
+      expect(result.rows.length).toBeGreaterThan(0);
+      const encoded = Schema.encodeSync(Output)(result as never) as unknown as {
+        rows: Array<Record<string, unknown> & { version: Record<string, unknown> }>;
+      };
+      for (const row of encoded.rows) {
+        expect("framework" in row).toBe(row.framework !== undefined);
+        expect("skill" in row).toBe(row.skill !== undefined);
+        expect("declared" in row.version).toBe(row.version.declared !== undefined);
+        expect("installed" in row.version).toBe(row.version.installed !== undefined);
+      }
+      const first = result.rows[0];
+      expect(first).toBeDefined();
+      if (first !== undefined) {
+        expect(
+          Schema.decodeUnknownOption(Output)({
+            ...result,
+            rows: [{ ...first, framework: undefined }],
+          })._tag,
+        ).toBe("None");
+        expect(() =>
+          Schema.encodeSync(Output)({
+            ...result,
+            rows: [{ ...first, version: { ...first.version, declared: undefined } }],
+          } as never),
+        ).toThrow();
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
