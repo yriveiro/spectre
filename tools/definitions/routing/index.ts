@@ -51,7 +51,7 @@ export {
 } from "./delegation";
 export { clampEffort, effortOf, fit, KNOWN_ORDER, ladderOf, rungs } from "./effort";
 export { attachRoutingGuard, SUBAGENT_MODEL_DESCRIPTION } from "./guard";
-export { configFacts, dictionaryPath, hostCatalogue, sessionState } from "./host";
+export { configFacts, hostCatalogue, sessionState } from "./host";
 export type { Decide, JevSettings } from "./jev";
 export {
   DEFAULT_TIMEOUT_MS,
@@ -78,6 +78,7 @@ export { crosscheckOf, priorityOf } from "./order";
 export type { Choice } from "./policy";
 export { decide, oneStepUp, PLAY_SAFE } from "./policy";
 export { resolve as resolveProfile } from "./resolve";
+export { appLayer as routingAppLayer } from "./service";
 export type {
   Allowed,
   Candidate,

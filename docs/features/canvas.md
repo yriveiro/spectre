@@ -93,7 +93,7 @@ OpenCode citations name a file and a line as `path#Lnn`, read with `git show v2.
 | `ctx.session.get` | finds the calling session's directory for the brain snapshot | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:231` |
 | `ctx.location` | the project directory for evidence and citations, the call directory for `git` | `@opencode/plugin` `v2.5.1` `packages/schema/src/location.ts:19` |
 
-The tool registers through the same `ctx.tool.transform` call as every other Spectre tool (`tools/index.ts:43`). OpenCode owns its lifecycle, and the plugin scope disposes it. Spectre adds no artifact provider and no storage backend. The host artifact tools exist only while the `artifacts` flag is on (`packages/schema/src/config/flag.ts:13`). Without them, `publish.ts` returns a named refusal rather than a crash. The tool calls the registry name through `context.tool.call`, so the artifact call passes the host's input checks, `execute` hooks, and permission rules. It adds no second registration, and the host sees one tool call inside the canvas call.
+The tool registers through the same `ctx.tool.transform` call as every other Spectre tool (`tools/index.ts:50`). OpenCode owns its lifecycle, and the plugin scope disposes it. Spectre adds no artifact provider and no storage backend. The host artifact tools exist only while the `artifacts` flag is on (`packages/schema/src/config/flag.ts:13`). Without them, `publish.ts` returns a named refusal rather than a crash. The tool calls the registry name through `context.tool.call`, so the artifact call passes the host's input checks, `execute` hooks, and permission rules. It adds no second registration, and the host sees one tool call inside the canvas call.
 
 ## 4. Using it
 

@@ -54,6 +54,7 @@ export interface RoutingInterface {
     call: ToolCall,
   ) => Effect.Effect<Page, Tool.Error, Process>;
   readonly tables: (directory: string, facts?: HostFacts) => Effect.Effect<Loaded, never, Process>;
+  readonly dictionaryPath: (directory: string) => Effect.Effect<string | undefined, never, Process>;
   readonly catalogue: () => Effect.Effect<
     { readonly models: ReadonlyArray<Model.Info>; readonly problem: string | undefined },
     never,
@@ -740,6 +741,12 @@ const layerFor = (ctx: Plugin.Context) =>
   Layer.succeed(Routing)({
     resolve: (input, call) => runResolve(ctx)(input, call),
     tables: (directory, facts) => load(directory, facts),
+    dictionaryPath: (directory) =>
+      Effect.gen(function* () {
+        const facts = yield* configFacts(ctx, directory);
+        const configured = yield* load(directory, facts);
+        return configured.tables.dictionary?.path;
+      }),
     catalogue: () =>
       typeof ctx.model?.list !== "function"
         ? Effect.succeed({

@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import {
   approves,
   buildIndex,
   deciding,
   type Entry,
-  loadDictionary,
+  loadDictionary as loadDictionaryEffect,
   lookup,
 } from "../../tools/definitions/prose/dictionary";
+
+const loadDictionary = (path: string) => Effect.runPromise(loadDictionaryEffect(path));
 
 const TMP = (Bun.env.TMPDIR ?? "/tmp").replace(/\/+$/, "");
 

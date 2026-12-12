@@ -1,9 +1,7 @@
 import type { Model, Plugin } from "@opencode/plugin/effect";
 import type { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
-import { Process } from "#tools/process";
 import { orUndefined } from "#tools/result";
-import { load } from "./load";
 import { FILE_NAME, type HostFacts, LEGACY_NAME } from "./locate";
 
 const rootModelRef = (
@@ -65,16 +63,6 @@ export const configFacts = (ctx: Plugin.Context, directory: string): Effect.Effe
       ...(dirtyConfig === undefined ? {} : { dirtyConfig }),
     };
   });
-
-export const dictionaryPath = (
-  ctx: Plugin.Context,
-  directory: string,
-): Effect.Effect<string | undefined> =>
-  Effect.gen(function* () {
-    const facts = yield* configFacts(ctx, directory);
-    const configured = yield* load(directory, facts);
-    return configured.tables.dictionary?.path;
-  }).pipe(Effect.provide(Process.layer));
 
 export const hostCatalogue = (ctx: Plugin.Context) =>
   Effect.result(ctx.model.list()).pipe(

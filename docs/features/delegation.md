@@ -87,7 +87,7 @@ Every OpenCode source below is at `v2.5.1` in the reference checkout, and every 
 | the host `subagent` tool | `model`, `sessionID`, the depth gate, and the child session | `packages/core/src/tool/plugin/subagent.ts:37` |
 | `experimental.subagent_depth` | nothing. The host reads it, and Spectre never sets it | `packages/core/src/config/normalize.ts:46` |
 
-`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:389`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:87`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:172`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:320`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
+`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:389`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:94`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:172`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:320`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
 
 Spectre does not override model resolution. `tools.spectre.routing` returns a ref, and the host `subagent` tool parses it at the boundary. Spectre does not own depth either. The host reads `experimental.subagent_depth` on every `subagent` call and refuses a spawn that would exceed it (`packages/core/src/session/subagent-depth.ts:9`). No file in this repository sets that key.
 
@@ -246,7 +246,7 @@ const Profile = Schema.Struct({
 
 - **Parameters / properties:** `agent` must name an id in `agentIds`. When it is absent, `defaultAgentFor` returns `operator` for `mechanical`, `search`, and `worker`, and `spectre` otherwise (`tools/definitions/routing/types.ts:219`).
 - **Returns / effects:** the routing answer carries the resolved `agent` and `model.ref` on each profile row (`tools/definitions/routing/contract.ts:50`).
-- **Errors:** an `agent` outside `agentIds` makes the profile fail validation, and the answer reports `problems` (`tools/definitions/routing/service.ts:328`).
+- **Errors:** an `agent` outside `agentIds` makes the profile fail validation, and the answer reports `problems` (`tools/definitions/routing/service.ts:329`).
 
 ### `experimental.subagent_depth`
 
@@ -354,8 +354,8 @@ The other checks in the gap lens pass. The feature uses `ctx.tool.hook`, `ctx.se
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/routing/guard.ts:389`, `tools/definitions/routing/guard.ts:160`, `tools/definitions/routing/guard.ts:372`, `tools/index.ts:87`, `agents/definitions/operator.ts:4`, `agents/definitions/spectre.ts:21`, `skills/definitions/model-router/SKILL.md:130`
-- **Internals:** `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:219`, `tools/definitions/routing/service.ts:705`
+- **Entry points:** `tools/definitions/routing/guard.ts:389`, `tools/definitions/routing/guard.ts:160`, `tools/definitions/routing/guard.ts:372`, `tools/index.ts:94`, `agents/definitions/operator.ts:4`, `agents/definitions/spectre.ts:21`, `skills/definitions/model-router/SKILL.md:130`
+- **Internals:** `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:219`, `tools/definitions/routing/service.ts:706`
 - **Tests:** `test/routing/delegation.test.ts`, `test/routing/guard.test.ts`, `test/skills/delegation-contract.test.ts`, `test/tools/catalog-routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/session.ts:41`, `packages/plugin/src/effect/agent.ts:15`, `packages/core/src/tool/plugin/subagent.ts:37`, `packages/core/src/session/subagent-depth.ts:14`, `packages/core/src/session/instruction-entry.ts:80`, `packages/core/src/config/normalize.ts:46`
 - **Related:** [Model routing](./model-routing.md), [Agent registry](./agent-registry.md), [Configuration](./configuration.md), [Lifecycle hooks](./lifecycle-hooks.md), [Eval harness](./eval-harness.md)

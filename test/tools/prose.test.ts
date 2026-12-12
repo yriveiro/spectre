@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect, Exit, Schema } from "effect";
-import { prose } from "../../tools/definitions/prose";
+import { Effect, Exit, Layer, Schema } from "effect";
+import { Process } from "#tools/process";
+import { Input, Output, prose, proseLayer } from "../../tools/definitions/prose";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
-import { dictionaryPath } from "../../tools/definitions/routing/host";
+import { routingAppLayer } from "../../tools/definitions/routing";
+import { Routing } from "../../tools/definitions/routing/service";
 import { toolContext } from "../tool-context";
 
 /**
@@ -12,11 +14,33 @@ import { toolContext } from "../tool-context";
  * Each test names the rule it pins, so a failure says which STE rule moved.
  */
 
+const stubRouting = Layer.succeed(Routing)({
+  resolve: () => Effect.die(new Error("resolve must not run")),
+  tables: () => Effect.die(new Error("tables must not run")),
+  catalogue: () => Effect.die(new Error("catalogue must not run")),
+  dictionaryPath: () => Effect.succeed(undefined),
+});
+
+const toolFor = (directory: string, ctx?: Plugin.Context) =>
+  prose(
+    Effect.runSync(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const routingLayer = ctx === undefined ? stubRouting : routingAppLayer(ctx);
+          return yield* Layer.build(
+            proseLayer(AbsolutePath.make(directory)).pipe(
+              Layer.provideMerge(Layer.mergeAll(routingLayer, Process.layer)),
+            ),
+          );
+        }),
+      ),
+    ),
+  );
+
 const PASSIVE_VOICE_BASELINE = 312;
 
 describe("prose input schema", () => {
-  const decode = (payload: unknown) =>
-    Schema.decodeUnknownOption(prose("/" as never).input)(payload)._tag;
+  const decode = (payload: unknown) => Schema.decodeUnknownOption(toolFor("/").input)(payload)._tag;
 
   test("refuses a negative or fractional limit and offset", () => {
     expect(decode({})).toBe("Some");
@@ -254,7 +278,7 @@ describe("clean prose reports nothing", () => {
 });
 
 describe("the tool", () => {
-  const tool = prose(AbsolutePath.make(process.cwd()));
+  const tool = toolFor(process.cwd());
 
   test("declares the spectre namespace, so the dotted path resolves", () => {
     expect(tool.options?.namespace).toBe("spectre");
@@ -347,7 +371,7 @@ describe("the tool", () => {
 
 describe("the set's own prose", () => {
   const call = async (targets: ReadonlyArray<string>, disable?: ReadonlyArray<string>) => {
-    const tool = prose(AbsolutePath.make(process.cwd()));
+    const tool = toolFor(process.cwd());
     const result = await Effect.runPromise(
       tool.execute({ targets, disable }, toolContext("ses_test")),
     );
@@ -461,10 +485,28 @@ describe("the configured dictionary", () => {
       }),
     );
     let reads = 0;
-    const tool = prose(AbsolutePath.make(root), () => {
-      reads += 1;
-      return Effect.succeed(path);
+    const stubRouting = Layer.succeed(Routing)({
+      resolve: () => Effect.die(new Error("resolve must not run")),
+      tables: () => Effect.die(new Error("tables must not run")),
+      catalogue: () => Effect.die(new Error("catalogue must not run")),
+      dictionaryPath: () => {
+        reads += 1;
+        return Effect.succeed(path);
+      },
     });
+    const tool = prose(
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            return yield* Layer.build(
+              proseLayer(AbsolutePath.make(root)).pipe(
+                Layer.provideMerge(Layer.mergeAll(stubRouting, Process.layer)),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
 
     expect(reads).toBe(0);
     const result = await Effect.runPromise(
@@ -503,7 +545,7 @@ describe("the configured dictionary", () => {
         },
         vcs: { status: () => Effect.succeed({ location: {}, data: [] }) },
       } as unknown as Plugin.Context;
-      const tool = prose(AbsolutePath.make(linkedDir), () => dictionaryPath(ctx, linkedDir));
+      const tool = toolFor(linkedDir, ctx);
       const result = await Effect.runPromise(
         tool.execute({ words: ["check"] }, toolContext("ses_test")),
       );
@@ -518,7 +560,7 @@ describe("the configured dictionary", () => {
 });
 
 describe("with no dictionary configured", () => {
-  const bare = prose(AbsolutePath.make(process.cwd()));
+  const bare = toolFor(process.cwd());
 
   const call = async (input: Parameters<typeof bare.execute>[0]) => {
     const result = await Effect.runPromise(bare.execute(input, toolContext("ses_test")));
@@ -558,5 +600,35 @@ describe("with no dictionary configured", () => {
     const clean = await call({ text: "The tool reads the file." });
     expect(clean.hard).toBe(0);
     expect(clean.empty).toEqual(["<text>"]);
+  });
+});
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({})._tag).toBe("Some");
+    for (const field of ["targets", "text", "disable", "words", "dictionary", "limit", "offset"]) {
+      expect(Schema.decodeUnknownOption(Input)({ [field]: undefined })._tag).toBe("None");
+    }
+    const encoded = Schema.encodeSync(Input)({}) as Record<string, unknown>;
+    for (const field of ["targets", "text", "disable", "words", "dictionary", "limit", "offset"]) {
+      expect(field in encoded).toBe(false);
+    }
+    expect(() => Schema.encodeSync(Input)({ limit: undefined } as never)).toThrow();
+  });
+
+  test("output optionals encode absent and refuse explicit undefined", () => {
+    const out = {
+      findings: [],
+      errors: [],
+      empty: [],
+      hard: 0,
+      advisory: 0,
+      total: 0,
+      scanned: 0,
+      truncated: false,
+      rulings: [],
+    };
+    expect(() => Schema.encodeSync(Output)(out as never)).not.toThrow();
+    expect(() => Schema.encodeSync(Output)({ ...out, dictionary: undefined } as never)).toThrow();
   });
 });

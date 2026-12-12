@@ -13,8 +13,8 @@ import { issues } from "../../tools/definitions/issues";
 import { nocturnaTool } from "../../tools/definitions/nocturna";
 import { papercuts } from "../../tools/definitions/papercuts";
 import { pr } from "../../tools/definitions/pr";
-import { prose } from "../../tools/definitions/prose";
-import { routing } from "../../tools/definitions/routing";
+import { prose, proseLayer } from "../../tools/definitions/prose";
+import { routing, routingAppLayer } from "../../tools/definitions/routing";
 import { ripwire } from "../../tools/definitions/search";
 import { skillsTool } from "../../tools/definitions/skills";
 import { solidjs } from "../../tools/definitions/solidjs";
@@ -65,6 +65,17 @@ const historyContext = Effect.runSync(
   ),
 );
 
+const proseContext = Effect.runSync(
+  Effect.scoped(
+    Effect.gen(function* () {
+      const routingContext = yield* Layer.build(routingAppLayer(ctx));
+      return yield* Layer.build(
+        proseLayer(directory).pipe(Layer.provideMerge(Layer.succeedContext(routingContext))),
+      );
+    }),
+  ),
+);
+
 const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   brain(ctx),
   canvases(ctx),
@@ -75,7 +86,7 @@ const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   nocturnaTool(ctx),
   papercuts(ctx),
   pr(ctx),
-  prose(directory),
+  prose(proseContext),
   ripwire(ctx),
   routing(ctx),
   skillsTool(),

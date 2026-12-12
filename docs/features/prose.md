@@ -98,7 +98,7 @@ Every OpenCode source below is at `v2.5.1`, the pin in `package.json`.
 | `ctx.location.directory` | the base a relative target resolves against | `packages/plugin/src/effect/plugin.ts:30` |
 | `Tool` re-export | the type the factory returns, imported from `@opencode/plugin/effect` | `packages/plugin/src/effect/index.ts:18` |
 
-OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:24-26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:57`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:72`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
+OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:24-26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:64`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:79`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
 
 Spectre does not patch the registry after startup and registers no hook for this tool. No built-in tool at `v2.5.1` carries the name `prose`, so the registration shadows nothing. The tool holds no session state, and the only file it reads outside its targets is the dictionary the config names.
 
@@ -178,7 +178,7 @@ A relative path resolves against the config file that names it. A value of `null
 | `rulings` | array of `{ word, verdict, pos, headword, approvedFor, alternatives, meaning, page, alsoNotApprovedFor }` | One row per asked word. |
 | `dictionary` | `{ path, issue, entries, problem? }` | Present only when the call ruled on words. |
 
-- **Errors:** an unknown name in `disable` fails the call with `Tool.Error` and the message `unknown rule: <names>. known: <rule list>` (`tools/definitions/prose/index.ts:113-119`, `tools/definitions/prose/index.ts:278-282`). An unreadable target becomes an `errors` row, never a throw (`tools/definitions/prose/index.ts:121-134`). An unreadable dictionary becomes `dictionary.problem` and every verdict is `unknown` (`tools/definitions/prose/dictionary.ts:131-150`).
+- **Errors:** an unknown name in `disable` fails the call with `Tool.Error` and the message `unknown rule: <names>. known: <rule list>` (`tools/definitions/prose/service.ts:127-133`, `tools/definitions/prose/service.ts:282-291`). An unreadable target becomes an `errors` row, never a throw (`tools/definitions/prose/service.ts:136-146`). An unreadable dictionary becomes `dictionary.problem` and every verdict is `unknown` (`tools/definitions/prose/dictionary.ts:137`).
 
 The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adjective`, `passive-voice`, `present-perfect`, and `long-sentence` (`tools/definitions/prose/rules.ts:81`). The first four and the length cap are hard. Passive voice and present perfect are advisory.
 
@@ -193,7 +193,7 @@ The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adject
 | `dictionary` | string or null | no | none | Path to a JSON export, or `null` to remove one an earlier config file set. |
 
 - **Returns / effects:** the merged config carries `{ path, from }`, resolved against the file that wrote the key (`tools/definitions/routing/load.ts:195`, `tools/definitions/routing/load.ts:217`). With no key, the tool skips the lexical half and still runs the seven rules.
-- **Errors:** a missing file, a file that is not JSON, and JSON without an `entries` array each become a `problem` string on `dictionary`. None of them throws (`tools/definitions/prose/dictionary.ts:132-150`).
+- **Errors:** a missing file, a file that is not JSON, and JSON without an `entries` array each become a `problem` string on `dictionary`. None of them throws (`tools/definitions/prose/dictionary.ts:145`).
 
 ### `grammar`
 
@@ -206,7 +206,7 @@ The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adject
 ### `lintProse` and `countWords`
 
 - **Kind:** library export
-- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/index.ts:267`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:207`)
+- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/service.ts:291`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:207`)
 - **Parameters / properties:** `text` is Markdown. `disabled` names rule ids to skip.
 - **Returns / effects:** `lint` returns findings with `rule`, `level`, `line`, `text`, and `why`. `countWords` counts an inline code span, a link, and a hyphenated compound as one word each (`tools/definitions/prose/rules.ts:83-91`).
 - **Errors:** none. An unknown disabled name is ignored here, and only the tool refuses it.
@@ -235,7 +235,7 @@ sequenceDiagram
   X-->>M: output page
 ```
 
-The tool registers once per plugin instance, in the third load step after agents and skills (`index.ts:34-37`). Registration is the only durable effect, and it ends with the plugin scope. The dictionary file is read on every call that asks about words, so an edit to the export lands on the next call. The configured path is not re-read, because the factory receives it at registration and holds it in a closure (`tools/definitions/prose/index.ts:264-274`). No finding is cached, and two calls with the same input return the same page.
+The tool registers once per plugin instance, in the third load step after agents and skills (`index.ts:34-37`). Registration is the only durable effect, and it ends with the plugin scope. The dictionary file is read on every call that asks about words, so an edit to the export lands on the next call. The configured path is not re-read, because the factory receives it at registration and holds it in a closure (`tools/definitions/prose/service.ts:286-291`). No finding is cached, and two calls with the same input return the same page.
 
 ## 7. Failure modes
 
@@ -245,7 +245,7 @@ The tool registers once per plugin instance, in the third load step after agents
 | `disable` names no known rule | the call fails with `Tool.Error` and `unknown rule: ...`, plus the known list | remove the name |
 | The dictionary file is missing or is not JSON | `dictionary.problem` names the file, and every ruling is `unknown` | fix the path and call again |
 | No dictionary is configured and `words` is asked | `rulings: []` with no `dictionary` block | nothing to fix, the question was not answerable |
-| A file vanishes between the walk and the read | the call rejects, because `Bun.file(path).text()` throws inside the loop (`tools/definitions/prose/index.ts:142`) | call again. Read at source, not probed as a race. |
+| A file vanishes between the walk and the read | the call rejects, because `Bun.file(path).text()` throws inside the loop (`tools/definitions/prose/service.ts:162`) | call again. Read at source, not probed as a race. |
 | `limit` or `offset` is negative | a decode refusal (`None`) | pass a non-negative integer |
 
 The structural half never throws on content. A bad sentence is a finding, and a bad file name is an error row.
@@ -262,7 +262,7 @@ bun test test/tools/prose.test.ts test/tools/dictionary.test.ts
 # Ran 61 tests across 2 files.
 ```
 
-The repo-wide count is pinned at `test/tools/prose.test.ts:389-447` over the tracked surface. It holds `312` passive lines, `14` semicolons, `7` long sentences, `3` present-perfect lines, one phrasal verb, and `9` marketing adjectives. The `docs/` set is outside that surface because `docs.check` gates those pages with the same rules, so an unrelated docs edit cannot move this count.
+The repo-wide count is pinned at `test/tools/prose.test.ts:413` over the tracked surface. It holds `312` passive lines, `14` semicolons, `7` long sentences, `3` present-perfect lines, one phrasal verb, and `9` marketing adjectives. The `docs/` set is outside that surface because `docs.check` gates those pages with the same rules, so an unrelated docs edit cannot move this count.
 
 ```sh
 bun run .probe/live-prose.ts
@@ -317,7 +317,7 @@ bun run docs.check -- docs/features/prose.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
 ```
 
-Two claims rest on a source line alone. The first is the position of tools in the load order, which `index.ts:34-37` states and no test drives. The second is the race in `tools/definitions/prose/index.ts:134`, which is read at source and not induced.
+Two claims rest on a source line alone. The first is the position of tools in the load order, which `index.ts:34-37` states and no test drives. The second is the race in `tools/definitions/prose/service.ts:146`, which is read at source and not induced.
 
 ## 9. Gaps and friction
 
@@ -329,9 +329,9 @@ The other checks pass. The tool reaches the host only through `ctx.tool.transfor
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/prose/index.ts:269`, `tools/index.ts:25`, `skills/definitions/grammar/index.ts:4`
+- **Entry points:** `tools/definitions/prose/index.ts:5`, `tools/index.ts:25`, `skills/definitions/grammar/index.ts:4`
 - **Rules:** `tools/definitions/prose/rules.ts:12`, `tools/definitions/prose/rules.ts:26`, `tools/definitions/prose/rules.ts:81`, `tools/definitions/prose/rules.ts:207`
-- **Dictionary:** `tools/definitions/prose/dictionary.ts:90`, `tools/definitions/prose/dictionary.ts:122`, `tools/definitions/prose/dictionary.ts:173`, `tools/definitions/prose/DICTIONARY.md:7`
+- **Dictionary:** `tools/definitions/prose/dictionary.ts:91`, `tools/definitions/prose/dictionary.ts:123`, `tools/definitions/prose/dictionary.ts:177`, `tools/definitions/prose/DICTIONARY.md:7`
 - **Config:** `tools/definitions/routing/load.ts:195`, `spectre.json:75`
 - **Consumers:** `tools/definitions/pr/lint.ts:1`, `tools/definitions/pr/lint.ts:145`, `scripts/check-docs.ts`
 - **Tests:** `test/tools/prose.test.ts`, `test/tools/dictionary.test.ts`

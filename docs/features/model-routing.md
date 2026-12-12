@@ -90,7 +90,7 @@ Every OpenCode source below sits at `v2.5.1` in the reference checkout, and ever
 | `ctx.tool.hook("execute.after")` | turn drift, counted from the tools that ran | `packages/plugin/src/effect/tool.ts:36` |
 | `ctx.session.instructions.entry.put/remove` | one delegation nudge entry, keyed `spectre.delegation` | `packages/client/src/effect/api/api.ts:1490` |
 
-OpenCode owns the catalogue, the session record, the decision call, and the hook dispatch. Spectre owns the profile file, the selection rule, the judge's question, and the refusal. `tools.update` builds the tool and attaches the guard in the same effect (`tools/index.ts:38`, `tools/index.ts:87`). A tool registered without the guard cannot happen. Every hook registration needs a `Scope` and returns a `Registration` with `dispose` (`packages/plugin/src/effect/registration.ts:13`). The guard never rewrites a call. It fails one, and only `execute.before` may fail with a `Tool.Error` (`packages/plugin/src/effect/tool.ts:57`). Spectre never calls `ctx.model.transform` and never switches the session model, so a routed model reaches exactly one child session.
+OpenCode owns the catalogue, the session record, the decision call, and the hook dispatch. Spectre owns the profile file, the selection rule, the judge's question, and the refusal. `tools.update` builds the tool and attaches the guard in the same effect (`tools/index.ts:38`, `tools/index.ts:94`). A tool registered without the guard cannot happen. Every hook registration needs a `Scope` and returns a `Registration` with `dispose` (`packages/plugin/src/effect/registration.ts:13`). The guard never rewrites a call. It fails one, and only `execute.before` may fail with a `Tool.Error` (`packages/plugin/src/effect/tool.ts:57`). Spectre never calls `ctx.model.transform` and never switches the session model, so a routed model reaches exactly one child session.
 
 ## 4. Using it
 
@@ -104,7 +104,7 @@ Call `tools.spectre.routing({})`. The answer carries every profile, the allowlis
 routing({ task: "restructure the loader across three files without changing behaviour" })
 ```
 
-`judge.status` reads `used` with a `profile` and a `confidence`, or `skipped` with a `reason`. A named profile skips the judge, because the choice is already made (`tools/definitions/routing/service.ts:144`).
+`judge.status` reads `used` with a `profile` and a `confidence`, or `skipped` with a `reason`. A named profile skips the judge, because the choice is already made (`tools/definitions/routing/service.ts:145`).
 
 ### Spend more when the judge is unsure
 
@@ -112,7 +112,7 @@ A `confidence` below `judge.threshold` sets `judge.escalated` and `judge.effort`
 
 ### Answer the setup question once
 
-A project with no file and no usable session model answers `status: "setup"` with the starter set. Call `routing({ setup: "accepted" })` to write it, or `routing({ setup: "declined" })` to store the refusal. The tool asserts `edit` permission for the target path before it writes. It then writes the file through a temporary name and a rename (`tools/definitions/routing/service.ts:506`, `tools/definitions/routing/write.ts:72`).
+A project with no file and no usable session model answers `status: "setup"` with the starter set. Call `routing({ setup: "accepted" })` to write it, or `routing({ setup: "declined" })` to store the refusal. The tool asserts `edit` permission for the target path before it writes. It then writes the file through a temporary name and a rename (`tools/definitions/routing/service.ts:507`, `tools/definitions/routing/write.ts:72`).
 
 ### Spawn on the ref
 
@@ -393,7 +393,7 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers throu
 ## 10. References
 
 - **Entry points:** `tools/definitions/routing/index.ts:9`, `tools/definitions/routing/guard.ts:389`, `skills/definitions/model-router/SKILL.md:1`
-- **Internals:** `tools/definitions/routing/resolve.ts:303`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:93`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:139`, `tools/definitions/routing/locate.ts:161`, `tools/definitions/routing/host.ts:29`, `tools/definitions/routing/write.ts:72`, `tools/definitions/routing/delegation.ts:29`
+- **Internals:** `tools/definitions/routing/resolve.ts:303`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:93`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:139`, `tools/definitions/routing/locate.ts:161`, `tools/definitions/routing/host.ts:27`, `tools/definitions/routing/write.ts:72`, `tools/definitions/routing/delegation.ts:29`
 - **Tests:** `test/routing/resolve.test.ts`, `test/routing/effort.test.ts`, `test/routing/policy.test.ts`, `test/routing/judge.test.ts`, `test/routing/jev.test.ts`, `test/routing/guard.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/skills/model-router.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1592`, `packages/client/src/effect/api/api.ts:1490`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:96`, `packages/schema/src/model.ts:146`
 - **Related:** [Configuration](./configuration.md), [Delegation to subagents](./delegation.md), [Agent registry](./agent-registry.md), [Architecture](../ARCHITECTURE.md)

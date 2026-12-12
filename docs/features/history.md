@@ -225,7 +225,7 @@ sequenceDiagram
   Tool-->>Model: output
 ```
 
-A call runs five subprocesses at most, and each one finishes inside the call. The feature writes no file, opens no cache, and holds no state between calls, so `codemode.idempotent` is safe at a Code Mode suspend. The same input over the same repository returns the same output. Order matters inside the reader: the tracked check gates the rest, and a failed tracked check returns before any log read. The `limit` check follows the tracked check, and a refused `limit` also returns before any log read. The tool captures the directory once at registration (tools/index.ts:46), so every subprocess runs in the directory that the plugin instance was created for.
+A call runs five subprocesses at most, and each one finishes inside the call. The feature writes no file, opens no cache, and holds no state between calls, so `codemode.idempotent` is safe at a Code Mode suspend. The same input over the same repository returns the same output. Order matters inside the reader: the tracked check gates the rest, and a failed tracked check returns before any log read. The `limit` check follows the tracked check, and a refused `limit` also returns before any log read. The tool captures the directory once at registration (tools/index.ts:53), so every subprocess runs in the directory that the plugin instance was created for.
 
 ## 7. Failure modes
 
@@ -307,7 +307,7 @@ The seven gap-lens checks return pass for registration, scope, permission, suspe
 
 - **Entry points:** tools/definitions/history/index.ts:10, tools/definitions/history/read.ts:145
 - **Internals:** tools/definitions/history/parse.ts:26, tools/definitions/history/parse.ts:81, tools/definitions/history/read.ts:16, tools/definitions/history/read.ts:52
-- **Registration:** tools/index.ts:57, tools/index.ts:62
+- **Registration:** tools/index.ts:64, tools/index.ts:69
 - **Tests:** test/history/history.test.ts, test/tools/history.test.ts
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/registration.ts:27`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:147`, `packages/plugin/src/effect/vcs.ts:27`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Tool registration and Code Mode](./tools-system.md), [Comment and suppression inventory](./comments.md)

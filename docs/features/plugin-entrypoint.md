@@ -86,7 +86,7 @@ The order is fixed by the effect body: agents at `index.ts:34`, skills at `index
 
 The id is `yriveiro.spectre` (`index.ts:28`). A second loaded copy of that id is not fatal. The host keeps the first generation in boot order and records the later copies as failed with `Duplicate plugin ID` (`packages/core/src/plugin/supervisor.ts` L99-113). Spectre does not choose the winner, and it does not add its own id to a registry.
 
-Spectre does not replace a built-in agent, skill, tool, or command. Every id it registers is its own, and the tool transform registers the `spectre` namespace (`tools/index.ts:72`). The entrypoint starts no timer and no polling loop. The only long-lived work it starts is the scoped `filesystem.changed` subscription named above.
+Spectre does not replace a built-in agent, skill, tool, or command. Every id it registers is its own, and the tool transform registers the `spectre` namespace (`tools/index.ts:79`). The entrypoint starts no timer and no polling loop. The only long-lived work it starts is the scoped `filesystem.changed` subscription named above.
 
 ## 4. Using it
 
@@ -105,7 +105,7 @@ A config edit triggers activation again, debounced by 100 ms (`packages/core/src
 
 ### Confirm the plugin registered
 
-The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:28`), tools (`tools/index.ts:78`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
+The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:28`), tools (`tools/index.ts:85`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
 
 ### Add a registration step
 
@@ -157,9 +157,9 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 ### `tools.update(ctx)`
 
 - **Kind:** internal registration step, exported from `tools/index.ts`
-- **Signature:** `update(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`tools/index.ts:106`)
-- **Parameters / properties:** the full context. The step uses `ctx.location.directory` to build each tool's closure (`tools/index.ts:25-55`).
-- **Returns / effects:** registers one tool transform that adds nineteen tools and names the namespace `spectre` (`tools/index.ts:53`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:99`). It logs the tool ids (`tools/index.ts:78`).
+- **Signature:** `update(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`tools/index.ts:113`)
+- **Parameters / properties:** the full context. The step uses `ctx.location.directory` to build each tool's closure (`tools/index.ts:25-62`).
+- **Returns / effects:** registers one tool transform that adds nineteen tools and names the namespace `spectre` (`tools/index.ts:60`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:106`). It logs the tool ids (`tools/index.ts:85`).
 - **Errors:** none typed, because the config read returns problems as data (`tools/definitions/routing/load.ts` L98-105). A JSON syntax error in `spectre.json` reaches the routing tool's output, not a load failure.
 
 ### `commands.update(ctx)`
@@ -304,7 +304,7 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
-- **Internals:** `agents/index.ts:99`, `skills/index.ts:12`, `tools/index.ts:106`, `commands/index.ts:13`, `skills/definitions/index.ts:224`
+- **Internals:** `agents/index.ts:99`, `skills/index.ts:12`, `tools/index.ts:113`, `commands/index.ts:13`, `skills/definitions/index.ts:224`
 - **Tests:** `test/barrel-imports.test.ts:26`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` L67, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L184, `packages/plugin/src/host.ts` L56
 - **Related:** [Architecture](../ARCHITECTURE.md)

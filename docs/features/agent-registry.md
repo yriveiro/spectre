@@ -116,7 +116,7 @@ Use `sicko` for a comment pass and `nocturna` for a session audit. All four dele
 
 ### Name an agent in a routing profile
 
-A profile's `agent` must appear in `agentIds`, or validation rejects the profile (`tools/definitions/routing/service.ts:328`). The refusal names the profile, not the registry, so a typo reads as a bad config entry.
+A profile's `agent` must appear in `agentIds`, or validation rejects the profile (`tools/definitions/routing/service.ts:329`). The refusal names the profile, not the registry, so a typo reads as a bad config entry.
 
 ## 5. Contract
 

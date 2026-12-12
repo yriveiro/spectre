@@ -10,8 +10,8 @@ import { issues, issuesAppLayer } from "./definitions/issues";
 import { attachSkillTelemetry, nocturnaLayer, nocturnaTool } from "./definitions/nocturna";
 import { papercuts, papercutsAppLayer } from "./definitions/papercuts";
 import { pr, prAppLayer } from "./definitions/pr";
-import { prose } from "./definitions/prose";
-import { attachRoutingGuard, dictionaryPath, routing } from "./definitions/routing";
+import { prose, proseLayer } from "./definitions/prose";
+import { attachRoutingGuard, routing, routingAppLayer } from "./definitions/routing";
 import { attachSearch, ripwire, search, searchAppLayer } from "./definitions/search";
 import { skillsTool } from "./definitions/skills";
 import { solidjs } from "./definitions/solidjs";
@@ -36,7 +36,14 @@ const register = (ctx: Plugin.Context) =>
     const searchContext = yield* Layer.build(searchAppLayer(ctx));
     const listed = comments(ctx);
     const snapshot = files(ctx);
-    const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
+    const routingContext = yield* Layer.build(routingAppLayer(ctx));
+    const said = prose(
+      yield* Layer.build(
+        proseLayer(ctx.location.directory).pipe(
+          Layer.provideMerge(Layer.succeedContext(routingContext)),
+        ),
+      ),
+    );
     const route = routing(ctx);
     const trees = worktrees(ctx);
     const prs = stack(yield* Layer.build(stackAppLayer(ctx.location.directory)));
