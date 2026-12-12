@@ -1,21 +1,9 @@
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
+import { degradeOr } from "#tools/result";
 import type { Contract, Feature, GoalView } from "./contract";
 import { ledgerPath } from "./contract";
 
-/**
- * The ledger is prose, and this module owns its header. The model appends one
- * row per round; nothing here parses a row or rewrites an earlier section.
- *
- * The file is the durable half. The host keeps only `Goal.State` (objective,
- * status, rounds, the reviewer's last reason), and a continuation carries one
- * reviewer sentence. After a pause, a restart or a compaction, `.spectre/run.md`
- * is what a later round or a later session reads.
- */
-
-export type HeaderWrite =
-  | { readonly status: "written" }
-  | { readonly status: "present" }
-  | { readonly status: "failed"; readonly why: string };
+const whyOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 
 const header = (goal: GoalView, contract: Contract, place: Feature, sessionID: string): string =>
   [
@@ -34,11 +22,18 @@ const header = (goal: GoalView, contract: Contract, place: Feature, sessionID: s
     "",
   ].join("\n");
 
-/**
- * Append the section once. A second `arm` for the same goal — the idempotent
- * path — finds its id already there and writes nothing.
- */
 export const ensureHeader = Effect.fn("spectre.goal.ledger.header")(function* (
+  goal: GoalView,
+  contract: Contract,
+  place: Feature,
+  sessionID: string,
+) {
+  return yield* degradeOr(ensureHeaderInner(goal, contract, place, sessionID), (cause) =>
+    Effect.succeed({ status: "failed" as const, why: whyOf(Cause.squash(cause)) }),
+  );
+});
+
+const ensureHeaderInner = Effect.fn("spectre.goal.ledger.header.inner")(function* (
   goal: GoalView,
   contract: Contract,
   place: Feature,
@@ -46,9 +41,9 @@ export const ensureHeader = Effect.fn("spectre.goal.ledger.header")(function* (
 ) {
   const path = ledgerPath(place.directory);
   const file = Bun.file(path);
-  const write = Effect.fn("spectre.goal.ledger.write")(function* (content: string) {
+  const write = Effect.fn("spectre.goal.ledger.write")(function* (render: () => string) {
     yield* Effect.tryPromise({
-      try: () => Bun.write(path, content),
+      try: () => Bun.write(path, render()),
       catch: (cause) => cause,
     });
   });
@@ -58,7 +53,7 @@ export const ensureHeader = Effect.fn("spectre.goal.ledger.header")(function* (
   if (existing._tag === "Failure")
     return {
       status: "failed" as const,
-      why: existing.failure instanceof Error ? existing.failure.message : String(existing.failure),
+      why: whyOf(existing.failure),
     };
   if (existing.success) {
     const text = yield* Effect.result(
@@ -67,27 +62,31 @@ export const ensureHeader = Effect.fn("spectre.goal.ledger.header")(function* (
     if (text._tag === "Failure")
       return {
         status: "failed" as const,
-        why: text.failure instanceof Error ? text.failure.message : String(text.failure),
+        why: whyOf(text.failure),
       };
     const heading = `## Goal ${goal.id}`;
     if (text.success.split("\n").some((line) => line.trim() === heading))
       return { status: "present" as const };
     const tail = text.success.replace(/\s*$/, "");
     const wrote = yield* Effect.result(
-      write(`${tail === "" ? "" : `${tail}\n\n`}${header(goal, contract, place, sessionID)}\n`),
+      write(
+        () => `${tail === "" ? "" : `${tail}\n\n`}${header(goal, contract, place, sessionID)}\n`,
+      ),
     );
     if (wrote._tag === "Failure")
       return {
         status: "failed" as const,
-        why: wrote.failure instanceof Error ? wrote.failure.message : String(wrote.failure),
+        why: whyOf(wrote.failure),
       };
     return { status: "written" as const };
   }
-  const created = yield* Effect.result(write(`${header(goal, contract, place, sessionID)}\n`));
+  const created = yield* Effect.result(
+    write(() => `${header(goal, contract, place, sessionID)}\n`),
+  );
   if (created._tag === "Failure")
     return {
       status: "failed" as const,
-      why: created.failure instanceof Error ? created.failure.message : String(created.failure),
+      why: whyOf(created.failure),
     };
   return { status: "written" as const };
 });

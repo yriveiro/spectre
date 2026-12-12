@@ -9,18 +9,6 @@ import { compose, type GoalView, ledgerPath, parseContract, refusal } from "./co
 import { ensureHeader } from "./ledger";
 import { place as readPlace } from "./read";
 
-/**
- * The tool is the only boundary between a Spectre run and the host's `/goal`
- * loop. The host owns the loop, the reviewer, the round budget and the pause
- * rules. This tool owns the four facts the host cannot know: where the session
- * stands, what "done" means, which command settles it, and where the ledger is.
- *
- * `arm` composes, calls the built-in command, and reads the state back. The read
- * back is what makes it a boundary rather than a forwarder: a later command
- * transform shadows by name (`packages/core/src/command.ts` uses `editor.set`),
- * so a call that only forwards would report `armed` while nothing ran.
- */
-
 const GoalStatus = Schema.Literals(["active", "paused", "complete"]);
 
 const GoalViewSchema = Schema.Struct({
@@ -248,7 +236,7 @@ const status = (ctx: Plugin.Context, sessionID: Session.ID) =>
     );
     const ledgerExists = yield* Effect.tryPromise({
       try: () => Bun.file(ledger).exists(),
-      catch: (cause) => cause,
+      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
     });
 
     return {
@@ -260,7 +248,7 @@ const status = (ctx: Plugin.Context, sessionID: Session.ID) =>
     };
   });
 
-const executeGoal = (ctx: Plugin.Context) =>
+const executeGoal = (ctx: Plugin.Context, process: ProcessService) =>
   Effect.fn("spectre.goal.execute")(function* (input: typeof Input.Type, context: Tool.Context) {
     const sessionID = context?.sessionID;
     if (sessionID === undefined)
@@ -273,7 +261,7 @@ const executeGoal = (ctx: Plugin.Context) =>
         return input.action === "arm"
           ? yield* arm(ctx, sessionID, input)
           : yield* status(ctx, sessionID);
-      }),
+      }).pipe(Effect.provideService(Process, process)),
       (cause) => Effect.succeed(failed(`The goal tool failed: ${String(Cause.squash(cause))}`)),
     );
     return { output };
@@ -283,20 +271,32 @@ interface GoalInterface {
   readonly execute: (
     input: typeof Input.Type,
     context: Tool.Context,
-  ) => Effect.Effect<{ output: typeof Output.Type }, Tool.Error, Process>;
+  ) => Effect.Effect<{ output: typeof Output.Type }, Tool.Error>;
 }
 
 export class GoalService extends Context.Service<GoalService, GoalInterface>()("spectre/Goal") {}
 
-const layerFor = (ctx: Plugin.Context) =>
-  Layer.succeed(GoalService)({
-    execute: (input, context) => executeGoal(ctx)(input, context),
-  });
+type ProcessService = Context.Service.Shape<typeof Process>;
 
-export const appLayer = (ctx: Plugin.Context) => Layer.mergeAll(layerFor(ctx), Process.layer);
+const layerFor = (ctx: Plugin.Context) =>
+  Layer.effect(
+    GoalService,
+    Effect.gen(function* () {
+      const process = yield* Process;
+      return {
+        execute: (input: typeof Input.Type, context: Tool.Context) =>
+          executeGoal(ctx, process)(input, context),
+      } satisfies GoalInterface;
+    }),
+  );
+
+export const goalLayer = (ctx: Plugin.Context) => layerFor(ctx);
+
+export const appLayer = (ctx: Plugin.Context) =>
+  layerFor(ctx).pipe(Layer.provideMerge(Process.layer));
 
 export const provideGoal = <A, E>(
   ctx: Plugin.Context,
-  context: Context.Context<GoalService | Process> | undefined,
-  program: Effect.Effect<A, E, GoalService | Process>,
+  context: Context.Context<GoalService> | undefined,
+  program: Effect.Effect<A, E, GoalService>,
 ): Effect.Effect<A, E, never> => provideWith(appLayer(ctx), context, program);

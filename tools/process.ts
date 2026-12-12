@@ -23,6 +23,7 @@ const messageOf = (cause: unknown): string =>
 
 const runProcess = Effect.fn("Process.run")(function* (input: ProcessRun) {
   const spawnFailure = (cause: unknown) => new SpawnError({ message: messageOf(cause) });
+  // Bun.spawn throws ENOENT synchronously from posix_spawn for a missing binary or cwd; the try maps it to SpawnError.
   const proc = yield* Effect.try({
     try: () =>
       Bun.spawn([input.command, ...input.args], {
