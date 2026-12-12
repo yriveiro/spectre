@@ -172,14 +172,14 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | Tool | `codemode` | `permission` | Purpose | Declared at |
 | --- | --- | --- | --- | --- |
 | `brain` | `true` | `read` | Query and record project memory in `.spectre/brain`. | `tools/definitions/brain/index.ts:43` |
-| `canvas` | `true` | `canvas` | Publish or patch HTML, diagram, and review artifacts. | `tools/definitions/canvas/index.ts:20` |
+| `canvas` | `true` | `canvas` | Publish or patch HTML, diagram, and review artifacts. | `tools/definitions/canvas/index.ts:21` |
 | `comments` | `{ idempotent: true }` | `read` | Inventory comments, docblocks, and suppressions. | `tools/definitions/comments/index.ts:186` |
 | `files` | `{ idempotent: true }` | `read` | Read project files in one call under a byte budget. | `tools/definitions/files/index.ts` |
 | `goal` | `true` | `goal` | Arm or inspect the session `/goal` loop ledger. | `tools/definitions/goal/index.ts:271` |
 | `history` | `{ idempotent: true }` | `read` | Read git history, blame, and pickaxe origin. | `tools/definitions/history/index.ts:80` |
 | `issues` | `true` | `issues` | File deduplicated agent findings, search issues, and list labels on GitHub and GitLab. | `tools/definitions/issues/index.ts:8` |
-| `nocturna` | `true` | `read` | Collect and watermark past sessions for audits. | `tools/definitions/nocturna/index.ts:39` |
-| `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:1105` |
+| `nocturna` | `true` | `read` | Collect and watermark past sessions for audits. | `tools/definitions/nocturna/index.ts:40` |
+| `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:30` |
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:11` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:272` |
 | `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:597` |

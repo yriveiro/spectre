@@ -1659,3 +1659,48 @@ describe("real bun:sqlite host-schema integration, concurrency, Code Mode execut
     expect(afterResolve).toBe(before);
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  const decodes = (value: unknown) => Schema.decodeUnknownOption(PapercutsInput)(value)._tag;
+
+  test("query optionals: absent decodes, explicit undefined refuses", () => {
+    expect(decodes({})).toBe("Some");
+    for (const field of [
+      "action",
+      "query",
+      "target",
+      "targetKind",
+      "groupId",
+      "status",
+      "project",
+      "sinceDays",
+      "limit",
+      "includeOccurrences",
+    ]) {
+      expect(decodes({ [field]: undefined })).toBe("None");
+    }
+    const encoded = Schema.encodeSync(PapercutsInput)({}) as Record<string, unknown>;
+    for (const field of ["query", "target", "limit"]) expect(field in encoded).toBe(false);
+    expect(() => Schema.encodeSync(PapercutsInput)({ limit: undefined } as never)).toThrow();
+  });
+
+  test("log and resolve optionals refuse explicit undefined", () => {
+    const log = {
+      action: "log",
+      targetKind: "tool",
+      target: "tools.spectre.worktrees",
+      tried: "tried it",
+      expected: "works",
+      actual: "fails",
+    };
+    expect(decodes(log)).toBe("Some");
+    for (const field of ["suggestedFix", "workaround", "context", "groupId"]) {
+      expect(decodes({ ...log, [field]: undefined })).toBe("None");
+    }
+    const resolve = { action: "resolve", groupId: "pc_0123456789ab", resolution: "fixed" };
+    expect(decodes(resolve)).toBe("Some");
+    for (const field of ["status", "workaround", "fixedInVersion"]) {
+      expect(decodes({ ...resolve, [field]: undefined })).toBe("None");
+    }
+  });
+});

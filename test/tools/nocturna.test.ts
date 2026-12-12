@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect";
+import { papercutsAppLayer } from "#tools/definitions/papercuts";
 import { renderCatalog } from "../../skills/catalog";
 import { definitions } from "../../skills/definitions";
 import { NAMESPACE_DESCRIPTION } from "../../tools";
@@ -1475,7 +1476,7 @@ describe("auxiliary defect isolation", () => {
     const built = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          return yield* Layer.build(stub);
+          return yield* Layer.build(Layer.mergeAll(stub, papercutsAppLayer(ctx)));
         }),
       ),
     );

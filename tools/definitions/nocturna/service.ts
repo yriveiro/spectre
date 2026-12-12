@@ -2,7 +2,12 @@ import { Agent, type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Cause, Context, Effect, Layer, Option, Result, Schema } from "effect";
 import { provideWith } from "#tools/result";
-import { type PapercutRollup, PapercutRollupSchema, summarizeOpenPapercuts } from "../papercuts";
+import {
+  type PapercutRollup,
+  PapercutRollupSchema,
+  PapercutsService,
+  papercutsAppLayer,
+} from "../papercuts";
 import {
   digestSession,
   inspectMessages,
@@ -838,10 +843,15 @@ const collectVisiblePapercuts = (
   callerInfo: Session.Info | undefined,
   context: Tool.Context | undefined,
   cutoffAt: number,
-): Effect.Effect<PapercutRollup, Tool.Error> =>
+): Effect.Effect<PapercutRollup, Tool.Error, PapercutsService> =>
   canReadPapercuts(ctx, callerInfo, context).pipe(
     Effect.flatMap((allowed) =>
-      allowed ? summarizeOpenPapercuts(ctx, cutoffAt) : Effect.succeed(UNAVAILABLE_PAPERCUTS),
+      allowed
+        ? Effect.gen(function* () {
+            const papercuts = yield* PapercutsService;
+            return yield* papercuts.summarize(cutoffAt);
+          })
+        : Effect.succeed(UNAVAILABLE_PAPERCUTS),
     ),
   );
 
@@ -1049,7 +1059,7 @@ const runNocturna = (
   ctx: Plugin.Context,
   payload: typeof NocturnaPayload.Type,
   context: Tool.Context,
-): Effect.Effect<NocturnaResult, Tool.Error> => {
+): Effect.Effect<NocturnaResult, Tool.Error, PapercutsService> => {
   if (payload.input.action === "inspect") return runInspect(ctx, payload.input);
   if (payload.input.action === "mark") return runMark(ctx, payload.input, payload.now);
   return collectNocturna(ctx, payload.input, context, payload.now);
@@ -1062,12 +1072,13 @@ interface NocturnaInterface {
     now: number,
   ) => Effect.Effect<
     { readonly output: typeof CollectedOutput.Type; readonly content: string },
-    Tool.Error
+    Tool.Error,
+    PapercutsService
   >;
   readonly run: (
     payload: typeof NocturnaPayload.Type,
     context: Tool.Context,
-  ) => Effect.Effect<NocturnaResult, Tool.Error>;
+  ) => Effect.Effect<NocturnaResult, Tool.Error, PapercutsService>;
 }
 
 export class Nocturna extends Context.Service<Nocturna, NocturnaInterface>()("spectre/Nocturna") {}
@@ -1080,10 +1091,11 @@ const layerFor = (ctx: Plugin.Context) =>
 
 export const nocturnaLayer = (ctx: Plugin.Context) => layerFor(ctx);
 
-export const appLayer = (ctx: Plugin.Context) => layerFor(ctx);
+export const appLayer = (ctx: Plugin.Context) =>
+  layerFor(ctx).pipe(Layer.provideMerge(papercutsAppLayer(ctx)));
 
 export const provideNocturna = <A, E>(
   ctx: Plugin.Context,
-  context: Context.Context<Nocturna> | undefined,
-  program: Effect.Effect<A, E, Nocturna>,
+  context: Context.Context<Nocturna | PapercutsService> | undefined,
+  program: Effect.Effect<A, E, Nocturna | PapercutsService>,
 ): Effect.Effect<A, E, never> => provideWith(appLayer(ctx), context, program);

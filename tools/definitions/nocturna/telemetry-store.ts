@@ -1,5 +1,6 @@
 import type { Plugin } from "@opencode/plugin/effect";
 import { Cause, Effect, Option, Schema } from "effect";
+import { degradeOr } from "#tools/result";
 
 export const TELEMETRY_KEY_PREFIX = "nocturna:skill:v1:";
 export const TELEMETRY_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
@@ -88,15 +89,11 @@ export const causeKindOf = (cause: Cause.Cause<unknown>): string => {
 };
 
 const degrade = <A>(code: string, effect: Effect.Effect<A, unknown, never>) =>
-  Effect.exit(effect).pipe(
-    Effect.flatMap((exit) => {
-      if (exit._tag === "Success") return Effect.succeed(exit.value);
-      if (Cause.hasInterrupts(exit.cause)) return Effect.interrupt;
-      return Effect.logWarning("nocturna telemetry storage failed", {
-        code,
-        cause: causeKindOf(exit.cause),
-      }).pipe(Effect.as(undefined));
-    }),
+  degradeOr(effect, (cause) =>
+    Effect.logWarning("nocturna telemetry storage failed", {
+      code,
+      cause: causeKindOf(cause),
+    }).pipe(Effect.as(undefined)),
   );
 
 export const mergeAttributedStep = (

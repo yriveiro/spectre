@@ -8,7 +8,7 @@ import { goal } from "./definitions/goal";
 import { historyTool } from "./definitions/history";
 import { issues, issuesAppLayer } from "./definitions/issues";
 import { attachSkillTelemetry, nocturnaAppLayer, nocturnaTool } from "./definitions/nocturna";
-import { papercuts } from "./definitions/papercuts";
+import { papercuts, papercutsAppLayer } from "./definitions/papercuts";
 import { pr, prAppLayer } from "./definitions/pr";
 import { prose } from "./definitions/prose";
 import { attachRoutingGuard, dictionaryPath, routing } from "./definitions/routing";
@@ -49,7 +49,7 @@ const register = (ctx: Plugin.Context) =>
     const checked = ripwire(ctx, searchContext);
     const catalog = skillsTool();
     const audits = nocturnaTool(ctx, Date.now, nocturnaContext);
-    const cuts = papercuts(ctx);
+    const cuts = papercuts(ctx, Date.now, {}, yield* Layer.build(papercutsAppLayer(ctx)));
 
     yield* ctx.tool.transform((editor) => {
       editor.add(listed);

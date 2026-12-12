@@ -81,7 +81,7 @@ The store holds two record types and no group record. Each occurrence carries a 
 
 The host namespaces plugin storage by plugin id, not by project. It prefixes every key with `plugin:<hex id>:` (`packages/core/src/plugin/host.ts:767`). The key-value table itself is install-wide and global (`packages/core/src/kv.ts:104`), so every project reads one store. Every source citation above resolves at tag `v2.5.1` of the host repository.
 
-Spectre supplies the two prefixes, the fold, the group identity, the redaction, and the retention rule. It registers through `ctx.tool.transform` in `tools/index.ts:48` and adds the tool at `tools/index.ts:68`. The tool declares `codemode: true` and `permission: "papercuts"` (`tools/definitions/papercuts/index.ts:1105`). Nocturna reads the same store in process through `summarizeOpenPapercuts`, and gates that read with `ctx.permission.assert` on the same action (`tools/definitions/nocturna/service.ts:323`, `tools/definitions/nocturna/service.ts:347`). Nothing writes a file, opens a socket, or polls a session.
+Spectre supplies the two prefixes, the fold, the group identity, the redaction, and the retention rule. It registers through `ctx.tool.transform` in `tools/index.ts:48` and adds the tool at `tools/index.ts:68`. The tool declares `codemode: true` and `permission: "papercuts"` (`tools/definitions/papercuts/index.ts:30`). Nocturna reads the same store in process through `summarizeOpenPapercuts`, and gates that read with `ctx.permission.assert` on the same action (`tools/definitions/nocturna/service.ts:328`, `tools/definitions/nocturna/service.ts:352`). Nothing writes a file, opens a socket, or polls a session.
 
 ## 4. Using it
 
@@ -135,9 +135,9 @@ A later occurrence that folds after the resolution reopens the group and keeps `
 
 - **Kind:** tool, Code Mode only
 - **Signature:** `papercuts(ctx: Plugin.Context, clock: () => number = Date.now, options: PapercutsStoreOptions = {}): Tool.Info<typeof PapercutsInput, typeof PapercutsOutput>`
-- **Parameters / properties:** `PapercutsInput` is `Schema.Union([LogInput, ResolveInput, QueryInput])` (`tools/definitions/papercuts/index.ts:154`). The tables below list every field.
-- **Returns / effects:** `QueriedOutput`, `LoggedOutput`, `ResolvedOutput`, or `RejectedOutput` (`tools/definitions/papercuts/index.ts:197`).
-- **Errors:** `Tool.Error` with message `Failed to access papercut storage.` for any storage defect (`tools/definitions/papercuts/index.ts:295`). Every refusal is a `rejected` output, never a thrown error.
+- **Parameters / properties:** `PapercutsInput` is `Schema.Union([LogInput, ResolveInput, QueryInput])` (`tools/definitions/papercuts/service.ts:150`). The tables below list every field.
+- **Returns / effects:** `QueriedOutput`, `LoggedOutput`, `ResolvedOutput`, or `RejectedOutput` (`tools/definitions/papercuts/service.ts:238`).
+- **Errors:** `Tool.Error` with message `Failed to access papercut storage.` for any storage defect (`tools/definitions/papercuts/service.ts:289`). Every refusal is a `rejected` output, never a thrown error.
 
 | Field | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ Output shapes:
 | `resolved` | `groupId`, `stateStatus`, `wrote`, `resolution`, `prunedKeys`, `scanTruncated` |
 | `rejected` | `action`, `reason` |
 
-Each `items` entry is a `PapercutGroupSchema` value. The identity fields are `groupId`, `status`, `reopened`, `targetKind`, `target`, and `canonicalTarget`. The counters and times are `occurrences`, `sessions`, `projects`, `repos`, `firstSeenAt`, and `lastSeenAt`, plus `score` on a ranked query. The text fields are `latestTried`, `latestExpected`, `latestActual`, `suggestedFix`, `workaround`, `resolution`, `previousResolution`, and `fixedInVersion`. `samples` holds up to five occurrence samples (`tools/definitions/papercuts/index.ts:172`).
+Each `items` entry is a `PapercutGroupSchema` value. The identity fields are `groupId`, `status`, `reopened`, `targetKind`, `target`, and `canonicalTarget`. The counters and times are `occurrences`, `sessions`, `projects`, `repos`, `firstSeenAt`, and `lastSeenAt`, plus `score` on a ranked query. The text fields are `latestTried`, `latestExpected`, `latestActual`, `suggestedFix`, `workaround`, `resolution`, `previousResolution`, and `fixedInVersion`. `samples` holds up to five occurrence samples (`tools/definitions/papercuts/service.ts:168`).
 
 The refusal shapes, copied from source:
 
@@ -182,22 +182,22 @@ The refusal shapes, copied from source:
 ### `query` (default action)
 
 - **Kind:** tool action
-- **Signature:** `QueryInput` (`tools/definitions/papercuts/index.ts:118`)
+- **Signature:** `QueryInput` (`tools/definitions/papercuts/service.ts:110`)
 - **Returns:** `QueriedOutput`. Status defaults to `open`. Text ranks by BM25 over `target`, `canonicalTarget`, and the concatenated body, with an exact-target bonus (`tools/definitions/papercuts/normalize.ts:233`).
 - **Errors:** `Invalid groupId format: <id>`.
 
 ### `log`
 
 - **Kind:** tool action
-- **Signature:** `LogInput` (`tools/definitions/papercuts/index.ts:58`)
-- **Returns:** `LoggedOutput`. The write takes the process-wide lock, loads the store, resolves the group, and appends one occurrence at `papercut:v1:o:<uuidv7>` (`tools/definitions/papercuts/index.ts:776`). The lock is one `Semaphore` for the whole process by design: `ctx.storage` has no compare-and-set, so a per-instance lock would let two project instances interleave a read-modify-write (`tools/definitions/papercuts/store.ts:48`); `#226` allows that exception.
+- **Signature:** `LogInput` (`tools/definitions/papercuts/service.ts:50`)
+- **Returns:** `LoggedOutput`. The write takes the process-wide lock, loads the store, resolves the group, and appends one occurrence at `papercut:v1:o:<uuidv7>` (`tools/definitions/papercuts/service.ts:778`). The lock is one `Semaphore` for the whole process by design: `ctx.storage` has no compare-and-set, so a per-instance lock would let two project instances interleave a read-modify-write (`tools/definitions/papercuts/store.ts:48`); `#226` allows that exception.
 - **Errors:** the empty-field refusals, the surface-name refusal, an invalid, unknown, or truncated `groupId`, the canonical mismatch, and the occurrence capacity message.
 
 ### `resolve`
 
 - **Kind:** tool action
-- **Signature:** `ResolveInput` (`tools/definitions/papercuts/index.ts:95`)
-- **Returns:** `ResolvedOutput`. A redundant state writes nothing and returns `wrote: false`. Every call prunes expired resolved groups after the write (`tools/definitions/papercuts/index.ts:1066`).
+- **Signature:** `ResolveInput` (`tools/definitions/papercuts/service.ts:87`)
+- **Returns:** `ResolvedOutput`. A redundant state writes nothing and returns `wrote: false`. Every call prunes expired resolved groups after the write (`tools/definitions/papercuts/service.ts:1065`).
 - **Errors:** `Invalid groupId format: <id>`, `resolution must be non-empty.`, an unknown or truncated `groupId`, and the state capacity message.
 
 ### `summarizeOpenPapercuts`
@@ -229,7 +229,7 @@ sequenceDiagram
   Tool-->>Model: "LoggedOutput"
 ```
 
-The log is append-only. An occurrence never changes an existing key, and a state event is a new key with a new UUIDv7. Every read rebuilds the groups from the full prefix scan, so a write has no cached state to invalidate. Event order comes from `(at, id)`, with occurrence before state on an exact tie (`tools/definitions/papercuts/fold.ts:254`). Retention runs after a resolve and never during a truncated scan. A partial scan cannot prove that every key of a group is visible (`tools/definitions/papercuts/store.ts:239`). A group holds at most 50 occurrences since its last resolve, and one session counts once (`tools/definitions/papercuts/index.ts:799`). The store keeps durable state only in `ctx.storage`, and a plugin reload loses nothing.
+The log is append-only. An occurrence never changes an existing key, and a state event is a new key with a new UUIDv7. Every read rebuilds the groups from the full prefix scan, so a write has no cached state to invalidate. Event order comes from `(at, id)`, with occurrence before state on an exact tie (`tools/definitions/papercuts/fold.ts:254`). Retention runs after a resolve and never during a truncated scan. A partial scan cannot prove that every key of a group is visible (`tools/definitions/papercuts/store.ts:239`). A group holds at most 50 occurrences since its last resolve, and one session counts once (`tools/definitions/papercuts/service.ts:795`). The store keeps durable state only in `ctx.storage`, and a plugin reload loses nothing.
 
 ## 7. Failure modes
 
@@ -301,10 +301,10 @@ None measured. The process-wide `Semaphore` is the `#226` exception, not a leak.
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/papercuts/index.ts:1098`, `tools/definitions/papercuts/index.ts:468`, `tools/definitions/papercuts/index.ts:839`, `tools/definitions/papercuts/index.ts:1020`, `tools/definitions/papercuts/index.ts:1077`
+- **Entry points:** `tools/definitions/papercuts/index.ts:22`, `tools/definitions/papercuts/service.ts:467`, `tools/definitions/papercuts/service.ts:838`, `tools/definitions/papercuts/service.ts:1016`, `tools/definitions/papercuts/service.ts:1019`
 - **Registration:** `tools/index.ts:48`, `tools/index.ts:68`
 - **Internals:** `tools/definitions/papercuts/store.ts:15`, `tools/definitions/papercuts/store.ts:149`, `tools/definitions/papercuts/fold.ts:267`, `tools/definitions/papercuts/normalize.ts:130`, `tools/definitions/papercuts/redact.ts:93`
-- **Read path:** `tools/definitions/nocturna/service.ts:831`, `skills/definitions/spectre-mode/SKILL.md:96`
+- **Read path:** `tools/definitions/nocturna/service.ts:836`, `skills/definitions/spectre-mode/SKILL.md:96`
 - **Tests:** `test/tools/papercuts.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/storage.ts`, `packages/core/src/plugin/host.ts`, `packages/core/src/kv.ts`, `packages/core/src/permission/policy.ts`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Nocturna](./nocturna.md)

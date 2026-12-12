@@ -146,7 +146,7 @@ Delete the worktree a session is running in, then send it any prompt. The prompt
 - **Kind:** loader, plugin effect
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** `ctx.location.directory` for the routing and prose config, `ctx.tool` for the registry, plus the domains each attach function uses.
-- **Returns / effects:** registers 19 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:52`).
+- **Returns / effects:** registers 19 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:54`).
 - **Errors:** never. A config problem becomes a reported problem on the call that needs the value.
 
 ### `sessionReturn`
