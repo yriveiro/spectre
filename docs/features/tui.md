@@ -11,11 +11,11 @@ issues: 185, 219, 224
 
 # Spectre TUI plugin
 
-> Four session panels, a routing editor, and an artifact gallery that render inside the OpenCode terminal UI and read the host's own data stores.
+> Five session panels, a routing editor, and an artifact gallery that render inside the OpenCode terminal UI and read the host's own data stores.
 
 **What you get**
 
-- Four session panels beside the prompt, each one opened from a sidebar block or the panel list.
+- Five session panels beside the prompt, each one opened from a sidebar block or the panel list.
 - A routing editor that reads and writes the project's `spectre.json` without leaving the terminal.
 - An artifact picker and a loopback gallery that serve published artifact bytes in Browse or a browser without a host password prompt.
 
@@ -23,11 +23,11 @@ issues: 185, 219, 224
 
 | | |
 | --- | --- |
-| Status | built. All four panels, the routing editor, and the artifact surface ship |
+| Status | built. All five panels, the routing editor, and the artifact surface ship |
 | OpenCode surface | `context.keymap.layer`, `context.ui.slot`, `context.ui.panel.open`, `context.ui.router`, `context.ui.dialog`, `context.ui.toast`, `context.ui.format`, `context.ui.model`, `context.storage.store`, `context.data.session`, `context.data.location`, `context.data.project`, `context.client`, `context.theme`, `context.renderer` |
-| Entry points | `Routing` in the palette and as `/routing`, `Artifact Search` and `Artifact Gallery` in the palette, four sidebar blocks, four `session.panel` surfaces |
+| Entry points | `Routing` in the palette and as `/routing`, `Artifact Search` and `Artifact Gallery` in the palette, five sidebar blocks, five `session.panel` surfaces |
 | Configuration | none for the plugin. The routing editor reads and writes `spectre.json` for the session's directory, and a write follows the linked worktree's main checkout |
-| Tests | `test/tui/` holds 17 files and 159 tests |
+| Tests | `test/tui/` holds 21 files and 207 tests |
 
 ## 1. Problem
 
@@ -38,7 +38,7 @@ A session spends tokens across tools, models, and subagent profiles. The OpenCod
 | Term | Meaning |
 | --- | --- |
 | Panel | A named surface in the host's `session.panel` slot, opened from `context.ui.panel.open(name)` |
-| Sidebar block | A collapsible summary appended to `sidebar.content`, with one `⏱` row that opens the panel. The three usage blocks cap the list at five rows |
+| Sidebar block | A collapsible summary appended to `sidebar.content`, with one `⏱` row that opens the panel. The four usage blocks cap the list at five rows |
 | Blade | The shared table component. It owns the title band, sections, selection, folds, and keys, and its author supplies rows and cells |
 | Render helper | `h(tag, props, ...children)`, `show(when, render)`, and `bindKeyboard(renderer, handler)`, the three primitives the panels share |
 | View key | A durable `context.storage.store` key holding `{ open: boolean }`, one per block |
@@ -78,7 +78,7 @@ flowchart LR
   blocks -->|persist| storage
 ```
 
-The host resolves the package's `./tui` export to `tui/index.tsx` and calls `setup` once per load. `setup` registers the four panel controllers in a fixed order, then the artifact controller, then the opener layer. A block reads the host data domain and renders a compact summary. A click on the block's `⏱` row calls `context.ui.panel.open`, and the host then renders the matching panel into `session.panel`. The three usage blocks and their panels share one report function, so a total cannot differ between the two views. The blade builds the table from one declaration: columns, sections, a fold, and a detail region. The opener is a keymap layer rather than a component, because the command palette is itself an input mode. The routing editor takes the other path: it is a router page, drawn into a dialog, with its own layout and its own key handling. Every block writes one view key, so a collapse survives a restart. The gallery is the one surface with no slot claim, because a browser cannot render terminal cells. Its loopback origin serves only the picker, the project and filesystem API, and the page shell. An artifact byte request answers `302` and redirects to the host `Artifact.Info.url`. The host serves each file with `content-security-policy: sandbox allow-scripts` (`packages/server/src/handlers/artifact.ts:200-233`).
+The host resolves the package's `./tui` export to `tui/index.tsx` and calls `setup` once per load. `setup` registers the five panel controllers in a fixed order, then the artifact controller, then the opener layer. A block reads the host data domain and renders a compact summary. A click on the block's `⏱` row calls `context.ui.panel.open`, and the host then renders the matching panel into `session.panel`. The four usage blocks and their panels share one report function, so a total cannot differ between the two views. The blade builds the table from one declaration: columns, sections, a fold, and a detail region. The opener is a keymap layer rather than a component, because the command palette is itself an input mode. The routing editor takes the other path: it is a router page, drawn into a dialog, with its own layout and its own key handling. Every block writes one view key, so a collapse survives a restart. The gallery is the one surface with no slot claim, because a browser cannot render terminal cells. Its loopback origin serves only the picker, the project and filesystem API, and the page shell. An artifact byte request answers `302` and redirects to the host `Artifact.Info.url`. The host serves each file with `content-security-policy: sandbox allow-scripts` (`packages/server/src/handlers/artifact.ts:200-233`).
 
 ## 3. How it integrates with OpenCode
 
@@ -88,25 +88,25 @@ The pin is `@opencode/plugin` `2.5.1` (`package.json:42`). Every OpenCode citati
 | --- | --- | --- |
 | `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12` |
 | the TUI entry specifier `<name>/tui` | `"./tui": "./tui/index.tsx"` | `package.json:9`, resolved at `packages/plugin/src/host.ts:58` |
-| `context.keymap.layer` | five layers: one opener, four blade layers | `packages/plugin/src/tui/context.ts:475` |
-| `context.ui.slot` | nine claims across `sidebar.content`, `session.composer.top`, `session.panel` | `packages/plugin/src/tui/context.ts:546`, slot map at `:196` |
+| `context.keymap.layer` | six layers: one opener, five blade layers | `packages/plugin/src/tui/context.ts:475` |
+| `context.ui.slot` | eleven claims across `sidebar.content`, `session.composer.top`, `session.panel` | `packages/plugin/src/tui/context.ts:546`, slot map at `:196` |
 | `context.ui.panel.open` | opens `spectre.routing.history` from the sidebar row | `packages/plugin/src/tui/context.ts:508` |
 | `context.ui.router.register` | the `Routing` page | `packages/plugin/src/tui/context.ts:502` |
 | `context.ui.dialog.show` and `set` | the routing modal at `xlarge`, centered | `packages/plugin/src/tui/context.ts:401` |
 | `context.ui.dialog.select` | the artifact picker | `packages/plugin/src/tui/context.ts:409` |
-| `context.storage.store` | `view`, `savings.view`, `subagents.view`, `tools.view` | `packages/plugin/src/tui/context.ts:37` |
+| `context.storage.store` | `view`, `savings.view`, `skills.view`, `subagents.view`, `tools.view` | `packages/plugin/src/tui/context.ts:37` |
 | `context.data.session` | `get`, `list`, `root`, `family`, `status`, `message.list` | `packages/plugin/src/tui/context.ts:70` |
-| `context.data.location` | `default()` and `model.list` | `packages/plugin/src/tui/context.ts:125` and `:140` |
+| `context.data.location` | `default()`, `model.list`, `skill.list`, and `skill.sync` | `packages/plugin/src/tui/context.ts:125` and `:140` |
 | `context.client` | `model.list`, `experimental.artifacts`, `server.info` | `packages/plugin/src/tui/context.ts:557` |
 | `context.renderer` | raw `keypress` for the modal and its pickers | `packages/plugin/src/tui/context.ts:556` |
 
-Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:53-130`). The host sees nine slot claims in that order, and `test/tui/page.test.ts:2070` pins the sequence. The plugin registers no server registry value and replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the four controllers and disposes the gallery UI server (`tui/index.tsx:123-130`). That order is not the reverse of registration, because routing registers first and stops fourth.
+Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, `registerSkills`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:54-134`). The host sees eleven slot claims in that order, and `test/tui/page.test.ts:2070` pins the sequence. The plugin registers no server registry value and replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the five controllers and disposes the gallery UI server (`tui/index.tsx:126-134`). That order is not the reverse of registration, because routing registers first and stops fifth.
 
 ## 4. Using it
 
 ### Open the routing editor
 
-Type `/routing`, or pick `Routing` from the command palette. `spectre.routing.open` carries both a palette entry and the slash name `routing` (`tui/index.tsx:27-34`). The editor opens on the session's directory. When the configured provider is unavailable, a provider picker runs first and the editor follows it (`tui/routing/controller-modal.tsx:189-211`).
+Type `/routing`, or pick `Routing` from the command palette. `spectre.routing.open` carries both a palette entry and the slash name `routing` (`tui/index.tsx:28-35`). The editor opens on the session's directory. When the configured provider is unavailable, a provider picker runs first and the editor follows it (`tui/routing/controller-modal.tsx:189-211`).
 
 ### Read a session panel
 
@@ -131,10 +131,10 @@ Pick `Artifact Search`, or type `/artifact-search`. The picker lists the current
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | `string` | yes | none | `spectre.ui`, the plugin instance id |
-| `setup` | `(context: Plugin.Context) => Promise<Cleanup \| void>` | yes | none | wires the four controllers, the artifact controller, and the opener |
+| `setup` | `(context: Plugin.Context) => Promise<Cleanup \| void>` | yes | none | wires the five controllers, the artifact controller, and the opener |
 | `context.options` | `Readonly<Record<string, any>>` | n/a | none | present on the host context, never read under `tui/` |
 
-- **Returns / effects:** `setup` returns `() => void`. It stops the subagent, savings, and tools controllers, then `routing.stop()`, then `artifacts.dispose()`.
+- **Returns / effects:** `setup` returns `() => void`. It stops the skills, subagent, savings, and tools controllers, then `routing.stop()`, then `artifacts.dispose()`.
 - **Errors:** the host calls `setup` once per load. A throw here disposes what `setup` already registered and fails this plugin.
 
 ### `blade`
@@ -271,6 +271,22 @@ registerTranscriptSidebarPanel<Report>(input: {
 - **Returns / effects:** columns `tool`, `calls`, `tokens`, and a share bar that hides below 46 columns. `enter` folds the by-type line, keyed by tool name so the fold survives a reorder (`tui/tools/blade.tsx:88-89`). The summary names the tokens spent in prose-only turns.
 - **Errors:** none. A message with no `tokens` charges zero to each of its tool parts.
 
+### `spectre.skills`
+
+- **Kind:** panel
+- **Signature:** `registerSkills(context): () => void`
+- **Parameters / properties:**
+
+| Name | Type | Required | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | `"spectre.skills"` | yes | none | the panel id, declared at `tui/skills/index.tsx:8` |
+| `viewKey` | `"skills.view"` | yes | `{ open: true }` | the block's fold state |
+| `report` | `(messages, boundary) => SkillReport` | yes | none | `skillUsage`, joined to the catalog by `skillRows` |
+| `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `enter` for the fold |
+
+- **Returns / effects:** columns `skill`, `status`, `loads`, and `via`, with loaded skills first. `enter` folds the description and the trigger counts (`tui/skills/blade.tsx:85`). The catalog sync fires when `skill.list` is unset or empty (`tui/skills/index.tsx:17`). The block hides when the session loaded nothing and the catalog is empty (`tui/skills/sidebar.tsx:31`).
+- **Errors:** none. A failed or streaming `skill` call loads nothing. A skill the session loaded but the catalog no longer lists keeps its own row.
+
 ### Opener and artifact commands
 
 - **Kind:** command
@@ -309,7 +325,7 @@ sequenceDiagram
   P->>R: stop()
 ```
 
-The host keeps the cleanup that `setup` returns and disposes with it when the plugin unloads, in reverse order (`packages/tui/src/plugin/context.tsx:199-211`, `packages/tui/src/plugin/context.tsx:653`). A throw inside `setup` disposes what `setup` already registered before the error leaves the loader. A blade creates its keymap layer inside the component, so the host disposes the keys with the panel. `bindKeyboard` registers its handler on `keypress` and removes it in `onCleanup` (`tui/render.ts:291-314`). Durable state is exactly four view keys and, through the routing editor, the project's `spectre.json`. The four keys are JSON objects, so a restart restores the folds. Reads are live rather than polled. `context.data.session.message.list` returns the client store's array (`packages/client/src/solid/data.ts:2139`), and the client appends to it from server events. A memo over that read re-runs as a message lands.
+The host keeps the cleanup that `setup` returns and disposes with it when the plugin unloads, in reverse order (`packages/tui/src/plugin/context.tsx:199-211`, `packages/tui/src/plugin/context.tsx:653`). A throw inside `setup` disposes what `setup` already registered before the error leaves the loader. A blade creates its keymap layer inside the component, so the host disposes the keys with the panel. `bindKeyboard` registers its handler on `keypress` and removes it in `onCleanup` (`tui/render.ts:291-314`). Durable state is exactly five view keys and, through the routing editor, the project's `spectre.json`. The five keys are JSON objects, so a restart restores the folds. Reads are live rather than polled. `context.data.session.message.list` returns the client store's array (`packages/client/src/solid/data.ts:2139`), and the client appends to it from server events. A memo over that read re-runs as a message lands.
 
 ## 7. Failure modes
 
@@ -325,15 +341,12 @@ The host keeps the cleanup that `setup` returns and disposes with it when the pl
 | A request reaches the gallery from another host | `403 Forbidden host` | none. The check is deliberate |
 
 ## 8. Evidence
-
 ```sh
 bun test test/tui
-# 159 pass, 0 fail, 961 expect() calls
-# Ran 159 tests across 17 files.
-
+# 207 pass, 0 fail, 1116 expect() calls
+# Ran 207 tests across 21 files.
 bun run docs.check -- docs/features/tui.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
-
 grep -rn "context.options" tui/
 # no match: the plugin reads no option
 
@@ -371,7 +384,7 @@ grep -n "setPickedAt" tui/blade.tsx
 # 549:                                onMouseUp: () => setPickedAt(position),
 ```
 
-Test names behind the claims: `test/tui/page.test.ts:1589` boots the entrypoint through the host's runtime plugin loader and asserts the nine slot targets at `:2070`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:120` asserts the full skeleton frame, and `test/tui/blade.test.ts:180` asserts the nested arrows move and clamp. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
+Test names behind the claims: `test/tui/page.test.ts:1589` boots the entrypoint through the host's runtime plugin loader and asserts the eleven slot targets at `:2070`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:120` asserts the full skeleton frame, and `test/tui/blade.test.ts:180` asserts the nested arrows move and clamp. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
 
 ## 9. Gaps and friction
 
@@ -379,8 +392,8 @@ None measured.
 
 ## 10. References
 
-- **Entry points:** `tui/index.tsx:51`, `tui/index.tsx:20`, `tui/artifacts/index.ts:82`
-- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/artifacts/server.ts:669`
-- **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`
+- **Entry points:** `tui/index.tsx:52`, `tui/index.tsx:21`, `tui/artifacts/index.ts:82`
+- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:61`, `tui/artifacts/server.ts:669`
+- **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`, `test/tui/skills-usage.test.ts`, `test/tui/skills-blade.test.ts`, `test/tui/skills-sidebar.test.ts`
 - **Upstream:** `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2139`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)
