@@ -1,7 +1,6 @@
 import type { Plugin } from "@opencode/plugin/effect";
-import { Cause, Effect, Option, Schema, Semaphore } from "effect";
+import { Effect, Option, Schema, Semaphore } from "effect";
 import {
-  compareGroupOrder,
   type FoldedGroup,
   foldEvents,
   type OccurrenceRecord,
@@ -10,7 +9,6 @@ import {
   StateEventRecordSchema,
   TargetKindSchema,
 } from "./fold";
-import { FIELD_LIMITS, sanitizeDisplay } from "./redact";
 
 export const STATE_PREFIX = "papercut:v1:s:";
 export const OCCURRENCE_PREFIX = "papercut:v1:o:";
@@ -76,14 +74,6 @@ export const PapercutRollupSchema = Schema.Struct({
   topGroups: Schema.Array(PapercutRollupGroupSchema),
 });
 export type PapercutRollup = typeof PapercutRollupSchema.Type;
-
-const UNAVAILABLE_ROLLUP: PapercutRollup = {
-  status: "unavailable",
-  openGroups: 0,
-  newReportsInWindow: 0,
-  scanTruncated: false,
-  topGroups: [],
-};
 
 interface RawScanResult {
   readonly entries: ReadonlyArray<{ readonly key: string; readonly value: Schema.Json }>;
@@ -284,52 +274,3 @@ export const pruneExpiredResolvedForRecovery = (
       MAX_RECOVERY_PRUNE_GROUPS,
     );
   });
-
-export const summarizeOpenPapercuts = (
-  ctx: Plugin.Context,
-  cutoffAt: number,
-  options: PapercutsRollupOptions = {},
-): Effect.Effect<PapercutRollup> =>
-  Effect.exit(loadStore(ctx.storage, options)).pipe(
-    Effect.flatMap((exit) => {
-      if (exit._tag === "Failure" && Cause.hasInterrupts(exit.cause)) return Effect.interrupt;
-      return Effect.succeed(
-        exit._tag === "Success" ? rollupOf(exit.value, cutoffAt, options) : UNAVAILABLE_ROLLUP,
-      );
-    }),
-  );
-
-const rollupOf = (
-  loaded: LoadedStore,
-  cutoffAt: number,
-  options: PapercutsRollupOptions,
-): PapercutRollup => {
-  const open = [...loaded.groups.values()]
-    .filter((group) => group.status === "open")
-    .toSorted(compareGroupOrder);
-
-  let newReportsInWindow = 0;
-  for (const group of open) {
-    for (const occ of group.occurrenceRecords) {
-      if (occ.at >= cutoffAt) newReportsInWindow += 1;
-    }
-  }
-
-  const limit = Math.max(1, Math.min(50, Math.trunc(options.limit ?? 15)));
-  const topGroups = open.slice(0, limit).map((group) => ({
-    groupId: group.groupId,
-    targetKind: group.targetKind,
-    target: sanitizeDisplay(group.target, FIELD_LIMITS.target),
-    projects: group.projects,
-    occurrences: group.occurrences,
-    reopened: group.reopened,
-  }));
-
-  return {
-    status: "ok",
-    openGroups: open.length,
-    newReportsInWindow,
-    scanTruncated: loaded.scanTruncated,
-    topGroups,
-  };
-};

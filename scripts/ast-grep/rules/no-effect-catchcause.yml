@@ -5,6 +5,7 @@ severity: error
 files:
   - tools/paths.ts
   - tools/process.ts
+  - tools/result.ts
   - tools/definitions/worktrees/service.ts
   - tools/definitions/worktrees/return/standing.ts
   - tools/definitions/brain/evidence.ts

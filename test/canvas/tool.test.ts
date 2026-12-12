@@ -14,7 +14,6 @@ import {
 } from "#tools/definitions/canvas/content";
 import { CACHE_ROOT, write as writeEffect } from "#tools/definitions/canvas/evidence";
 import { NocturnaService, nocturnaAppLayer } from "#tools/definitions/nocturna";
-import { papercutsAppLayer } from "#tools/definitions/papercuts";
 import { ledger } from "../../tools/definitions/brain/ledger";
 
 const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
@@ -1179,9 +1178,7 @@ describe("nocturna wiring", () => {
     const built = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          return yield* Layer.build(
-            Layer.mergeAll(canvasLayer(ctx), brainAppLayer(ctx), stub, papercutsAppLayer(ctx)),
-          );
+          return yield* Layer.build(Layer.mergeAll(canvasLayer(ctx), brainAppLayer(ctx), stub));
         }),
       ),
     );

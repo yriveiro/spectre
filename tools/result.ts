@@ -12,7 +12,8 @@ export const degradeOr = <A, B, E, F>(
   Effect.exit(effect).pipe(
     Effect.flatMap((exit): Effect.Effect<A | B, F, never> => {
       if (exit._tag === "Success") return Effect.succeed(exit.value);
-      if (Cause.hasInterrupts(exit.cause)) return Effect.interrupt;
+      if (Cause.hasInterrupts(exit.cause))
+        return Effect.failCause(exit.cause) as unknown as Effect.Effect<A | B, F, never>;
       return onFailure(exit.cause);
     }),
   );

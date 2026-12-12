@@ -38,7 +38,6 @@ import {
   persistEvent,
   pruneExpiredResolvedForRecovery,
   pruneExpiredResolvedGroups,
-  summarizeOpenPapercuts,
   writeLock,
 } from "./store";
 
@@ -47,7 +46,7 @@ const CANONICAL_TARGET_LIMIT = FIELD_LIMITS.target + 16;
 const QueryStatusSchema = Schema.Literals(["open", "resolved", "all"]);
 const ProjectScopeSchema = Schema.Literals(["all", "current"]);
 
-export const LogInput = Schema.Struct({
+const LogInput = Schema.Struct({
   action: Schema.Literals(["log"]).annotate({
     description:
       "File a structured Spectre friction report mid-session. Deduplicates deterministically and returns any known workaround.",
@@ -84,7 +83,7 @@ export const LogInput = Schema.Struct({
   }),
 });
 
-export const ResolveInput = Schema.Struct({
+const ResolveInput = Schema.Struct({
   action: Schema.Literals(["resolve"]).annotate({
     description:
       "Mark a grouped papercut resolved after fixing Spectre, or reopen an existing group with status=open.",
@@ -107,7 +106,7 @@ export const ResolveInput = Schema.Struct({
   }),
 });
 
-export const QueryInput = Schema.Struct({
+const QueryInput = Schema.Struct({
   action: Schema.optionalKey(Schema.Literals(["query"])).annotate({
     description:
       "Search known Spectre papercuts and workarounds across repositories, or inspect one groupId in detail. Default action.",
@@ -149,7 +148,7 @@ export const QueryInput = Schema.Struct({
 
 export const PapercutsInput = Schema.Union([LogInput, ResolveInput, QueryInput]);
 
-const OccurrenceSampleSchema = Schema.Struct({
+export const OccurrenceSampleSchema = Schema.Struct({
   id: Schema.String,
   repo: Schema.String,
   projectId: Schema.String,
@@ -165,7 +164,7 @@ const OccurrenceSampleSchema = Schema.Struct({
   at: Schema.Number,
 });
 
-const PapercutGroupSchema = Schema.Struct({
+export const PapercutGroupSchema = Schema.Struct({
   groupId: Schema.String,
   status: GroupStatusSchema,
   reopened: Schema.Boolean,
@@ -190,7 +189,7 @@ const PapercutGroupSchema = Schema.Struct({
   samples: Schema.optionalKey(Schema.Array(OccurrenceSampleSchema)),
 });
 
-export const QueriedOutput = Schema.Struct({
+const QueriedOutput = Schema.Struct({
   status: Schema.Literals(["queried"]),
   totalMatched: Schema.Int,
   openGroups: Schema.Int,
@@ -200,7 +199,7 @@ export const QueriedOutput = Schema.Struct({
   problems: Schema.Array(Schema.String),
 });
 
-export const LoggedOutput = Schema.Struct({
+const LoggedOutput = Schema.Struct({
   status: Schema.Literals(["logged"]),
   id: Schema.String,
   groupId: Schema.String,
@@ -219,7 +218,7 @@ export const LoggedOutput = Schema.Struct({
   previousResolution: Schema.optionalKey(Schema.String),
 });
 
-export const ResolvedOutput = Schema.Struct({
+const ResolvedOutput = Schema.Struct({
   status: Schema.Literals(["resolved"]),
   groupId: Schema.String,
   stateStatus: GroupStatusSchema,
@@ -229,7 +228,7 @@ export const ResolvedOutput = Schema.Struct({
   scanTruncated: Schema.Boolean,
 });
 
-export const RejectedOutput = Schema.Struct({
+const RejectedOutput = Schema.Struct({
   status: Schema.Literals(["rejected"]),
   action: Schema.Literals(["query", "log", "resolve"]),
   reason: Schema.String,
@@ -1116,17 +1115,60 @@ const executeImpl = (ctx: Plugin.Context, clock: () => number, options: Papercut
     return yield* dispatchAction(ctx, input, context, clock, options);
   });
 
+const UNAVAILABLE_ROLLUP: PapercutRollup = {
+  status: "unavailable",
+  openGroups: 0,
+  newReportsInWindow: 0,
+  scanTruncated: false,
+  topGroups: [],
+};
+
+const rollupOf = (
+  loaded: LoadedStore,
+  cutoffAt: number,
+  options: PapercutsRollupOptions,
+): PapercutRollup => {
+  const open = [...loaded.groups.values()]
+    .filter((group) => group.status === "open")
+    .toSorted(compareGroupOrder);
+
+  let newReportsInWindow = 0;
+  for (const group of open) {
+    for (const occ of group.occurrenceRecords) {
+      if (occ.at >= cutoffAt) newReportsInWindow += 1;
+    }
+  }
+
+  const limit = Math.max(1, Math.min(50, Math.trunc(options.limit ?? 15)));
+  const topGroups = open.slice(0, limit).map((group) => ({
+    groupId: group.groupId,
+    targetKind: group.targetKind,
+    target: sanitizeDisplay(group.target, FIELD_LIMITS.target),
+    projects: group.projects,
+    occurrences: group.occurrences,
+    reopened: group.reopened,
+  }));
+
+  return {
+    status: "ok",
+    openGroups: open.length,
+    newReportsInWindow,
+    scanTruncated: loaded.scanTruncated,
+    topGroups,
+  };
+};
+
 const layerFor = (ctx: Plugin.Context, clock: () => number, options: PapercutsStoreOptions) =>
   Layer.succeed(Papercuts)({
     execute: (input, context) => executeImpl(ctx, clock, options)(input, context),
-    summarize: (cutoffAt, rollupOptions) => summarizeOpenPapercuts(ctx, cutoffAt, rollupOptions),
+    summarize: (cutoffAt, rollupOptions) =>
+      degradeOr(
+        Effect.map(loadStore(ctx.storage, rollupOptions ?? {}), (loaded) =>
+          rollupOf(loaded, cutoffAt, rollupOptions ?? {}),
+        ),
+        () => Effect.succeed(UNAVAILABLE_ROLLUP),
+      ),
   });
-
-export const papercutsLayer = (
-  ctx: Plugin.Context,
-  clock: () => number = Date.now,
-  options: PapercutsStoreOptions = {},
-) => layerFor(ctx, clock, options);
 
 export const appLayer = (
   ctx: Plugin.Context,

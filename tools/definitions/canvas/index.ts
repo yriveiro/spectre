@@ -3,7 +3,6 @@ import { type Context, Effect, Schema } from "effect";
 import type { Process } from "#tools/process";
 import type { BrainService } from "../brain";
 import type { NocturnaService } from "../nocturna";
-import type { PapercutsService } from "../papercuts";
 import { Input, Output } from "./content";
 import { Canvas, provideCanvas } from "./service";
 
@@ -20,7 +19,7 @@ const decodeOutput = Schema.decodeUnknownSync(Schema.toCodecJson(Output));
 
 export const canvases = (
   ctx: Plugin.Context,
-  context?: Context.Context<Canvas | BrainService | Process | NocturnaService | PapercutsService>,
+  context?: Context.Context<Canvas | BrainService | Process | NocturnaService>,
 ): Tool.Info<typeof Input, typeof Output> => ({
   name: "canvas",
   description: DESCRIPTION,

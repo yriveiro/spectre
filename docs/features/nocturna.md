@@ -63,7 +63,7 @@ flowchart TD
   N --> O["totals, topTools, topSkills, skillCoUse, coverage"]
   O --> P{"papercuts allowed"}
   P -->|"deny or ask"| Q["status unavailable"]
-  P -->|"allow"| R["summarizeOpenPapercuts"]
+  P -->|"allow"| R["PapercutsService.summarize"]
 ```
 
 Dispatch reads `input.action` and falls through to `collect` when the field is absent (`tools/definitions/nocturna/service.ts:1058`). Collect lists sessions newest first, one hundred per page, and stops at the cutoff or the scan cap (`tools/definitions/nocturna/service.ts:438`). Each row passes the exclusion filter, then the ledger watermark test (`tools/definitions/nocturna/service.ts:397`). Sessions with a watermark at or above `updatedAt` become `skippedAnalyzed`. The rest become pending and reach `ctx.session.context` through `digestBatch` (`tools/definitions/nocturna/service.ts:810`). A failed context read lands the ID in `unreadable` and the batch continues. A successful read yields a digest plus reconciled skill telemetry. Aggregates reduce the batch into totals, twenty tools, twenty skills, twenty co-use pairs, and coverage counts. The papercut gate then decides between the cross-project rollup and `status: "unavailable"`. Inspect and mark take a short path through `ctx.session.get`, which also proves the session belongs to the current project.
@@ -85,7 +85,7 @@ Dispatch reads `input.action` and falls through to `collect` when the field is a
 | `ctx.agent.get` | caller agent permission rules | `@opencode/plugin` `v2.5.1`, `packages/client/src/effect/api/api.ts` lines 91-96 |
 | `ctx.skill.list` | known skill IDs for failed-load canonicalization | `@opencode/plugin` `v2.5.1`, `packages/plugin/src/effect/skill.ts` lines 14-17 |
 
-Registration happens in `tools/index.ts`. The tool value is built at `tools/index.ts:48`, added through the transform at `tools/index.ts:67`, and the telemetry hooks attach last at `tools/index.ts:85`. Every hook returns a `Registration` scoped to the plugin instance, so teardown disposes the hooks (`packages/plugin/src/effect/registration.ts` lines 12-25). The prune throttle is a `WeakMap` keyed by the storage object, not a module-global map of projects. It cannot outlive or cross a distinct storage instance. The ledger write lock stays process-wide because the same `ctx.storage` has no compare-and-set. `#226` allows that exception. Spectre adds no second registry. `ctx.storage` is the host KV namespace `plugin:<hex plugin id>:` over the host sqlite store. The ledger and telemetry keys therefore never touch the filesystem (`packages/core/src/plugin/host.ts` lines 771-780). The tool declares `permission: "read"` (`tools/definitions/nocturna/index.ts:34`), and the only writes it makes are audit bookkeeping in the plugin namespace. The papercuts gate reads the caller rule set locally before `ctx.permission.assert`, because assert prompts when approval is required. A deny or ask rule therefore returns `unavailable` without a prompt (`tools/definitions/nocturna/service.ts:340`).
+Registration happens in `tools/index.ts`. The tool value is built at `tools/index.ts:51`, added through the transform at `tools/index.ts:70`, and the telemetry hooks attach last at `tools/index.ts:88`. Every hook returns a `Registration` scoped to the plugin instance, so teardown disposes the hooks (`packages/plugin/src/effect/registration.ts` lines 12-25). The prune throttle is a `WeakMap` keyed by the storage object, not a module-global map of projects. It cannot outlive or cross a distinct storage instance. The ledger write lock stays process-wide because the same `ctx.storage` has no compare-and-set. `#226` allows that exception. Spectre adds no second registry. `ctx.storage` is the host KV namespace `plugin:<hex plugin id>:` over the host sqlite store. The ledger and telemetry keys therefore never touch the filesystem (`packages/core/src/plugin/host.ts` lines 771-780). The tool declares `permission: "read"` (`tools/definitions/nocturna/index.ts:34`), and the only writes it makes are audit bookkeeping in the plugin namespace. The papercuts gate reads the caller rule set locally before `ctx.permission.assert`, because assert prompts when approval is required. A deny or ask rule therefore returns `unavailable` without a prompt (`tools/definitions/nocturna/service.ts:340`).
 
 ## 4. Using it
 
@@ -245,7 +245,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `ctx.session.list` fails | the call fails with `Tool.Error`, no partial output | rerun after the host recovers (`tools/definitions/nocturna/service.ts:447`) |
 | One `ctx.session.context` read fails | the ID appears in `unreadable`, other sessions still digest | no retry (`tools/definitions/nocturna/service.ts:820`) |
-| Papercut store is corrupt or scan fails | `papercuts.status` is `"unavailable"` with zero counts | local results still return (`tools/definitions/papercuts/store.ts:297`) |
+| Papercut store is corrupt or scan fails | `papercuts.status` is `"unavailable"` with zero counts | local results still return (`tools/definitions/papercuts/service.ts:1169`) |
 | Caller rule denies or asks for papercuts | `"unavailable"` with no prompt | allow rule (`tools/definitions/nocturna/service.ts:340`) |
 | Ledger record does not decode | `openLedger` returns an empty map | next mark rewrites the key (`tools/definitions/nocturna/ledger.ts:28-32`) |
 | Telemetry record does not decode | `readSessionTelemetry` returns undefined | transcript replay covers the session (`tools/definitions/nocturna/telemetry-store.ts:170`) |
@@ -301,8 +301,8 @@ Checks 1, 2, 4, 6, and 7 return pass. Check 3 passes because `lastPruneByStorage
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/nocturna/index.ts:40`, `agents/definitions/nocturna.ts:4`, `tools/index.ts:48`
+- **Entry points:** `tools/definitions/nocturna/index.ts:40`, `agents/definitions/nocturna.ts:4`, `tools/index.ts:51`
 - **Internals:** `tools/definitions/nocturna/service.ts:841`, `tools/definitions/nocturna/digest.ts:527`, `tools/definitions/nocturna/ledger.ts:22`, `tools/definitions/nocturna/telemetry.ts:1352`, `tools/definitions/nocturna/telemetry-store.ts:5`
-- **Tests:** `test/tools/nocturna.test.ts:233`, `test/tools/nocturna-telemetry.test.ts:250`
+- **Tests:** `test/tools/nocturna.test.ts:234`, `test/tools/nocturna-telemetry.test.ts:250`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` lines 28-61, `packages/plugin/src/effect/storage.ts` lines 4-9, `packages/core/src/plugin/host.ts` lines 771-780, `packages/plugin/src/effect/permission.ts` lines 25-33
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

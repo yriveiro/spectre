@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect";
-import { papercutsAppLayer } from "#tools/definitions/papercuts";
+import { PapercutsService } from "#tools/definitions/papercuts";
 import { renderCatalog } from "../../skills/catalog";
 import { definitions } from "../../skills/definitions";
 import { NAMESPACE_DESCRIPTION } from "../../tools";
@@ -12,6 +12,7 @@ import {
   InspectedSessionSchema,
   Nocturna,
   NocturnaPayload,
+  nocturnaLayer,
   payloadInput,
   SessionDigestSchema,
   ToolStatSchema,
@@ -1476,7 +1477,7 @@ describe("auxiliary defect isolation", () => {
     const built = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          return yield* Layer.build(Layer.mergeAll(stub, papercutsAppLayer(ctx)));
+          return yield* Layer.build(stub);
         }),
       ),
     );
@@ -1486,5 +1487,39 @@ describe("auxiliary defect isolation", () => {
     );
     expect(res.output).toEqual(sentinel.output);
     expect(res.content).toBe("sentinel-marked");
+  });
+});
+
+describe("papercuts capture", () => {
+  test("collect serves papercuts through the captured Papercuts service", async () => {
+    const { ctx } = makeHost([
+      { id: "ses_recent_root", agent: "spectre", title: "Root", updatedAt: NOW - DAY_MS },
+    ]);
+    let summarized = false;
+    const stubPapercuts = Layer.succeed(PapercutsService)({
+      execute: () => Effect.die(new Error("execute must not run")),
+      summarize: () => {
+        summarized = true;
+        return Effect.succeed({
+          status: "ok",
+          openGroups: 42,
+          newReportsInWindow: 3,
+          scanTruncated: false,
+          topGroups: [],
+        });
+      },
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(nocturnaLayer(ctx).pipe(Layer.provideMerge(stubPapercuts)));
+        }),
+      ),
+    );
+    const tool = nocturnaTool(ctx, () => NOW, built);
+    const res = await Effect.runPromise(tool.execute({ action: "collect" }, callContext()));
+    expect(res.output?.status).toBe("collected");
+    if (res.output?.status === "collected") expect(res.output.papercuts.openGroups).toBe(42);
+    expect(summarized).toBe(true);
   });
 });

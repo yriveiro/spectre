@@ -107,7 +107,7 @@ Every OpenCode source below is at `v2.5.1`, the pin in `package.json`.
 
 Every callback arrives as a typed event, so a misspelled field is a compile error. The host types the failure channel per domain, and only `tool.execute.before` may fail, with a `Tool.Error` that rejects the call (`packages/core/src/plugin/hooks.ts:24-34`). Spectre relies on that: a refusal is a failed `execute.before`, never a message the model may ignore.
 
-Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:81`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:75-92`). Section 6 lists the resulting order.
+Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:84`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:75-92`). Section 6 lists the resulting order.
 
 Teardown belongs to the host. Each registration adds a finalizer to the calling scope, and that finalizer removes the entry (`packages/core/src/plugin/hooks.ts:82-90`). The plugin effect runs inside that scope (`packages/plugin/src/effect/plugin.ts:67-70`), and both event subscriptions fork a scoped fiber (`skills/definitions/effect-best-practices/watch.ts:154`, `tools/definitions/nocturna/telemetry.ts:1266`). The attach functions that own an in-memory cache add `scopedFinalizer(ctx)` from `tools/scoped.ts`. The same scope close that removes the callback also drops every cache entry. Spectre calls no detach function, because none exists to call.
 
@@ -146,7 +146,7 @@ Delete the worktree a session is running in, then send it any prompt. The prompt
 - **Kind:** loader, plugin effect
 - **Signature:** `(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
 - **Parameters / properties:** `ctx.location.directory` for the routing and prose config, `ctx.tool` for the registry, plus the domains each attach function uses.
-- **Returns / effects:** registers 19 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:54`).
+- **Returns / effects:** registers 19 tools, then calls `sessionReturn`, brain `attach`, `attachSearch`, `attachRoutingGuard`, and `attachSkillTelemetry` in that order (`tools/index.ts:57`).
 - **Errors:** never. A config problem becomes a reported problem on the call that needs the value.
 
 ### `sessionReturn`
@@ -385,7 +385,7 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 
 ## 10. References
 
-- **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:103`
+- **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:106`
 - **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:12`, `tools/definitions/search/apply.ts:724`, `tools/definitions/routing/guard.ts:389`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
 - **Tool hooks:** `tools/definitions/worktrees/return/index.ts:55`, `tools/definitions/search/apply.ts:736`, `tools/definitions/search/measure.ts:433`, `tools/definitions/routing/guard.ts:407`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`

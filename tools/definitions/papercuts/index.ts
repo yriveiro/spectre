@@ -9,14 +9,12 @@ export {
   Papercuts as PapercutsService,
   PapercutsInput,
   PapercutsOutput,
-  papercutsLayer,
 } from "./service";
 export {
   type PapercutRollup,
   PapercutRollupSchema,
   type PapercutsRollupOptions,
   type PapercutsStoreOptions,
-  summarizeOpenPapercuts,
 } from "./store";
 
 export const DESCRIPTION = `Log cross-project Spectre friction reports (papercuts), query known workarounds, and resolve grouped defects.
@@ -24,9 +22,9 @@ Use action=query before retrying when a Spectre skill, tool, flag, agent, hook, 
 
 export const papercuts = (
   ctx: Plugin.Context,
+  context?: Context.Context<Papercuts>,
   clock: () => number = Date.now,
   options: PapercutsStoreOptions = {},
-  context?: Context.Context<Papercuts>,
 ): Tool.Info<typeof PapercutsInput, typeof PapercutsOutput> => ({
   name: "papercuts",
   description: DESCRIPTION,

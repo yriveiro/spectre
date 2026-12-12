@@ -7,7 +7,7 @@ import { files } from "./definitions/files";
 import { goal } from "./definitions/goal";
 import { historyTool } from "./definitions/history";
 import { issues, issuesAppLayer } from "./definitions/issues";
-import { attachSkillTelemetry, nocturnaAppLayer, nocturnaTool } from "./definitions/nocturna";
+import { attachSkillTelemetry, nocturnaLayer, nocturnaTool } from "./definitions/nocturna";
 import { papercuts, papercutsAppLayer } from "./definitions/papercuts";
 import { pr, prAppLayer } from "./definitions/pr";
 import { prose } from "./definitions/prose";
@@ -25,7 +25,10 @@ export const NAMESPACE_DESCRIPTION =
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
     const brainContext = yield* Layer.build(brainAppLayer(ctx));
-    const nocturnaContext = yield* Layer.build(nocturnaAppLayer(ctx));
+    const papercutsContext = yield* Layer.build(papercutsAppLayer(ctx));
+    const nocturnaContext = yield* Layer.build(
+      nocturnaLayer(ctx).pipe(Layer.provideMerge(Layer.succeedContext(papercutsContext))),
+    );
     const canvasContext = Context.merge(
       brainContext,
       Context.merge(nocturnaContext, yield* Layer.build(canvasLayer(ctx))),
@@ -49,7 +52,7 @@ const register = (ctx: Plugin.Context) =>
     const checked = ripwire(ctx, searchContext);
     const catalog = skillsTool();
     const audits = nocturnaTool(ctx, Date.now, nocturnaContext);
-    const cuts = papercuts(ctx, Date.now, {}, yield* Layer.build(papercutsAppLayer(ctx)));
+    const cuts = papercuts(ctx, papercutsContext);
 
     yield* ctx.tool.transform((editor) => {
       editor.add(listed);

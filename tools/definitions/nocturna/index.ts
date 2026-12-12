@@ -1,7 +1,6 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Effect } from "effect";
 import { durableTool, jsonCodec } from "#tools/jobs";
-import type { PapercutsService } from "../papercuts";
 import {
   Nocturna,
   NocturnaInput,
@@ -40,7 +39,7 @@ const NOCTURNA_INFO = {
 export const nocturnaTool = (
   ctx: Plugin.Context,
   clock: () => number = Date.now,
-  context?: Context.Context<Nocturna | PapercutsService>,
+  context?: Context.Context<Nocturna>,
 ): Tool.Info<typeof NocturnaInput, typeof NocturnaOutput> =>
   durableTool(NOCTURNA_INFO, {
     codec: jsonCodec(NocturnaPayload),

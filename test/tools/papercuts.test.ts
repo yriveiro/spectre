@@ -4,15 +4,37 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { CodeMode, Tool as CodeModeTool, Namespace } from "@opencode/codemode";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Exit, Layer, Schema } from "effect";
 import { nocturnaTool } from "#tools/definitions/nocturna";
 import {
   PapercutRollupSchema,
   PapercutsInput,
   PapercutsOutput,
+  type PapercutsRollupOptions,
+  PapercutsService,
   papercuts,
-  summarizeOpenPapercuts,
+  papercutsAppLayer,
 } from "#tools/definitions/papercuts";
+import {
+  OccurrenceSampleSchema,
+  PapercutGroupSchema,
+} from "../../tools/definitions/papercuts/service";
+
+const summarizeOpenPapercuts = (
+  ctx: Plugin.Context,
+  cutoffAt: number,
+  options: PapercutsRollupOptions = {},
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const built = yield* Layer.build(papercutsAppLayer(ctx));
+      return yield* Effect.gen(function* () {
+        const svc = yield* PapercutsService;
+        return yield* svc.summarize(cutoffAt, options);
+      }).pipe(Effect.provideContext(built));
+    }),
+  );
+
 import {
   foldEvents,
   type OccurrenceRecord,
@@ -362,7 +384,7 @@ describe("fail-closed secret & PII redaction and untrusted read fencing", () => 
       projectId: "proj_secret",
       canonical: "/Users/alice/secret-employer/my-repo",
     });
-    const tool = papercuts(ctx, () => BASE_TIME);
+    const tool = papercuts(ctx, undefined, () => BASE_TIME);
 
     const first = await Effect.runPromise(
       tool.execute(
@@ -477,8 +499,8 @@ describe("fail-closed secret & PII redaction and untrusted read fencing", () => 
     const { storage, data } = makeMemoryStorage();
     const ctxA = makeCtx(storage, { projectId: "proj_a", canonical: "/work/repo-a" });
     const ctxB = makeCtx(storage, { projectId: "proj_b", canonical: "/work/repo-b" });
-    const toolA = papercuts(ctxA, () => BASE_TIME);
-    const toolB = papercuts(ctxB, () => BASE_TIME + 1_000);
+    const toolA = papercuts(ctxA, undefined, () => BASE_TIME);
+    const toolB = papercuts(ctxB, undefined, () => BASE_TIME + 1_000);
 
     const logged = await Effect.runPromise(
       toolA.execute(
@@ -664,7 +686,7 @@ describe("exact deterministic grouping, validation, and no fuzzy auto-merge", ()
     expect(isValidGroupId(idA)).toBe(true);
 
     const { storage } = makeMemoryStorage();
-    const tool = papercuts(makeCtx(storage), () => BASE_TIME);
+    const tool = papercuts(makeCtx(storage), undefined, () => BASE_TIME);
 
     const creating = await Effect.runPromise(
       tool.execute(
@@ -692,7 +714,7 @@ describe("exact deterministic grouping, validation, and no fuzzy auto-merge", ()
 
   test("validates explicit groupId format, existence, and exact canonicalTarget match", async () => {
     const { storage, data } = makeMemoryStorage();
-    const tool = papercuts(makeCtx(storage), () => BASE_TIME);
+    const tool = papercuts(makeCtx(storage), undefined, () => BASE_TIME);
 
     const badBlank = await Effect.runPromise(
       tool.execute(sampleLogInput({ actual: "   " }), callCtx("ses_1")),
@@ -801,7 +823,7 @@ describe("deterministic fold, same-ms tie-break, regression reopen, and repeat s
   test("same-session repeat suppression respects latest resolution so post-fix regressions reopen", async () => {
     let now = BASE_TIME;
     const { storage, data } = makeMemoryStorage();
-    const tool = papercuts(makeCtx(storage), () => now);
+    const tool = papercuts(makeCtx(storage), undefined, () => now);
 
     const log1 = await Effect.runPromise(tool.execute(sampleLogInput(), callCtx("ses_same")));
     if (log1.output?.status !== "logged") throw new Error("expected logged");
@@ -878,10 +900,12 @@ describe("deterministic fold, same-ms tie-break, regression reopen, and repeat s
 
     const toolA1 = papercuts(
       makeCtx(storage, { projectId: "proj_1", canonical: "/org-a/app" }),
+      undefined,
       () => now,
     );
     const toolA2 = papercuts(
       makeCtx(storage, { projectId: "proj_2", canonical: "/org-b/app" }),
+      undefined,
       () => now,
     );
 
@@ -916,10 +940,12 @@ describe("deterministic fold, same-ms tie-break, regression reopen, and repeat s
     const { storage } = makeMemoryStorage({ delayMs: 5 });
     const toolA = papercuts(
       makeCtx(storage, { projectId: "proj_alpha", canonical: "/work/alpha" }),
+      undefined,
       () => now,
     );
     const toolB = papercuts(
       makeCtx(storage, { projectId: "proj_beta", canonical: "/work/beta" }),
+      undefined,
       () => now,
     );
 
@@ -1042,7 +1068,7 @@ describe("separate s:/o: pagination, scanTruncated, and safe retention pruning",
       data.set(`papercut:v1:o:${id}`, record);
     }
 
-    const tool = papercuts(makeCtx(storage), () => BASE_TIME + 2_000);
+    const tool = papercuts(makeCtx(storage), undefined, () => BASE_TIME + 2_000);
     const res = await Effect.runPromise(tool.execute({ groupId: gid }, callCtx("ses_q")));
     if (res.output?.status !== "queried") throw new Error("expected queried");
     expect(res.output.scanTruncated).toBe(false);
@@ -1106,7 +1132,10 @@ describe("separate s:/o: pagination, scanTruncated, and safe retention pruning",
     }
 
     const ctx = makeCtx(storage);
-    const tool = papercuts(ctx, () => BASE_TIME, { occurrenceScanCap: 5, stateScanCap: 10 });
+    const tool = papercuts(ctx, undefined, () => BASE_TIME, {
+      occurrenceScanCap: 5,
+      stateScanCap: 10,
+    });
 
     const queriedOpen = await Effect.runPromise(tool.execute({ status: "open" }, callCtx("ses_q")));
     if (queriedOpen.output?.status !== "queried") throw new Error("expected queried");
@@ -1198,7 +1227,7 @@ describe("separate s:/o: pagination, scanTruncated, and safe retention pruning",
     });
     data.set("papercut:v1:o:corrupt", { bad: true });
 
-    const tool = papercuts(makeCtx(storage), () => BASE_TIME);
+    const tool = papercuts(makeCtx(storage), undefined, () => BASE_TIME);
     const res = await Effect.runPromise(
       tool.execute(
         { action: "resolve", groupId: activeGid, resolution: "Fixed today" },
@@ -1223,7 +1252,7 @@ describe("separate s:/o: pagination, scanTruncated, and safe retention pruning",
   test("recovers from 1-row / low-cap full and truncated state stores via pre-cap expired pruning and reserved resolve headroom", async () => {
     let now = BASE_TIME;
     const { storage, data, removeOrder } = makeMemoryStorage();
-    const tool = papercuts(makeCtx(storage), () => now, {
+    const tool = papercuts(makeCtx(storage), undefined, () => now, {
       stateScanCap: 1,
       occurrenceScanCap: 4,
     });
@@ -1325,7 +1354,7 @@ describe("separate s:/o: pagination, scanTruncated, and safe retention pruning",
       at: BASE_TIME - DAY_MS,
     });
 
-    const overflowTool = papercuts(makeCtx(overflowed.storage), () => BASE_TIME, {
+    const overflowTool = papercuts(makeCtx(overflowed.storage), undefined, () => BASE_TIME, {
       stateScanCap: 1,
       occurrenceScanCap: 4,
     });
@@ -1347,7 +1376,7 @@ describe("separate s:/o: pagination, scanTruncated, and safe retention pruning",
     ]);
 
     const headroomStore = makeMemoryStorage();
-    const headroomTool = papercuts(makeCtx(headroomStore.storage), () => BASE_TIME, {
+    const headroomTool = papercuts(makeCtx(headroomStore.storage), undefined, () => BASE_TIME, {
       stateScanCap: 2,
       occurrenceScanCap: 10,
     });
@@ -1391,7 +1420,7 @@ describe("separate s:/o: pagination, scanTruncated, and safe retention pruning",
     const { storage } = makeMemoryStorage({ failScan: true });
     const ctx = makeCtx(storage);
 
-    const tool = papercuts(ctx, () => BASE_TIME);
+    const tool = papercuts(ctx, undefined, () => BASE_TIME);
     await expect(Effect.runPromise(tool.execute({}, callCtx("ses_q")))).rejects.toBeInstanceOf(
       Tool.Error,
     );
@@ -1425,8 +1454,8 @@ describe("real bun:sqlite host-schema integration, concurrency, Code Mode execut
         canonical: "/work/spectre",
       });
 
-      const toolA = papercuts(ctxA, () => now);
-      const toolB = papercuts(ctxB, () => now);
+      const toolA = papercuts(ctxA, undefined, () => now);
+      const toolB = papercuts(ctxB, undefined, () => now);
       const auditB = nocturnaTool(ctxB, () => now);
 
       const loggedA = await Effect.runPromise(
@@ -1612,7 +1641,7 @@ describe("real bun:sqlite host-schema integration, concurrency, Code Mode execut
 
     const reader = makeSqliteHostStorage(dbPath);
     try {
-      const tool = papercuts(makeCtx(reader.storage), () => BASE_TIME + 10_000);
+      const tool = papercuts(makeCtx(reader.storage), undefined, () => BASE_TIME + 10_000);
       const queried = await Effect.runPromise(tool.execute({ limit: 50 }, callCtx("ses_q")));
       if (queried.output?.status !== "queried") throw new Error("expected queried");
       expect(queried.output.openGroups).toBe(17);
@@ -1627,7 +1656,7 @@ describe("real bun:sqlite host-schema integration, concurrency, Code Mode execut
   test("logging and resolving papercuts does not mutate session.context system parts or tool schemas", async () => {
     const { storage } = makeMemoryStorage();
     const ctx = makeCtx(storage);
-    const tool = papercuts(ctx, () => BASE_TIME);
+    const tool = papercuts(ctx, undefined, () => BASE_TIME);
 
     const snapshotRequest = () => ({
       system: ["<spectre-system-prefix>"],
@@ -1702,5 +1731,141 @@ describe("optionalKey wire boundary", () => {
     for (const field of ["status", "workaround", "fixedInVersion"]) {
       expect(decodes({ ...resolve, [field]: undefined })).toBe("None");
     }
+  });
+});
+
+describe("interrupt propagation and output boundary", () => {
+  const interruptStorage = {
+    get: () => Effect.interrupt,
+    set: () => Effect.succeed(undefined),
+    remove: () => Effect.succeed(undefined),
+    scan: () => Effect.interrupt,
+  } as never;
+
+  test("query propagates storage interrupts instead of converting them to Tool.Error", async () => {
+    const tool = papercuts(makeCtx(interruptStorage), undefined, () => BASE_TIME);
+    const exit = await Effect.runPromiseExit(tool.execute({ action: "query" }, callCtx("ses_q")));
+    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
+  });
+
+  test("summarize propagates storage interrupts instead of the unavailable rollup", async () => {
+    const ctx = makeCtx(interruptStorage);
+    const exit = await Effect.runPromiseExit(summarizeOpenPapercuts(ctx, BASE_TIME));
+    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
+  });
+
+  const pin = (
+    label: string,
+    schema: unknown,
+    minimal: Record<string, unknown>,
+    optionals: ReadonlyArray<string>,
+  ) => {
+    test(label, () => {
+      expect(Schema.decodeUnknownOption(schema as never)(minimal)._tag).toBe("Some");
+      for (const field of optionals) {
+        expect(
+          Schema.decodeUnknownOption(schema as never)({ ...minimal, [field]: undefined })._tag,
+        ).toBe("None");
+      }
+      const encoded = Schema.encodeSync(schema as never)(minimal as never) as Record<
+        string,
+        unknown
+      >;
+      for (const field of optionals) expect(field in encoded).toBe(false);
+      for (const field of optionals) {
+        expect(() =>
+          Schema.encodeSync(schema as never)({ ...minimal, [field]: undefined } as never),
+        ).toThrow();
+      }
+    });
+  };
+
+  pin(
+    "occurrence sample optionals",
+    OccurrenceSampleSchema,
+    {
+      id: "o1",
+      repo: "o/r",
+      projectId: "p1",
+      opencodeVersion: "2.5.1",
+      tried: "t",
+      expected: "e",
+      actual: "a",
+      at: 1,
+    },
+    ["sessionID", "agent", "suggestedFix", "workaround", "context"],
+  );
+
+  pin(
+    "papercut group optionals",
+    PapercutGroupSchema,
+    {
+      groupId: "pc_0123456789ab",
+      status: "open",
+      reopened: false,
+      targetKind: "tool",
+      target: "tools.spectre.worktrees",
+      canonicalTarget: "tool:worktrees",
+      occurrences: 1,
+      sessions: 1,
+      projects: 1,
+      repos: [],
+      firstSeenAt: 0,
+      lastSeenAt: 0,
+      latestTried: "t",
+      latestExpected: "e",
+      latestActual: "a",
+    },
+    [
+      "score",
+      "suggestedFix",
+      "workaround",
+      "resolution",
+      "previousResolution",
+      "fixedInVersion",
+      "samples",
+    ],
+  );
+
+  pin(
+    "logged output optionals",
+    PapercutsOutput,
+    {
+      status: "logged",
+      id: "o1",
+      groupId: "pc_0123456789ab",
+      targetKind: "tool",
+      canonicalTarget: "tool:worktrees",
+      wrote: true,
+      deduplicated: false,
+      alreadyLoggedInSession: false,
+      reopened: false,
+      saturated: false,
+      scanTruncated: false,
+      occurrences: 1,
+      projects: 1,
+      repos: [],
+    },
+    ["knownWorkaround", "previousResolution"],
+  );
+
+  test("log and resolve inputs encode absent optionals and throw on explicit undefined", () => {
+    const log = {
+      action: "log",
+      targetKind: "tool",
+      target: "tools.spectre.worktrees",
+      tried: "t",
+      expected: "e",
+      actual: "a",
+    };
+    expect(() => Schema.encodeSync(PapercutsInput)(log as never)).not.toThrow();
+    expect(() =>
+      Schema.encodeSync(PapercutsInput)({ ...log, suggestedFix: undefined } as never),
+    ).toThrow();
+    const resolve = { action: "resolve", groupId: "pc_0123456789ab", resolution: "fixed" };
+    expect(() => Schema.encodeSync(PapercutsInput)(resolve as never)).not.toThrow();
+    expect(() =>
+      Schema.encodeSync(PapercutsInput)({ ...resolve, fixedInVersion: undefined } as never),
+    ).toThrow();
   });
 });

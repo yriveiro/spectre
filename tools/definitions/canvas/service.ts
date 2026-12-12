@@ -5,7 +5,6 @@ import type { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
 import { type BrainService, brainAppLayer, snapshot } from "../brain";
 import { NocturnaService, nocturnaAppLayer } from "../nocturna";
-import type { PapercutsService } from "../papercuts";
 import { board } from "./board";
 import { composeBrain } from "./brain";
 import { bytesOf } from "./check";
@@ -263,7 +262,7 @@ const resolveTargetContent = (
   | { readonly ok: true; readonly content: RenderableContent }
   | { readonly ok: false; readonly problem: string },
   Tool.Error,
-  NocturnaService | PapercutsService
+  NocturnaService
 > =>
   Effect.gen(function* () {
     if (input.action !== "patch") {
@@ -381,11 +380,7 @@ interface CanvasInterface {
   readonly execute: (
     input: InputType,
     context: Tool.Context,
-  ) => Effect.Effect<
-    CanvasResult,
-    Tool.Error,
-    Process | BrainService | NocturnaService | PapercutsService
-  >;
+  ) => Effect.Effect<CanvasResult, Tool.Error, Process | BrainService | NocturnaService>;
 }
 
 export class Canvas extends Context.Service<Canvas, CanvasInterface>()("spectre/Canvas") {}
@@ -416,12 +411,6 @@ export const canvasLayer = (ctx: Plugin.Context, clock: () => number = Date.now)
 
 export const provideCanvas = <A, E>(
   ctx: Plugin.Context,
-  context:
-    | Context.Context<Canvas | BrainService | Process | NocturnaService | PapercutsService>
-    | undefined,
-  program: Effect.Effect<
-    A,
-    E,
-    Canvas | BrainService | Process | NocturnaService | PapercutsService
-  >,
+  context: Context.Context<Canvas | BrainService | Process | NocturnaService> | undefined,
+  program: Effect.Effect<A, E, Canvas | BrainService | Process | NocturnaService>,
 ): Effect.Effect<A, E, never> => provideWith(fallbackLayer(ctx), context, program);
