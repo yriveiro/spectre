@@ -105,12 +105,36 @@ const Fields = Schema.Struct({
 
 export type Fields = typeof Fields.Type;
 
-export const Input = Schema.Struct(Fields.fields);
+export const Close = Schema.Struct({
+  action: Schema.Literals(["close"]).annotate({
+    description:
+      "Close one open pull request as superseded. Refused unless `supersedeReason` is stated and `acknowledgedCommits` names every head commit.",
+  }),
+  cwd: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Repository directory to run in. Defaults to the calling session's active worktree directory.",
+  }),
+  number: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate({
+    description: "Pull request number to close.",
+  }),
+  supersedeReason: Schema.String.annotate({
+    description:
+      "Why this pull request is superseded instead of merged. Posted as the closing comment, so it must name the lineage that replaces it. Must not be empty.",
+  }),
+  acknowledgedCommits: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+    description:
+      "Every commit on the pull request head that closing abandons, as full or short SHAs of at least seven characters. The close is refused while any head commit is unacknowledged or any entry matches no head commit.",
+  }),
+});
+
+export type Close = typeof Close.Type;
+
+export const Input = Schema.Union([Close, Fields]);
 
 export type Input = typeof Input.Type;
 
-export const DESCRIPTION = `Compose, lint, commit, push, and open or update a GitHub pull request from structured conventional-commit fields.
-Action "compose" validates title, body, and ASD-STE100 prose in memory without calling git or gh. Action "open" optionally stages and commits named files, retries SSH key refusals over gh HTTPS credentials, and converges idempotently. Code changes require validation entries for \`ripwire . --quality-delta\` and \`ripwire . --affected=<paths>\`. A branch that changed no code file states that fact in its test validation entry.`;
+export const DESCRIPTION = `Compose, lint, commit, push, open or update, and close a GitHub pull request from structured fields.
+Action "compose" validates title, body, and ASD-STE100 prose in memory without calling git or gh. Action "open" optionally stages and commits named files, retries SSH refusals over gh HTTPS credentials, and converges idempotently. Action "close" supersedes one open pull request only with supersedeReason stated and acknowledgedCommits naming every head commit. Code changes require validation entries for \`ripwire . --quality-delta\` and \`ripwire . --affected=<paths>\`. A branch that changed no code file states that fact in its test validation entry.`;
 
 export const Finding = Schema.Struct({
   rule: Schema.String,
@@ -158,6 +182,14 @@ const Verdict = Schema.Struct({
   problems: Schema.optionalKey(Schema.String),
 });
 
+const Closed = Schema.Struct({
+  status: Schema.Literals(["closed"]),
+  number: Schema.Number,
+  url: Schema.String,
+  headRefName: Schema.String,
+  title: Schema.String,
+});
+
 const Failed = Schema.Struct({
   status: Schema.Literals(["failed"]),
   problems: Schema.String,
@@ -170,6 +202,6 @@ const Failed = Schema.Struct({
   directory: Schema.optionalKey(Schema.String),
 });
 
-export const Output = Schema.Union([Lint, Composed, Verdict, Failed]);
+export const Output = Schema.Union([Lint, Composed, Verdict, Failed, Closed]);
 
 export type Output = typeof Output.Type;

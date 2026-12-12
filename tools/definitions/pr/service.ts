@@ -4,7 +4,8 @@ import { assertPermission } from "#tools/guard";
 import { type JobData, jsonCodec, startJob } from "#tools/jobs";
 import { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
-import { type Fields, Input as InputSchema, type Output } from "./fields";
+import { closePullRequest } from "./close";
+import { type Fields, type Input, Input as InputSchema, type Output } from "./fields";
 import { lint } from "./lint";
 import { commitChanges, findingsText, openPullRequest, push, read, write } from "./read";
 import { compose, composeCommit, type Draft } from "./render";
@@ -101,13 +102,15 @@ const work = Effect.fn("spectre.pr.work")(function* (encoded: Schema.Json) {
       draft: false,
     } satisfies Output;
   }
-  return yield* runPipeline(decoded.success.cwd, decoded.success.input);
+  const { cwd, input } = decoded.success;
+  if (input.action === "close") return yield* closePullRequest(cwd, input);
+  return yield* runPipeline(cwd, input);
 });
 
 type ProcessService = Context.Service.Shape<typeof Process>;
 
 const beginWork = (ctx: Plugin.Context, process: ProcessService) =>
-  Effect.fn("spectre.pr.begin")(function* (input: Fields, context: Tool.Context) {
+  Effect.fn("spectre.pr.begin")(function* (input: Input, context: Tool.Context) {
     let cwd: string = ctx.location.directory;
     const explicit = input.cwd?.trim();
     if (explicit !== undefined && explicit !== "") {
@@ -126,7 +129,7 @@ const beginWork = (ctx: Plugin.Context, process: ProcessService) =>
 
 interface PrInterface {
   readonly begin: (
-    input: Fields,
+    input: Input,
     context: Tool.Context,
   ) => Effect.Effect<JobData<Schema.Json>, Tool.Error>;
   readonly work: (encoded: Schema.Json) => Effect.Effect<Output, never, Process>;
@@ -140,7 +143,7 @@ const layerFor = (ctx: Plugin.Context) =>
     Effect.gen(function* () {
       const process = yield* Process;
       return {
-        begin: (input: Fields, context: Tool.Context) => beginWork(ctx, process)(input, context),
+        begin: (input: Input, context: Tool.Context) => beginWork(ctx, process)(input, context),
         work: (encoded: Schema.Json) => work(encoded),
       };
     }),

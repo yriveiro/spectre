@@ -448,5 +448,93 @@ export const write = Effect.fn("spectre.pr.read.write")(function* (
     : yield* create(cwd, draft, base);
 });
 
+export type CloseFacts = {
+  readonly number: number;
+  readonly state: string;
+  readonly title: string;
+  readonly url: string;
+  readonly headRefName: string;
+  readonly isDraft: boolean;
+  readonly commits: ReadonlyArray<string>;
+};
+
+export type CloseRead =
+  | { readonly ok: true; readonly facts: CloseFacts }
+  | { readonly ok: false; readonly problems: string };
+
+export const pullRequestForClose = Effect.fn("spectre.pr.read.forClose")(function* (
+  cwd: string,
+  number: number,
+) {
+  const view = yield* spawn(cwd, "gh", [
+    "pr",
+    "view",
+    String(number),
+    "--json",
+    "number,state,title,url,headRefName,isDraft,commits",
+  ]);
+  if (!answered(view))
+    return {
+      ok: false as const,
+      problems: `\`gh pr view ${number}\` failed: ${why(view)}`,
+    } satisfies CloseRead;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(view.out);
+  } catch {
+    return {
+      ok: false as const,
+      problems: `\`gh pr view ${number}\` returned output that is not JSON`,
+    } satisfies CloseRead;
+  }
+  const row = parsed as Record<string, unknown> | null;
+  if (
+    row === null ||
+    typeof row !== "object" ||
+    typeof row.number !== "number" ||
+    typeof row.state !== "string" ||
+    typeof row.headRefName !== "string" ||
+    !Array.isArray(row.commits)
+  )
+    return {
+      ok: false as const,
+      problems: `\`gh pr view ${number}\` returned a pull request this tool does not accept`,
+    } satisfies CloseRead;
+
+  const commits: Array<string> = [];
+  for (const one of row.commits) {
+    const oid = (one as Record<string, unknown> | null)?.oid;
+    if (typeof oid === "string") commits.push(oid);
+  }
+
+  return {
+    ok: true as const,
+    facts: {
+      number: row.number,
+      state: row.state,
+      title: typeof row.title === "string" ? row.title : "",
+      url: typeof row.url === "string" ? row.url : "",
+      headRefName: row.headRefName,
+      isDraft: row.isDraft === true,
+      commits,
+    },
+  } satisfies CloseRead;
+});
+
+export const prClose = Effect.fn("spectre.pr.read.close")(function* (
+  cwd: string,
+  number: number,
+  comment: string,
+) {
+  const closed = yield* spawn(cwd, "gh", ["pr", "close", String(number), "--comment", comment]);
+  if (!answered(closed))
+    return {
+      ok: false as const,
+      problems: `\`gh pr close ${number}\` failed: ${why(closed)}`,
+    };
+  return { ok: true as const, problems: "" };
+});
+
 export const findingsText = (found: ReadonlyArray<Finding>) =>
   found.map((one) => `${one.rule}: ${one.detail}`).join("\n");

@@ -127,6 +127,23 @@ failure and is not a reason to go around the queue.
 Stop at the ceiling. Extending the run is a fresh pass through Phase A, not a
 continuation of this one.
 
+## Close or supersede one pull request
+
+A request to close, supersede, or replace a pull request with a new branch is
+a stack decision, not a cleanup step. Run `tools.spectre.stack({ prs: [...] })`
+first. A verified mergeable dependency lands first by default.
+
+Close through `tools.spectre.pr` with `action: "close"`. Pass
+`supersedeReason` and `acknowledgedCommits` with every head commit. The tool
+refuses the close while any head commit lacks an acknowledgement, and it posts
+the reason on the pull request. Never supersede an open pull request through
+raw `gh pr close` in the shell. The shell path carries no gate.
+
+Before you open a worktree or a pull request for work that follows an open
+pull request, declare the dependency with `dependsOn` on a
+`tools.spectre.worktrees` start, or record why the work is independent. The
+start refuses a cut that does not stack on an unmerged dependency.
+
 ## Outputs
 
 The verified run and its ceiling, each verdict and its author, what you armed

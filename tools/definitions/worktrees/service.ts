@@ -9,6 +9,7 @@ import { Process } from "#tools/process";
 import {
   BASES,
   branchState as branchStateOf,
+  type Dependency,
   escort,
   isLedgerOnlyPorcelain,
   LEDGER_PATH,
@@ -38,6 +39,7 @@ import {
   branchExists,
   commitOf,
   currentBranch,
+  dependencyOf,
   detachHead,
   firstResolving,
   git,
@@ -51,6 +53,7 @@ import {
   pullRequests,
   resolves,
   rootFor,
+  stacksOn,
   statusPorcelain,
   takeBranch,
   toplevel,
@@ -282,6 +285,16 @@ const beginStart = (ctx: Plugin.Context) =>
 
     const state = detached ? { kind: "new" as const } : branchStateOf(branch, branchTaken, rows);
 
+    let dependency: Dependency | undefined;
+    let dependencyStacks = false;
+    if (input.dependsOn !== undefined && state.kind === "new") {
+      dependency = yield* dependencyOf(projectDirectory, input.dependsOn);
+      dependencyStacks =
+        dependency.kind === "unmerged"
+          ? yield* stacksOn(projectDirectory, base, dependency.branch)
+          : false;
+    }
+
     const blocked = policyRefusal({
       name: input.name,
       branch,
@@ -291,6 +304,9 @@ const beginStart = (ctx: Plugin.Context) =>
       base,
       requestedBase: input.base,
       sessionDirectory,
+      dependency,
+      dependencyStacks,
+      allowUnmergedReason: input.allowUnmergedReason,
     });
     if (blocked !== undefined) return answer(rejected(blocked.why));
 
@@ -726,5 +742,7 @@ const layerFor = (ctx: Plugin.Context) =>
     remove: (input, sessionID) => runRemove(ctx)(input, sessionID),
     standing: (sessionID) => sessionStanding(ctx)(sessionID),
   });
+
+export const worktreesLayer = (ctx: Plugin.Context) => layerFor(ctx);
 
 export const appLayer = (ctx: Plugin.Context) => Layer.mergeAll(layerFor(ctx), Process.layer);

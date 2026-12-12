@@ -100,7 +100,7 @@ flowchart TD
 | `Tool.durable` | `pr` declares `start`, `wait`, and `cancel`, and its job data survives a Code Mode suspend | `packages/schema/src/tool.ts:211` |
 | `Tool.Error` | the refusal `stack` raises when `gh` cannot list the pull requests, and the refusal a denied `pr` permission raises | `packages/schema/src/tool.ts:116` |
 
-Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:64`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:49`, while `pr` resolves the directory per call at `tools/definitions/pr/service.ts:111`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
+Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:64`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:49`, while `pr` resolves the directory per call at `tools/definitions/pr/service.ts:114`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
 
 The host reads `options.codemode` to decide whether a call runs inside Code Mode, and it reads `options.permission` to filter the tool by policy. The Code Mode decision reads that option at `packages/core/src/tool.ts:637`. `pr` sets `codemode: true` and `Tool.durable`, because it mutates a remote and can outlive a Code Mode step. `stack` sets `codemode.idempotent`, because it only reads. Neither tool calls `ctx.vcs`. The VCS domain exposes branch, base, status and diff queries at the pin, and the pr tool runs its own `git` reads instead. Section 9 records that difference as a gap.
 
@@ -166,7 +166,7 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `action` | `"open" \| "compose"` | no | `"open"` | `compose` validates in memory and calls neither `git` nor `gh` |
+| `action` | `"open" \| "compose" \| "close"` | no | `"open"` | `compose` validates in memory and calls neither `git` nor `gh`. `close` supersedes one open pull request through the gated path in `tools/definitions/pr/close.ts` |
 | `cwd` | `string` | no | session directory | repository directory to run in |
 | `commit` | `{ files: string[], description: string, changes: string[] }` | no | none | stages exactly `files`, then commits the composed message |
 | `type` | one of eleven conventional types | yes | none | the commit type, never a new one |
@@ -181,8 +181,11 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 | `breaking` | `string` | no | none | adds `!` to the title and a `## Breaking Changes` section |
 | `closes` | `number[]` | no | none | up to ten issue numbers in this repository that the pull request closes on merge into the default branch; renders `## Closes` with `Fixes #<n>` |
 | `base` | `string` | no | repository default | parent branch for a stack |
+| `number` | `number` | for `close` | none | pull request number to close |
+| `supersedeReason` | `string` | for `close` | none | why the pull request is superseded instead of merged. Posted as the closing comment |
+| `acknowledgedCommits` | `string[]` | for `close` | none | every head commit the close abandons, by full or short SHA. The close refuses while any head commit lacks an acknowledgement |
 
-- **Returns / effects:** one of four shapes at `tools/definitions/pr/fields.ts:173`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
+- **Returns / effects:** one of five shapes at `tools/definitions/pr/fields.ts:205`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `closed` carries `number`, `url`, `headRefName` and `title`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
 - **Errors:** a lint finding returns `status: "lint-failed"` and touches nothing. A git or gh failure returns `status: "failed"` with the tool's own message. Neither path throws, so a caller reads `status` rather than catching.
 
 `closes` renders `Fixes #<n>` under a `## Closes` heading before `## Merge Gate`. GitHub closes the named issues only when the pull request targets the default branch. A stacked pull request whose `base` is not the default branch renders the keyword, but GitHub ignores it. Put `closes` on the pull request that targets the default branch.
@@ -324,7 +327,7 @@ One claim is unprobed. No live `gh pr create`, `gh api PATCH` or `gh pr list` ra
 | --- | --- | --- |
 | `pr` reads the branch and the default base with raw `git` and `gh`, although `ctx.vcs` exposes `info.branch` and `base` at the pin | `tools/definitions/pr/read.ts:56-97` against `packages/plugin/src/effect/vcs.ts:31-34` | #182 |
 
-The seven checks give one gap. Registration passes: both tools arrive through `ctx.tool.transform` and nothing patches the registry after startup. Permission passes: the host policy reads `options.permission`. `pr` also asks `ctx.permission.assert` in `start`, before it starts a job at `tools/definitions/pr/service.ts:121`. Schema passes: the decode probe accepts `{ prs: [4, 9], allowDraft: true }` and refuses `{ prs: ["4"] }`. Every output field is a JSON-safe primitive. Suspend passes for both tools. `stack` declares `codemode.idempotent` because it only reads. `pr` declares `Tool.durable` with `start`, `wait` and `cancel` at `tools/definitions/pr/index.ts:20`. The scope check passes: both tools hold no hook, timer or subscription, and each process belongs to one call.
+The seven checks give one gap. Registration passes: both tools arrive through `ctx.tool.transform` and nothing patches the registry after startup. Permission passes: the host policy reads `options.permission`. `pr` also asks `ctx.permission.assert` in `start`, before it starts a job at `tools/definitions/pr/service.ts:124`. Schema passes: the decode probe accepts `{ prs: [4, 9], allowDraft: true }` and refuses `{ prs: ["4"] }`. Every output field is a JSON-safe primitive. Suspend passes for both tools. `stack` declares `codemode.idempotent` because it only reads. `pr` declares `Tool.durable` with `start`, `wait` and `cancel` at `tools/definitions/pr/index.ts:20`. The scope check passes: both tools hold no hook, timer or subscription, and each process belongs to one call.
 
 The durable split leaves one tradeoff rather than a gap. `cancel` drops the job. A caller that really aborts learns nothing about a create that landed after the drop. An in-flight `git push` is not killed. That is deliberate: killing a push mid-flight leaves a remote that may or may not hold the branch. The next call converges because commit, push and edit each check before they write. The remaining row is a plain primitive gap, and the fix belongs in `pr/read.ts` rather than in the host.
 

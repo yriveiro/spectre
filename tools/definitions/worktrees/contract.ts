@@ -54,6 +54,16 @@ export const Start = Schema.Struct({
     description:
       "Open the worktree on a detached HEAD at `base` without creating or checking out a branch.",
   }),
+  dependsOn: Schema.optionalKey(
+    Schema.Union([Schema.String, Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))]),
+  ).annotate({
+    description:
+      "Branch name or pull request number this work depends on. An unmerged dependency refuses a start whose base does not stack on its branch, unless allowUnmergedReason states why the work is independent. A merged dependency never blocks.",
+  }),
+  allowUnmergedReason: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Why this work is independent of an unmerged dependsOn dependency. Required to start without stacking on it or merging it first. Must not be blank.",
+  }),
 });
 
 export const Remove = Schema.Struct({

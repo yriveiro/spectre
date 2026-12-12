@@ -2,9 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   bucket,
   count,
+  type Dependency,
   dirtyLabel,
   type Evidence,
   prFor,
+  refusal,
+  type Start,
   trackedChanges,
 } from "../../tools/definitions/worktrees/classify";
 import {
@@ -237,4 +240,96 @@ describe("which worktree is the trunk", () => {
       expect(trunkOf(one.rows)?.directory).toBe(one.trunk);
     });
   }
+});
+
+describe("a declared dependency gates the cut", () => {
+  const rows: Start["rows"] = [{ directory: "/repo", branch: "main", trunk: true }];
+
+  const start = (over: Partial<Start> = {}): Start => ({
+    name: "dependent-work",
+    branch: "dependent-work",
+    root: "/repo-worktrees",
+    base: "main",
+    requestedBase: undefined,
+    branchState: { kind: "new" },
+    sessionDirectory: "/repo",
+    rows,
+    dependency: undefined,
+    dependencyStacks: false,
+    allowUnmergedReason: undefined,
+    ...over,
+  });
+
+  const open227: Dependency = {
+    kind: "unmerged",
+    given: 227,
+    branch: "low-level-review",
+    number: 227,
+    closed: false,
+  };
+
+  test("no dependency declared leaves the start alone", () => {
+    expect(refusal(start())).toBeUndefined();
+  });
+
+  test("a merged dependency leaves the start alone", () => {
+    expect(
+      refusal(
+        start({
+          dependency: { kind: "merged", given: 227, branch: "low-level-review", number: 227 },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  test("an unmerged dependency cut from the trunk is refused naming the stack fix", () => {
+    const blocked = refusal(start({ dependency: open227 }));
+    expect(blocked?.kind).toBe("unmerged-dependency");
+    expect(blocked?.why).toContain("227");
+    expect(blocked?.why).toContain("low-level-review");
+    expect(blocked?.why).toContain('base: "low-level-review"');
+  });
+
+  test("an unmerged dependency cut from its own branch passes", () => {
+    expect(refusal(start({ dependency: open227, dependencyStacks: true }))).toBeUndefined();
+  });
+
+  test("a stated reason for independent work passes", () => {
+    expect(
+      refusal(start({ dependency: open227, allowUnmergedReason: "bug reproduced on trunk" })),
+    ).toBeUndefined();
+  });
+
+  test("a blank reason does not pass", () => {
+    expect(refusal(start({ dependency: open227, allowUnmergedReason: "   " }))?.kind).toBe(
+      "unmerged-dependency",
+    );
+  });
+
+  test("a dependency closed without merging is named as closed", () => {
+    const blocked = refusal(start({ dependency: { ...open227, closed: true } }));
+    expect(blocked?.kind).toBe("unmerged-dependency");
+    expect(blocked?.why).toContain("closed");
+  });
+
+  test("an unresolvable dependency is refused naming what was given", () => {
+    const blocked = refusal(
+      start({ dependency: { kind: "missing", given: "nope", why: "no such branch" } }),
+    );
+    expect(blocked?.kind).toBe("unmerged-dependency");
+    expect(blocked?.why).toContain("nope");
+    expect(blocked?.why).toContain("no such branch");
+  });
+
+  test("picking up an existing branch is not gated on the dependency", () => {
+    expect(
+      refusal(start({ dependency: open227, branchState: { kind: "existing" } })),
+    ).toBeUndefined();
+  });
+
+  test("a session that cannot be placed is still refused first", () => {
+    expect(refusal(start({ dependency: open227, sessionDirectory: undefined }))?.kind).toBe(
+      "wrong-session",
+    );
+  });
 });

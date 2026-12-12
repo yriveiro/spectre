@@ -3,8 +3,9 @@ import { existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect } from "effect";
-import { worktrees } from "#tools/definitions/worktrees";
+import { Effect, Layer } from "effect";
+import { worktrees, worktreesLayer } from "#tools/definitions/worktrees";
+import { Process } from "#tools/process";
 import { allowPermission } from "../permission";
 
 const TMP = Bun.env.TMPDIR ?? "/tmp";
@@ -384,6 +385,139 @@ describe("start against a bare repository", () => {
     // row and no `from` cannot find a repository, so the start cannot be opened.
     const blind = await start(host(bare, resolved, { blind: true }), main, "without-from");
     expect(blind.status).toBe("failed");
+  });
+});
+
+const startWithPr = async (
+  fake: ReturnType<typeof host>,
+  sessionDirectory: string,
+  name: string,
+  options: {
+    base?: string;
+    dependsOn?: string | number;
+    allowUnmergedReason?: string;
+  },
+  pr: Record<string, unknown>,
+) => {
+  const real = await Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* Process;
+    }).pipe(Effect.provide(Process.layer)),
+  );
+  const layer = Layer.succeed(Process)({
+    available: () => Effect.succeed(true),
+    run: (input) =>
+      input.command === "gh"
+        ? Effect.succeed({ out: JSON.stringify(pr), err: "", code: 0 })
+        : real.run(input),
+  });
+  return Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const built = yield* Layer.build(
+          worktreesLayer(fake.context(sessionDirectory)).pipe(Layer.provideMerge(layer)),
+        );
+        const tool = worktrees(fake.context(sessionDirectory), built);
+        const result = yield* tool.execute(
+          {
+            action: "start",
+            name,
+            ...(options.base === undefined ? {} : { base: options.base }),
+            ...(options.dependsOn === undefined ? {} : { dependsOn: options.dependsOn }),
+            ...(options.allowUnmergedReason === undefined
+              ? {}
+              : { allowUnmergedReason: options.allowUnmergedReason }),
+          },
+          { ...context, sessionID: "test" as never },
+        );
+        return result.output as Outcome;
+      }),
+    ),
+  );
+};
+
+const open227 = { number: 227, state: "OPEN", headRefName: "low-level-review" };
+
+/** The dependency branch with a commit the trunk does not hold. */
+const depBranch = async (main: string) => {
+  await git(main, ["switch", "-qc", "low-level-review"]);
+  await Bun.write(`${main}/dep.txt`, "dep\n");
+  await git(main, ["add", "dep.txt"]);
+  await git(main, [
+    "-c",
+    "user.email=t@t",
+    "-c",
+    "user.name=t",
+    "commit",
+    "-q",
+    "-m",
+    "dependency work",
+  ]);
+  await git(main, ["switch", "-q", "main"]);
+};
+
+describe("a start that declares an unmerged dependency", () => {
+  test("cut from the trunk it is refused naming the dependency and the stack fix", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    await depBranch(main);
+    const fake = host(bare, resolved);
+
+    const outcome = await startWithPr(fake, main, "open-in-trace-bdd", { dependsOn: 227 }, open227);
+
+    expect(outcome.status).toBe("rejected");
+    if (outcome.status !== "rejected") throw new Error("expected rejected");
+    expect(outcome.problems).toContain("227");
+    expect(outcome.problems).toContain('base: "low-level-review"');
+    expect(fake.asked.length).toBe(0);
+  });
+
+  test("cut from the dependency branch it opens stacked on it", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    await depBranch(main);
+    const fake = host(bare, resolved);
+
+    const outcome = await startWithPr(
+      fake,
+      main,
+      "open-in-trace-bdd",
+      { dependsOn: 227, base: "low-level-review" },
+      open227,
+    );
+
+    expect(outcome.status).toBe("opened");
+    if (outcome.status !== "opened") throw new Error(`expected opened, got ${outcome.problems}`);
+    expect(outcome.cut).toBe("low-level-review");
+  });
+
+  test("a stated reason for independent work opens off the trunk", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    await depBranch(main);
+    const fake = host(bare, resolved);
+
+    const outcome = await startWithPr(
+      fake,
+      main,
+      "open-in-trace-bdd",
+      { dependsOn: 227, allowUnmergedReason: "bug reproduced on trunk" },
+      open227,
+    );
+
+    expect(outcome.status).toBe("opened");
+  });
+
+  test("a merged dependency opens off the trunk", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const fake = host(bare, resolved);
+
+    const outcome = await startWithPr(
+      fake,
+      main,
+      "open-in-trace-bdd",
+      { dependsOn: 227 },
+      { ...open227, state: "MERGED" },
+    );
+
+    expect(outcome.status).toBe("opened");
   });
 });
 

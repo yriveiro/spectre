@@ -48,6 +48,9 @@ const clean: Start = {
   branchState: { kind: "new" },
   sessionDirectory: "/dev/spectre-worktrees/main",
   rows: BARE_LAYOUT,
+  dependency: undefined,
+  dependencyStacks: false,
+  allowUnmergedReason: undefined,
 };
 
 describe("name", () => {
