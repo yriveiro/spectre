@@ -12,15 +12,18 @@ import {
   DiffInput,
   EvidenceSection,
   Group,
+  Input,
   KpiCard,
   KpiSection,
   NocturnaContent,
+  PatchInput,
   PatchOp,
   Point,
   Review,
   SessionContent,
   TableSection,
 } from "../../tools/definitions/canvas/content";
+import { decodeCanvasState, encodeCanvasState } from "../../tools/definitions/canvas/patch";
 
 const at = { path: "src/a.ts", side: "base", line: 1 } as const;
 
@@ -145,5 +148,63 @@ describe("canvas content optionalKey wire boundary", () => {
     expect(encoded.sections[1]).not.toHaveProperty("id");
     expect(encoded.sections[1]).not.toHaveProperty("at");
     expect(Schema.decodeUnknownOption(BoardContent)(encoded)._tag).toBe("Some");
+  });
+});
+
+describe("union-level decode surfaces", () => {
+  test("Input union refuses explicit undefined in diff and publish content", () => {
+    expect(Schema.decodeUnknownOption(Input)({ action: "diff", pr: undefined })._tag).toBe("None");
+    expect(Schema.decodeUnknownOption(Input)({ action: "diff" })._tag).toBe("Some");
+    const publish = {
+      action: "publish",
+      content: {
+        kind: "board",
+        title: "t",
+        sections: [{ kind: "evidence", heading: "h", source: "brain", id: undefined }],
+      },
+    };
+    expect(Schema.decodeUnknownOption(Input)(publish)._tag).toBe("None");
+    const absent = {
+      action: "publish",
+      content: {
+        kind: "board",
+        title: "t",
+        sections: [{ kind: "evidence", heading: "h", source: "brain" }],
+      },
+    };
+    expect(Schema.decodeUnknownOption(Input)(absent)._tag).toBe("Some");
+  });
+
+  test("PatchInput union refuses explicit undefined upsert index", () => {
+    const base = {
+      action: "patch",
+      id: "x",
+      ops: [
+        {
+          op: "upsert-point",
+          point: { kind: "question", text: "t", at: { path: "p", side: "base", line: 1 } },
+        },
+      ],
+    };
+    expect(Schema.decodeUnknownOption(PatchInput)(base)._tag).toBe("Some");
+    const withIndex = {
+      ...base,
+      ops: base.ops.map((op) => ({ ...op, index: undefined })),
+    };
+    expect(Schema.decodeUnknownOption(PatchInput)(withIndex)._tag).toBe("None");
+  });
+
+  test("a stored artifact with absent optionals decodes, a null optional is refused", () => {
+    const state = encodeCanvasState({
+      kind: "board",
+      title: "t",
+      sections: [{ kind: "kpi", heading: "h", items: [{ label: "l", value: "v" }] }],
+    } as never);
+    const decoded = decodeCanvasState({ ".spectre-canvas.json": state });
+    expect(decoded.ok).toBe(true);
+    const withNull = JSON.parse(state) as Record<string, unknown>;
+    withNull.summary = null;
+    const refused = decodeCanvasState({ ".spectre-canvas.json": JSON.stringify(withNull) });
+    expect(refused.ok).toBe(false);
   });
 });

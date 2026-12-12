@@ -14,6 +14,7 @@ import {
   type DiffInput,
   emptyContentProblem,
   type Input as InputType,
+  type NocturnaContent,
   type Output,
   type RenderableContent,
   refused,
@@ -253,6 +254,12 @@ const assertNocturnaReadPermission = (
   );
 };
 
+const nocturnaOptions = (content: NocturnaContent) => ({
+  ...(content.days === undefined ? {} : { days: content.days }),
+  ...(content.limit === undefined ? {} : { limit: content.limit }),
+  ...(content.includeAnalyzed === undefined ? {} : { includeAnalyzed: content.includeAnalyzed }),
+});
+
 const resolveTargetContent = (
   ctx: Plugin.Context,
   context: Tool.Context,
@@ -271,33 +278,23 @@ const resolveTargetContent = (
       const permitted = yield* assertNocturnaReadPermission(ctx, context);
       if (!permitted.ok) return permitted;
       const nocturna = yield* NocturnaService;
-      return yield* nocturna
-        .collect(
-          {
-            days: content.days,
-            limit: content.limit,
-            includeAnalyzed: content.includeAnalyzed,
-          },
-          context,
-          now,
-        )
-        .pipe(
-          Effect.matchCauseEffect({
-            onFailure: (cause) =>
-              Cause.hasInterrupts(cause) || isPermissionSignal(cause)
-                ? Effect.failCause(cause)
-                : Effect.logWarning("Nocturna telemetry collection failed", {
-                    cause: Cause.pretty(cause),
-                  }).pipe(
-                    Effect.as({
-                      ok: false as const,
-                      problem: "Nocturna telemetry could not be collected.",
-                    }),
-                  ),
-            onSuccess: ({ output }) =>
-              Effect.succeed({ ok: true as const, content: nocturnaBoard(output) }),
-          }),
-        );
+      return yield* nocturna.collect(nocturnaOptions(content), context, now).pipe(
+        Effect.matchCauseEffect({
+          onFailure: (cause) =>
+            Cause.hasInterrupts(cause) || isPermissionSignal(cause)
+              ? Effect.failCause(cause)
+              : Effect.logWarning("Nocturna telemetry collection failed", {
+                  cause: Cause.pretty(cause),
+                }).pipe(
+                  Effect.as({
+                    ok: false as const,
+                    problem: "Nocturna telemetry could not be collected.",
+                  }),
+                ),
+          onSuccess: ({ output }) =>
+            Effect.succeed({ ok: true as const, content: nocturnaBoard(output) }),
+        }),
+      );
     }
     const existing = yield* readArtifact({ ctx, context, id: input.id });
     if (existing.status !== "read") return { ok: false as const, problem: existing.problem };
