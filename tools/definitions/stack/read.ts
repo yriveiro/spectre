@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { Process } from "#tools/process";
 import type { Ci, Mergeability, Snapshot } from "./classify";
 
 const FIELDS =
@@ -20,7 +22,6 @@ type Facts = {
   readonly mergedAt: string | null;
 };
 
-/** GitHub sends more strings than the type allows, so anything else is UNKNOWN. */
 export const mergeability = (value: string): Mergeability =>
   value === "MERGEABLE" || value === "CONFLICTING" ? value : "UNKNOWN";
 
@@ -32,12 +33,6 @@ const FAILING = new Set([
   "STARTUP_FAILURE",
 ]);
 
-/**
- * `statusCheckRollup` is a union of two rows: a `CheckRun` carries `status` and
- * `conclusion`, and a legacy `StatusContext` carries only `state`. Reading the
- * `CheckRun` fields alone reports a legacy CI as pending forever, so a row
- * without them is read through `state`.
- */
 const checkRun = (one: Rollup): boolean => one.conclusion != null || one.status != null;
 
 const failed = (one: Rollup): boolean =>
@@ -48,44 +43,29 @@ const failed = (one: Rollup): boolean =>
 const waiting = (one: Rollup): boolean =>
   checkRun(one) ? (one.status ?? "") !== "COMPLETED" : one.state !== "SUCCESS";
 
-/**
- * `github-rejected` is CI failing while the merge is BLOCKED, which is a
- * different act from CI merely failing: GitHub is refusing the merge, so
- * waiting or re-running will not clear it.
- */
 const ci = (rollup: ReadonlyArray<Rollup>, mergeStateStatus: string): Ci => {
   if (rollup.some(failed)) return mergeStateStatus === "BLOCKED" ? "github-rejected" : "failing";
   return rollup.some(waiting) ? "pending" : "clean";
 };
 
-const run = async (cwd: string, args: ReadonlyArray<string>) => {
-  const proc = Bun.spawn(["gh", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
+const run = Effect.fn("spectre.stack.gh")(function* (cwd: string, args: ReadonlyArray<string>) {
+  const process = yield* Process;
+  const ran = yield* Effect.result(process.run({ command: "gh", args, cwd }));
+  if (ran._tag === "Failure") return { out: "", err: ran.failure.message, code: 127 };
+  return { out: ran.success.out.trim(), err: ran.success.err.trim(), code: ran.success.code };
+});
+
+export const repo = Effect.fn("spectre.stack.repo")(function* (cwd: string) {
+  const found = yield* run(cwd, [
+    "repo",
+    "view",
+    "--json",
+    "nameWithOwner",
+    "-q",
+    ".nameWithOwner",
   ]);
-  return { out: out.trim(), err: err.trim(), code };
-};
-
-/**
- * The repository's `owner/name`, or undefined when `gh` could not say.
- *
- * The caller resolves this ONCE per listing and passes it to every `readPr`, so
- * a listing of N rows costs one slug rather than N. It is resolved per run
- * rather than cached, because the plugin is one long-lived process: a cache
- * would outlive both the auth lapse that produced an `undefined` and a rename
- * that made a cached slug name the wrong repository, and neither failure looks
- * like itself from the inside.
- */
-export const repo = async (cwd: string): Promise<string | undefined> => {
-  const found = await run(cwd, ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]);
   return found.code === 0 ? found.out : undefined;
-};
-
-type Threads =
-  | { readonly count: number; readonly truncated: boolean }
-  | { readonly problem: string };
+});
 
 type ThreadsReply = {
   readonly pageInfo?: { readonly hasNextPage?: boolean; readonly endCursor?: string | null };
@@ -102,12 +82,12 @@ const REVIEW_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$a
  */
 const THREAD_PAGES = 20;
 
-const reviewThreads = async (
+const reviewThreads = Effect.fn("spectre.stack.threads")(function* (
   cwd: string,
   owner: string,
   name: string,
   number: number,
-): Promise<Threads> => {
+) {
   let after: string | null = null;
   let unresolved = 0;
 
@@ -126,10 +106,15 @@ const reviewThreads = async (
     ];
     if (after !== null) args.push("-F", `after=${after}`);
 
-    const found = await run(cwd, args);
+    const found = yield* run(cwd, args);
     if (found.code !== 0) return { problem: found.err.split("\n")[0] ?? `exit ${found.code}` };
 
-    const parsed: unknown = JSON.parse(found.out);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(found.out);
+    } catch {
+      return { problem: "the GraphQL reply was not JSON" };
+    }
     const reply = (
       parsed as {
         data?: {
@@ -141,6 +126,16 @@ const reviewThreads = async (
     ).data?.repository?.pullRequest?.reviewThreads;
 
     if (reply?.nodes === undefined) return { problem: "the GraphQL reply had no reviewThreads" };
+    if (
+      !Array.isArray(reply.nodes) ||
+      reply.nodes.some(
+        (one) =>
+          one === null ||
+          typeof one !== "object" ||
+          typeof (one as { isResolved?: unknown }).isResolved !== "boolean",
+      )
+    )
+      return { problem: "the GraphQL reply reviewThreads nodes were malformed" };
 
     unresolved += reply.nodes.filter((one) => !one.isResolved).length;
 
@@ -151,15 +146,13 @@ const reviewThreads = async (
   }
 
   return { count: unresolved, truncated: true };
-};
+});
 
-type ThreadFacts = { readonly threads: number; readonly problem?: string };
-
-const threadFacts = async (
+const threadFacts = Effect.fn("spectre.stack.threadFacts")(function* (
   cwd: string,
   slug: string | undefined,
   number: number,
-): Promise<ThreadFacts> => {
+) {
   if (slug === undefined)
     return {
       threads: -1,
@@ -167,7 +160,7 @@ const threadFacts = async (
     };
 
   const [owner, name] = slug.split("/");
-  const read = await reviewThreads(cwd, owner ?? "", name ?? "", number);
+  const read = yield* reviewThreads(cwd, owner ?? "", name ?? "", number);
   if ("problem" in read)
     return { threads: -1, problem: `#${number}: review threads unreadable, ${read.problem}` };
   if (read.truncated)
@@ -176,18 +169,13 @@ const threadFacts = async (
       problem: `#${number}: review threads truncated after ${THREAD_PAGES} pages, so ${read.count} unresolved is a lower bound`,
     };
   return { threads: read.count };
-};
+});
 
-export type Read = {
+type Read = {
   readonly snapshot: Snapshot;
   readonly problems: ReadonlyArray<string>;
 };
 
-/**
- * A row `gh` could not produce. It claims nothing: not conflict, not clean, not
- * no threads. `threads: -1` and `ci: "pending"` are both "unknown", and the
- * decision layer reads them as unknown rather than as good news.
- */
 const unreadable = (number: number, reason: string): Read => ({
   snapshot: {
     number,
@@ -199,34 +187,69 @@ const unreadable = (number: number, reason: string): Read => ({
     ci: "pending",
     threads: -1,
     mergedAt: null,
+    unknown: reason,
   },
   problems: [`#${number}: ${reason}`],
 });
 
-export const readPr = async (
+const validFacts = (value: unknown): value is Facts => {
+  if (value === null || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  const rollup = row.statusCheckRollup;
+  return (
+    typeof row.number === "number" &&
+    Number.isInteger(row.number) &&
+    typeof row.state === "string" &&
+    typeof row.isDraft === "boolean" &&
+    typeof row.mergeable === "string" &&
+    typeof row.mergeStateStatus === "string" &&
+    (typeof row.reviewDecision === "string" || row.reviewDecision === null) &&
+    Array.isArray(rollup) &&
+    rollup.every(
+      (one) =>
+        one !== null &&
+        typeof one === "object" &&
+        (typeof (one as Rollup).status === "string" || (one as Rollup).status == null) &&
+        (typeof (one as Rollup).conclusion === "string" || (one as Rollup).conclusion == null) &&
+        (typeof (one as Rollup).state === "string" || (one as Rollup).state == null),
+    ) &&
+    (typeof row.mergedAt === "string" || row.mergedAt === null)
+  );
+};
+
+export const readPr = Effect.fn("spectre.stack.readPr")(function* (
   cwd: string,
   number: number,
   slug: string | undefined,
-): Promise<Read> => {
+) {
   const problems: Array<string> = [];
 
-  if (Bun.which("gh") === null)
+  const process = yield* Process;
+  if (!(yield* process.available("gh")))
     return unreadable(number, "`gh` is not on PATH, so this row decides nothing");
 
-  const found = await run(cwd, ["pr", "view", String(number), "--json", FIELDS]);
+  const found = yield* run(cwd, ["pr", "view", String(number), "--json", FIELDS]);
   if (found.code !== 0)
     return unreadable(number, found.err.split("\n")[0] ?? `gh exited ${found.code}`);
 
-  const facts = JSON.parse(found.out) as Facts;
-  const thread = await threadFacts(cwd, slug, number);
+  let facts: Facts;
+  try {
+    const parsed: unknown = JSON.parse(found.out);
+    if (!validFacts(parsed))
+      return unreadable(number, "`gh pr view` returned a shape this reader does not accept");
+    facts = parsed;
+  } catch {
+    return unreadable(number, "`gh pr view` returned output that is not JSON");
+  }
+  const thread = yield* threadFacts(cwd, slug, number);
   if (thread.problem !== undefined) problems.push(thread.problem);
 
   const kind =
     facts.state === "MERGED" || facts.mergedAt !== null
-      ? "merged"
+      ? ("merged" as const)
       : facts.state === "CLOSED"
-        ? "closed"
-        : "open";
+        ? ("closed" as const)
+        : ("open" as const);
 
   return {
     snapshot: {
@@ -242,15 +265,10 @@ export const readPr = async (
     },
     problems,
   };
-};
+});
 
-/**
- * What `gh pr list` gave back. An empty list and a failed command are different
- * answers, so the type says so: a caller cannot read one as the other.
- */
 export type Listing = { readonly numbers: ReadonlyArray<number> } | { readonly problem: string };
 
-/** Lowest number first: a stacked branch set lands bottom-up, so that is the order. */
 export const listingOf = (found: {
   readonly out: string;
   readonly err: string;
@@ -258,27 +276,42 @@ export const listingOf = (found: {
 }): Listing => {
   if (found.code !== 0) return { problem: found.err.split("\n")[0] ?? `gh exited ${found.code}` };
 
-  const parsed: unknown = JSON.parse(found.out === "" ? "[]" : found.out);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(found.out === "" ? "[]" : found.out);
+  } catch {
+    return { problem: "gh pr list did not return JSON" };
+  }
   if (!Array.isArray(parsed)) return { problem: "gh pr list did not return a list of numbers" };
 
-  return {
-    numbers: (parsed as ReadonlyArray<{ number: number }>)
-      .map((one) => one.number)
-      .toSorted((a, b) => a - b),
-  };
+  const numbers: Array<number> = [];
+  for (const one of parsed as ReadonlyArray<unknown>) {
+    if (
+      one === null ||
+      typeof one !== "object" ||
+      !("number" in one) ||
+      typeof one.number !== "number" ||
+      !Number.isInteger(one.number)
+    )
+      return { problem: "gh pr list did not return a list of numbers" };
+    numbers.push(one.number);
+  }
+  return { numbers: numbers.toSorted((a, b) => a - b) };
 };
 
-export const openPullRequests = async (cwd: string): Promise<Listing> => {
-  if (Bun.which("gh") === null)
-    return { problem: "`gh` is not on PATH, so this listing decides nothing" };
+const openPullRequests = Effect.fn("spectre.stack.listing")(function* (cwd: string) {
+  const process = yield* Process;
+  if (!(yield* process.available("gh")))
+    return { problem: "`gh` is not on PATH, so this listing decides nothing" } as const;
 
   return listingOf(
-    await run(cwd, ["pr", "list", "--state", "open", "--limit", "200", "--json", "number"]),
+    yield* run(cwd, ["pr", "list", "--state", "open", "--limit", "200", "--json", "number"]),
   );
-};
+});
 
-/** The caller's own list when it named the pull requests, `gh` otherwise. */
-export const listingFor = async (
+export const listingFor = Effect.fn("spectre.stack.listingFor")(function* (
   cwd: string,
   asked: ReadonlyArray<number> | undefined,
-): Promise<Listing> => (asked === undefined ? openPullRequests(cwd) : { numbers: asked });
+) {
+  return asked === undefined ? yield* openPullRequests(cwd) : ({ numbers: asked } as const);
+});

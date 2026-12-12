@@ -1,4 +1,3 @@
-import type { Tool } from "@opencode/plugin/effect";
 import { Schema } from "effect";
 
 export const TYPES = [
@@ -42,15 +41,15 @@ export const Commit = Schema.Struct({
 export type Commit = typeof Commit.Type;
 
 const Fields = Schema.Struct({
-  action: Schema.optional(Schema.Literals(["open", "compose"])).annotate({
+  action: Schema.optionalKey(Schema.Literals(["open", "compose"])).annotate({
     description:
       'Defaults to `"open"`. Pass `"compose"` to validate and return `{ title, body }` in memory without calling git or gh.',
   }),
-  cwd: Schema.optional(Schema.String).annotate({
+  cwd: Schema.optionalKey(Schema.String).annotate({
     description:
       "Repository directory to run in. Defaults to the calling session's active worktree directory.",
   }),
-  commit: Schema.optional(Commit).annotate({
+  commit: Schema.optionalKey(Commit).annotate({
     description:
       "Optional atomic commit step run before pushing. Formats the Phase B commit message from `type`, `scope`, `subject`, `breaking`, and these fields, stages `commit.files`, and commits.",
   }),
@@ -84,21 +83,21 @@ const Fields = Schema.Struct({
     description:
       "What it touches, how to revert it, and what stays broken on trunk if it does not land.",
   }),
-  tradeoffs: Schema.optional(Schema.String).annotate({
+  tradeoffs: Schema.optionalKey(Schema.String).annotate({
     description:
       "The alternative a reviewer would otherwise ask about, and why this one won. Omit it when there is nothing to say; a section holding `None.` is a section nobody reads.",
   }),
-  breaking: Schema.optional(Schema.String).annotate({
+  breaking: Schema.optionalKey(Schema.String).annotate({
     description:
       "What no longer works and the migration it needs. Present puts `!` in the title and renders `## Breaking Changes`; absent leaves both out.",
   }),
-  closes: Schema.optional(
+  closes: Schema.optionalKey(
     Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   ).annotate({
     description:
       "GitHub issue numbers in this repository that this pull request closes on merge into the default branch. Renders `Fixes #<n>` under `## Closes`. A non-default `base` leaves the keyword inert. GitHub links at most ten issues to one pull request.",
   }),
-  base: Schema.optional(Schema.String).annotate({
+  base: Schema.optionalKey(Schema.String).annotate({
     description:
       "Branch this pull request targets. Omit it for the repository default branch. Name a parent branch for a stack.",
   }),
@@ -149,30 +148,28 @@ const Verdict = Schema.Struct({
   base: Schema.String,
   title: Schema.String,
   body: Schema.String,
-  committed: Schema.optional(Schema.Boolean),
+  committed: Schema.optionalKey(Schema.Boolean),
   pushed: Schema.Boolean.annotate({
     description: "False when the remote already held every commit on this branch.",
   }),
   changed: Schema.Boolean.annotate({
     description: "False when the pull request already held this exact title and body.",
   }),
-  problems: Schema.optional(Schema.String),
+  problems: Schema.optionalKey(Schema.String),
 });
 
 const Failed = Schema.Struct({
   status: Schema.Literals(["failed"]),
   problems: Schema.String,
-  committed: Schema.optional(Schema.Boolean),
+  committed: Schema.optionalKey(Schema.Boolean),
   pushed: Schema.Boolean,
   draft: Schema.Boolean.annotate({
     description:
       "True when a pull request exists and GitHub made it a draft despite no draft flag. It is never created as one.",
   }),
-  directory: Schema.optional(Schema.String),
+  directory: Schema.optionalKey(Schema.String),
 });
 
 export const Output = Schema.Union([Lint, Composed, Verdict, Failed]);
 
 export type Output = typeof Output.Type;
-
-export type Info = Tool.Info<typeof Input, typeof Output>;

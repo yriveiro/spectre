@@ -1,5 +1,5 @@
+import { Effect } from "effect";
 import { generated } from "./compose";
-import type { Composed } from "./content";
 import type { D3Resolver } from "./d3";
 import { safeJson } from "./json";
 import type { SessionDagPayload } from "./session-graph";
@@ -429,11 +429,11 @@ const partialBanner = (warnings: ReadonlyArray<string>): string => {
   return `<details id="partial-tree" open><summary>Partial session tree</summary><p>${Bun.escapeHTML(warnings.join("\n"))}</p></details>`;
 };
 
-export const composeSession = async (
+export const composeSession = Effect.fn("spectre.canvas.composeSession")(function* (
   payload: SessionDagPayload,
   d3: D3Resolver,
-): Promise<Composed> => {
-  const bundle = await d3();
+) {
+  const bundle = yield* d3();
   if (!bundle.ok) return bundle;
 
   const { version, content } = bundle.value;
@@ -473,7 +473,7 @@ export const composeSession = async (
   if (!guarded.ok) return guarded;
 
   return {
-    ok: true,
+    ok: true as const,
     title,
     files,
     warnings: [
@@ -482,4 +482,4 @@ export const composeSession = async (
       ...guarded.warnings,
     ],
   };
-};
+});

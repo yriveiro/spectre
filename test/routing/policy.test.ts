@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { decide, oneStepUp, PLAY_SAFE } from "../../tools/definitions/routing/policy";
-import type { Profile } from "../../tools/definitions/routing/types";
+import type { SettledProfile } from "../../tools/definitions/routing/types";
 
 /**
  * The policy.
@@ -9,7 +9,7 @@ import type { Profile } from "../../tools/definitions/routing/types";
  * models or the resolver, so every case here is a fact and a number.
  */
 
-const profile = (effort: string | undefined): Profile => ({
+const profile = (effort: string | undefined): SettledProfile => ({
   effort,
   match: undefined,
   why: undefined,

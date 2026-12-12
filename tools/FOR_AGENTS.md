@@ -6,8 +6,8 @@ Read this before changing a tool's `input` schema, `output` schema, or `options`
 
 OpenCode 2.5.1 runs two separate steps on every tool schema (`packages/core/src/tool/runtime.ts`):
 
-1. `Schema.toJsonSchemaDocument` emits the JSON Schema shown to the model (`runtime.ts:235`). For `Schema.Int`, the host strips Effect's safe-integer `minimum` and `maximum` bounds (`runtime.ts:261-266`).
-2. `Schema.decodeUnknownEffect` validates the incoming JSON payload at call time (`runtime.ts:127`).
+1. `Schema.toJsonSchemaDocument` emits the JSON Schema shown to the model (`runtime.ts:264`). For `Schema.Int`, the host strips Effect's safe-integer `minimum` and `maximum` bounds (`runtime.ts:293-294`).
+2. `Schema.decodeUnknownEffect` validates the incoming JSON payload at call time (`runtime.ts:147`).
 
 Because JSON Schema only describes the tool while Effect's decoder enforces the runtime type, **never use a schema whose TypeScript type is a class instance**. A JSON payload cannot carry an instance, even when JSON Schema advertises `{"type":"string"}`. `test/tools/schema-boundary.test.ts` walks every registered tool's `input` and `output` and fails on `Schema.URL`, `Schema.Date`, `Schema.BigInt`, `Schema.Uint8Array`, `Schema.URLSearchParams`, and `Schema.FormData`.
 
@@ -16,7 +16,8 @@ Because JSON Schema only describes the tool while Effect's decoder enforces the 
 | `Schema.String`, `Number`, `Boolean` | primitive | accepted |
 | `Schema.Literals([...])` | enum | accepted |
 | `Schema.Struct`, `Schema.Array`, `Schema.Union`, `Schema.Json` | object / array / union | accepted |
-| `Schema.optional`, `Schema.optionalKey` | optional field | accepted |
+| `Schema.optionalKey` | optional field | accepted |
+| `Schema.optional` | optional field with a null union | accepted; `undefined` encodes as `null` |
 | `Schema.Int`, `Schema.Finite`, `Schema.Natural`, `Schema.NonEmptyString` | integer / number / string | accepted and validated |
 | `Schema.Trim` | `{"type":"string"}` | accepted and trimmed |
 | `Schema.String.pipe(Schema.refine(...))` | `{"type":"string"}` | accepted and validated |
@@ -24,8 +25,8 @@ Because JSON Schema only describes the tool while Effect's decoder enforces the 
 
 Follow three rules when declaring schemas:
 
-- **Prefer primitives and literals.** Use `Schema.String`, `Schema.Number`, `Schema.Int`, `Schema.Literals([...])`, and `Schema.optional`.
-- **Keep brands in TypeScript, not in tool schemas.** A runtime brand inherits its wrapped schema (for example, `Worktree.StrategyID` wraps `Schema.Trim`).
+- **Prefer primitives and literals.** Use `Schema.String`, `Schema.Number`, `Schema.Int`, `Schema.Literals([...])`, and `Schema.optionalKey` for optional wire fields. `Schema.optional` advertises a null union to the model and encodes `undefined` as `null` at `effect@4.1.0` (measured).
+- **Brands may sit in tool schemas.** A brand emits the wrapped schema as JSON Schema and accepts plain JSON at decode (measured on `effect@4.1.0`). A brand inherits the wrapped schema's checks: `Worktree.StrategyID` wraps `Schema.Trim` and trims at decode.
 - **Use a `Schema.Union` of `Schema.Struct`s for multi-outcome outputs.** Give each outcome its own struct so impossible fields do not exist on the type.
 
 ## Host singletons and `Tool.Error`

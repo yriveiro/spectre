@@ -7,25 +7,25 @@ interface Disposable {
 
 const stores = new WeakMap<Plugin.Context, Map<string, unknown>>();
 
-const bucketOf = (ctx: Plugin.Context): Map<string, unknown> => {
-  const existing = stores.get(ctx);
+type MemoStore<K, V> = {
+  get(key: K): V | undefined;
+  set(key: K, value: V): void;
+};
+
+/** Get-or-create in a Map or WeakMap store: the one memo idiom for per-instance caches. */
+export const memoIn = <K, V>(store: MemoStore<K, V>, key: K, create: () => V): V => {
+  const existing = store.get(key);
   if (existing !== undefined) return existing;
-  const created = new Map<string, unknown>();
-  stores.set(ctx, created);
+  const created = create();
+  store.set(key, created);
   return created;
 };
 
-export const scopedState = <Value>(
-  ctx: Plugin.Context,
-  key: string,
-  create: () => Value,
-): Value => {
-  const bucket = bucketOf(ctx);
-  if (bucket.has(key)) return bucket.get(key) as Value;
-  const value = create();
-  bucket.set(key, value);
-  return value;
-};
+const bucketOf = (ctx: Plugin.Context): Map<string, unknown> =>
+  memoIn(stores, ctx, () => new Map<string, unknown>());
+
+export const scopedState = <Value>(ctx: Plugin.Context, key: string, create: () => Value): Value =>
+  memoIn(bucketOf(ctx), key, create) as Value;
 
 export const disposeScoped = (ctx: Plugin.Context): void => {
   const bucket = stores.get(ctx);

@@ -67,15 +67,6 @@ const layout = async (branch = "main") => {
   return { bare, main: await toplevel(main), other: await toplevel(other) };
 };
 
-/**
- * The host's remove as v2.1.1 shapes it (`packages/core/src/worktree.ts` delegating to
- * `packages/core/src/git.ts`): `git worktree remove` is spawned with the repository's
- * common directory as its cwd, so the removal itself works whatever the caller's cwd
- * is. That is why this test needs a tool-side fix and not a git workaround.
- *
- * The session is a location, not a call log, so the assertions below can be about where
- * the session ended up rather than about which methods were invoked.
- */
 /** git's own spelling of a worktree's top level, which is not the spelling TMPDIR hands out. */
 const toplevel = async (path: string) => {
   const found = await git(path, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
@@ -199,7 +190,7 @@ describe("removing the worktree the session is standing in", () => {
     expect(fake.session.where).toBe(main);
     // The place it landed has to be a place. A session moved onto a path that is not
     // there has been moved nowhere.
-    expect(await isDirectory(fake.session.where)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(fake.session.where))).toBe(true);
   });
 
   test("a master trunk worktree receives the session when its own is removed", async () => {
@@ -211,7 +202,7 @@ describe("removing the worktree the session is standing in", () => {
     // The trunk is the branch git reports, not a row whose branch is exactly `main`.
     expect(outcome.status).toBe("removed");
     expect(fake.session.where).toBe(master);
-    expect(await isDirectory(fake.session.where)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(fake.session.where))).toBe(true);
   });
 
   test("the directory is gone either way, so the move is not a way of keeping it", async () => {
@@ -221,7 +212,7 @@ describe("removing the worktree the session is standing in", () => {
     const outcome = await remove(fake, other);
 
     expect(outcome.status).toBe("removed");
-    expect(await isDirectory(other)).toBe(false);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(false);
   });
 
   test("removing somebody else's worktree leaves the session where it was", async () => {
@@ -247,7 +238,7 @@ describe("removing the worktree the session is standing in", () => {
       expect(outcome.problems).toContain("active");
       expect(outcome.problems).toContain("/goal clear first");
     }
-    expect(await isDirectory(other)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(true);
   });
 
   test("a paused goal holds the worktree until the user resumes or clears it", async () => {
@@ -258,7 +249,7 @@ describe("removing the worktree the session is standing in", () => {
 
     expect(outcome.status).toBe("rejected");
     if (outcome.status === "rejected") expect(outcome.problems).toContain("paused");
-    expect(await isDirectory(other)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(true);
   });
 
   test("a complete goal does not hold the worktree", async () => {
@@ -279,7 +270,7 @@ describe("removing the worktree the session is standing in", () => {
 
     expect(outcome.status).toBe("rejected");
     if (outcome.status === "rejected") expect(outcome.problems).toContain("could not be read");
-    expect(await isDirectory(other)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(true);
   });
 
   test("a session read that fails refuses rather than guesses", async () => {
@@ -291,7 +282,7 @@ describe("removing the worktree the session is standing in", () => {
     expect(outcome.status).toBe("rejected");
     if (outcome.status === "rejected")
       expect(outcome.problems).toContain("session could not be read");
-    expect(await isDirectory(other)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(true);
   });
 
   test("removes cleanly when .spectre/run.md is the only untracked file", async () => {
@@ -303,7 +294,7 @@ describe("removing the worktree the session is standing in", () => {
 
     expect(outcome.status).toBe("removed");
     expect(fake.session.where).toBe(main);
-    expect(await isDirectory(other)).toBe(false);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(false);
   });
 
   test("does not delete .spectre/run.md when other untracked files exist", async () => {
@@ -315,7 +306,7 @@ describe("removing the worktree the session is standing in", () => {
     const outcome = await remove(fake, other);
 
     expect(outcome.status).toBe("failed");
-    expect(await isDirectory(other)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(true);
     expect(await Bun.file(`${other}/.spectre/run.md`).exists()).toBe(true);
   });
 
@@ -331,7 +322,7 @@ describe("removing the worktree the session is standing in", () => {
     expect(outcome.status).toBe("removed");
     if (outcome.status === "removed") expect(outcome.branch).toBeUndefined();
     expect(fake.session.where).toBe(main);
-    expect(await isDirectory(detachedTop)).toBe(false);
+    expect(await Effect.runPromise(isDirectory(detachedTop))).toBe(false);
   });
 
   test("refuses a detached worktree whose only ref is its own unmerged commit", async () => {
@@ -364,7 +355,7 @@ describe("removing the worktree the session is standing in", () => {
     }
     // The commit was reached only from this worktree's HEAD, so the directory staying is
     // what keeps the commit: `git rev-parse` in it is the proof it still exists.
-    expect(await isDirectory(detachedTop)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(detachedTop))).toBe(true);
     expect((await git(detachedTop, ["rev-parse", "HEAD"])).out).toBe(unique);
     expect(fake.session.where).toBe(main);
   });
@@ -375,7 +366,7 @@ describe("removing the worktree the session is standing in", () => {
     const outcome = await remove(fake, `${main}/`);
 
     expect(outcome.status).toBe("rejected");
-    expect(await isDirectory(main)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(main))).toBe(true);
   });
 
   test("a dot segment does not defeat the main-worktree refusal", async () => {
@@ -385,7 +376,7 @@ describe("removing the worktree the session is standing in", () => {
     const outcome = await remove(fake, `${main}/./`);
 
     expect(outcome.status).toBe("rejected");
-    expect(await isDirectory(main)).toBe(true);
+    expect(await Effect.runPromise(isDirectory(main))).toBe(true);
   });
 });
 
@@ -402,7 +393,7 @@ describe("remove through the durable start and wait phases", () => {
     const done = await Effect.runPromise(found.wait(data, durable));
 
     expect(done.output.status).toBe("removed");
-    expect(await isDirectory(other)).toBe(false);
+    expect(await Effect.runPromise(isDirectory(other))).toBe(false);
 
     const again = await Effect.runPromise(
       found.start({ action: "remove", directory: other }, durable),

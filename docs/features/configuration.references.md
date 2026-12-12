@@ -62,7 +62,7 @@ Every key is optional ([types.ts](tools/definitions/routing/types.ts:24)).
 
 ### Default profiles
 
-The seven entries of `DEFAULT_PROFILES` ([types.ts](tools/definitions/routing/types.ts:236)). Each one carries a `match` line and a `why` line for the page to show.
+The seven entries of `DEFAULT_PROFILES` ([types.ts](tools/definitions/routing/types.ts:225)). Each one carries a `match` line and a `why` line for the page to show.
 
 | Profile | Effort | Agent | Second opinion |
 | --- | --- | --- | --- |
@@ -74,11 +74,11 @@ The seven entries of `DEFAULT_PROFILES` ([types.ts](tools/definitions/routing/ty
 | `deep` | `max` | `spectre` | `max` |
 | `refactor` | `high` | `spectre` | `max` |
 
-An omitted `agent` resolves through `defaultAgentFor`, which sends the three operator profiles to `operator` and the rest to `spectre` ([types.ts](tools/definitions/routing/types.ts:233)).
+An omitted `agent` resolves through `defaultAgentFor`, which sends the three operator profiles to `operator` and the rest to `spectre` ([types.ts](tools/definitions/routing/types.ts:219)).
 
 ### Starter set
 
-`spectre.default.json` states one provider, three aliases, a `priority` list, a `crosscheck` list, and the same seven profile names with its own efforts ([spectre.default.json](spectre.default.json:1)). The setup path writes those values as the repository's `spectre.json` when a user answers `accepted` ([index.ts](tools/definitions/routing/index.ts:359)).
+`spectre.default.json` states one provider, three aliases, a `priority` list, a `crosscheck` list, and the same seven profile names with its own efforts ([spectre.default.json](spectre.default.json:1)). The setup path writes those values as the repository's `spectre.json` when a user answers `accepted` ([index.ts](tools/definitions/routing/service.ts:184)).
 
 ## 6. Lifecycle
 
@@ -99,6 +99,6 @@ None measured for this page. The main page carries every gap.
 ## 10. References
 
 - **Entry points:** `spectre.default.json:1`, `spectre.json:1`
-- **Internals:** `tools/definitions/routing/types.ts:24` (profile shape), `tools/definitions/routing/types.ts:236` (`DEFAULT_PROFILES`), `tools/definitions/routing/types.ts:233` (`defaultAgentFor`), `tools/definitions/routing/index.ts:359` (the starter write)
+- **Internals:** `tools/definitions/routing/types.ts:24` (profile shape), `tools/definitions/routing/types.ts:225` (`DEFAULT_PROFILES`), `tools/definitions/routing/types.ts:219` (`defaultAgentFor`), `tools/definitions/routing/service.ts:184` (the starter write)
 - **Tests:** `test/routing/check.test.ts`, `test/routing/load.test.ts`
 - **Related:** [configuration.md](./configuration.md), [Architecture](../ARCHITECTURE.md)

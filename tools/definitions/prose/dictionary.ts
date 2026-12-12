@@ -12,6 +12,7 @@
  * same reason `passive-voice` does not: a word the reader has not checked against
  * the real standard is a claim, not a fact.
  */
+import { Effect } from "effect";
 
 export type Ruling = {
   /** The headword as the dictionary prints it. */
@@ -119,7 +120,7 @@ export const buildIndex = (
 };
 
 /** Read a dictionary export. A bad file is a problem string, never a throw. */
-export const loadDictionary = async (path: string): Promise<Loaded> => {
+export const loadDictionary = Effect.fn("spectre.prose.dictionary.load")(function* (path: string) {
   const none: Loaded = {
     entries: new Map(),
     issue: "",
@@ -129,34 +130,37 @@ export const loadDictionary = async (path: string): Promise<Loaded> => {
   };
 
   const file = Bun.file(path);
-  if (!(await file.exists().catch(() => false)))
+  const exists = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
+  );
+  if (exists._tag === "Failure" || !exists.success)
     return { ...none, problem: `${path}: no such file` };
 
-  let parsed: unknown;
-  try {
-    parsed = await file.json();
-  } catch (cause) {
+  const parsed = yield* Effect.result(
+    Effect.tryPromise({ try: () => file.json(), catch: (cause) => cause }),
+  );
+  if (parsed._tag === "Failure")
     return {
       ...none,
-      problem: `${path}: not JSON (${cause instanceof Error ? cause.message : String(cause)})`,
+      problem: `${path}: not JSON (${parsed.failure instanceof Error ? parsed.failure.message : String(parsed.failure)})`,
     };
-  }
 
-  const doc = parsed as Export_;
+  const doc = parsed.success as Export_;
   if (!Array.isArray(doc.entries))
     return {
       ...none,
       problem: `${path}: no "entries" array, so this is not a dictionary export`,
     };
 
-  return {
+  const loaded: Loaded = {
     entries: buildIndex(doc.entries),
     issue: doc.meta?.issue ?? "",
     sourceUrl: doc.meta?.source_url ?? "",
     copyright: doc.meta?.copyright ?? "",
     count: doc.entries.length,
   };
-};
+  return loaded;
+});
 
 /** Every ruling for one word, most specific first. Empty when the dictionary has no entry. */
 export const lookup = (loaded: Loaded, word: string): ReadonlyArray<Ruling> =>

@@ -1,17 +1,20 @@
+import { Effect } from "effect";
 import {
   dependencyVersion,
+  type EvidenceItem,
   frameworkRow,
   installedVersion,
-  type Row,
   type StackContext,
 } from "../detect";
 
-export const elysiaStack = async (context: StackContext): Promise<Row | undefined> => {
+export const elysiaStack = Effect.fn("spectre.stackProfile.elysia")(function* (
+  context: StackContext,
+) {
   const declared = dependencyVersion(context.manifest, "elysia", context.problems);
   if (declared === undefined) return undefined;
 
-  const installed = await installedVersion(context.workspace, "elysia", context.problems);
-  const evidence: Row["evidence"] = [{ file: "package.json", detail: `elysia ${declared}` }];
+  const installed = yield* installedVersion(context.workspace, "elysia", context.problems);
+  const evidence: Array<EvidenceItem> = [{ file: "package.json", detail: `elysia ${declared}` }];
   if (installed !== undefined) {
     evidence.push({ file: "node_modules/elysia/package.json", detail: `elysia ${installed}` });
   }
@@ -25,4 +28,4 @@ export const elysiaStack = async (context: StackContext): Promise<Row | undefine
     installed,
     evidence,
   });
-};
+});

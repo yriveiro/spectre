@@ -88,7 +88,7 @@ describe("every mutating tool asks the host permission engine first", () => {
     },
     {
       name: "papercuts log",
-      tool: (ctx: Plugin.Context) => papercuts(ctx, () => 0),
+      tool: (ctx: Plugin.Context) => papercuts(ctx, undefined, () => 0),
       input: { action: "log" },
       action: "papercuts",
     },

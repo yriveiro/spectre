@@ -2,15 +2,22 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Cause, DateTime, Effect, Exit, Schema } from "effect";
-import { canvases } from "#tools/definitions/canvas";
+import { AbsolutePath } from "@opencode/schema/schema";
+import { Cause, Context, DateTime, Effect, Exit, Layer, Schema } from "effect";
+import { brainAppLayer } from "#tools/definitions/brain";
+import { canvases, canvasLayer } from "#tools/definitions/canvas";
 import {
   type Input as CanvasInput,
   Input as CanvasInputSchema,
   type Output,
   type Review,
 } from "#tools/definitions/canvas/content";
-import { CACHE_ROOT, write } from "#tools/definitions/canvas/evidence";
+import { CACHE_ROOT, write as writeEffect } from "#tools/definitions/canvas/evidence";
+import { NocturnaService, nocturnaAppLayer } from "#tools/definitions/nocturna";
+import { ledger } from "../../tools/definitions/brain/ledger";
+
+const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
+
 import { parseDiff } from "#tools/definitions/canvas/parse";
 import { decodeCanvasState } from "#tools/definitions/canvas/patch";
 import type { Read } from "#tools/definitions/canvas/read";
@@ -263,13 +270,30 @@ const ctxForNocturna = (
 
 const toolContext = (ctx: Plugin.Context): Tool.Context => hostContext(ctx, "ses_test", "spectre");
 
+const canvasContext = (ctx: Plugin.Context, clock?: () => number) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        return yield* Layer.build(
+          Layer.mergeAll(
+            canvasLayer(ctx, clock ?? Date.now),
+            brainAppLayer(ctx),
+            nocturnaAppLayer(ctx),
+          ),
+        );
+      }),
+    ),
+  );
+
 const run = async (
   ctx: Plugin.Context,
   input: CanvasInput,
   clock?: () => number,
   context: Tool.Context = toolContext(ctx),
 ): Promise<Output> => {
-  const result = await Effect.runPromise(canvases(ctx, clock).execute(input, context));
+  const result = await Effect.runPromise(
+    canvases(ctx, await canvasContext(ctx, clock)).execute(input, context),
+  );
   if (result.output === undefined) throw new Error("canvas returned no output");
   return result.output;
 };
@@ -504,7 +528,7 @@ describe("publish and update through the host artifact tools", () => {
     });
 
     const exit = await Effect.runPromiseExit(
-      canvases(fixture.ctx, fixture.clock).execute(
+      canvases(fixture.ctx, await canvasContext(fixture.ctx, fixture.clock)).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
         toolContext(fixture.ctx),
       ),
@@ -579,7 +603,7 @@ describe("publish and update through the host artifact tools", () => {
       wrappedDecline: true,
     });
     const declinedExit = await Effect.runPromiseExit(
-      canvases(declined.ctx, declined.clock).execute(
+      canvases(declined.ctx, await canvasContext(declined.ctx, declined.clock)).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
         toolContext(declined.ctx),
       ),
@@ -596,7 +620,7 @@ describe("publish and update through the host artifact tools", () => {
     });
 
     const exit = await Effect.runPromiseExit(
-      canvases(fixture.ctx, fixture.clock).execute(
+      canvases(fixture.ctx, await canvasContext(fixture.ctx, fixture.clock)).execute(
         { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
         toolContext(fixture.ctx),
       ),
@@ -1043,5 +1067,127 @@ index 1111111..2222222 100644
     );
     expect(updated.id).toBe(created.id);
     expect(calls[1]?.tool).toBe("artifact_update");
+  });
+});
+
+describe("register wiring", () => {
+  test("context built exactly as register builds it serves brain and board publishes", async () => {
+    const calls: Array<Recorded> = [];
+    const ctx = ctxFor(PROJECT, [fakeTool("artifact_create", calls)]);
+    await Effect.runPromise(
+      ledger(AbsolutePath.make(PROJECT)).mint({
+        kind: "decision",
+        claim: "Wiring proof claim for the shared Brain context.",
+        subject: ["tools/definitions/canvas/service.ts"],
+      }),
+    );
+    const brainBuilt = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(brainAppLayer(ctx));
+        }),
+      ),
+    );
+    const canvasBuilt = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(canvasLayer(ctx));
+        }),
+      ),
+    );
+    const nocturnaBuilt = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(nocturnaAppLayer(ctx));
+        }),
+      ),
+    );
+    const tool = canvases(
+      ctx,
+      Context.merge(brainBuilt, Context.merge(nocturnaBuilt, canvasBuilt)),
+    );
+
+    const brainResult = await Effect.runPromise(
+      tool.execute({ action: "publish", content: { kind: "brain" } }, toolContext(ctx)),
+    );
+    expect(brainResult.output).toMatchObject({ status: "published" });
+
+    const boardResult = await Effect.runPromise(
+      tool.execute(
+        {
+          action: "publish",
+          content: {
+            kind: "board",
+            title: "Wiring board",
+            sections: [{ kind: "evidence", source: "brain", heading: "Brain" }],
+          },
+        },
+        toolContext(ctx),
+      ),
+    );
+    expect(boardResult.output).toMatchObject({ status: "published" });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.input.files?.["index.html"]).toContain("Wiring proof claim");
+  });
+});
+
+describe("nocturna wiring", () => {
+  test("canvas nocturna publishes through the built Nocturna context stub", async () => {
+    const calls: Array<Recorded> = [];
+    const ctx = ctxFor(PROJECT, [fakeTool("artifact_create", calls)]);
+    let collected = false;
+    const sentinel = {
+      status: "collected",
+      project: "sentinel-project",
+      windowDays: 7,
+      cutoffAt: 0,
+      scannedInWindow: 0,
+      skippedAnalyzed: 0,
+      remainingUnanalyzed: 0,
+      trackedInStorage: 0,
+      truncated: false,
+      unreadable: [],
+      totals: {
+        cost: 0,
+        tokens: { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 },
+        toolCalls: 3,
+        toolErrors: 0,
+        retries: 0,
+        compactions: 0,
+      },
+      topTools: [{ name: "sentinel-tool", calls: 3, errors: 0 }],
+      topSkills: [],
+      skillCoUse: [],
+      skillCoverage: { live: 0, transcript: 0, hybrid: 0, none: 0, partial: 0 },
+      sessions: [],
+      papercuts: {
+        status: "ok",
+        openGroups: 0,
+        newReportsInWindow: 0,
+        scanTruncated: false,
+        topGroups: [],
+      },
+    };
+    const stub = Layer.succeed(NocturnaService)({
+      collect: () => {
+        collected = true;
+        return Effect.succeed({ output: sentinel as never, content: "sentinel" });
+      },
+      run: () => Effect.die(new Error("run must not be called by canvas")),
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(Layer.mergeAll(canvasLayer(ctx), brainAppLayer(ctx), stub));
+        }),
+      ),
+    );
+    const tool = canvases(ctx, built);
+    const res = await Effect.runPromise(
+      tool.execute({ action: "publish", content: { kind: "nocturna" } }, toolContext(ctx)),
+    );
+    expect(res.output).toMatchObject({ status: "published" });
+    expect(collected).toBe(true);
+    expect(calls[0]?.input.files?.["index.html"]).toContain("sentinel-tool");
   });
 });

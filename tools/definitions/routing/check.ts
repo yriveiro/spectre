@@ -1,7 +1,7 @@
 import { Model } from "@opencode/plugin/effect";
 import { effortOf, fit, ladderOf } from "./effort";
 import { crosscheckOf, priorityOf } from "./order";
-import { defaultAgentFor, formatRef, modelNames, type Profile, type Tables } from "./types";
+import { defaultAgentFor, formatRef, modelNames, type SettledProfile, type Tables } from "./types";
 
 export type Row = { name: string; model: string };
 
@@ -51,7 +51,7 @@ const crosscheckProblems = (
   resolved: ReadonlyMap<string, string>,
   catalogue: ReadonlyArray<Model.Info>,
   name: string,
-  entry: Profile,
+  entry: SettledProfile,
 ): Array<string> => {
   const found: Array<string> = [];
   for (const asked of modelNames(entry.crosscheck?.model)) {

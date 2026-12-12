@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { surface } from "../../tools/definitions/routing/judge";
-import type { Profile } from "../../tools/definitions/routing/types";
+import type { SettledProfile } from "../../tools/definitions/routing/types";
 
 /**
  * A profile table from the `match` lines, the way a config declares one. A
  * `null` is a profile with no `match` line, and it is offered to no arm.
  */
-const table = (matches: Readonly<Record<string, string | null>>): Record<string, Profile> =>
+const table = (matches: Readonly<Record<string, string | null>>): Record<string, SettledProfile> =>
   Object.fromEntries(
     Object.entries(matches).map(([name, match]) => [name, match === null ? {} : { match }]),
   );

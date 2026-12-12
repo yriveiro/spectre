@@ -1,5 +1,5 @@
 import { KNOWN_ORDER } from "./effort";
-import type { Profile } from "./types";
+import type { SettledProfile } from "./types";
 
 /**
  * What to spend, given what the judge said.
@@ -67,7 +67,7 @@ export const decide = (
       readonly probability: number;
     }>;
   },
-  profiles: Readonly<Record<string, Profile>>,
+  profiles: Readonly<Record<string, SettledProfile>>,
   threshold: number = PLAY_SAFE,
 ): Choice | undefined => {
   const { confidence, profile } = input;

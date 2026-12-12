@@ -1,21 +1,24 @@
+import { Effect } from "effect";
 import {
   dependencyNames,
   dependencyVersion,
+  type EvidenceItem,
   frameworkRow,
   installedVersion,
-  type Row,
   type StackContext,
 } from "../detect";
 
 const isEffectPackage = (name: string): boolean => name === "effect" || name.startsWith("@effect/");
 
-export const effectStack = async (context: StackContext): Promise<Row | undefined> => {
+export const effectStack = Effect.fn("spectre.stackProfile.effect")(function* (
+  context: StackContext,
+) {
   const declaredPackages = dependencyNames(context.manifest).filter(isEffectPackage);
   if (declaredPackages.length === 0) return undefined;
 
   const declared = dependencyVersion(context.manifest, "effect", context.problems);
-  const installed = await installedVersion(context.workspace, "effect", context.problems);
-  const evidence: Row["evidence"] = [];
+  const installed = yield* installedVersion(context.workspace, "effect", context.problems);
+  const evidence: Array<EvidenceItem> = [];
   if (declared !== undefined) {
     evidence.push({ file: "package.json", detail: `effect ${declared}` });
   } else {
@@ -38,4 +41,4 @@ export const effectStack = async (context: StackContext): Promise<Row | undefine
     installed,
     evidence,
   });
-};
+});

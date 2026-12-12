@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AbsolutePath } from "@opencode/schema/schema";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
 import { snapshot } from "../../tools/definitions/brain";
 import { ledger } from "../../tools/definitions/brain/ledger";
 import { useTempDirs } from "../fixture";
@@ -88,7 +89,7 @@ describe("brain snapshot", () => {
       }),
     );
 
-    const snap = await Effect.runPromise(snapshot(dir));
+    const snap = await Effect.runPromise(snapshot(dir).pipe(Effect.provide(Process.layer)));
     expect(snap.totals.total).toBe(4);
     expect(snap.totals.active).toBe(3);
     expect(snap.totals.superseded).toBe(1);

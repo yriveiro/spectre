@@ -1,0 +1,31 @@
+id: no-effect-catch
+language: TypeScript
+message: Bare Effect.catch erases the typed error channel. Recover with Effect.catchTag or map at the boundary.
+severity: error
+files:
+  - tools/result.ts
+  - tools/jobs.ts
+  - tools/paths.ts
+  - tools/process.ts
+  - tools/git.ts
+  - tools/definitions/worktrees/**/*.ts
+  - tools/definitions/brain/**/*.ts
+  - tools/definitions/routing/**/*.ts
+  - tools/definitions/search/**/*.ts
+  - tools/definitions/canvas/**/*.ts
+  - tools/definitions/pr/**/*.ts
+  - tools/definitions/issues/**/*.ts
+  - tools/definitions/nocturna/**/*.ts
+  - tools/definitions/papercuts/**/*.ts
+  - tools/definitions/stack/**/*.ts
+  - tools/definitions/goal/**/*.ts
+  - tools/definitions/history/**/*.ts
+  - tools/definitions/prose/**/*.ts
+  - tools/definitions/comments/**/*.ts
+  - tools/definitions/files/**/*.ts
+  - tools/definitions/skills/**/*.ts
+  - tools/definitions/solidjs/**/*.ts
+  - tools/definitions/stack-profile/**/*.ts
+  - commands/definitions/brain/**/*.ts
+rule:
+  pattern: Effect.catch($$$ARGS)

@@ -2,13 +2,18 @@ import { describe, expect, test } from "bun:test";
 import type { Fields } from "#tools/definitions/issues/fields";
 import {
   bodyFor,
-  fileIssues,
+  fileIssues as fileIssuesEffect,
   fingerprint,
   labelsFor,
+  type Options,
   sanitize,
   titleFor,
 } from "#tools/definitions/issues/file";
-import type { Spawn } from "#tools/definitions/issues/spawn";
+
+import { ask, type FakeSpawn } from "../stub-process";
+
+const fileIssues = (cwd: string, input: Fields, run: FakeSpawn, options: Options = {}) =>
+  ask(fileIssuesEffect(cwd, input, options), run);
 
 type Finding = NonNullable<Fields["issues"]>[number];
 
@@ -30,7 +35,7 @@ const scripted = (
   table: ReadonlyArray<readonly [(program: string, args: ReadonlyArray<string>) => boolean, Reply]>,
 ) => {
   const calls: Array<{ readonly program: string; readonly args: ReadonlyArray<string> }> = [];
-  const run: Spawn = async (_cwd, program, args) => {
+  const run: FakeSpawn = async (program, args) => {
     calls.push({ program, args });
     for (const [matches, reply] of table) {
       if (!matches(program, args)) continue;
@@ -429,7 +434,7 @@ describe("filing", () => {
 
   test("a mid-run failure keeps the URLs created before it", async () => {
     let made = 0;
-    const run: Spawn = async (_cwd, program, args) => {
+    const run: FakeSpawn = async (program, args) => {
       if (program !== "gh") return { ran: false, err: `unexpected ${program}` };
       if (args[0] === "repo") return { ran: true, out: "yriveiro/spectre", err: "", code: 0 };
       if (args[0] === "label") return { ran: true, out: labels, err: "", code: 0 };
@@ -487,5 +492,20 @@ describe("filing", () => {
     expect(dry.ok).toBe(false);
     if (dry.ok) return;
     expect(dry.problems).toContain("`dry-run`");
+  });
+
+  test("an unwritable artifact home attaches problems instead of failing the filing", async () => {
+    const { run } = happy();
+    const homeFile = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-issues-homefile-${process.pid}`;
+    await Bun.write(homeFile, "not a directory\n");
+    const filed = await fileIssues(
+      "/repo",
+      { action: "dry-run", repo: "yriveiro/spectre", issues: [finding()] },
+      run,
+      { home: homeFile },
+    );
+    expect(filed.ok).toBe(true);
+    if (!filed.ok) return;
+    expect(filed.output.problems).toContain("was not written");
   });
 });

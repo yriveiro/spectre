@@ -1,7 +1,22 @@
 import { describe, expect, test } from "bun:test";
-import { parseRemote, resolveTarget } from "#tools/definitions/issues/forge";
-import { listLabels, searchIssues } from "#tools/definitions/issues/read";
-import type { Spawn } from "#tools/definitions/issues/spawn";
+import { Effect, Layer } from "effect";
+import { issues, issuesLayer } from "#tools/definitions/issues";
+import { parseRemote, resolveTarget as resolveTargetEffect } from "#tools/definitions/issues/forge";
+import {
+  listLabels as listLabelsEffect,
+  searchIssues as searchIssuesEffect,
+} from "#tools/definitions/issues/read";
+import { ask, type FakeSpawn, type ProcessCall, stubLayer } from "../stub-process";
+
+const resolveTarget = (cwd: string, repo: string | undefined, run: FakeSpawn) =>
+  ask(resolveTargetEffect(cwd, repo), run);
+const searchIssues = (
+  cwd: string,
+  input: Parameters<typeof searchIssuesEffect>[1],
+  run: FakeSpawn,
+) => ask(searchIssuesEffect(cwd, input), run);
+const listLabels = (cwd: string, input: Parameters<typeof listLabelsEffect>[1], run: FakeSpawn) =>
+  ask(listLabelsEffect(cwd, input), run);
 
 type Reply = { readonly out?: string; readonly err?: string; readonly code?: number };
 
@@ -9,7 +24,7 @@ const scripted = (
   table: ReadonlyArray<readonly [(program: string, args: ReadonlyArray<string>) => boolean, Reply]>,
 ) => {
   const calls: Array<{ readonly program: string; readonly args: ReadonlyArray<string> }> = [];
-  const run: Spawn = async (_cwd, program, args) => {
+  const run: FakeSpawn = async (program, args) => {
     calls.push({ program, args });
     for (const [matches, reply] of table) {
       if (!matches(program, args)) continue;
@@ -401,6 +416,110 @@ describe("listLabels", () => {
       expect(listed.ok, expected).toBe(false);
       if (listed.ok) continue;
       expect(listed.problems).toContain(expected === "a row without a name" ? "no name" : expected);
+    }
+  });
+});
+
+describe("issues tool wiring", () => {
+  test("built context serves search from the session directory and records the spawn contract", async () => {
+    const moved = "/tmp/issues-wiring-probe";
+    const permissionCalls: Array<unknown> = [];
+    const ctx = {
+      location: { directory: "/boot-directory-should-not-be-used" },
+      session: { get: () => Effect.succeed({ location: { directory: moved } }) },
+      permission: {
+        assert: (input: unknown) => {
+          permissionCalls.push(input);
+          return Effect.succeed(undefined);
+        },
+      },
+    } as never;
+    const seen: Array<ProcessCall> = [];
+    const fake: FakeSpawn = async (program) => {
+      if (program === "git")
+        return { ran: true, out: "git@github.com:yriveiro/spectre.git", err: "", code: 0 };
+      return { ran: true, out: "[]", err: "", code: 0 };
+    };
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(
+            issuesLayer(ctx).pipe(Layer.provideMerge(stubLayer(fake, seen))),
+          );
+        }),
+      ),
+    );
+    const tool = issues(ctx, built);
+    const context = {
+      sessionID: "ses_wiring",
+      agent: "spectre",
+      messageID: "msg_1",
+      id: "call_1",
+      progress: () => Effect.void,
+    } as never;
+    const res = await Effect.runPromise(
+      tool.execute({ action: "search", query: "layer" }, context),
+    );
+    expect(res.output).toMatchObject({ status: "searched", repo: "yriveiro/spectre" });
+    expect(seen[0]?.cwd).toBe(moved);
+    expect(seen[0]?.env?.GH_PROMPT_DISABLED).toBe("1");
+    expect(seen[0]?.env?.GH_NO_UPDATE_NOTIFIER).toBe("1");
+    expect(seen[0]?.stdin).toBeUndefined();
+    expect(permissionCalls).toHaveLength(0);
+  });
+
+  test("dry-run skips the permission assert entirely", async () => {
+    const home = `${Bun.env.TMPDIR ?? "/tmp"}/spectre-issues-wiring-home-${process.pid}`;
+    await Bun.$`mkdir -p ${home}`.quiet();
+    const prevHome = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const ctx = {
+        location: { directory: "/repo" },
+        permission: {
+          assert: () => Effect.die(new Error("permission.assert must not run for dry-run")),
+        },
+      } as never;
+      const fake: FakeSpawn = async () => ({ ran: true, out: "[]", err: "", code: 0 });
+      const built = await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            return yield* Layer.build(issuesLayer(ctx).pipe(Layer.provideMerge(stubLayer(fake))));
+          }),
+        ),
+      );
+      const tool = issues(ctx, built);
+      const res = await Effect.runPromise(
+        tool.execute(
+          {
+            action: "dry-run",
+            repo: "yriveiro/spectre",
+            issues: [
+              {
+                key: "k",
+                title: "t",
+                severity: "high",
+                category: "tooling",
+                symptom: "s",
+                rootCause: "r",
+                fix: "f",
+              },
+            ],
+          },
+          {
+            sessionID: "ses_wiring",
+            agent: "spectre",
+            messageID: "m",
+            id: "c",
+            progress: () => Effect.void,
+          } as never,
+        ),
+      );
+      expect(res.output).toMatchObject({ status: "dry-run", repo: "yriveiro/spectre" });
+    } finally {
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+      await Bun.$`rm -rf ${home}`.quiet();
     }
   });
 });

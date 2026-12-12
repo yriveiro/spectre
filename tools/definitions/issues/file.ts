@@ -1,14 +1,14 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { Effect } from "effect";
 import type { Fields, FileOutput, Finding } from "./fields";
 import { resolveRepo } from "./repo";
-import { answered, type Spawn, spawn, why } from "./spawn";
+import { answered, spawn, why } from "./spawn";
 
 const SESSION = /\bses_[A-Za-z0-9]+/g;
 const POSIX_HOME = /(^|[\s"'`(<])(?:\/Users|\/home)\/[^/\s"'`<>]+(?:\/[^\s"'`<>]*)?/g;
 const WINDOWS_HOME = /\b[A-Za-z]:\\Users\\[^\s"'`<>]+/g;
 
-/** Session IDs and absolute home paths stay local; a public issue carries neither. */
 export const sanitize = (text: string): string =>
   text
     .replace(SESSION, "ses_…")
@@ -94,13 +94,12 @@ type Rendered = {
 };
 type Existing = Map<string, { readonly state: string }>;
 
-const ensureLabels = async (
+const ensureLabels = Effect.fn("spectre.issues.file.ensureLabels")(function* (
   cwd: string,
   repo: string,
   source: string,
-  run: Spawn,
-): Promise<string | undefined> => {
-  const listed = await run(cwd, "gh", [
+) {
+  const listed = yield* spawn(cwd, "gh", [
     "label",
     "list",
     "--repo",
@@ -129,7 +128,7 @@ const ensureLabels = async (
 
   for (const label of [sourceLabel(source), ...severityLabels]) {
     if (names.has(label.name)) continue;
-    const made = await run(cwd, "gh", [
+    const made = yield* spawn(cwd, "gh", [
       "label",
       "create",
       label.name,
@@ -147,7 +146,7 @@ const ensureLabels = async (
   }
 
   return undefined;
-};
+});
 
 const parseExisting = (rows: unknown, source = "nocturna"): Existing | string => {
   if (!Array.isArray(rows)) return "`gh issue list` returned JSON that is not a list";
@@ -165,13 +164,12 @@ const parseExisting = (rows: unknown, source = "nocturna"): Existing | string =>
   return found;
 };
 
-const listExisting = async (
+const listExisting = Effect.fn("spectre.issues.file.listExisting")(function* (
   cwd: string,
   repo: string,
   source: string,
-  run: Spawn,
-): Promise<Existing | string> => {
-  const listed = await run(cwd, "gh", [
+) {
+  const listed = yield* spawn(cwd, "gh", [
     "issue",
     "list",
     "--repo",
@@ -192,7 +190,7 @@ const listExisting = async (
   } catch {
     return "`gh issue list` returned output that is not JSON";
   }
-};
+});
 
 export const MAX_ISSUES = 5;
 
@@ -202,35 +200,40 @@ const artifactRoot = (home: string | undefined, source: string): string | undefi
   return join(base, ".local", "share", "spectre", source, "findings");
 };
 
-const writeArtifact = async (
+const writeArtifact = Effect.fn("spectre.issues.file.artifact")(function* (
   repo: string,
   cwd: string,
   runAt: string,
   findings: ReadonlyArray<Finding>,
   source: string,
   home: string | undefined,
-): Promise<{ readonly artifact?: string; readonly problems?: string }> => {
+) {
   const directory = artifactRoot(home, source);
   if (directory === undefined)
     return {
       problems: `HOME is not set, so the ${source} findings artifact was not written.`,
     };
 
-  try {
-    await mkdir(directory, { recursive: true });
-    const artifact = join(directory, `${runAt.replaceAll(":", "-")}.json`);
-    await Bun.write(artifact, JSON.stringify({ repo, cwd, runAt, findings }, null, 2));
-    return { artifact };
-  } catch (cause) {
+  const written = yield* Effect.result(
+    Effect.tryPromise({
+      try: async () => {
+        await mkdir(directory, { recursive: true });
+        const artifact = join(directory, `${runAt.replaceAll(":", "-")}.json`);
+        await Bun.write(artifact, JSON.stringify({ repo, cwd, runAt, findings }, null, 2));
+        return artifact;
+      },
+      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+    }),
+  );
+  if (written._tag === "Failure") {
     return {
-      problems: `The ${source} findings artifact was not written: ${
-        cause instanceof Error ? cause.message : String(cause)
-      }`,
+      problems: `The ${source} findings artifact was not written: ${written.failure.message}`,
     };
   }
-};
+  return { artifact: written.success };
+});
 
-const createOne = async (
+const createOne = Effect.fn("spectre.issues.file.createOne")(function* (
   cwd: string,
   repo: string,
   finding: Finding,
@@ -238,21 +241,16 @@ const createOne = async (
   runAt: string,
   source: string,
   action: "file" | "dry-run",
-  run: Spawn,
-): Promise<
-  | { readonly kind: "created"; readonly value: Created }
-  | { readonly kind: "rendered"; readonly value: Rendered }
-  | { readonly kind: "failed"; readonly problems: string }
-> => {
+) {
   const rendered = { ...finding, source };
   const title = titleFor(rendered);
   const labels = labelsFor(rendered);
   const body = bodyFor(rendered, hash, runAt);
 
   if (action === "dry-run")
-    return { kind: "rendered", value: { key: finding.key, title, labels, body } };
+    return { kind: "rendered" as const, value: { key: finding.key, title, labels, body } };
 
-  const made = await run(cwd, "gh", [
+  const made = yield* spawn(cwd, "gh", [
     "issue",
     "create",
     "--repo",
@@ -265,7 +263,7 @@ const createOne = async (
   ]);
   if (!answered(made))
     return {
-      kind: "failed",
+      kind: "failed" as const,
       problems: `\`gh issue create\` failed for ${finding.key}: ${why(made)}`,
     };
 
@@ -273,12 +271,12 @@ const createOne = async (
   const number = url?.match(/\/issues\/(\d+)/)?.[1];
   if (url === undefined || number === undefined)
     return {
-      kind: "failed",
+      kind: "failed" as const,
       problems: `\`gh issue create\` reported success without an issue URL for ${finding.key}`,
     };
 
-  return { kind: "created", value: { key: finding.key, number: Number(number), url } };
-};
+  return { kind: "created" as const, value: { key: finding.key, number: Number(number), url } };
+});
 
 const prior = (existing: Existing, hash: string): Skipped["reason"] | undefined => {
   const found = existing.get(hash);
@@ -298,7 +296,7 @@ export type Filed =
 const failure = (problems: string, created: ReadonlyArray<Created>): Filed => {
   const urls = created.map((one) => one.url).join(", ");
   return {
-    ok: false,
+    ok: false as const,
     problems: `${problems}${urls === "" ? "" : ` Created before the failure: ${urls}.`}`,
   };
 };
@@ -318,43 +316,46 @@ const startOf = (input: Fields, options: Options): Start => {
   const action: "file" | "dry-run" = input.action === "dry-run" ? "dry-run" : "file";
   const source = input.source ?? "nocturna";
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(source))
-    return { ok: false, problems: '`source` must be a lowercase agent id (for example "wraith")' };
+    return {
+      ok: false as const,
+      problems: '`source` must be a lowercase agent id (for example "wraith")',
+    };
   const findings = input.issues ?? [];
   if (findings.length === 0)
-    return { ok: false, problems: `\`${action}\` needs at least one finding` };
-  return { ok: true, runAt, action, source, findings };
+    return { ok: false as const, problems: `\`${action}\` needs at least one finding` };
+  return { ok: true as const, runAt, action, source, findings };
 };
 
-const prepare = async (
+const prepare = Effect.fn("spectre.issues.file.prepare")(function* (
   cwd: string,
   repo: string,
   source: string,
   action: "file" | "dry-run",
-  run: Spawn,
-): Promise<
-  | { readonly ok: true; readonly existing: Existing }
-  | { readonly ok: false; readonly problems: string }
-> => {
-  const unlabeled = action === "dry-run" ? undefined : await ensureLabels(cwd, repo, source, run);
-  if (unlabeled !== undefined) return { ok: false, problems: unlabeled };
-  const existing = await listExisting(cwd, repo, source, run);
-  if (typeof existing === "string") return { ok: false, problems: existing };
-  return { ok: true, existing };
-};
+) {
+  const unlabeled = action === "dry-run" ? undefined : yield* ensureLabels(cwd, repo, source);
+  if (unlabeled !== undefined) return { ok: false as const, problems: unlabeled };
+  const existing = yield* listExisting(cwd, repo, source);
+  if (typeof existing === "string") return { ok: false as const, problems: existing };
+  return { ok: true as const, existing };
+});
 
-const file = async (cwd: string, input: Fields, run: Spawn, options: Options): Promise<Filed> => {
+export const fileIssues = Effect.fn("spectre.issues.file")(function* (
+  cwd: string,
+  input: Fields,
+  options: Options = {},
+) {
   const start = startOf(input, options);
   if (!start.ok) return failure(start.problems, []);
   const { runAt, action, source, findings } = start;
 
-  const repo = await resolveRepo(cwd, input.repo, run);
+  const repo = yield* resolveRepo(cwd, input.repo);
   if (!repo.ok) return failure(repo.problems, []);
 
-  const prepared = await prepare(cwd, repo.repo, source, action, run);
+  const prepared = yield* prepare(cwd, repo.repo, source, action);
   if (!prepared.ok) return failure(prepared.problems, []);
   const { existing } = prepared;
 
-  const artifact = await writeArtifact(repo.repo, cwd, runAt, findings, source, options.home);
+  const artifact = yield* writeArtifact(repo.repo, cwd, runAt, findings, source, options.home);
 
   const created: Created[] = [];
   const skipped: Skipped[] = [];
@@ -380,16 +381,16 @@ const file = async (cwd: string, input: Fields, run: Spawn, options: Options): P
       continue;
     }
 
-    const made = await createOne(cwd, repo.repo, finding, hash, runAt, source, action, run);
+    const made = yield* createOne(cwd, repo.repo, finding, hash, runAt, source, action);
     if (made.kind === "failed") return failure(made.problems, created);
     if (made.kind === "created") created.push(made.value);
     else rendered.push(made.value);
   }
 
   return {
-    ok: true,
+    ok: true as const,
     output: {
-      status: action === "dry-run" ? "dry-run" : "filed",
+      status: action === "dry-run" ? ("dry-run" as const) : ("filed" as const),
       repo: repo.repo,
       created,
       skipped,
@@ -397,12 +398,5 @@ const file = async (cwd: string, input: Fields, run: Spawn, options: Options): P
       ...(artifact.artifact === undefined ? {} : { artifact: artifact.artifact }),
       ...(artifact.problems === undefined ? {} : { problems: artifact.problems }),
     },
-  };
-};
-
-export const fileIssues = (
-  cwd: string,
-  input: Fields,
-  run: Spawn = spawn,
-  options: Options = {},
-): Promise<Filed> => file(cwd, input, run, options);
+  } satisfies Filed;
+});

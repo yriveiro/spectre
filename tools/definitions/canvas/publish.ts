@@ -1,16 +1,6 @@
 import { Artifact, type Plugin, type Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
 
-/**
- * The only module that reaches the host's artifact tools. It resolves them from
- * the live registry at call time, so a flag change is respected without a
- * restart, and it maps every outcome to a value the canvas tool can report.
- * Every call goes through `context.tool.call`, so the host applies its tool checks and permission rules.
- *
- * `unavailable` is the flag-off path and `failed` is a host or provider error.
- * They stay separate because the fix differs: one is configuration, the other
- * is a bug or a provider problem.
- */
 export type Publication =
   | {
       readonly status: "published";
@@ -56,12 +46,6 @@ const hasMessage = (value: unknown): value is { readonly message: string } => {
 
 const messageOf = (error: unknown): string => (hasMessage(error) ? error.message : String(error));
 
-/**
- * The raw `execute` returns the core `Artifact.Info` as its output. A decode
- * failure is `failed`, not a success with missing fields, and an empty `url`
- * is `failed`: the canvas tool reports an id and a URL it can stand behind, or
- * it reports nothing. The title is the host's, not the requested one.
- */
 const toPublished = (output: unknown): Publication => {
   const decoded = Schema.decodeUnknownOption(Artifact.Info)(output);
   if (decoded._tag === "None") {
@@ -87,19 +71,16 @@ type RunOutcome =
   | { readonly ok: true; readonly value: Publication }
   | { readonly ok: false; readonly problem: string };
 
-/** A host `Tool.Error` keeps its message in `failed`. */
 const run = Effect.fn("Canvas.artifact.run")(function* (
   name: string,
   input: Record<string, unknown>,
   context: Tool.Context,
 ) {
-  const outcome: RunOutcome = yield* context.tool.call(name, input).pipe(
-    Effect.map((result): RunOutcome => ({ ok: true, value: toPublished(result.output) })),
-    Effect.catch(
-      (error): Effect.Effect<RunOutcome> =>
-        Effect.succeed({ ok: false, problem: messageOf(error) }),
-    ),
-  );
+  const called = yield* Effect.result(context.tool.call(name, input));
+  const outcome: RunOutcome =
+    called._tag === "Success"
+      ? { ok: true, value: toPublished(called.success.output) }
+      : { ok: false, problem: messageOf(called.failure) };
   if (!outcome.ok) return { status: "failed", problem: outcome.problem } satisfies Publication;
   return outcome.value;
 });
@@ -181,13 +162,13 @@ export const readArtifact = Effect.fn("Canvas.artifact.read")(function* (input: 
   const tool = yield* findArtifactTool(input.ctx, "artifact_read");
   if (tool === undefined)
     return { status: "unavailable", problem: unavailableProblem } satisfies ReadArtifact;
-  const outcome = yield* input.context.tool.call(tool.name, { id: input.id }).pipe(
-    Effect.map((result): { readonly ok: true; readonly value: ReadArtifact } => ({
-      ok: true,
-      value: toReadArtifact(result.output),
-    })),
-    Effect.catch((error) => Effect.succeed({ ok: false as const, problem: messageOf(error) })),
-  );
+  const called = yield* Effect.result(input.context.tool.call(tool.name, { id: input.id }));
+  const outcome:
+    | { readonly ok: true; readonly value: ReadArtifact }
+    | { readonly ok: false; readonly problem: string } =
+    called._tag === "Success"
+      ? { ok: true, value: toReadArtifact(called.success.output) }
+      : { ok: false as const, problem: messageOf(called.failure) };
   if (!outcome.ok) return { status: "failed", problem: outcome.problem } satisfies ReadArtifact;
   return outcome.value;
 });

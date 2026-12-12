@@ -3,7 +3,7 @@ feature: stack-profile
 title: Workspace stack resolution and playbook selection
 description: Resolve workspace manifests and touched paths to stack skills, principles, and oracles
 status: built
-owner: tools/definitions/stack-profile/index.ts, tools/definitions/stack-profile/detect.ts, tools/definitions/stack-profile/stacks/index.ts, skills/definitions/playbook-resolve-issue/index.ts, skills/definitions/playbook-resolve-issue/SKILL.md
+owner: tools/definitions/stack-profile/index.ts, tools/definitions/stack-profile/execute.ts, tools/definitions/stack-profile/detect.ts, tools/definitions/stack-profile/stacks/index.ts, skills/definitions/playbook-resolve-issue/index.ts, skills/definitions/playbook-resolve-issue/SKILL.md
 opencode: 2.5.1
 verified: 2026-12-09
 issues: none
@@ -66,7 +66,7 @@ The call reads `package.json` once. It resolves each supplied path against the w
 | `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.5.1`: `packages/schema/src/tool.ts:147` |
 | `Tool.Options` | `permission: "read"` and `codemode.idempotent: true` | `@opencode/plugin` `v2.5.1`: `packages/schema/src/tool.ts:74` |
 
-The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (`index.ts:34-37`). It captures `ctx.location.directory` once, so every call reads the project the plugin loaded for (`tools/index.ts:30`). The host offers no file-read domain on the plugin context, so the tool reads the fixed manifests and the literal install paths with `Bun.file`. The tool declares `permission: "read"`, and the host filters the catalog by that action name. It doesn't replace a host registry entry. It reports candidates that the playbook loads through the native `skill` tool.
+The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (`index.ts:34-37`). It captures `ctx.location.directory` once, so every call reads the project the plugin loaded for (`tools/index.ts:49`). The host offers no file-read domain on the plugin context, so the tool reads the fixed manifests and the literal install paths with `Bun.file`. The tool declares `permission: "read"`, and the host filters the catalog by that action name. It doesn't replace a host registry entry. It reports candidates that the playbook loads through the native `skill` tool.
 
 ## 4. Using it
 
@@ -89,7 +89,7 @@ The `playbook-resolve-issue` playbook is the main caller. Phase D passes the pat
 ### `stackProfile`
 
 - **Kind:** tool, in the `spectre` namespace, Code Mode idempotent, permission `read`
-- **Signature:** `export const stackProfile = (directory: AbsolutePath): Tool.Info<typeof Input, typeof Output> => ({ ... })` (`tools/definitions/stack-profile/index.ts:166`)
+- **Signature:** `export const stackProfile = (directory: AbsolutePath): Tool.Info<typeof Input, typeof Output>` (`tools/definitions/stack-profile/index.ts:10`)
 - **Parameters:**
 
 | Name | Type | Required | Meaning |
@@ -132,12 +132,12 @@ Registration happens once per project instance inside `tools.update`. The factor
 
 ```sh
 bun test test/tools/stack-profile.test.ts
-# 14 pass, 0 fail
+# 17 pass, 0 fail
 ```
 
 ```sh
 bun test test/tools/catalog-routing.test.ts test/tools/reachable.test.ts test/tools/schema-boundary.test.ts
-# 45 pass, 0 fail
+# 48 pass, 0 fail
 ```
 
 ```sh
@@ -153,8 +153,8 @@ None measured. The tool is read-only, registers through `ctx.tool.transform`, re
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/stack-profile/index.ts:166`, `skills/definitions/playbook-resolve-issue/SKILL.md:92`
-- **Internals:** `tools/definitions/stack-profile/detect.ts:53`, `tools/definitions/stack-profile/detect.ts:87`, `tools/definitions/stack-profile/stacks/index.ts:8`
+- **Entry points:** `tools/definitions/stack-profile/index.ts:10`, `skills/definitions/playbook-resolve-issue/SKILL.md:92`
+- **Internals:** `tools/definitions/stack-profile/detect.ts:93`, `tools/definitions/stack-profile/detect.ts:131`, `tools/definitions/stack-profile/stacks/index.ts:9`
 - **Tests:** `test/tools/stack-profile.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/reachable.test.ts`, `test/tools/schema-boundary.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`
 - **Related:** [Tool registration](./tools-system.md), [Solid version detection](./solidjs.md), [Skill registration](./skills-system.md)

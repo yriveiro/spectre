@@ -3,7 +3,7 @@ feature: skill-catalog
 title: Skill catalog lookup
 description: Find, rank, and preview the 88 Spectre skills through a BM25 Code Mode tool.
 status: built
-owner: tools/definitions/skills/index.ts, tools/definitions/skills/rank.ts, tools/index.ts, skills/catalog.ts
+owner: tools/definitions/skills/index.ts, tools/definitions/skills/execute.ts, tools/definitions/skills/rank.ts, tools/index.ts, skills/catalog.ts
 opencode: 2.5.1
 verified: 2026-12-08
 issues: 196, 227
@@ -87,7 +87,7 @@ flowchart LR
 | host `skill` tool | the exact-id loader that `loadWith` names | `@opencode/core` `v2.5.1` `packages/core/src/tool/plugin/skill.ts:10` |
 | `Skill.prepare` | samples at most 10 sibling files when the host loads a skill | `@opencode/core` `v2.5.1` `packages/core/src/skill.ts:148` |
 
-The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:39`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:72-79`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
+The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:60`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:72-79`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
 
 The registration adds one tool named `skills`, so it does not shadow the built-in `skill` tool. The `permission: "read"` action ties the tool to the read policy: a policy that denies `read` removes it from the snapshot (`packages/core/src/tool.ts:636`). In Code Mode the qualified name is `tools.spectre.skills`. The host offers the built-in `skill` tool only as a direct call, because that tool sets `codemode: false` (`packages/core/src/tool/plugin/skill.ts:41`).
 
@@ -109,7 +109,7 @@ The call returns `status: "matched"`, `total: 64`, and `pr-canvas` first at `18.
 return tools.spectre.skills({ tier: "pull", category: "stack" })
 ```
 
-The call returns `status: "listed"`, `tier: "pull"`, `count: 5`, with `effect-best-practices`, `elysia-best-practices`, `opencode-platform`, `solidjs-best-practices`, and `typescript-best-practices` sorted by id. Omit `tier` and the default is `pull`. Supply `group` without `tier` and the default becomes `push` (`tools/definitions/skills/index.ts:209`).
+The call returns `status: "listed"`, `tier: "pull"`, `count: 5`, with `effect-best-practices`, `elysia-best-practices`, `opencode-platform`, `solidjs-best-practices`, and `typescript-best-practices` sorted by id. Omit `tier` and the default is `pull`. Supply `group` without `tier` and the default becomes `push` (`tools/definitions/skills/execute.ts:214`).
 
 ### Preview one skill
 
@@ -140,7 +140,7 @@ export const SkillsOutput = Schema.Union([
 ])
 ```
 
-- **Parameters / properties:** the `action` tag only steers the union decode. `execute` dispatches on the decoded fields: `id` first, then `query`, then list (`tools/definitions/skills/index.ts:244-246`).
+- **Parameters / properties:** the `action` tag only steers the union decode. `execute` dispatches on the decoded fields: `id` first, then `query`, then list (`tools/definitions/skills/execute.ts:246-248`).
 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -191,14 +191,14 @@ sequenceDiagram
   K-->>E: body and base directory
 ```
 
-The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:226-242`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:149-183`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
+The tool registers once per project instance inside the scoped effect and disappears when that scope ends (`packages/plugin/src/effect/registration.ts:27`). `load()` caches the loaded array in a module-level variable and accepts `{ fresh: true }` to re-read (`skills/definitions/index.ts:226-242`). `corpusStatsOf` caches document frequencies in a `WeakMap` keyed by the array identity, so a fresh load rebuilds the corpus (`tools/definitions/skills/rank.ts:161-190`). The tool holds no durable state. `codemode: { idempotent: true }` lets the host rerun the call after a suspend, because a rank or a list has no side effect (`packages/core/src/codemode/tool.ts:1281-1282`).
 
 ## 7. Failure modes
 
 | Situation | What surfaces | Probe |
 | --- | --- | --- |
 | Unknown id | `status: "not-found"` and up to 5 ids in `suggestions` | `{ id: "ripwir" }` returns `["ripwire"]` |
-| No scoring term | `matched`, `total: 0`, empty `items` | `tools/definitions/skills/rank.ts:248` |
+| No scoring term | `matched`, `total: 0`, empty `items` | `tools/definitions/skills/rank.ts:255` |
 | Contradictory filters | `listed`, `count: 0` | `test/tools/skills.test.ts:72-76` |
 | `limit` above 25 | a decode refusal (`None`) | `limit: 100` returns `None` |
 | `limit` at or below 0 | a decode refusal (`None`) | `limit: 0` and `limit: -3` return `None` |
@@ -206,7 +206,7 @@ The tool registers once per project instance inside the scoped effect and disapp
 | Preview cut inside a fence | an unbalanced code fence in the preview | 6 of 88 previews at 24 lines |
 | Both `id` and `query` | decodes to inspect, and `query` disappears | decode yields `{ id: "tdd" }` |
 | Definition without a readable `SKILL.md` | `load()` dies before any action | `skills/definitions/index.ts:237-239` |
-| Unreadable skill folder | `references: []` | `tools/definitions/skills/rank.ts:114-121` |
+| Unreadable skill folder | `references: []` | `tools/definitions/skills/rank.ts:111-131` |
 
 ## 8. Evidence
 
@@ -265,12 +265,12 @@ Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.tran
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| A tool `execute` has no live skill registry at the pin, so the tool reports the package's definitions and cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/index.ts:247-253`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`). The tool description states this scope, and [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap | #227 |
+| A tool `execute` has no live skill registry at the pin, so the tool reports the package's definitions and cannot show a host-side removal or replacement of an id | `execute` takes no `Context` and calls `load()` only (`tools/definitions/skills/execute.ts:242-249`), while the host loader resolves from `Skill.Service` (`packages/core/src/tool/plugin/skill.ts:47-48`). The tool description states this scope, and [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap | #227 |
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/skills/index.ts:235`, `tools/definitions/skills/index.ts:147`, `tools/definitions/skills/index.ts:82`, `tools/index.ts:45`
-- **Internals:** `tools/definitions/skills/rank.ts:236`, `tools/definitions/skills/rank.ts:72`, `tools/definitions/skills/rank.ts:98`, `tools/definitions/skills/rank.ts:110`, `tools/definitions/skills/rank.ts:288`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:72`, `agents/definitions/spectre.ts:26`
+- **Entry points:** `tools/definitions/skills/index.ts:9`, `tools/definitions/skills/index.ts:6`, `tools/definitions/skills/execute.ts:242`, `tools/index.ts:64`
+- **Internals:** `tools/definitions/skills/rank.ts:243`, `tools/definitions/skills/rank.ts:73`, `tools/definitions/skills/rank.ts:99`, `tools/definitions/skills/rank.ts:111`, `tools/definitions/skills/rank.ts:295`, `skills/catalog.ts:39`, `skills/definitions/index.ts:226`, `skills/definitions/definition.ts:72`, `agents/definitions/spectre.ts:26`
 - **Tests:** `test/tools/skills.test.ts`, `test/skills/catalog.test.ts`, `test/tools/catalog-routing.test.ts`, `test/skills/routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:636`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`
 - **Related:** [skills-system](./skills-system.md), [tools-system](./tools-system.md), [ARCHITECTURE.md](../ARCHITECTURE.md)

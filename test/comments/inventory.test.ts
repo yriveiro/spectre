@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
-import { comments } from "../../tools/definitions/comments";
+import { comments, Input } from "../../tools/definitions/comments";
 import { allowPermission } from "../permission";
 import { toolContext } from "../tool-context";
 
@@ -472,5 +472,48 @@ describe("this repository", () => {
 
     expect(page.total).toBe(page.hits.length);
     expect(page.truncated).toBe(false);
+  });
+});
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({ targets: [] })._tag).toBe("Some");
+    for (const field of ["limit", "offset"]) {
+      expect(Schema.decodeUnknownOption(Input)({ targets: [], [field]: undefined })._tag).toBe(
+        "None",
+      );
+    }
+    const encoded = Schema.encodeSync(Input)({ targets: [] }) as Record<string, unknown>;
+    expect("limit" in encoded).toBe(false);
+    expect("offset" in encoded).toBe(false);
+    expect(() => Schema.encodeSync(Input)({ targets: [], limit: undefined } as never)).toThrow();
+    expect(() => Schema.encodeSync(Input)({ targets: [], offset: undefined } as never)).toThrow();
+  });
+});
+
+describe("stat failure reasons", () => {
+  test("a missing target keeps the plain ENOENT reason", async () => {
+    const root = await scratchRoot();
+    const page = await execute(root, ["nope.ts"]);
+    expect(page.errors).toEqual([{ target: "nope.ts", reason: "no such file or directory" }]);
+  });
+
+  test("a target under a denied directory keeps the real cause", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/denied/inside.ts`, "// hidden\n");
+    await Bun.$`chmod 000 ${root}/denied`.quiet();
+    try {
+      const page = await execute(root, ["denied/inside.ts"]);
+      expect(page.errors[0]?.reason).toContain("EACCES");
+    } finally {
+      await Bun.$`chmod 700 ${root}/denied`.quiet();
+    }
+  });
+
+  test("a path through a file keeps the real ENOTDIR cause", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/a.ts`, "// one\n");
+    const page = await execute(root, ["a.ts/child"]);
+    expect(page.errors[0]?.reason).toContain("ENOTDIR");
   });
 });

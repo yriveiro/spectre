@@ -10,6 +10,9 @@
  * and it says `unknown` rather than guessing from a filename.
  *
  * The `solidjs` tool is the agent surface; the tests call this function directly.
+ * This promise API is also consumed cross-folder by the solidjs-best-practices
+ * preload and the stack-profile SolidJS detector, which is why it is not an
+ * Effect generator and why its errors stay `DetectBoundedError` instances.
  */
 
 import { join, relative, resolve, sep } from "node:path";
@@ -646,8 +649,8 @@ export const detect = async (directory: string, options?: DetectOptions): Promis
     compatible,
     framework,
     solid: {
-      declared: declaredSolid,
-      resolved: resolvedSolid,
+      ...(declaredSolid === undefined ? {} : { declared: declaredSolid }),
+      ...(resolvedSolid === undefined ? {} : { resolved: resolvedSolid }),
       line,
       prerelease: isPrerelease(declaredSolid ?? resolvedSolid),
     },
@@ -655,7 +658,12 @@ export const detect = async (directory: string, options?: DetectOptions): Promis
     ...(routerRange === undefined ? {} : { router: { declared: routerRange, line: routerLine } }),
     ...(metaRange === undefined ? {} : { meta: { declared: metaRange, line: metaLine } }),
     ...(jsx === undefined ? {} : { jsxImportSource: jsx }),
-    config: { appConfig, viteConfig: vite !== undefined, startPlugin, solidPlugin },
+    config: {
+      appConfig,
+      viteConfig: vite !== undefined,
+      startPlugin,
+      ...(solidPlugin === undefined ? {} : { solidPlugin }),
+    },
     evidence,
     warnings,
     incompatible,

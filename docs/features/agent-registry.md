@@ -96,7 +96,7 @@ The host tool takes `agent` as a string, resolves the id, then asserts the `suba
 
 ### Choose a hub
 
-Select `spectre` when the session needs the skill catalog in the prompt, and `spectre-lean` when it does not. Both use `mode: "all"`, so either one runs as a primary agent. Model routing treats `spectre` as the default and maps the mechanical, search, and worker profiles to `operator` (`tools/definitions/routing/types.ts:228`).
+Select `spectre` when the session needs the skill catalog in the prompt, and `spectre-lean` when it does not. Both use `mode: "all"`, so either one runs as a primary agent. Model routing treats `spectre` as the default and maps the mechanical, search, and worker profiles to `operator` (`tools/definitions/routing/types.ts:214`).
 
 ### Call the finisher
 
@@ -116,7 +116,7 @@ Use `sicko` for a comment pass and `nocturna` for a session audit. All four dele
 
 ### Name an agent in a routing profile
 
-A profile's `agent` must appear in `agentIds`, or validation rejects the profile (`tools/definitions/routing/index.ts:483`). The refusal names the profile, not the registry, so a typo reads as a bad config entry.
+A profile's `agent` must appear in `agentIds`, or validation rejects the profile (`tools/definitions/routing/service.ts:329`). The refusal names the profile, not the registry, so a typo reads as a bad config entry.
 
 ## 5. Contract
 
@@ -173,7 +173,7 @@ export const update = (
 | `agentIds` | `Agent.ID[]` | n/a | derived from `definitions` | the seven ids, read by routing and the guard |
 
 - **Returns / effects:** registers one scoped transform, applies seven definitions on every registry rebuild, registers the brain write guard, and logs `Registered agents` with the seven ids. Each definition gets the data-root allows, the brain deny, the issues deny, and the `subagent` deny/allow pair, so a Spectre session can start only the seven registered agents. Every other agent, host built-ins included, gets the brain and issues denies. The effect carries no failure channel and needs a `Scope`, the shape `ctx.agent.transform` declares (`packages/plugin/src/effect/registration.ts` line 27).
-- **Errors:** none at registration. A spawn of an unknown id fails in the host with `Unknown agent: <id>`, a primary-only id with `Agent <id> cannot run as a subagent`, and a non-Spectre id with `Subagent denied: <id>` (`packages/core/src/tool/plugin/subagent.ts` lines 99, 101, 109). The guard adds an earlier refusal with a retry line: `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:144`).
+- **Errors:** none at registration. A spawn of an unknown id fails in the host with `Unknown agent: <id>`, a primary-only id with `Agent <id> cannot run as a subagent`, and a non-Spectre id with `Subagent denied: <id>` (`packages/core/src/tool/plugin/subagent.ts` lines 99, 101, 109). The guard adds an earlier refusal with a retry line: `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:145`).
 
 ### `spectre`
 

@@ -3,7 +3,8 @@ import { type Agent, type Plugin, Tool } from "@opencode/plugin/effect";
 import { InstructionEntry } from "@opencode/schema/instruction-entry";
 import type { Session } from "@opencode/schema/session";
 import type { SessionMessage } from "@opencode/schema/session-message";
-import { Effect, type Scope } from "effect";
+import { type Context, Effect, type Scope } from "effect";
+import type { Process } from "#tools/process";
 import { isSpectre } from "./agents";
 import { shape } from "./catalogue";
 import { CONTRACT, END_OF_WORK } from "./contract";
@@ -23,15 +24,14 @@ import {
   type TextAsk,
   type Verdict,
 } from "./policy";
-import { probe } from "./probe";
 import { rootOf, sessionScopeOf } from "./root";
 import { scope } from "./run";
+import { provideSearch, Search } from "./service";
 import {
   classifyFormat,
   countLines,
   readShuntConfig,
   type ShuntConfig,
-  type ShuntFormat,
   type SummaryAttempt,
   summarizeFile,
 } from "./shunt";
@@ -48,12 +48,6 @@ import {
   shellAsk,
 } from "./signals";
 import { endOfWorkSyncedOf, markRerouted, memoriesOf, memoryOf, remember } from "./state";
-
-/**
- * The appliers. A verdict is a decision; this file is what it costs on the host:
- * the two permission asserts and the tool rename for a reroute, and the prose rule
- * and catalogue for a request. `decide` never touches the host.
- */
 
 /** The `execute.before` event, as far as the applier reads it. */
 export interface ToolBefore {
@@ -205,14 +199,19 @@ const askOf = (root: string, event: ToolBefore): Ask | undefined => {
   }
 };
 
-const healthOf = (ctx: Plugin.Context): Effect.Effect<Health | undefined> =>
-  Effect.promise(() => probe(ctx)).pipe(
-    Effect.catchDefect((defect) =>
-      Effect.logWarning("search guard could not probe ripwire", { defect }).pipe(
-        Effect.as(undefined),
-      ),
-    ),
-  );
+const healthOf = (): Effect.Effect<Health | undefined, never, Search | Process> =>
+  Effect.gen(function* () {
+    const svc = yield* Search;
+    return yield* svc
+      .probe()
+      .pipe(
+        Effect.catchDefect((defect) =>
+          Effect.logWarning("search guard could not probe ripwire", { defect }).pipe(
+            Effect.as(undefined),
+          ),
+        ),
+      );
+  });
 
 const END_OF_WORK_KEY = InstructionEntry.Key.make("spectre.end-of-work");
 const MAX_SYNCED = 256;
@@ -227,48 +226,46 @@ export const syncEndOfWork = (
   ctx: Plugin.Context,
   sessionID: Session.ID,
   active: boolean,
-): Effect.Effect<void> => {
-  const entry = ctx.session?.instructions?.entry;
-  if (entry === undefined) return Effect.void;
-  const synced = endOfWorkSyncedOf(ctx);
-  const present = synced.has(sessionID);
-  if (active === present) return Effect.void;
-  if (active) {
-    return entry.put({ sessionID, key: END_OF_WORK_KEY, value: END_OF_WORK }).pipe(
-      Effect.tap(() =>
-        Effect.sync(() => {
-          if (synced.size >= MAX_SYNCED) {
-            const oldest = synced.values().next();
-            if (!oldest.done) synced.delete(oldest.value);
-          }
-          synced.add(sessionID);
-        }),
-      ),
-      Effect.catchCause((cause) =>
-        Effect.logWarning("search end-of-work put failed", { sessionID, cause }).pipe(
-          Effect.asVoid,
-        ),
-      ),
-    );
-  }
-  return entry.remove({ sessionID, key: END_OF_WORK_KEY }).pipe(
-    Effect.tap(() =>
-      Effect.sync(() => {
-        synced.delete(sessionID);
-      }),
-    ),
-    Effect.catchCause((cause) =>
-      Effect.logWarning("search end-of-work remove failed", { sessionID, cause }).pipe(
-        Effect.asVoid,
-      ),
-    ),
-  );
-};
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const entry = ctx.session?.instructions?.entry;
+    if (entry === undefined) return;
+    const synced = endOfWorkSyncedOf(ctx);
+    const present = synced.has(sessionID);
+    if (active === present) return;
+    if (active) {
+      const outcome = yield* Effect.result(
+        entry.put({ sessionID, key: END_OF_WORK_KEY, value: END_OF_WORK }),
+      );
+      if (outcome._tag === "Failure") {
+        yield* Effect.logWarning("search end-of-work put failed", {
+          sessionID,
+          cause: outcome.failure,
+        });
+        return;
+      }
+      if (synced.size >= MAX_SYNCED) {
+        const oldest = synced.values().next();
+        if (!oldest.done) synced.delete(oldest.value);
+      }
+      synced.add(sessionID);
+      return;
+    }
+    const outcome = yield* Effect.result(entry.remove({ sessionID, key: END_OF_WORK_KEY }));
+    if (outcome._tag === "Failure") {
+      yield* Effect.logWarning("search end-of-work remove failed", {
+        sessionID,
+        cause: outcome.failure,
+      });
+      return;
+    }
+    synced.delete(sessionID);
+  });
 
 export const syncEndOfWorkFromMemory = (
   ctx: Plugin.Context,
   sessionID: Session.ID,
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, Search | Process> =>
   Effect.gen(function* () {
     const synced = endOfWorkSyncedOf(ctx);
     const memory = memoriesOf(ctx).get(sessionID);
@@ -277,7 +274,7 @@ export const syncEndOfWorkFromMemory = (
       return;
     }
     if (!synced.has(sessionID) && memory.editedCode.size === 0) return;
-    const health = yield* healthOf(ctx);
+    const health = yield* healthOf();
     if (health === undefined) return;
     yield* syncEndOfWork(ctx, sessionID, needsEndOfWork(memory, health));
   });
@@ -339,18 +336,25 @@ const resolveAsk = (root: string, event: ToolBefore, read?: AskReader): Ask | un
 export const isShuntAgent = (agent: string): boolean =>
   isSpectre(agent) && agent !== "nocturna" && agent !== "sicko";
 
-const isLargeFile = async (resolved: string, cfg: ShuntConfig): Promise<boolean> => {
-  try {
-    const file = Bun.file(resolved);
-    const stat = await file.stat();
-    if (!stat.isFile()) return false;
-    if (stat.size >= cfg.minBytes) return true;
-    const text = await file.slice(0, cfg.minBytes).text();
-    return countLines(text) >= cfg.minLines;
-  } catch {
-    return false;
-  }
-};
+const isLargeFile = Effect.fn("spectre.search.apply.isLargeFile")(function* (
+  resolved: string,
+  cfg: ShuntConfig,
+) {
+  const found = yield* Effect.result(
+    Effect.tryPromise({
+      try: async () => {
+        const file = Bun.file(resolved);
+        const stat = await file.stat();
+        if (!stat.isFile()) return false;
+        if (stat.size >= cfg.minBytes) return true;
+        const text = await file.slice(0, cfg.minBytes).text();
+        return countLines(text) >= cfg.minLines;
+      },
+      catch: (cause) => cause,
+    }),
+  );
+  return found._tag === "Success" ? found.success : false;
+});
 
 const resolveShellReadPath = (root: string, path: string, workdir?: string): string | undefined => {
   if (workdir === undefined || isAbsolute(path)) return scope(root, path);
@@ -384,9 +388,7 @@ const guardShellRead = (step: ShellReadStep): Effect.Effect<void, Tool.Error> =>
     if (isSmallShellSlice(step.parsed, cfg)) return;
     const resolved = resolveShellReadPath(step.root, step.parsed.path, step.workdir);
     if (resolved === undefined || isControlPlanePath(step.parsed.path, resolved, step.root)) return;
-    const large = yield* Effect.promise(() => isLargeFile(resolved, cfg)).pipe(
-      Effect.catchCause(() => Effect.succeed(false)),
-    );
+    const large = yield* isLargeFile(resolved, cfg);
     if (!large) return;
     const shellDecision = decideShellRead(resolved, step.parsed.path, step.prev, step.health);
     if (shellDecision.verdict.kind !== "refuse") return;
@@ -398,7 +400,7 @@ const guardBefore = (
   ctx: Plugin.Context,
   event: ToolBefore,
   read?: AskReader,
-): Effect.Effect<void, Tool.Error> =>
+): Effect.Effect<void, Tool.Error, Search | Process> =>
   Effect.gen(function* () {
     if (!isSpectre(event.agent)) return;
     repairToolInput(event);
@@ -408,7 +410,7 @@ const guardBefore = (
     if (ask.surface === "shell" && ask.parsed.kind === "destructive") {
       return yield* Effect.fail(new Tool.Error({ message: SPECTRE_DELETE_REFUSAL }));
     }
-    const health = yield* healthOf(ctx);
+    const health = yield* healthOf();
     if (health === undefined) return;
     const prev = memoryOf(ctx, event.sessionID);
     if (ask.surface === "shell" && ask.parsed.kind === "read") {
@@ -502,23 +504,19 @@ interface DiskFile {
   readonly file: ReturnType<typeof Bun.file>;
 }
 
-const statDiskFile = async (resolved: string): Promise<DiskFile | undefined> => {
-  try {
-    const file = Bun.file(resolved);
-    const stat = await file.stat();
-    return stat.isFile() ? { size: stat.size, file } : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
-interface SummarySource {
-  readonly rawText: string;
-  readonly rawBytes: number;
-  readonly pageBytes: number;
-  readonly lines: number;
-  readonly format: ShuntFormat;
-}
+const statDiskFile = Effect.fn("spectre.search.apply.statDisk")(function* (resolved: string) {
+  const found = yield* Effect.result(
+    Effect.tryPromise({
+      try: async () => {
+        const file = Bun.file(resolved);
+        const stat = await file.stat();
+        return stat.isFile() ? { size: stat.size, file } : undefined;
+      },
+      catch: (cause) => cause,
+    }),
+  );
+  return found._tag === "Success" ? found.success : undefined;
+});
 
 const estimateLines = (shape: ReadResultShape, effectiveBytes: number): number =>
   shape.rawBytes > 0
@@ -533,29 +531,29 @@ interface ResolveSourceInput {
   readonly disk: DiskFile | undefined;
 }
 
-const readDiskSource = async (
+const readDiskSource = Effect.fn("spectre.search.apply.readDiskSource")(function* (
   input: ResolveSourceInput,
   effectiveBytes: number,
   disk: DiskFile,
-): Promise<SummarySource | undefined> => {
-  try {
-    const fullText = await disk.file.text();
-    const lines = countLines(fullText);
-    return {
-      rawText: fullText,
-      rawBytes: effectiveBytes,
-      pageBytes: input.shape.rawBytes,
-      lines,
-      format: classifyFormat(input.resolved, lines, effectiveBytes, input.cfg),
-    };
-  } catch {
-    return undefined;
-  }
-};
+) {
+  const found = yield* Effect.result(
+    Effect.tryPromise({ try: () => disk.file.text(), catch: (cause) => cause }),
+  );
+  if (found._tag === "Failure") return undefined;
+  const fullText = found.success;
+  const lines = countLines(fullText);
+  return {
+    rawText: fullText,
+    rawBytes: effectiveBytes,
+    pageBytes: input.shape.rawBytes,
+    lines,
+    format: classifyFormat(input.resolved, lines, effectiveBytes, input.cfg),
+  };
+});
 
-const resolveSummarySource = async (
+const resolveSummarySource = Effect.fn("spectre.search.apply.resolveSource")(function* (
   input: ResolveSourceInput,
-): Promise<SummarySource | undefined> => {
+) {
   const { resolved, shape, health, cfg, disk } = input;
   const diskSize = disk?.size ?? 0;
   const effectiveBytes = Math.max(shape.rawBytes, diskSize);
@@ -582,8 +580,8 @@ const resolveSummarySource = async (
       format: classifyFormat(resolved, lines, effectiveBytes, cfg),
     };
   }
-  return readDiskSource(input, effectiveBytes, disk);
-};
+  return yield* readDiskSource(input, effectiveBytes, disk);
+});
 
 const maybeStatDisk = (
   resolved: string | undefined,
@@ -596,20 +594,17 @@ const maybeStatDisk = (
     return Effect.succeed(undefined);
   }
   if (isControlPlanePath(readInput.path, resolved, root)) return Effect.succeed(undefined);
-  return Effect.promise(() => statDiskFile(resolved)).pipe(
-    Effect.catchCause(() => Effect.succeed(undefined)),
-  );
+  return statDiskFile(resolved);
 };
 
 interface ShuntDecisionContext {
-  readonly ctx: Plugin.Context;
+  readonly memory: Memory;
   readonly readInput: ReadInputParsed;
   readonly resolved: string | undefined;
   readonly root: string;
   readonly shape: ReadResultShape;
   readonly diskSize: number;
   readonly cfg: ShuntConfig;
-  readonly sessionID: Session.ID;
 }
 
 const shuntDecisionFor = (input: ShuntDecisionContext) =>
@@ -628,7 +623,7 @@ const shuntDecisionFor = (input: ShuntDecisionContext) =>
       minLines: input.cfg.minLines,
       minBytes: input.cfg.minBytes,
     },
-    memoryOf(input.ctx, input.sessionID),
+    input.memory,
   );
 
 const commitSummaryState = (
@@ -651,14 +646,11 @@ const finishSummary = (
   resolved: string,
   health: Health,
   attempt: SummarizedAttempt,
-): Effect.Effect<ShuntTelemetryEvent | undefined> =>
+): Effect.Effect<ShuntTelemetryEvent | undefined, never, Process> =>
   Effect.gen(function* () {
     if (!commitSummaryState(ctx, event.sessionID, resolved)) return undefined;
     if (attempt.legendXml !== undefined && health.kind === "ready") {
-      const xml = attempt.legendXml;
-      yield* Effect.promise(() => recordLegendSeen(ctx, health.binary, event.sessionID, xml)).pipe(
-        Effect.catchCause(() => Effect.void),
-      );
+      yield* recordLegendSeen(ctx, health.binary, event.sessionID, attempt.legendXml);
     }
     mutateReadResult(event.result, attempt);
     return {
@@ -674,7 +666,7 @@ const shuntReadAfter = (
   root: string,
   event: Extract<ToolAfter, { readonly status: "completed" }>,
   health: Health,
-): Effect.Effect<ShuntTelemetryEvent | undefined> =>
+): Effect.Effect<ShuntTelemetryEvent | undefined, never, Process> =>
   Effect.gen(function* () {
     if (event.codemode === true) return undefined;
     const readInput = decodeReadInput(event.input);
@@ -683,15 +675,15 @@ const shuntReadAfter = (
     const shape = inspectReadResult(event.result);
     const disk = yield* maybeStatDisk(resolved, readInput, root, shape);
     const cfg = readShuntConfig();
+    const memory = memoryOf(ctx, event.sessionID);
     const { verdict, next } = shuntDecisionFor({
-      ctx,
+      memory,
       readInput,
       resolved,
       root,
       shape,
       diskSize: disk?.size ?? 0,
       cfg,
-      sessionID: event.sessionID,
     });
     if (verdict.kind === "bypass") {
       if (!verdict.escalation) return undefined;
@@ -699,20 +691,16 @@ const shuntReadAfter = (
       return { bytesRaw: 0, bytesServed: shape.rawBytes, summarized: false, escalation: true };
     }
     if (resolved === undefined) return undefined;
-    const source = yield* Effect.promise(() =>
-      resolveSummarySource({ resolved, shape, health, cfg, disk }),
-    );
+    const source = yield* resolveSummarySource({ resolved, shape, health, cfg, disk });
     if (source === undefined) return undefined;
-    const attempt = yield* Effect.promise(() =>
-      summarizeFile({
-        root,
-        resolvedPath: resolved,
-        displayPath: readInput.path,
-        ...source,
-        health,
-        legendSeenFile: legendSeenFile(ctx, event.sessionID),
-      }),
-    );
+    const attempt = yield* summarizeFile({
+      root,
+      resolvedPath: resolved,
+      displayPath: readInput.path,
+      ...source,
+      health,
+      legendSeenFile: legendSeenFile(ctx, event.sessionID),
+    });
     if (attempt.kind === "fail-open") return undefined;
     return yield* finishSummary(ctx, event, resolved, health, attempt);
   });
@@ -722,12 +710,13 @@ export const shuntAfter = (
   event: ToolAfter,
   health: Health,
   root?: string,
-): Effect.Effect<ShuntTelemetryEvent | undefined> =>
+): Effect.Effect<ShuntTelemetryEvent | undefined, never, Search | Process> =>
   Effect.gen(function* () {
     if (event.status !== "completed") return undefined;
     if (event.tool === "edit" || event.tool === "write") {
       const dir = root ?? (yield* rootOf(ctx, event.sessionID));
-      return shuntMutateAfter(ctx, dir, event);
+      shuntMutateAfter(ctx, dir, event);
+      return undefined;
     }
     if (event.tool === "read") {
       const dir = root ?? (yield* rootOf(ctx, event.sessionID));
@@ -739,9 +728,12 @@ export const shuntAfter = (
 export const attachGuard = (
   ctx: Plugin.Context,
   read?: AskReader,
+  context?: Context.Context<Search | Process>,
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
-    yield* ctx.tool.hook("execute.before", (event) => guardBefore(ctx, event, read));
+    yield* ctx.tool.hook("execute.before", (event) =>
+      provideSearch(ctx, context, guardBefore(ctx, event, read)),
+    );
     yield* Effect.logInfo("Registered search guard", { trigger: "tool.execute.before" });
   });
 
@@ -752,32 +744,40 @@ export const attachGuard = (
  * thrown: the request is the model's next turn, and a broken shape must not
  * lose it.
  */
-export const attachCatalogue = (ctx: Plugin.Context): Effect.Effect<void, never, Scope.Scope> =>
+export const attachCatalogue = (
+  ctx: Plugin.Context,
+  context?: Context.Context<Search | Process>,
+): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     yield* ctx.session.hook("context", (event) =>
-      Effect.gen(function* () {
-        if (!isSpectre(event.agent)) return;
+      provideSearch(
+        ctx,
+        context,
+        Effect.gen(function* () {
+          const svc = yield* Search;
+          if (!isSpectre(event.agent)) return;
 
-        const ask = contextAsk(event);
-        if (ask === undefined) return shape(event);
+          const ask = contextAsk(event);
+          if (ask === undefined) return shape(event);
 
-        const health = yield* Effect.promise(() => probe(ctx)).pipe(
-          Effect.catchCause(() => Effect.succeed(undefined)),
-        );
-        if (health === undefined) return shape(event);
+          const health = yield* svc
+            .probe()
+            .pipe(Effect.catchCause(() => Effect.succeed(undefined)));
+          if (health === undefined) return shape(event);
 
-        const decision = decide(ask, memoryOf(ctx, event.sessionID), envOf(health));
-        const { verdict } = decision;
-        shape(event, { ...CONTRACT, rule: contextRule(health) });
-        remember(ctx, event.sessionID, decision.next);
-        yield* syncEndOfWork(
-          ctx,
-          event.sessionID,
-          health.kind === "ready" && verdict.kind === "prose" && verdict.key === "end-of-work",
-        );
-      }).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("search context failed", { cause }).pipe(Effect.asVoid),
+          const decision = decide(ask, memoryOf(ctx, event.sessionID), envOf(health));
+          const { verdict } = decision;
+          shape(event, { ...CONTRACT, rule: contextRule(health) });
+          remember(ctx, event.sessionID, decision.next);
+          yield* syncEndOfWork(
+            ctx,
+            event.sessionID,
+            health.kind === "ready" && verdict.kind === "prose" && verdict.key === "end-of-work",
+          );
+        }).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("search context failed", { cause }).pipe(Effect.asVoid),
+          ),
         ),
       ),
     );

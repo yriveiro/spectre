@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import type { Profile } from "./types";
+import type { SettledProfile } from "./types";
 
 /**
  * The judge: which profile a task belongs to.
@@ -62,7 +62,9 @@ export type Description = {
  * config lists them. A profile with no `match` line cannot be picked by reading
  * the surface, so no arm is offered it.
  */
-export const surface = (profiles: Readonly<Record<string, Profile>>): ReadonlyArray<Description> =>
+export const surface = (
+  profiles: Readonly<Record<string, SettledProfile>>,
+): ReadonlyArray<Description> =>
   Object.entries(profiles).flatMap(([profile, entry]) =>
     entry.match === undefined ? [] : [{ profile, text: entry.match }],
   );

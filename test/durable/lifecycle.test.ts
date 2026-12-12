@@ -1,17 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { Effect, type Schema } from "effect";
 import { pr } from "#tools/definitions/pr";
 import type { Fields } from "#tools/definitions/pr/fields";
 import {
   cancelJob,
+  type JobData,
   jobCount,
   jobMarkerPath,
   MARKER_TTL_MS,
   startJob,
   waitJob,
-} from "#tools/durable";
+} from "#tools/jobs";
 import { ripwire } from "../../tools/definitions/search/ripwire";
 import { cleanupDirs, makeBin, PROJECT, readingContext, tempDir, withBinary } from "../search/host";
 import { toolContext } from "../tool-context";
@@ -21,6 +22,18 @@ const REPO_ROOT = join(import.meta.dir, "..", "..");
 const FRESH_WAIT = join(import.meta.dir, "fresh-wait.ts");
 
 const context = toolContext("ses_durable_lifecycle");
+
+const start = <I extends Schema.Json, O>(
+  input: I,
+  work: (input: I) => Promise<O>,
+): Promise<JobData<I>> =>
+  Effect.runPromise(startJob(input, (one) => Effect.promise(() => work(one))));
+const wait = <I extends Schema.Json, O>(
+  data: JobData<I>,
+  work: (input: I) => Promise<O>,
+): Promise<O> => Effect.runPromise(waitJob(data, (one) => Effect.promise(() => work(one))));
+const cancel = (data: { readonly job: string }): Promise<void> =>
+  Effect.runPromise(cancelJob(data));
 
 afterEach(cleanupDirs);
 
@@ -74,12 +87,12 @@ const waitFor = async (check: () => Promise<boolean>, timeoutMs = 4_000): Promis
 describe("a durable job never runs its work twice", () => {
   test("start then wait in the same process spawns once", async () => {
     let spawns = 0;
-    const data = startJob({ n: 2 }, async (input) => {
+    const data = await start({ n: 2 }, async (input) => {
       spawns += 1;
       return { n: input.n };
     });
 
-    const value = await waitJob(data, async () => {
+    const value = await wait(data, async () => {
       spawns += 1;
       return { n: -1 };
     });
@@ -95,12 +108,12 @@ describe("a durable job never runs its work twice", () => {
     await Bun.write(counter, "0");
 
     let spawns = 0;
-    const data = startJob({ n: 3 }, async (input) => {
+    const data = await start({ n: 3 }, async (input) => {
       spawns += 1;
       await Bun.write(counter, String(Number(await Bun.file(counter).text()) + 1));
       return { at: "parent", n: input.n };
     });
-    const first = await waitJob(data, async () => {
+    const first = await wait(data, async () => {
       spawns += 1;
       return { at: "same-process", n: -1 };
     });
@@ -136,11 +149,11 @@ describe("a durable job never runs its work twice", () => {
     const out = join(dir, "out.json");
     await Bun.write(counter, "0");
 
-    const data = startJob({ n: 5 }, async () => {
+    const data = await start({ n: 5 }, async () => {
       await Bun.write(counter, String(Number(await Bun.file(counter).text()) + 1));
       return { at: "parent" };
     });
-    await waitJob(data, async () => ({ at: "same-process" }));
+    await wait(data, async () => ({ at: "same-process" }));
 
     const path = jobMarkerPath(data.job);
     if (path === undefined) throw new Error("expected a marker path");
@@ -175,24 +188,25 @@ describe("a durable job never runs its work twice", () => {
     const before = jobCount();
     let spawns = 0;
     let aborted = false;
-    const data = startJob(
-      { n: 4 },
-      (_input, signal) =>
-        new Promise<number>((_resolve, reject) => {
-          spawns += 1;
-          signal.addEventListener(
-            "abort",
-            () => {
-              aborted = true;
-              reject(new Error("aborted"));
-            },
-            { once: true },
+    const data = await Effect.runPromise(
+      startJob({ n: 4 }, () =>
+        Effect.gen(function* () {
+          yield* Effect.sync(() => {
+            spawns += 1;
+          });
+          return yield* Effect.never.pipe(
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                aborted = true;
+              }),
+            ),
           );
         }),
+      ),
     );
 
     const cancelled = await Promise.race([
-      cancelJob(data).then(() => "cancelled" as const),
+      cancel(data).then(() => "cancelled" as const),
       Bun.sleep(1_000).then(() => "timeout" as const),
     ]);
 
@@ -200,7 +214,7 @@ describe("a durable job never runs its work twice", () => {
     expect(aborted).toBe(true);
     expect(jobCount()).toBe(before);
 
-    const outcome = await waitJob(data, async () => {
+    const outcome = await wait(data, async () => {
       spawns += 1;
       return -1;
     }).catch((error: unknown) => error);
@@ -212,10 +226,10 @@ describe("a durable job never runs its work twice", () => {
 describe("a settled job does not stay in the live map", () => {
   test("a successful start then wait returns the map to its baseline", async () => {
     const before = jobCount();
-    const data = startJob({ n: 1 }, async (input) => ({ n: input.n }));
+    const data = await start({ n: 1 }, async (input) => ({ n: input.n }));
     expect(jobCount()).toBe(before + 1);
 
-    const value = await waitJob(data, async () => ({ n: -1 }));
+    const value = await wait(data, async () => ({ n: -1 }));
 
     expect(value).toEqual({ n: 1 });
     expect(jobCount()).toBe(before);
@@ -223,11 +237,11 @@ describe("a settled job does not stay in the live map", () => {
 
   test("a failing start then wait returns the map to its baseline", async () => {
     const before = jobCount();
-    const data = startJob({ n: 2 }, async () => {
+    const data = await start({ n: 2 }, async () => {
       throw new Error("the work failed");
     });
 
-    const outcome = await waitJob(data, async () => -1).catch((error: unknown) => error);
+    const outcome = await wait(data, async () => -1).catch((error: unknown) => error);
 
     expect(outcome).toBeInstanceOf(Error);
     expect((outcome as Error).message).toBe("the work failed");
@@ -236,36 +250,30 @@ describe("a settled job does not stay in the live map", () => {
 
   test("a pending job keeps its entry until it settles", async () => {
     const before = jobCount();
-    const data = startJob(
-      { n: 3 },
-      (_input, signal) =>
-        new Promise<number>((_resolve, reject) => {
-          signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
-        }),
-    );
+    const data = await Effect.runPromise(startJob({ n: 3 }, () => Effect.never));
 
     expect(jobCount()).toBe(before + 1);
 
-    await cancelJob(data);
+    await cancel(data);
     expect(jobCount()).toBe(before);
   });
 
   test("a second wait returns the value from the marker and never re-runs the work", async () => {
     const before = jobCount();
     let spawns = 0;
-    const data = startJob({ n: 4 }, async (input) => {
+    const data = await start({ n: 4 }, async (input) => {
       spawns += 1;
       return input.n * 3;
     });
 
-    const first = await waitJob(data, async () => {
+    const first = await wait(data, async () => {
       spawns += 1;
       return -1;
     });
     expect(first).toBe(12);
     expect(jobCount()).toBe(before);
 
-    const second = await waitJob(data, async () => {
+    const second = await wait(data, async () => {
       spawns += 1;
       return -1;
     });

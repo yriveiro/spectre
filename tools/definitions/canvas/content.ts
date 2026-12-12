@@ -7,7 +7,7 @@ import { Schema } from "effect";
  *
  * Everything here stays inside the tool boundary subset measured in
  * `tools/FOR_AGENTS.md`: `Struct`, `Union`, `Literals`, `String`, `Number`,
- * `Array`, `optional`. A non-empty title or body is checked in `execute`, not
+ * `Array`, `optionalKey`. A non-empty title or body is checked in `execute`, not
  * by a schema refinement, because the schema describes the JSON shape. Only the
  * numeric ranges the descriptions state are enforced here.
  */
@@ -82,7 +82,7 @@ export type FileRow = Schema.Schema.Type<typeof FileRow>;
 
 export const Group = Schema.Struct({
   heading: Schema.String,
-  note: Schema.optional(Schema.String),
+  note: Schema.optionalKey(Schema.String),
   paths: Schema.Array(Schema.String),
 });
 export type Group = Schema.Schema.Type<typeof Group>;
@@ -100,19 +100,19 @@ export const Point = Schema.Union([
     text: Schema.String,
     source: Schema.String,
     at: Location,
-    note: Schema.optional(Schema.String),
+    note: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
     kind: Schema.Literals(["change"]),
     text: Schema.String,
     at: Location,
-    note: Schema.optional(Schema.String),
+    note: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
     kind: Schema.Literals(["question"]),
     text: Schema.String,
     at: Location,
-    note: Schema.optional(Schema.String),
+    note: Schema.optionalKey(Schema.String),
   }),
 ]);
 export type Point = Schema.Schema.Type<typeof Point>;
@@ -121,7 +121,7 @@ export const Review = Schema.Struct({
   summary: Schema.String,
   groups: Schema.Array(Group),
   points: Schema.Array(Point),
-  unknowns: Schema.optional(Schema.Array(Schema.String)),
+  unknowns: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type Review = Schema.Schema.Type<typeof Review>;
 
@@ -144,7 +144,7 @@ export const DiagramContent = Schema.Struct({
   title: Schema.String,
   takeaway: Schema.String,
   mermaid: Schema.String,
-  caption: Schema.optional(Schema.String),
+  caption: Schema.optionalKey(Schema.String),
 });
 export type DiagramContent = Schema.Schema.Type<typeof DiagramContent>;
 
@@ -157,16 +157,16 @@ export type PrContent = Schema.Schema.Type<typeof PrContent>;
 
 export const Citation = Schema.Struct({
   path: Schema.String,
-  line: Schema.optional(Schema.Number),
-  symbol: Schema.optional(Schema.String),
+  line: Schema.optionalKey(Schema.Number),
+  symbol: Schema.optionalKey(Schema.String),
 });
 export type Citation = Schema.Schema.Type<typeof Citation>;
 
 export const KpiCard = Schema.Struct({
   label: Schema.String,
   value: Schema.String,
-  delta: Schema.optional(Schema.String),
-  tone: Schema.optional(Schema.Literals(["neutral", "good", "warn", "bad"])),
+  delta: Schema.optionalKey(Schema.String),
+  tone: Schema.optionalKey(Schema.Literals(["neutral", "good", "warn", "bad"])),
 });
 export type KpiCard = Schema.Schema.Type<typeof KpiCard>;
 
@@ -177,7 +177,7 @@ export const ChartDatum = Schema.Struct({
 export type ChartDatum = Schema.Schema.Type<typeof ChartDatum>;
 
 export const KpiSection = Schema.Struct({
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   kind: Schema.Literals(["kpi"]),
   heading: Schema.String,
   items: Schema.Array(KpiCard),
@@ -185,63 +185,63 @@ export const KpiSection = Schema.Struct({
 export type KpiSection = Schema.Schema.Type<typeof KpiSection>;
 
 export const ChartSection = Schema.Struct({
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   kind: Schema.Literals(["chart"]),
   heading: Schema.String,
   chart: Schema.Literals(["bar", "horizontal-bar", "line"]),
-  unit: Schema.optional(Schema.String),
-  note: Schema.optional(Schema.String),
+  unit: Schema.optionalKey(Schema.String),
+  note: Schema.optionalKey(Schema.String),
   data: Schema.Array(ChartDatum),
 });
 export type ChartSection = Schema.Schema.Type<typeof ChartSection>;
 
 export const TableSection = Schema.Struct({
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   kind: Schema.Literals(["table"]),
   heading: Schema.String,
-  note: Schema.optional(Schema.String),
+  note: Schema.optionalKey(Schema.String),
   columns: Schema.Array(Schema.String),
   rows: Schema.Array(Schema.Array(Schema.String)),
 });
 export type TableSection = Schema.Schema.Type<typeof TableSection>;
 
 export const DiagramSection = Schema.Struct({
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   kind: Schema.Literals(["diagram"]),
   heading: Schema.String,
   mermaid: Schema.String,
-  caption: Schema.optional(Schema.String),
+  caption: Schema.optionalKey(Schema.String),
 });
 export type DiagramSection = Schema.Schema.Type<typeof DiagramSection>;
 
 export const CodeSection = Schema.Struct({
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   kind: Schema.Literals(["code"]),
   heading: Schema.String,
-  language: Schema.optional(Schema.String),
+  language: Schema.optionalKey(Schema.String),
   code: Schema.String,
-  at: Schema.optional(Citation),
+  at: Schema.optionalKey(Citation),
 });
 export type CodeSection = Schema.Schema.Type<typeof CodeSection>;
 
 export const CalloutSection = Schema.Struct({
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   kind: Schema.Literals(["callout"]),
   heading: Schema.String,
-  tone: Schema.optional(Schema.Literals(["info", "decision", "risk", "question"])),
+  tone: Schema.optionalKey(Schema.Literals(["info", "decision", "risk", "question"])),
   markdown: Schema.String,
-  at: Schema.optional(Citation),
+  at: Schema.optionalKey(Citation),
 });
 export type CalloutSection = Schema.Schema.Type<typeof CalloutSection>;
 
 export const EvidenceSection = Schema.Struct({
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   kind: Schema.Literals(["evidence"]),
   heading: Schema.String,
   source: Schema.Literals(["brain", "goal", "ripwire-hotspots", "ripwire-impact", "ripwire-delta"]),
-  target: Schema.optional(Schema.String),
-  limit: Schema.optional(Schema.Number),
-  note: Schema.optional(Schema.String),
+  target: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(Schema.Number),
+  note: Schema.optionalKey(Schema.String),
 });
 export type EvidenceSection = Schema.Schema.Type<typeof EvidenceSection>;
 
@@ -259,24 +259,24 @@ export type BoardSection = Schema.Schema.Type<typeof BoardSection>;
 export const BoardContent = Schema.Struct({
   kind: Schema.Literals(["board"]),
   title: Schema.String,
-  summary: Schema.optional(Schema.String),
+  summary: Schema.optionalKey(Schema.String),
   sections: Schema.Array(BoardSection),
 });
 export type BoardContent = Schema.Schema.Type<typeof BoardContent>;
 
 export const BrainContent = Schema.Struct({
   kind: Schema.Literals(["brain"]),
-  focus: Schema.optional(Schema.String),
+  focus: Schema.optionalKey(Schema.String),
 });
 export type BrainContent = Schema.Schema.Type<typeof BrainContent>;
 
 export const SessionContent = Schema.Struct({
   kind: Schema.Literals(["session"]),
-  sessionID: Schema.optional(Schema.String).annotate({
+  sessionID: Schema.optionalKey(Schema.String).annotate({
     description:
       "Session ID (ses_...) to visualize as a DAG. Defaults to the current calling session.",
   }),
-  includeChildren: Schema.optional(Schema.Boolean).annotate({
+  includeChildren: Schema.optionalKey(Schema.Boolean).annotate({
     description: "Include child subagent sessions as collapsible subgraph lanes. Default true.",
   }),
 });
@@ -284,15 +284,17 @@ export type SessionContent = Schema.Schema.Type<typeof SessionContent>;
 
 export const NocturnaContent = Schema.Struct({
   kind: Schema.Literals(["nocturna"]),
-  days: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 90 }))).annotate({
+  days: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 90 })),
+  ).annotate({
     description: "Rolling lookback window in days (1..90). Default 7.",
   }),
-  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))).annotate(
-    {
-      description: "Maximum sessions to digest in this batch (1..100). Default 25.",
-    },
-  ),
-  includeAnalyzed: Schema.optional(Schema.Boolean).annotate({
+  limit: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
+  ).annotate({
+    description: "Maximum sessions to digest in this batch (1..100). Default 25.",
+  }),
+  includeAnalyzed: Schema.optionalKey(Schema.Boolean).annotate({
     description: "Include sessions already watermarked in Nocturna storage. Default false.",
   }),
 });
@@ -315,10 +317,10 @@ export type Content = Schema.Schema.Type<typeof Content>;
 
 export const DiffInput = Schema.Struct({
   action: Schema.Literals(["diff"]),
-  pr: Schema.optional(Schema.Number),
-  url: Schema.optional(Schema.String),
-  base: Schema.optional(Schema.String),
-  head: Schema.optional(Schema.String),
+  pr: Schema.optionalKey(Schema.Number),
+  url: Schema.optionalKey(Schema.String),
+  base: Schema.optionalKey(Schema.String),
+  head: Schema.optionalKey(Schema.String),
 });
 export type DiffInput = Schema.Schema.Type<typeof DiffInput>;
 
@@ -356,12 +358,12 @@ export const PatchOp = Schema.Union([
   Schema.Struct({
     op: Schema.Literals(["set-diagram"]),
     mermaid: Schema.String,
-    takeaway: Schema.optional(Schema.String),
-    caption: Schema.optional(Schema.String),
+    takeaway: Schema.optionalKey(Schema.String),
+    caption: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
     op: Schema.Literals(["upsert-point"]),
-    index: Schema.optional(Schema.Number),
+    index: Schema.optionalKey(Schema.Number),
     point: Point,
   }),
   Schema.Struct({

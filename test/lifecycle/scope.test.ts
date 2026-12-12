@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
-import { Effect, type Scope, Stream } from "effect";
+import { Effect, Layer, type Scope, Stream } from "effect";
 import {
   attach as attachWatch,
   driftedOf,
   toldOf,
 } from "../../skills/definitions/effect-best-practices/watch";
-import { attach as attachBrain, seenOf } from "../../tools/definitions/brain/inject";
+import { BrainService, brainAppLayer } from "../../tools/definitions/brain";
+import { attach as attachBrain } from "../../tools/definitions/brain/inject";
 import { writeLock as ledgerWriteLock } from "../../tools/definitions/nocturna/ledger";
 import { writeLock as papercutsWriteLock } from "../../tools/definitions/papercuts/store";
 import { attachSearch } from "../../tools/definitions/search";
@@ -65,14 +66,25 @@ describe("the plugin scope owns its state", () => {
 
   test("a closed brain scope leaves no seen index behind", async () => {
     const ctx = fakeContext();
+    let seenInside: string | undefined;
     await inScope(
       Effect.gen(function* () {
-        yield* attachBrain(ctx);
-        seenOf(ctx).set("ses_scope_brain", "index-key");
+        const built = yield* Layer.build(brainAppLayer(ctx));
+        yield* attachBrain(ctx, built);
+        const trees = yield* Effect.provideContext(BrainService, built);
+        yield* trees.rememberSeen("ses_scope_brain", "index-key");
+        seenInside = yield* trees.seenKey("ses_scope_brain");
       }),
     );
+    expect(seenInside).toBe("index-key");
 
-    expect(seenOf(ctx).size).toBe(0);
+    await inScope(
+      Effect.gen(function* () {
+        const fresh = yield* Layer.build(brainAppLayer(ctx));
+        const trees = yield* Effect.provideContext(BrainService, fresh);
+        expect(yield* trees.seenKey("ses_scope_brain")).toBeUndefined();
+      }),
+    );
   });
 
   test("a closed watcher scope leaves no drift or told record behind", async () => {
@@ -104,18 +116,22 @@ describe("the plugin scope owns its state", () => {
     expect(scopedState(ctx, "test.disposable", () => ({ fresh: true }))).toEqual({ fresh: true });
   });
 
-  test("two contexts do not share search, brain, or watcher state", () => {
+  test("two contexts do not share search, brain, or watcher state", async () => {
     const first = fakeContext();
     const second = fakeContext();
     const session = Session.ID.make("ses_scope_shared");
 
     remember(first, session, { ...memoryOf(first, session), touched: 2 });
-    seenOf(first).set("ses_scope_shared", "index-key");
+    const firstBuilt = await Effect.runPromise(Effect.scoped(Layer.build(brainAppLayer(first))));
+    const secondBuilt = await Effect.runPromise(Effect.scoped(Layer.build(brainAppLayer(second))));
+    const firstTrees = await Effect.runPromise(Effect.provideContext(BrainService, firstBuilt));
+    await Effect.runPromise(firstTrees.rememberSeen("ses_scope_shared", "index-key"));
+    const secondTrees = await Effect.runPromise(Effect.provideContext(BrainService, secondBuilt));
     driftedOf(first).set("/proj", "9.9.9");
 
     expect(memoriesOf(first).has(session)).toBe(true);
     expect(memoriesOf(second).has(session)).toBe(false);
-    expect(seenOf(second).has("ses_scope_shared")).toBe(false);
+    expect(await Effect.runPromise(secondTrees.seenKey("ses_scope_shared"))).toBeUndefined();
     expect(driftedOf(second).has("/proj")).toBe(false);
   });
 });

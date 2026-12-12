@@ -15,6 +15,7 @@
 import { join } from "node:path";
 import { Model } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
+import { Process } from "#tools/process";
 import {
   candidates,
   DEFAULT_AGENT,
@@ -128,7 +129,7 @@ const slice = selection.slice;
 // The tool reads the global file first and the project's second. The eval reads
 // through the same loader, so the surface it prices is the surface the tool
 // routes on, and not a file it re-decoded its own way.
-const found = await Effect.runPromise(load(PROJECT));
+const found = await Effect.runPromise(load(PROJECT).pipe(Effect.provide(Process.layer)));
 if (found.problems.length > 0) refuse(found.problems.join("\n            "));
 if (found.sources.length === 0)
   refuse(

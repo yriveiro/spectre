@@ -1,5 +1,6 @@
 import type { Plugin } from "@opencode/plugin/effect";
-import { Effect, Option, Schema } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
+import { degradeOr } from "#tools/result";
 
 export const TELEMETRY_KEY_PREFIX = "nocturna:skill:v1:";
 export const TELEMETRY_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
@@ -42,8 +43,8 @@ export const StoredAttributedStepSchema = Schema.Struct({
   assistantMessageID: Schema.String,
   turnID: Schema.String,
   skills: Schema.Array(Schema.String),
-  cost: Schema.optional(Schema.Number),
-  tokens: Schema.optional(StoredTokensSchema),
+  cost: Schema.optionalKey(Schema.Number),
+  tokens: Schema.optionalKey(StoredTokensSchema),
   postLoadErrors: Schema.Int,
 });
 export type StoredAttributedStep = typeof StoredAttributedStepSchema.Type;
@@ -68,6 +69,32 @@ export const telemetryStorageKey = (sessionID: string): string =>
 
 export const logTelemetryError = (code: string): Effect.Effect<void> =>
   Effect.logWarning("nocturna telemetry error", { code }).pipe(Effect.asVoid);
+
+export const causeKindOf = (cause: Cause.Cause<unknown>): string => {
+  const reason = cause.reasons[0];
+  if (reason === undefined) return "unknown";
+  if (Cause.isFailReason(reason)) {
+    const error = reason.error;
+    if (typeof error === "object" && error !== null && "_tag" in error) {
+      const tag = error._tag;
+      if (typeof tag === "string") return tag;
+    }
+    return error instanceof Error ? error.name : "failure";
+  }
+  if (Cause.isDieReason(reason)) {
+    const defect = reason.defect;
+    return defect instanceof Error ? defect.name : "defect";
+  }
+  return "interrupted";
+};
+
+const degrade = <A>(code: string, effect: Effect.Effect<A, unknown, never>) =>
+  degradeOr(effect, (cause) =>
+    Effect.logWarning("nocturna telemetry storage failed", {
+      code,
+      cause: causeKindOf(cause),
+    }).pipe(Effect.as(undefined)),
+  );
 
 export const mergeAttributedStep = (
   existing: StoredAttributedStep,
@@ -144,12 +171,11 @@ export const readSessionTelemetry = (
   storage: Plugin.Context["storage"],
   sessionID: string,
 ): Effect.Effect<SessionTelemetryRecord | undefined> =>
-  Effect.suspend(() =>
+  degrade(
+    "STORAGE_READ_FAILED",
     storage
       .get(telemetryStorageKey(sessionID))
       .pipe(Effect.map((raw) => Option.getOrUndefined(decodeRecord(raw)))),
-  ).pipe(
-    Effect.catchCause(() => logTelemetryError("STORAGE_READ_FAILED").pipe(Effect.as(undefined))),
   );
 
 export interface WriteSessionTelemetryOptions {
@@ -161,7 +187,8 @@ export const writeSessionTelemetry = (
   record: SessionTelemetryRecord,
   options: WriteSessionTelemetryOptions = {},
 ): Effect.Effect<SessionTelemetryRecord | undefined> =>
-  Effect.suspend(() =>
+  degrade(
+    "STORAGE_WRITE_FAILED",
     Effect.gen(function* () {
       const key = telemetryStorageKey(record.sessionID);
       const raw = yield* storage.get(key);
@@ -174,16 +201,14 @@ export const writeSessionTelemetry = (
       yield* storage.set(key, encoded);
       return merged;
     }),
-  ).pipe(
-    Effect.catchCause(() => logTelemetryError("STORAGE_WRITE_FAILED").pipe(Effect.as(undefined))),
   );
 
 export const deleteSessionTelemetry = (
   storage: Plugin.Context["storage"],
   sessionID: string,
 ): Effect.Effect<void> =>
-  Effect.suspend(() => storage.remove(telemetryStorageKey(sessionID))).pipe(
-    Effect.catchCause(() => logTelemetryError("STORAGE_DELETE_FAILED")),
+  degrade("STORAGE_DELETE_FAILED", storage.remove(telemetryStorageKey(sessionID))).pipe(
+    Effect.asVoid,
   );
 
 const lastPruneByStorage = new WeakMap<object, Map<string, number>>();
@@ -250,7 +275,8 @@ export const pruneSkillTelemetry = (
   now: number,
   options: PruneOptions = {},
 ): Effect.Effect<void> =>
-  Effect.suspend(() =>
+  degrade(
+    "STORAGE_PRUNE_FAILED",
     Effect.gen(function* () {
       if (shouldSkipPrune(storage, projectID, now, options.force === true)) return;
       const maxSessions = options.maxSessions ?? MAX_TELEMETRY_SESSIONS;
@@ -266,4 +292,4 @@ export const pruneSkillTelemetry = (
       }
       for (const key of toRemove) yield* storage.remove(key);
     }),
-  ).pipe(Effect.catchCause(() => logTelemetryError("STORAGE_PRUNE_FAILED")));
+  ).pipe(Effect.asVoid);

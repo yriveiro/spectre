@@ -239,3 +239,78 @@ describe("stackProfile resolves the workspace stack", () => {
     }
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  test("paths: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({})._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(Input)({ paths: undefined })._tag).toBe("None");
+    const encoded = Schema.encodeSync(Input)({}) as Record<string, unknown>;
+    expect("paths" in encoded).toBe(false);
+    expect(() => Schema.encodeSync(Input)({ paths: undefined } as never)).toThrow();
+  });
+
+  test("a real profiled output encodes with absent optionals absent and refuses explicit undefined", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({
+        dependencies: { effect: "^3.0.0" },
+        devDependencies: { typescript: "^5.0.0" },
+      }),
+      "tsconfig.json": "{}",
+      "src/a.ts": "export const a = 1;\n",
+    });
+    try {
+      const result = await run(root, { paths: ["src/a.ts"] });
+      expect(result.rows.length).toBeGreaterThan(0);
+      const encoded = Schema.encodeSync(Output)(result as never) as unknown as {
+        rows: Array<Record<string, unknown> & { version: Record<string, unknown> }>;
+      };
+      for (const row of encoded.rows) {
+        expect("framework" in row).toBe(row.framework !== undefined);
+        expect("skill" in row).toBe(row.skill !== undefined);
+        expect("declared" in row.version).toBe(row.version.declared !== undefined);
+        expect("installed" in row.version).toBe(row.version.installed !== undefined);
+      }
+      const first = result.rows[0];
+      expect(first).toBeDefined();
+      if (first !== undefined) {
+        const mutations: Array<Record<string, unknown>> = [
+          { ...first, framework: undefined },
+          { ...first, skill: undefined },
+          { ...first, version: { ...first.version, declared: undefined } },
+          { ...first, version: { ...first.version, installed: undefined } },
+          {
+            ...first,
+            evidence: [{ file: "package.json", line: undefined, detail: "probe" }],
+          },
+        ];
+        for (const row of mutations) {
+          expect(Schema.decodeUnknownOption(Output)({ ...result, rows: [row] })._tag).toBe("None");
+          expect(() => Schema.encodeSync(Output)({ ...result, rows: [row] } as never)).toThrow();
+        }
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("detector failure degradation", () => {
+  test("an oversized Solid source degrades the SolidJS detector to a problem, other rows still profile", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({ dependencies: { "solid-js": "^1.9.0" } }),
+      "tsconfig.json": "{}",
+      "a.ts": "export const a = 1;\n",
+      "big.tsx": "export const x = 1;\n//" + "a".repeat(300_000),
+    });
+    try {
+      const result = await run(root, {});
+      expect(
+        result.problems.some((problem) => problem.startsWith("SolidJS detector failed:")),
+      ).toBe(true);
+      expect(result.rows.map((row) => row.language)).toContain("TypeScript");
+      expect(result.rows.some((row) => row.framework === "SolidJS")).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

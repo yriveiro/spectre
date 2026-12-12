@@ -1,15 +1,5 @@
 import { join } from "node:path";
 
-/**
- * The goal contract, as types rather than a bag of strings.
- *
- * A `Contract` is only produced by `parseContract`, and a `Composed` only by
- * `compose`. The brand on each is a unique symbol that never leaves this module,
- * so a caller cannot build either from raw fields and skip the rules.
- *
- * The host owns the loop; this module owns what the loop is told.
- */
-
 /** The host's cap at `packages/core/src/plugin/goal.ts` in OpenCode 2.5.1. */
 export const MAX_OBJECTIVE = 4_000;
 
@@ -21,12 +11,7 @@ export const MAX_OBJECTIVE = 4_000;
  */
 export const FORBIDDEN = ["&", "<", ">"] as const;
 
-/**
- * The two measurements every landing owes. `compose` puts this sentence on the
- * evidence line, so an objective carries the demand without a caller repeating it.
- * It holds no forbidden character, and a round with no file change owes neither.
- */
-export const MEASUREMENTS =
+const MEASUREMENTS =
   "Run `ripwire . --quality-delta` and `ripwire . --affected=PATH` on the tree after the last code edit of the round, and quote both outputs. A round that changed no file skips both.";
 
 declare const objectiveBrand: unique symbol;
@@ -41,10 +26,8 @@ export type Predicate = string & { readonly [predicateBrand]: "Goal.Predicate" }
 export type Check = string & { readonly [checkBrand]: "Goal.Check" };
 export type Evidence = string & { readonly [evidenceBrand]: "Goal.Evidence" };
 
-/** The procedure the objective names, so a babysit does not read the autonomous-run steps. */
 export type Playbook = "playbook-autonomous-run" | "playbook-babysit";
 
-/** The fields the arming call carries, before any rule is applied. */
 export type RawContract = {
   readonly objective: string;
   readonly predicate: string;
@@ -53,7 +36,6 @@ export type RawContract = {
   readonly playbook?: Playbook;
 };
 
-/** A contract whose fields passed `parseContract`. It cannot be built another way. */
 export type Contract = {
   readonly objective: Objective;
   readonly predicate: Predicate;
@@ -62,14 +44,12 @@ export type Contract = {
   readonly playbook: Playbook;
 } & { readonly [contractBrand]: true };
 
-/** The objective text the host will store. It cannot be built another way. */
 export type Composed = string & { readonly [composedBrand]: "Goal.Composed" };
 
 export type Parsed<A> =
   | { readonly ok: true; readonly value: A }
   | { readonly ok: false; readonly problems: ReadonlyArray<string> };
 
-/** The measured place a session stands in. */
 export type Feature = {
   readonly kind: "feature";
   readonly directory: string;
@@ -83,7 +63,6 @@ export type Place =
   | { readonly kind: "detached"; readonly directory: string }
   | { readonly kind: "not-a-repository"; readonly directory: string; readonly why: string };
 
-/** What the session may read back from the host's goal state. */
 export type GoalView = {
   readonly id: string;
   readonly objective: string;
@@ -95,7 +74,7 @@ export type GoalView = {
   readonly updatedAt: number;
 };
 
-export const LEDGER = join(".spectre", "run.md");
+const LEDGER = join(".spectre", "run.md");
 
 export const ledgerPath = (directory: string) => join(directory, LEDGER);
 
@@ -117,7 +96,6 @@ const oneLine = (field: string, value: string): ReadonlyArray<string> => {
   return problems;
 };
 
-/** Parse raw fields into the only shape `compose` accepts. */
 export const parseContract = (raw: RawContract): Parsed<Contract> => {
   const problems = [
     ...oneLine("objective", raw.objective),
@@ -140,7 +118,6 @@ export const parseContract = (raw: RawContract): Parsed<Contract> => {
   };
 };
 
-/** The one text the host stores, and the one every round reads back. */
 export const compose = (contract: Contract, place: Feature): Parsed<Composed> => {
   const ledger = ledgerPath(place.directory);
   const text = [
@@ -173,7 +150,6 @@ export const compose = (contract: Contract, place: Feature): Parsed<Composed> =>
   return problems.length > 0 ? { ok: false, problems } : { ok: true, value: text as Composed };
 };
 
-/** The refusal for every place that is not a feature worktree, with the fix. */
 export const refusal = (place: Exclude<Place, Feature>): string => {
   switch (place.kind) {
     case "main-worktree":

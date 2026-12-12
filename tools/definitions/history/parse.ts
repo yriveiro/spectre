@@ -76,22 +76,6 @@ export type Blame = {
  * author wrote, so the only reliable boundary is a parenthesis. The long form
  * is line-oriented key/value instead, which is why `read.ts` asks for that.
  */
-export const parseShort = (raw: string, line: number): Blame | null => {
-  const head = raw.split("\n")[0]?.trim() ?? "";
-  // A leading `^` marks a boundary commit, so the sha field is `\^?[0-9a-f]+`.
-  const matched = /^(\^?[0-9a-f]+)\s\d+\)?\s?(.*)$/.exec(head);
-  if (matched === null) return null;
-  const sha = matched[1];
-  const summary = matched[2];
-  if (sha === undefined || summary === undefined) return null;
-  return {
-    line,
-    sha,
-    author: "",
-    date: "",
-    summary,
-  };
-};
 
 /** One `--line-porcelain` record: a sha header line, then key/value pairs. */
 export const parsePorcelain = (raw: string, line: number): Blame | null => {
@@ -108,11 +92,13 @@ export const parsePorcelain = (raw: string, line: number): Blame | null => {
   }
 
   const stamp = fields.get("author-time") ?? "";
+  const seconds = Number(stamp);
+  const date = stamp === "" || !Number.isFinite(seconds) ? "" : new Date(seconds * 1000);
   return {
     line,
     sha,
     author: fields.get("author") ?? "",
-    date: stamp === "" ? "" : new Date(Number(stamp) * 1000).toISOString().slice(0, 10),
+    date: date === "" || Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10),
     summary: fields.get("summary") ?? "",
   };
 };

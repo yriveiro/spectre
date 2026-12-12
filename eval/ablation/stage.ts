@@ -317,7 +317,7 @@ const applyTddStripEdits = async (
 
   await replaceExactAnchor(
     pluginDir,
-    "tools/definitions/skills/index.ts",
+    "tools/definitions/skills/execute.ts",
     '"Exact skill id, such as `playbook-bug-fix`, `opencode-platform`, or `pr-canvas`.",',
     '"Exact skill id to inspect.",',
     "remove starter examples from skills InspectInput.id",
@@ -326,7 +326,7 @@ const applyTddStripEdits = async (
 
   await replaceExactAnchor(
     pluginDir,
-    "tools/definitions/skills/index.ts",
+    "tools/definitions/skills/execute.ts",
     `      "Restrict search to \`push\` (${sourceCounts.push}), \`hub\` (${sourceCounts.hub}), or \`pull\` (${sourceCounts.pull}). Searches all ${sourceCounts.total} skills when omitted.",`,
     `      "Restrict search to \`push\` (${strippedCounts.push}), \`hub\` (${strippedCounts.hub}), or \`pull\` (${strippedCounts.pull}). Searches all ${strippedCounts.total} skills when omitted.",`,
     "update skills SearchInput.tier counts",
@@ -335,7 +335,7 @@ const applyTddStripEdits = async (
 
   await replaceExactAnchor(
     pluginDir,
-    "tools/definitions/skills/index.ts",
+    "tools/definitions/skills/execute.ts",
     `      "Which tier to list. Defaults to \`pull\` (the ${sourceCounts.playbooks} playbooks and ${sourceCounts.domainPull} domain/workflow skills not pushed inline).",`,
     `      "Which tier to list. Defaults to \`pull\` (the ${strippedCounts.playbooks} playbooks and ${strippedCounts.domainPull} domain/workflow skills not pushed inline).",`,
     "update skills ListInput.tier counts",

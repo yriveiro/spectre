@@ -1,17 +1,7 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import type { Session } from "@opencode/schema/session";
-import { scopedState } from "#tools/scoped";
+import { memoIn, scopedState } from "#tools/scoped";
 import type { Memory } from "./policy";
-
-/**
- * Per-session decision memory and the reroute record, owned by the plugin instance.
- *
- * `memories` holds one `Memory` per session, `remember` is its only writer, and
- * `rerouted` holds the call ids the guard renamed so the tool can prefix the
- * sentinel on the answer. `endOfWorkSynced` records the sessions whose durable
- * end-of-work entry is present. All three are capped, because a session id is
- * never reused and an uncapped map grows with it.
- */
 
 const MAX_SESSIONS = 64;
 const MAX_REROUTED = 256;
@@ -22,7 +12,7 @@ interface SearchState {
   readonly endOfWorkSynced: Set<Session.ID>;
 }
 
-export const searchState = (ctx: Plugin.Context): SearchState =>
+const searchState = (ctx: Plugin.Context): SearchState =>
   scopedState(ctx, "search.state", () => ({
     memories: new Map(),
     rerouted: new Map(),
@@ -44,9 +34,7 @@ const evictOldest = <Key, Value>(map: Map<Key, Value>, cap: number): void => {
   if (!oldest.done) map.delete(oldest.value);
 };
 
-const fresh = (): Memory => ({
-  // A session that has run no request snapshot has not been shown to lack the
-  // tool, and a reroute that cannot resolve fails at the host in the same step.
+const unseenMemory = (): Memory => ({
   search: true,
   touched: 0,
   asked: new Map(),
@@ -64,12 +52,8 @@ const fresh = (): Memory => ({
 /** The session's `Memory`, created on first use, evicting the oldest at the cap. */
 export const memoryOf = (ctx: Plugin.Context, sessionID: Session.ID): Memory => {
   const memories = memoriesOf(ctx);
-  const hit = memories.get(sessionID);
-  if (hit !== undefined) return hit;
-  evictOldest(memories, MAX_SESSIONS);
-  const created = fresh();
-  memories.set(sessionID, created);
-  return created;
+  if (!memories.has(sessionID)) evictOldest(memories, MAX_SESSIONS);
+  return memoIn(memories, sessionID, unseenMemory);
 };
 
 export const remember = (ctx: Plugin.Context, sessionID: Session.ID, next: Memory): void => {

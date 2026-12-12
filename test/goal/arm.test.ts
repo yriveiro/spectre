@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import type { Goal } from "@opencode/schema/goal";
-import { Effect } from "effect";
-import { goal } from "#tools/definitions/goal";
+import { Effect, Layer, Schema } from "effect";
+import { goal, goalLayer, Output } from "#tools/definitions/goal";
 import { compose, parseContract } from "#tools/definitions/goal/contract";
+import { Process } from "#tools/process";
 import { allowPermission } from "../permission";
 import { cleanup, layout, normal } from "./fixture";
 
@@ -258,5 +259,62 @@ describe("reading the goal", () => {
       expect(outcome.goal?.status).toBe("active");
       expect(outcome.remaining).toBe(45);
     }
+  });
+});
+
+describe("built context wiring", () => {
+  test("status serves place through the captured stub Process", async () => {
+    const { feature } = await layout();
+    const { ctx, state } = fake(feature);
+    state.goal = {
+      id: "goal-1",
+      objective: "o",
+      status: "active",
+      rounds: 2,
+      maxRounds: 50,
+      boot: "boot",
+      updatedAt: 0,
+    };
+    const seen: Array<{ command: string; args: ReadonlyArray<string>; cwd: string }> = [];
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(true),
+      run: (input) => {
+        seen.push({ command: input.command, args: input.args, cwd: input.cwd });
+        if (input.args.includes("--show-toplevel"))
+          return Effect.succeed({ out: `${feature}\n`, err: "", code: 0 });
+        if (input.args.includes("--git-dir"))
+          return Effect.succeed({
+            out: `${feature}/.git/worktrees/feat\n${feature}/.git\n`,
+            err: "",
+            code: 0,
+          });
+        if (input.args.includes("--abbrev-ref"))
+          return Effect.succeed({ out: "feat\n", err: "", code: 0 });
+        return Effect.succeed({ out: "", err: "unknown ref", code: 1 });
+      },
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(goalLayer(ctx).pipe(Layer.provideMerge(stub)));
+        }),
+      ),
+    );
+    const tool = goal(ctx, built);
+    const res = await Effect.runPromise(
+      tool.execute({ action: "status" }, { sessionID: "ses_goal" } as never),
+    );
+    expect(res.output?.status).toBe("read");
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.command === "git")).toBe(true);
+    expect(seen.every((call) => call.cwd === feature)).toBe(true);
+  });
+
+  test("a real armed output encodes through the Output schema", async () => {
+    const { feature } = await layout();
+    const { ctx } = fake(feature);
+    const outcome = await run(ctx, raw);
+    expect(outcome.status).toBe("armed");
+    expect(() => Schema.encodeSync(Output)(outcome as never)).not.toThrow();
   });
 });

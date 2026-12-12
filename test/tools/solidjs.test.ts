@@ -155,13 +155,13 @@ describe("the solidjs tool is the agent surface", () => {
       expect(detected.status).toBe("refused");
       if (detected.status !== "refused") throw new Error("wrong outcome");
       expect(detected.action).toBe("detect");
-      expect(detected.problems).toContain("Source files exceed preload bound (200)");
+      expect(detected.problems).toBe("Source files exceed preload bound (200)");
 
       const audited = await call({ action: "audit", target: tree });
       expect(audited.status).toBe("refused");
       if (audited.status !== "refused") throw new Error("wrong outcome");
       expect(audited.action).toBe("audit");
-      expect(audited.problems).toContain("Source files exceed preload bound (200)");
+      expect(audited.problems).toBe("Source files exceed preload bound (200)");
     } finally {
       await rm(tree, { recursive: true, force: true });
     }
@@ -370,5 +370,93 @@ describe("the v2 API rule follows the solid-js import", () => {
     const findings = await v2Findings('import { flush as settle } from "solid-js";\nsettle();\n');
     expect(findings).toHaveLength(1);
     expect(findings[0]?.line).toBe(2);
+  });
+});
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    const detectInput = {};
+    expect(Schema.decodeUnknownOption(Input)(detectInput)._tag).toBe("Some");
+    for (const base of [{}, { action: "audit" }]) {
+      for (const field of ["target", "action"]) {
+        if (field === "action" && "action" in base) continue;
+        expect(Schema.decodeUnknownOption(Input)({ ...base, [field]: undefined })._tag).toBe(
+          "None",
+        );
+      }
+    }
+    const auditInput = { action: "audit", limit: 5 };
+    expect(Schema.decodeUnknownOption(Input)(auditInput)._tag).toBe("Some");
+    for (const field of ["target", "rule", "limit", "offset"]) {
+      expect(Schema.decodeUnknownOption(Input)({ ...auditInput, [field]: undefined })._tag).toBe(
+        "None",
+      );
+      expect(() =>
+        Schema.encodeSync(Input)({ ...auditInput, [field]: undefined } as never),
+      ).toThrow();
+    }
+    const encoded = Schema.encodeSync(Input)(auditInput as never) as Record<string, unknown>;
+    for (const field of ["target", "rule", "offset"]) expect(field in encoded).toBe(false);
+  });
+
+  test("a real detect output encodes, absent solid keys stay absent, explicit undefined refuses", async () => {
+    const out = await call({ target: fixture("v1") });
+    expect(out.status).toBe("ok");
+    const encoded = Schema.encodeSync(Output)(out as never) as unknown as {
+      report: { solid: Record<string, unknown>; config: Record<string, unknown> };
+    };
+    expect(() => Schema.encodeSync(Output)(out as never)).not.toThrow();
+    if (out.status === "ok" && out.action === "detect") {
+      expect("declared" in encoded.report.solid).toBe(out.report.solid.declared !== undefined);
+      expect("solidPlugin" in encoded.report.config).toBe(
+        out.report.config.solidPlugin !== undefined,
+      );
+      expect(
+        Schema.decodeUnknownOption(Output)({
+          ...out,
+          report: { ...out.report, solid: { ...out.report.solid, declared: undefined } },
+        })._tag,
+      ).toBe("None");
+    }
+  });
+});
+
+describe("failure policies at the tool edge", () => {
+  test("a missing target refuses with the raw stat message", async () => {
+    const result = await call({ target: "no-such-dir-spectre-probe" });
+    expect(result.status).toBe("refused");
+    if (result.status !== "refused") throw new Error("wrong outcome");
+    expect(result.problems).toContain("Cannot read no-such-dir-spectre-probe:");
+    expect(result.problems).toContain("ENOENT");
+    expect(result.problems).toContain("no such file or directory");
+  });
+
+  test("a denied subdirectory inside detect defects instead of refusing", async () => {
+    const tree = await mkdtemp(join(tmpdir(), "spectre-solidjs-denied-"));
+    await Bun.write(
+      join(tree, "package.json"),
+      JSON.stringify({ dependencies: { "solid-js": "^1.9.0" } }),
+    );
+    await mkdir(join(tree, "denied"), { recursive: true });
+    await Bun.write(join(tree, "denied", "b.ts"), "export const b = 1;\n");
+    await Bun.$`chmod 000 ${join(tree, "denied")}`.quiet();
+    try {
+      const exit = await Effect.runPromise(
+        Effect.exit(tool.execute({ action: "detect", target: tree }, toolContext("ses_test"))),
+      );
+      expect(exit._tag).toBe("Failure");
+      if (exit._tag === "Failure") {
+        expect(String(exit.cause)).toContain("EACCES");
+      }
+    } finally {
+      await Bun.$`chmod 755 ${join(tree, "denied")}`.quiet();
+      await rm(tree, { recursive: true, force: true });
+    }
+  });
+
+  test("a real detect output round-trips through encode and decode", async () => {
+    const out = await call({ target: fixture("v1") });
+    const encoded = Schema.encodeSync(Output)(out as never);
+    expect(Schema.decodeUnknownOption(Output)(encoded)._tag).toBe("Some");
   });
 });

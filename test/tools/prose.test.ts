@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect, Exit, Schema } from "effect";
-import { prose } from "../../tools/definitions/prose";
+import { Cause, Effect, Exit, Fiber, Layer, Schema } from "effect";
+import { Process } from "#tools/process";
+import { Input, Output, prose, proseLayer } from "../../tools/definitions/prose";
 import { countWords, lint, sentences } from "../../tools/definitions/prose/rules";
-import { dictionaryPath } from "../../tools/definitions/routing/host";
+import { routingAppLayer } from "../../tools/definitions/routing";
+import { Routing } from "../../tools/definitions/routing/service";
 import { toolContext } from "../tool-context";
 
 /**
@@ -12,11 +14,33 @@ import { toolContext } from "../tool-context";
  * Each test names the rule it pins, so a failure says which STE rule moved.
  */
 
+const stubRouting = Layer.succeed(Routing)({
+  resolve: () => Effect.die(new Error("resolve must not run")),
+  tables: () => Effect.die(new Error("tables must not run")),
+  catalogue: () => Effect.die(new Error("catalogue must not run")),
+  dictionaryPath: () => Effect.succeed(undefined),
+});
+
+const toolFor = (directory: string, ctx?: Plugin.Context) =>
+  prose(
+    Effect.runSync(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const routingLayer = ctx === undefined ? stubRouting : routingAppLayer(ctx);
+          return yield* Layer.build(
+            proseLayer(AbsolutePath.make(directory)).pipe(
+              Layer.provideMerge(Layer.mergeAll(routingLayer, Process.layer)),
+            ),
+          );
+        }),
+      ),
+    ),
+  );
+
 const PASSIVE_VOICE_BASELINE = 312;
 
 describe("prose input schema", () => {
-  const decode = (payload: unknown) =>
-    Schema.decodeUnknownOption(prose("/" as never).input)(payload)._tag;
+  const decode = (payload: unknown) => Schema.decodeUnknownOption(toolFor("/").input)(payload)._tag;
 
   test("refuses a negative or fractional limit and offset", () => {
     expect(decode({})).toBe("Some");
@@ -254,7 +278,7 @@ describe("clean prose reports nothing", () => {
 });
 
 describe("the tool", () => {
-  const tool = prose(AbsolutePath.make(process.cwd()));
+  const tool = toolFor(process.cwd());
 
   test("declares the spectre namespace, so the dotted path resolves", () => {
     expect(tool.options?.namespace).toBe("spectre");
@@ -347,7 +371,7 @@ describe("the tool", () => {
 
 describe("the set's own prose", () => {
   const call = async (targets: ReadonlyArray<string>, disable?: ReadonlyArray<string>) => {
-    const tool = prose(AbsolutePath.make(process.cwd()));
+    const tool = toolFor(process.cwd());
     const result = await Effect.runPromise(
       tool.execute({ targets, disable }, toolContext("ses_test")),
     );
@@ -461,10 +485,28 @@ describe("the configured dictionary", () => {
       }),
     );
     let reads = 0;
-    const tool = prose(AbsolutePath.make(root), () => {
-      reads += 1;
-      return Effect.succeed(path);
+    const stubRouting = Layer.succeed(Routing)({
+      resolve: () => Effect.die(new Error("resolve must not run")),
+      tables: () => Effect.die(new Error("tables must not run")),
+      catalogue: () => Effect.die(new Error("catalogue must not run")),
+      dictionaryPath: () => {
+        reads += 1;
+        return Effect.succeed(path);
+      },
     });
+    const tool = prose(
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            return yield* Layer.build(
+              proseLayer(AbsolutePath.make(root)).pipe(
+                Layer.provideMerge(Layer.mergeAll(stubRouting, Process.layer)),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
 
     expect(reads).toBe(0);
     const result = await Effect.runPromise(
@@ -474,6 +516,14 @@ describe("the configured dictionary", () => {
     expect(reads).toBe(1);
     expect(result.output?.dictionary?.path).toBe(path);
     expect(result.output?.rulings[0]?.verdict).toBe("approved");
+    expect(() => Schema.encodeSync(Output)(result.output as never)).not.toThrow();
+    expect(result.output?.dictionary && "problem" in result.output.dictionary).toBe(false);
+
+    const unknown = await Effect.runPromise(
+      tool.execute({ words: ["grommet"] }, toolContext("ses_test")),
+    );
+    expect("pos" in (unknown.output?.rulings[0] ?? {})).toBe(false);
+    expect(() => Schema.encodeSync(Output)(unknown.output as never)).not.toThrow();
   });
 
   test("a words call takes the main worktree from the host, not git", async () => {
@@ -503,7 +553,7 @@ describe("the configured dictionary", () => {
         },
         vcs: { status: () => Effect.succeed({ location: {}, data: [] }) },
       } as unknown as Plugin.Context;
-      const tool = prose(AbsolutePath.make(linkedDir), () => dictionaryPath(ctx, linkedDir));
+      const tool = toolFor(linkedDir, ctx);
       const result = await Effect.runPromise(
         tool.execute({ words: ["check"] }, toolContext("ses_test")),
       );
@@ -518,7 +568,7 @@ describe("the configured dictionary", () => {
 });
 
 describe("with no dictionary configured", () => {
-  const bare = prose(AbsolutePath.make(process.cwd()));
+  const bare = toolFor(process.cwd());
 
   const call = async (input: Parameters<typeof bare.execute>[0]) => {
     const result = await Effect.runPromise(bare.execute(input, toolContext("ses_test")));
@@ -558,5 +608,141 @@ describe("with no dictionary configured", () => {
     const clean = await call({ text: "The tool reads the file." });
     expect(clean.hard).toBe(0);
     expect(clean.empty).toEqual(["<text>"]);
+  });
+});
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({})._tag).toBe("Some");
+    for (const field of ["targets", "text", "disable", "words", "dictionary", "limit", "offset"]) {
+      expect(Schema.decodeUnknownOption(Input)({ [field]: undefined })._tag).toBe("None");
+    }
+    const encoded = Schema.encodeSync(Input)({}) as Record<string, unknown>;
+    for (const field of ["targets", "text", "disable", "words", "dictionary", "limit", "offset"]) {
+      expect(field in encoded).toBe(false);
+    }
+    expect(() => Schema.encodeSync(Input)({ limit: undefined } as never)).toThrow();
+  });
+
+  test("output optionals encode absent and refuse explicit undefined", () => {
+    const out = {
+      findings: [],
+      errors: [],
+      empty: [],
+      hard: 0,
+      advisory: 0,
+      total: 0,
+      scanned: 0,
+      truncated: false,
+      rulings: [],
+    };
+    expect(() => Schema.encodeSync(Output)(out as never)).not.toThrow();
+    expect(() => Schema.encodeSync(Output)({ ...out, dictionary: undefined } as never)).toThrow();
+  });
+});
+
+describe("unreadable files and nested optionals", () => {
+  test("an unreadable file is a named error row and does not also read as empty", async () => {
+    const dir =
+      await Bun.$`mktemp -d ${(Bun.env.TMPDIR ?? "/tmp") + "/spectre-prose-unreadable-XXXXXX"}`
+        .text()
+        .then((s) => s.trim());
+    await Bun.write(`${dir}/secret.md`, "Fix the parser; it is broken now.\n");
+    await Bun.$`chmod 000 ${dir}/secret.md`.quiet();
+    try {
+      const res = await Effect.runPromise(
+        toolFor(dir).execute({ targets: ["."] }, toolContext("ses_test")),
+      );
+      expect(res.output?.errors).toHaveLength(1);
+      expect(res.output?.errors[0]?.target).toBe("secret.md");
+      expect(res.output?.empty).toEqual([]);
+    } finally {
+      await Bun.$`chmod 644 ${dir}/secret.md`.quiet();
+      await Bun.$`rm -rf ${dir}`.quiet();
+    }
+  });
+
+  test("ruling pos and dictionary problem refuse explicit undefined on decode and encode", () => {
+    const ruling = {
+      word: "check",
+      verdict: "approved",
+      headword: "CHECK",
+      approvedFor: ["n"],
+      alternatives: [],
+      meaning: "",
+      page: "1",
+      alsoNotApprovedFor: [],
+    };
+    const withProblem = {
+      findings: [],
+      errors: [],
+      empty: [],
+      hard: 0,
+      advisory: 0,
+      total: 0,
+      scanned: 0,
+      truncated: false,
+      rulings: [ruling],
+      dictionary: { path: "/d.json", issue: "9", entries: 1 },
+    };
+    expect(Schema.decodeUnknownOption(Output)(withProblem)._tag).toBe("Some");
+    expect(
+      Schema.decodeUnknownOption(Output)({
+        ...withProblem,
+        rulings: [{ ...ruling, pos: undefined }],
+      })._tag,
+    ).toBe("None");
+    expect(
+      Schema.decodeUnknownOption(Output)({
+        ...withProblem,
+        dictionary: { path: "/d.json", issue: "9", entries: 1, problem: undefined },
+      })._tag,
+    ).toBe("None");
+    expect(() => Schema.encodeSync(Output)(withProblem as never)).not.toThrow();
+    expect(() =>
+      Schema.encodeSync(Output)({
+        ...withProblem,
+        rulings: [{ ...ruling, pos: undefined }],
+      } as never),
+    ).toThrow();
+    expect(() =>
+      Schema.encodeSync(Output)({
+        ...withProblem,
+        dictionary: { path: "/d.json", issue: "9", entries: 1, problem: undefined },
+      } as never),
+    ).toThrow();
+    expect(() =>
+      Schema.encodeSync(Output)({
+        ...withProblem,
+        rulings: [{ ...ruling, pos: "n" }],
+        dictionary: { path: "/d.json", issue: "9", entries: 1, problem: "bad file" },
+      } as never),
+    ).not.toThrow();
+  });
+
+  test("interrupting the dictionary read surfaces as interruption", async () => {
+    const stubRouting = Layer.succeed(Routing)({
+      resolve: () => Effect.die(new Error("resolve must not run")),
+      tables: () => Effect.die(new Error("tables must not run")),
+      catalogue: () => Effect.die(new Error("catalogue must not run")),
+      dictionaryPath: () => Effect.never,
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(
+            proseLayer(AbsolutePath.make(process.cwd())).pipe(
+              Layer.provideMerge(Layer.mergeAll(stubRouting, Process.layer)),
+            ),
+          );
+        }),
+      ),
+    );
+    const fiber = await Effect.runPromise(
+      Effect.forkDetach(prose(built).execute({ words: ["check"] }, toolContext("ses_test"))),
+    );
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const exit = await Effect.runPromise(Fiber.await(fiber));
+    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
   });
 });

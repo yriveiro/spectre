@@ -43,7 +43,7 @@ The user meets this in the middle of a task. They asked for a change across seve
 | `operator` | the `mode: "subagent"` agent that the mechanical, search, and worker profiles default to | `agents/definitions/operator.ts:8` |
 | Worker report | the child's last message, parsed into `done`, `escalate`, or `unstructured` | `tools/definitions/routing/delegation.ts:6` |
 | Escalation | a report with one `REASON` value, `AMBIGUITY`, `SCOPE`, or `FAILURE_CAP`, and a recommended next step | `tools/definitions/routing/delegation.ts:3` |
-| Drift nudge | a session instruction entry that asks the parent to delegate, written once per turn | `tools/definitions/routing/guard.ts:322` |
+| Drift nudge | a session instruction entry that asks the parent to delegate, written once per turn | `tools/definitions/routing/guard.ts:320` |
 | Resume | a second `subagent` call with the child `sessionID`, which continues the same child | `packages/core/src/tool/plugin/subagent.ts:41` |
 | Depth | how many generations of children the host permits, default 1 | `packages/core/src/session/subagent-depth.ts:14` |
 
@@ -87,11 +87,11 @@ Every OpenCode source below is at `v2.5.1` in the reference checkout, and every 
 | the host `subagent` tool | `model`, `sessionID`, the depth gate, and the child session | `packages/core/src/tool/plugin/subagent.ts:37` |
 | `experimental.subagent_depth` | nothing. The host reads it, and Spectre never sets it | `packages/core/src/config/normalize.ts:46` |
 
-`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:392`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:77`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:170`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:322`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
+`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:389`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:94`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:172`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:320`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
 
 Spectre does not override model resolution. `tools.spectre.routing` returns a ref, and the host `subagent` tool parses it at the boundary. Spectre does not own depth either. The host reads `experimental.subagent_depth` on every `subagent` call and refuses a spawn that would exceed it (`packages/core/src/session/subagent-depth.ts:9`). No file in this repository sets that key.
 
-The two hooks see different things. `execute.before` may fail with `Tool.Error`, and the host rejects the call before the tool runs (`packages/plugin/src/effect/tool.ts:57`). `execute.after` cannot fail, so the drift bookkeeping uses `Effect.catch` and never blocks a tool that already ran (`tools/definitions/routing/guard.ts:352`).
+The two hooks see different things. `execute.before` may fail with `Tool.Error`, and the host rejects the call before the tool runs (`packages/plugin/src/effect/tool.ts:57`). `execute.after` cannot fail, so the drift bookkeeping uses `Effect.catch` and never blocks a tool that already ran (`tools/definitions/routing/guard.ts:350`).
 
 ## 4. Using it
 
@@ -112,7 +112,7 @@ Read the task first, then ask the resolver, then spend the row it names. `model-
 subagent({ agent: "operator", sessionID: child.sessionID, prompt: "Scope is the whole src/client directory. Continue." })
 ```
 
-Omit `model` on a resume. The host keeps the child's model when the call omits it, and switches only when the call passes one (`packages/core/src/tool/plugin/subagent.ts:131`). The guard skips the model checks on every call that carries a `sessionID`. An explicit model on a resume therefore bypasses the allowlist check (`tools/definitions/routing/guard.ts:176`). It still checks `agent`, because a resume with a different agent switches the child.
+Omit `model` on a resume. The host keeps the child's model when the call omits it, and switches only when the call passes one (`packages/core/src/tool/plugin/subagent.ts:131`). The guard skips the model checks on every call that carries a `sessionID`. An explicit model on a resume therefore bypasses the allowlist check (`tools/definitions/routing/guard.ts:178`). It still checks `agent`, because a resume with a different agent switches the child.
 
 ### Raise the depth
 
@@ -154,9 +154,9 @@ Schema.Struct({
 | `sessionID` | string | no | a new child | a child to continue, which makes the call a resume |
 
 - **Returns / effects:** `{ sessionID, status: "running", output }`. The child runs in the background, and the parent receives a `<background-result kind="subagent">` message when the child goes idle.
-- **Errors:** the guard fails `execute.before` with `Tool.Error` `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:144`), `Model "<ref>" is not in spectre.json models allowlist (<list>).` (`tools/definitions/routing/guard.ts:216`), or `Cross-family review required: ...` (`tools/definitions/routing/guard.ts:125`). The host fails with `Unknown agent: <id>`, `Agent <id> cannot run as a subagent`, `Subagent denied: <id>`, `Subagent depth limit reached (<n>)`, and `Session <id> is not a child of the current session` (`packages/core/src/tool/plugin/subagent.ts:96-124`).
+- **Errors:** the guard fails `execute.before` with `Tool.Error` `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:145`), `Model "<ref>" is not in spectre.json models allowlist (<list>).` (`tools/definitions/routing/guard.ts:216`), or `Cross-family review required: ...` (`tools/definitions/routing/guard.ts:126`). The host fails with `Unknown agent: <id>`, `Agent <id> cannot run as a subagent`, `Subagent denied: <id>`, `Subagent depth limit reached (<n>)`, and `Session <id> is not a child of the current session` (`packages/core/src/tool/plugin/subagent.ts:96-124`).
 
-The guard checks a new spawn only when the config has no `setup` marker and no problems. It also needs one spendable allowlist model (`tools/definitions/routing/guard.ts:211`). The agent check runs before any config read, so it holds even when the config is declined or broken. An allowlist entry with no `#variant` accepts any variant of that model, and an entry with a variant demands the exact string (`tools/definitions/routing/guard.ts:27`).
+The guard checks a new spawn only when the config has no `setup` marker and no problems. It also needs one spendable allowlist model (`tools/definitions/routing/guard.ts:211`). The agent check runs before any config read, so it holds even when the config is declined or broken. An allowlist entry with no `#variant` accepts any variant of that model, and an entry with a variant demands the exact string (`tools/definitions/routing/guard.ts:29`).
 
 ### `operator`
 
@@ -244,9 +244,9 @@ const Profile = Schema.Struct({
 })
 ```
 
-- **Parameters / properties:** `agent` must name an id in `agentIds`. When it is absent, `defaultAgentFor` returns `operator` for `mechanical`, `search`, and `worker`, and `spectre` otherwise (`tools/definitions/routing/types.ts:233`).
-- **Returns / effects:** the routing answer carries the resolved `agent` and `model.ref` on each profile row (`tools/definitions/routing/index.ts:88`).
-- **Errors:** an `agent` outside `agentIds` makes the profile fail validation, and the answer reports `problems` (`tools/definitions/routing/index.ts:483`).
+- **Parameters / properties:** `agent` must name an id in `agentIds`. When it is absent, `defaultAgentFor` returns `operator` for `mechanical`, `search`, and `worker`, and `spectre` otherwise (`tools/definitions/routing/types.ts:219`).
+- **Returns / effects:** the routing answer carries the resolved `agent` and `model.ref` on each profile row (`tools/definitions/routing/contract.ts:50`).
+- **Errors:** an `agent` outside `agentIds` makes the profile fail validation, and the answer reports `problems` (`tools/definitions/routing/service.ts:329`).
 
 ### `experimental.subagent_depth`
 
@@ -286,9 +286,9 @@ sequenceDiagram
   G->>I: remove(spectre.delegation)
 ```
 
-Registration happens once per project instance, inside the plugin scope. `attachRoutingGuard` creates two maps and registers the four hooks, and the scope disposes them when the project instance ends (`tools/definitions/routing/guard.ts:392`). Both maps cap at 256 sessions and evict the oldest key, so a long-lived process does not grow without bound (`tools/definitions/routing/guard.ts:221`).
+Registration happens once per project instance, inside the plugin scope. `attachRoutingGuard` creates two maps and registers the four hooks, and the scope disposes them when the project instance ends (`tools/definitions/routing/guard.ts:389`). Both maps cap at 256 sessions and evict the oldest key, so a long-lived process does not grow without bound (`tools/definitions/routing/guard.ts:221`).
 
-The drift counters live in memory only. A `prompt` hook resets the turn and clears a stale nudge (`tools/definitions/routing/guard.ts:308`), and a completed `subagent` call resets them too. The guard writes a nudge at most once per turn because the state sets `nudged` before the `put` (`tools/definitions/routing/delegation.ts:111`). The parent session alone counts, because `syncDriftAfterTool` returns for a non-root session (`tools/definitions/routing/guard.ts:341`).
+The drift counters live in memory only. A `prompt` hook resets the turn and clears a stale nudge (`tools/definitions/routing/guard.ts:306`), and a completed `subagent` call resets them too. The guard writes a nudge at most once per turn because the state sets `nudged` before the `put` (`tools/definitions/routing/delegation.ts:111`). The parent session alone counts, because `syncDriftAfterTool` returns for a non-root session (`tools/definitions/routing/guard.ts:339`).
 
 Escalation decoration is idempotent. The guard skips a message that already carries `[spectre:escalation-handled]`, so a second context pass changes nothing (`tools/definitions/routing/delegation.ts:259`). The decoration mutates the user message in place. It never edits the system prompt, and it never starts a new turn.
 
@@ -308,7 +308,7 @@ Escalation decoration is idempotent. The guard skips a message that already carr
 | Report has no status line | `unstructured`, and no decoration | read the raw message, or spawn a new child |
 | Nudge written twice | not possible within a turn, because `nudged` gates the write | none needed |
 
-The `prompt` hook also rewrites a prompt that looks like a YubiKey OTP, and it queues that text (`tools/definitions/routing/guard.ts:375`). The rewritten text never reaches the model as a task. That filter shares the hook with the drift reset, and it runs first.
+The `prompt` hook also rewrites a prompt that looks like a YubiKey OTP, and it queues that text (`tools/definitions/routing/guard.ts:372`). The rewritten text never reaches the model as a task. That filter shares the hook with the drift reset, and it runs first.
 
 ## 8. Evidence
 
@@ -354,8 +354,8 @@ The other checks in the gap lens pass. The feature uses `ctx.tool.hook`, `ctx.se
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/routing/guard.ts:392`, `tools/definitions/routing/guard.ts:159`, `tools/definitions/routing/guard.ts:375`, `tools/index.ts:77`, `agents/definitions/operator.ts:4`, `agents/definitions/spectre.ts:21`, `skills/definitions/model-router/SKILL.md:130`
-- **Internals:** `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:233`, `tools/definitions/routing/index.ts:620`
+- **Entry points:** `tools/definitions/routing/guard.ts:389`, `tools/definitions/routing/guard.ts:160`, `tools/definitions/routing/guard.ts:372`, `tools/index.ts:94`, `agents/definitions/operator.ts:4`, `agents/definitions/spectre.ts:21`, `skills/definitions/model-router/SKILL.md:130`
+- **Internals:** `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:219`, `tools/definitions/routing/service.ts:706`
 - **Tests:** `test/routing/delegation.test.ts`, `test/routing/guard.test.ts`, `test/skills/delegation-contract.test.ts`, `test/tools/catalog-routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/session.ts:41`, `packages/plugin/src/effect/agent.ts:15`, `packages/core/src/tool/plugin/subagent.ts:37`, `packages/core/src/session/subagent-depth.ts:14`, `packages/core/src/session/instruction-entry.ts:80`, `packages/core/src/config/normalize.ts:46`
 - **Related:** [Model routing](./model-routing.md), [Agent registry](./agent-registry.md), [Configuration](./configuration.md), [Lifecycle hooks](./lifecycle-hooks.md), [Eval harness](./eval-harness.md)

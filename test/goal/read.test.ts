@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Cause, Effect, Exit, Fiber, Layer } from "effect";
+import { Process } from "#tools/process";
 import { place } from "../../tools/definitions/goal/read";
 import { cleanup, layout, normal } from "./fixture";
 
@@ -26,7 +27,8 @@ const host = (
 
 const failing = (canonical: string) => host(canonical, {}, true);
 
-const at = (ctx: unknown, directory: string) => Effect.runPromise(place(ctx as never, directory));
+const at = (ctx: unknown, directory: string) =>
+  Effect.runPromise(place(ctx as never, directory).pipe(Effect.provide(Process.layer)));
 
 describe("the place a goal may arm", () => {
   test("the canonical main checkout is refused from the host's canonical directory", async () => {
@@ -117,5 +119,34 @@ describe("the place a goal may arm", () => {
     const { base } = await layout();
     const found = await at(failing(base), `${base}/missing`);
     expect(found.kind).toBe("not-a-repository");
+  });
+});
+
+describe("place defect semantics", () => {
+  test("a dying vcs.get degrades to the git fallback", async () => {
+    const { feature } = await layout();
+    const dying = {
+      location: {
+        directory: feature,
+        project: { id: "p", directory: feature, canonical: feature },
+      },
+      vcs: { get: () => Effect.die(new Error("vcs crashed")) },
+    };
+    const result = await at(dying as never, feature);
+    expect(result.kind).toBe("feature");
+  });
+
+  test("interrupting the git fallback propagates as interruption", async () => {
+    const { feature } = await layout();
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(true),
+      run: () => Effect.never,
+    });
+    const fiber = await Effect.runPromise(
+      Effect.forkDetach(place(failing(feature) as never, feature).pipe(Effect.provide(stub))),
+    );
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const exit = await Effect.runPromise(Fiber.await(fiber));
+    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
   });
 });

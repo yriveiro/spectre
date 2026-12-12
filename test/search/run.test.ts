@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Effect } from "effect";
-import { probe } from "../../tools/definitions/search/probe";
+import { Process } from "#tools/process";
+
+const ask = (
+  root: string,
+  argv: readonly string[],
+  options?: { fresh?: boolean; timeoutMs?: number },
+) => Effect.runPromise(run(root, argv, options).pipe(Effect.provide(Process.layer)));
+
+import { probeWith } from "../../tools/definitions/search/probe";
 import { run, scope } from "../../tools/definitions/search/run";
 import { captureGuard, hostContext, toolEvent } from "./host";
 
@@ -77,7 +85,7 @@ printf '%s' '<grep pattern="hello" hits="1"><f p="a.ts"><hit l="1" in="hello"><!
 exit 0
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--grep=hello"]);
+      const result = await ask(dir, [dir, "--grep=hello"]);
       expect(result.status).toBe("answered");
       expect(result.answer).toContain('<hit l="1"');
       expect(result.command).toContain(bin);
@@ -93,7 +101,7 @@ describe("an empty script is an empty answer, not a proof of absence", () => {
 exit 0
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--grep=nothing"]);
+      const result = await ask(dir, [dir, "--grep=nothing"]);
       expect(result.status).toBe("empty");
       expect(result.note).toBe(
         "No hits in the indexed tree. That is not proof of absence. Re-issue the text search with a path or include for raw text.",
@@ -109,7 +117,7 @@ echo "ripwire: invalid regex: unclosed group" >&2
 exit 2
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--regex=("]);
+      const result = await ask(dir, [dir, "--regex=("]);
       expect(result.status).toBe("refused");
       expect(result.note).toContain("invalid regex");
     });
@@ -120,9 +128,9 @@ describe("a missing binary is absent, never a spawn crash", () => {
   test("probe and run agree when SPECTRE_RIPWIRE names nothing", async () => {
     const dir = tempDir();
     await withBinary(`${dir}/missing`, async () => {
-      const health = await probe(ctx);
+      const health = await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)));
       expect(health.kind).toBe("absent");
-      const result = await run(dir, [dir, "--grep=hello"]);
+      const result = await ask(dir, [dir, "--grep=hello"]);
       expect(result.status).toBe("absent");
     });
   });
@@ -139,7 +147,7 @@ echo "unexpected: $@" >&2
 exit 1
 `);
     await withBinary(bin, async () => {
-      const health = await probe(ctx);
+      const health = await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)));
       expect(health).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
     });
   });
@@ -154,7 +162,11 @@ echo "unexpected: $@" >&2
 exit 1
 `);
     await withBinary(bin, async () => {
-      expect(await probe(ctx)).toEqual({ kind: "stale", binary: bin, version: "0.7.0" });
+      expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "stale",
+        binary: bin,
+        version: "0.7.0",
+      });
 
       await Bun.write(
         bin,
@@ -166,7 +178,11 @@ fi
 exit 1
 `,
       );
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
 
       await Bun.write(
         bin,
@@ -174,7 +190,11 @@ exit 1
 exit 1
 `,
       );
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
     });
   });
 
@@ -182,7 +202,9 @@ exit 1
     const dir = tempDir();
     const bin = `${dir}/ripwire`;
     await withBinary(bin, async () => {
-      expect((await probe(ctx)).kind).toBe("absent");
+      expect(
+        (await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).kind,
+      ).toBe("absent");
 
       await Bun.write(
         bin,
@@ -196,7 +218,11 @@ exit 1
       );
       await Bun.spawn(["chmod", "+x", bin]).exited;
 
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
     });
   });
 });
@@ -210,7 +236,7 @@ exec sleep 30
     const { bin } = await makeBin(HANG);
     await withBinary(bin, async () => {
       const started = Bun.nanoseconds();
-      const health = await probe(ctx);
+      const health = await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)));
       expect(health.kind).toBe("absent");
       expect((Bun.nanoseconds() - started) / 1_000_000).toBeLessThan(4_000);
     });
@@ -240,7 +266,11 @@ fi
 exit 1
 `);
     await withBinary(bin, async () => {
-      expect(await probe(ctx)).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
+        kind: "ready",
+        binary: bin,
+        version: "0.7.1",
+      });
     });
   }, 8_000);
 });
@@ -252,7 +282,7 @@ head -c 33001 < /dev/zero | tr '\\0' 'a'
 exit 0
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--grep=a"]);
+      const result = await ask(dir, [dir, "--grep=a"]);
       expect(result.status).toBe("answered");
       expect(result.answer.length).toBe(32_000);
       expect(result.note).toContain("truncated");
@@ -267,7 +297,7 @@ awk 'BEGIN { for (i = 0; i < 20000; i++) printf "é" }'
 exit 0
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--grep=e"]);
+      const result = await ask(dir, [dir, "--grep=e"]);
       expect(result.status).toBe("answered");
       // 20,000 UTF-16 units would pass a character count; 40,000 bytes do not.
       expect(new TextEncoder().encode(result.answer).length).toBeLessThanOrEqual(32_000);
@@ -283,7 +313,7 @@ awk 'BEGIN { for (i = 0; i < 10667; i++) printf "€" }'
 exit 0
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--grep=e"]);
+      const result = await ask(dir, [dir, "--grep=e"]);
       expect(result.status).toBe("answered");
       // 32,001 bytes cut mid-character; the slice keeps 10,666 whole chars.
       expect(new TextEncoder().encode(result.answer).length).toBe(31_998);
@@ -301,7 +331,7 @@ printf '%s' '<for task="where" unresolved="2" graph_partial="1"><d n="x" p="a.ts
 exit 0
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--for=where"]);
+      const result = await ask(dir, [dir, "--for=where"]);
       expect(result.status).toBe("partial");
       expect(result.answer).toContain('unresolved="2"');
     });
@@ -314,9 +344,21 @@ describe("a timeout is refused with its own note", () => {
 exec sleep 5
 `);
     await withBinary(bin, async () => {
-      const result = await run(dir, [dir, "--grep=slow"], { timeoutMs: 50 });
+      const result = await ask(dir, [dir, "--grep=slow"], { timeoutMs: 50 });
       expect(result.status).toBe("refused");
       expect(result.note).toContain("did not answer within 50ms");
+    });
+  });
+
+  test("a script that prints then sleeps answers refused with empty answer", async () => {
+    const { dir, bin } = await makeBin(`#!/bin/sh
+echo partial-output
+exec sleep 5
+`);
+    await withBinary(bin, async () => {
+      const result = await ask(dir, [dir, "--grep=slow"], { timeoutMs: 50 });
+      expect(result.status).toBe("refused");
+      expect(result.answer).toBe("");
     });
   });
 });

@@ -1,6 +1,8 @@
 import type { SessionInfo } from "@opencode/client";
 import type { Route } from "@opencode/plugin/tui/context";
 import { Effect } from "effect";
+import { Process } from "#tools/process";
+import { orUndefined } from "#tools/result";
 import {
   candidates,
   clampEffort,
@@ -19,6 +21,7 @@ import {
   proposeAlias,
   resolveProfile,
   serialise,
+  type Tables,
   writeConfig,
   writePath,
 } from "../../tools/definitions/routing/index.ts";
@@ -280,11 +283,46 @@ export const directoryOf = (input: {
   return routed ?? input.location?.directory ?? input.fallback;
 };
 
+const loadDraft = Effect.fn("tui.routing.loadDraft")(function* (directory: string) {
+  const source = yield* orUndefined(inheritedConfigPath(directory));
+  const found = yield* loadProject(directory);
+  return { source, found };
+});
+
+const fileProfiles = (
+  profiles: Tables["profiles"],
+  held: ReadonlySet<string>,
+): ReadonlyArray<Profile> => {
+  const fromFile = Object.entries(profiles).map(([name, entry]): Profile => {
+    const named = modelNames(entry.model);
+    const crossNamed = modelNames(entry.crosscheck?.model);
+    return {
+      name,
+      effort: entry.effort,
+      match: entry.match,
+      why: entry.why,
+      crosscheck:
+        entry.crosscheck === undefined
+          ? undefined
+          : {
+              effort: entry.crosscheck.effort,
+              pinned: crossNamed.find((one) => held.has(one)) ?? crossNamed[0],
+            },
+      agent: entry.agent ?? DEFAULT_AGENT,
+      pinned: named.find((one) => held.has(one)) ?? named[0],
+      enabled: entry.enabled !== false,
+    };
+  });
+  const configuredNames = new Set(fromFile.map((one) => one.name));
+  const disabledDefaults = defaultProfiles(false).filter((one) => !configuredNames.has(one.name));
+  return [...fromFile, ...disabledDefaults];
+};
+
 export const read = async (directory: string): Promise<Draft> => {
-  // The path is read separately because a file that does not decode contributes
-  // no source, and the page still has to name the file it could not read.
-  const source = await Effect.runPromise(inheritedConfigPath(directory)).catch(() => undefined);
-  const found = await Effect.runPromise(loadProject(directory));
+  // Read separately: a file that does not decode contributes no source.
+  const { source, found } = await Effect.runPromise(
+    loadDraft(directory).pipe(Effect.provide(Process.layer)),
+  );
   const ordered = priorityOf(found.tables.models, found.tables.priority);
   const models = ordered.ranked.map((one) => ({
     alias: one.alias,
@@ -311,29 +349,6 @@ export const read = async (directory: string): Promise<Draft> => {
     };
   }
 
-  const fromFile = Object.entries(found.tables.profiles).map(([name, entry]): Profile => {
-    const named = modelNames(entry.model);
-    const crossNamed = modelNames(entry.crosscheck?.model);
-    return {
-      name,
-      effort: entry.effort,
-      match: entry.match,
-      why: entry.why,
-      crosscheck:
-        entry.crosscheck === undefined
-          ? undefined
-          : {
-              effort: entry.crosscheck.effort,
-              pinned: crossNamed.find((one) => held.has(one)) ?? crossNamed[0],
-            },
-      agent: entry.agent ?? DEFAULT_AGENT,
-      pinned: named.find((one) => held.has(one)) ?? named[0],
-      enabled: entry.enabled !== false,
-    };
-  });
-  const configuredNames = new Set(fromFile.map((one) => one.name));
-  const disabledDefaults = defaultProfiles(false).filter((one) => !configuredNames.has(one.name));
-
   return {
     directory,
     source,
@@ -342,7 +357,7 @@ export const read = async (directory: string): Promise<Draft> => {
     judge: found.tables.judge,
     models,
     crosscheck: crosscheck.listed,
-    profiles: [...fromFile, ...disabledDefaults],
+    profiles: fileProfiles(found.tables.profiles, held),
   };
 };
 
@@ -453,7 +468,9 @@ const written = (draft: Draft): Parameters<typeof writeConfig>[1] => ({
 export const formatConfig = (draft: Draft): string => serialise(written(draft)).trimEnd();
 
 export const save = async (draft: Draft): Promise<string> => {
-  const path = await Effect.runPromise(writePath(draft.directory));
+  const path = await Effect.runPromise(
+    writePath(draft.directory).pipe(Effect.provide(Process.layer)),
+  );
   const kept = await preserved(draft.source ?? path);
   const rest = { ...kept };
   delete rest.setup;

@@ -1,7 +1,17 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, rm, utimes } from "node:fs/promises";
 import { join } from "node:path";
-import { CACHE_ROOT, load, write } from "../../tools/definitions/canvas/evidence";
+import { Cause, Effect, Exit } from "effect";
+import {
+  CACHE_ROOT,
+  EvidenceIoError,
+  load as loadEffect,
+  write as writeEffect,
+} from "../../tools/definitions/canvas/evidence";
+
+const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
+const load = (...args: Parameters<typeof loadEffect>) => Effect.runPromise(loadEffect(...args));
+
 import type { ParsedFile } from "../../tools/definitions/canvas/parse";
 import type { CrossCheck, Read } from "../../tools/definitions/canvas/read";
 
@@ -160,7 +170,7 @@ describe("evidence", () => {
     expect(loaded.cross).toEqual(e.cross);
     expect(loaded.problems).toEqual(e.problems);
     expect(loaded.rows).toEqual(e.rows);
-    expect(loaded.files).toEqual(e.files);
+    expect(loaded.files).toEqual([...e.files]);
     await rm(join(CACHE_ROOT, digestOf(projectA)), { recursive: true, force: true });
   });
 
@@ -206,5 +216,19 @@ describe("evidence", () => {
 
   test("two project directories get different digests", () => {
     expect(digestOf(projectA)).not.toBe(digestOf(projectB));
+  });
+
+  test("write fails with EvidenceIoError when the digest path is a file, not a directory", async () => {
+    const digest = digestOf(projectA);
+    await Bun.write(join(CACHE_ROOT, digest), "not a directory");
+    try {
+      const exit = await Effect.runPromiseExit(writeEffect(projectA, makeRead("pr")));
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.squash(exit.cause)).toBeInstanceOf(EvidenceIoError);
+      }
+    } finally {
+      await rm(join(CACHE_ROOT, digest), { force: true });
+    }
   });
 });

@@ -4,11 +4,14 @@ import {
   count,
   dirtyLabel,
   type Evidence,
-  type PullRequest,
   prFor,
   trackedChanges,
 } from "../../tools/definitions/worktrees/classify";
-import { type ListedWorktree, trunkOf } from "../../tools/definitions/worktrees/read";
+import {
+  type ListedWorktree,
+  type PullRequest,
+  trunkOf,
+} from "../../tools/definitions/worktrees/read";
 
 /**
  * The bucket is the only judgement this tool makes, so it is the part tested against

@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   deadAnchors,
   externalLoads,
@@ -11,18 +12,6 @@ import type { D3Resolver } from "./d3";
 import { figure, headings, render as renderMarkdown } from "./markdown";
 import { document as pageDocument } from "./shell";
 
-/**
- * The non-PR page composers. Report and diagram are code-owned, so the model
- * never writes a tag. Page is the designed arm: the model supplies one complete
- * document, and this module validates it and attaches the d3 bundle when the
- * document asks for it.
- *
- * Every composer runs the generated-page checks on its own output. External
- * loads and dead anchors are refusals here because this code wrote the markup:
- * a dead anchor is a composer bug, and a generated page has no second file for
- * a load to resolve against.
- */
-
 type Guarded =
   | { readonly ok: true; readonly warnings: ReadonlyArray<string> }
   | { readonly ok: false; readonly problem: string };
@@ -31,23 +20,23 @@ export const generated = (html: string, files: Readonly<Record<string, string>>)
   const external = externalLoads(html, files);
   if (external.length > 0)
     return {
-      ok: false,
+      ok: false as const,
       problem: `the generated page loads an external asset: ${external.map((one) => one.target).join(", ")}`,
     };
   const unsafe = unsafeLinks(html);
   if (unsafe.length > 0)
     return {
-      ok: false,
+      ok: false as const,
       problem: `the generated page has an unsafe link: ${unsafe.join(", ")}`,
     };
   const dead = deadAnchors(html);
   if (dead.length > 0)
     return {
-      ok: false,
+      ok: false as const,
       problem: `the generated page has a dead in-page anchor: ${dead.map((one) => `#${one}`).join(", ")}`,
     };
   return {
-    ok: true,
+    ok: true as const,
     warnings: outboundLinks(html).map((link) => `outbound link stays a dependency: ${link}`),
   };
 };
@@ -68,7 +57,12 @@ export const report = (content: ReportContent): Composed => {
   const guarded = generated(html, files);
   if (!guarded.ok) return guarded;
 
-  return { ok: true, title: content.title, files, warnings: [...warnings, ...guarded.warnings] };
+  return {
+    ok: true as const,
+    title: content.title,
+    files,
+    warnings: [...warnings, ...guarded.warnings],
+  };
 };
 
 export const diagram = (content: DiagramContent): Composed => {
@@ -76,7 +70,7 @@ export const diagram = (content: DiagramContent): Composed => {
   if (!built.ok) {
     const at = built.line === undefined ? "" : ` at line ${built.line} of the source`;
     return {
-      ok: false,
+      ok: false as const,
       problem: `the diagram could not be rendered${at}: ${built.problem}`,
     };
   }
@@ -90,7 +84,7 @@ ${built.value}
   const guarded = generated(html, files);
   if (!guarded.ok) return guarded;
 
-  return { ok: true, title: content.title, files, warnings: guarded.warnings };
+  return { ok: true as const, title: content.title, files, warnings: guarded.warnings };
 };
 
 const D3_SRC = /<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi;
@@ -112,18 +106,18 @@ const withD3Version = (html: string, version: string): string =>
     (head) => `${head}\n<meta name="d3-version" content="${Bun.escapeHTML(version)}">`,
   );
 
-/**
- * The designed arm. The document is published as the model wrote it, except for
- * one optional `<meta>` that records the d3 build; validation never rewrites it.
- * A CDN reference is a warning because the reader can see the dependency, and a
- * relative file the artifact does not hold is a refusal because it cannot work.
- */
-export const page = async (content: PageContent, d3: D3Resolver): Promise<Composed> => {
+export const page = Effect.fn("spectre.canvas.compose.page")(function* (
+  content: PageContent,
+  d3: D3Resolver,
+) {
   if (content.html.trim() === "")
-    return { ok: false, problem: "the page is empty; it must be one complete HTML document" };
+    return {
+      ok: false as const,
+      problem: "the page is empty; it must be one complete HTML document",
+    };
   if (!hasDoctype(content.html) && !/<html[\s>]/i.test(content.html))
     return {
-      ok: false,
+      ok: false as const,
       problem: "the page must be one complete HTML document: add <!doctype html> or an <html> root",
     };
 
@@ -137,14 +131,14 @@ export const page = async (content: PageContent, d3: D3Resolver): Promise<Compos
 
   const unsafe = unsafeLinks(content.html);
   if (unsafe.length > 0)
-    return { ok: false, problem: `the page has an unsafe link: ${unsafe.join(", ")}` };
+    return { ok: false as const, problem: `the page has an unsafe link: ${unsafe.join(", ")}` };
 
   let html = content.html;
   const files: Record<string, string> = { "index.html": html };
 
   if (referencesD3(html)) {
-    const resolved = await d3();
-    if (!resolved.ok) return { ok: false, problem: resolved.problem };
+    const resolved = yield* d3();
+    if (!resolved.ok) return { ok: false as const, problem: resolved.problem };
     files["vendor/d3.min.js"] = resolved.value.content;
     html = withD3Version(html, resolved.value.version);
     files["index.html"] = html;
@@ -155,7 +149,7 @@ export const page = async (content: PageContent, d3: D3Resolver): Promise<Compos
   const missing = loads.filter((one) => one.kind === "missing");
   if (missing.length > 0)
     return {
-      ok: false,
+      ok: false as const,
       problem: `the page loads a file that is not in the artifact: ${missing.map((one) => one.target).join(", ")}`,
     };
   for (const one of loads)
@@ -165,5 +159,5 @@ export const page = async (content: PageContent, d3: D3Resolver): Promise<Compos
   for (const link of outboundLinks(html))
     warnings.push(`outbound link navigates the artifact frame: ${link}`);
 
-  return { ok: true, title: content.title, files, warnings };
-};
+  return { ok: true as const, title: content.title, files, warnings };
+});

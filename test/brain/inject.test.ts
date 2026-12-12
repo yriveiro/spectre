@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { Effect, Exit, type Scope } from "effect";
-import { DESCRIPTION } from "../../tools/definitions/brain";
-import { attach, COLD, headline } from "../../tools/definitions/brain/inject";
+import { Effect, Exit, Layer } from "effect";
+import { brainAppLayer, DESCRIPTION } from "../../tools/definitions/brain";
+import { COLD, headline } from "../../tools/definitions/brain/cortex";
+import { attach } from "../../tools/definitions/brain/inject";
 
 const ACTIONS: ReadonlyArray<string> = [
   "recall",
@@ -78,7 +79,12 @@ const setup = async (tag: string, info: SessionInfoStub = {}, withInstructions: 
     },
   };
   await Effect.runPromise(
-    Effect.scoped(attach(ctx as never) as Effect.Effect<void, never, Scope.Scope>),
+    Effect.scoped(
+      Effect.gen(function* () {
+        const built = yield* Layer.build(brainAppLayer(ctx as never));
+        yield* attach(ctx as never, built);
+      }),
+    ),
   );
   if (handler === undefined || hookName === undefined) throw new Error("hook was not registered");
   return { dir, sessionID: `ses_${tag}_${seq}`, hookName, handler, puts, stored };

@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { diagram, page, report } from "../../tools/definitions/canvas/compose";
+import { Effect } from "effect";
+import { diagram, page as pageEffect, report } from "../../tools/definitions/canvas/compose";
+
+const page = (content: Parameters<typeof pageEffect>[0], d3: Parameters<typeof pageEffect>[1]) =>
+  Effect.runPromise(pageEffect(content, d3));
+
 import type { D3Resolver } from "../../tools/definitions/canvas/d3";
 
 const fakeD3 =
   (version = "7.9.2", content = "/* d3 */"): D3Resolver =>
-  async () => ({ ok: true, value: { version, content } });
+  () =>
+    Effect.succeed({ ok: true as const, value: { version, content } });
 
 const mustCompose = (result: ReturnType<typeof report>): Extract<typeof result, { ok: true }> => {
   if (!result.ok) throw new Error(result.problem);
@@ -134,9 +140,7 @@ describe("page", () => {
   });
 
   test("does not call the resolver when the page names no d3", async () => {
-    const resolver: D3Resolver = async () => {
-      throw new Error("the resolver must not run");
-    };
+    const resolver: D3Resolver = () => Effect.die(new Error("the resolver must not run"));
     const result = await page(
       { kind: "page", title: "T", html: complete("", "<p>x</p>") },
       resolver,
@@ -146,10 +150,9 @@ describe("page", () => {
 
   test("refuses with the resolver's problem when d3 cannot be read", async () => {
     const source = complete("", '<script src="vendor/d3.min.js"></script>');
-    const result = await page({ kind: "page", title: "T", html: source }, async () => ({
-      ok: false,
-      problem: "d3 is not installed",
-    }));
+    const result = await page({ kind: "page", title: "T", html: source }, () =>
+      Effect.succeed({ ok: false as const, problem: "d3 is not installed" }),
+    );
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected a refusal");
     expect(result.problem).toBe("d3 is not installed");

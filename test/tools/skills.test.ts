@@ -177,3 +177,117 @@ describe("tools.spectre.skills execution", () => {
     }
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    const search = { action: "search", query: "routing" };
+    expect(Schema.decodeUnknownOption(SkillsInput)(search)._tag).toBe("Some");
+    for (const field of ["tier", "group", "category", "limit", "action"]) {
+      expect(Schema.decodeUnknownOption(SkillsInput)({ ...search, [field]: undefined })._tag).toBe(
+        "None",
+      );
+    }
+    const encoded = Schema.encodeSync(SkillsInput)(search as never) as Record<string, unknown>;
+    for (const field of ["tier", "group", "category", "limit"]) {
+      expect(field in encoded).toBe(false);
+    }
+    for (const field of ["tier", "group", "category", "limit", "action"]) {
+      expect(() =>
+        Schema.encodeSync(SkillsInput)({ ...search, [field]: undefined } as never),
+      ).toThrow();
+    }
+    const inspect = { action: "inspect", id: "routing", previewLines: 0 };
+    expect(Schema.decodeUnknownOption(SkillsInput)(inspect)._tag).toBe("Some");
+    for (const field of ["previewLines", "action"]) {
+      expect(Schema.decodeUnknownOption(SkillsInput)({ ...inspect, [field]: undefined })._tag).toBe(
+        "None",
+      );
+      expect(() =>
+        Schema.encodeSync(SkillsInput)({ ...inspect, [field]: undefined } as never),
+      ).toThrow();
+    }
+    const list = { action: "list" };
+    expect(Schema.decodeUnknownOption(SkillsInput)(list)._tag).toBe("Some");
+    for (const field of [
+      "id",
+      "query",
+      "previewLines",
+      "limit",
+      "tier",
+      "group",
+      "category",
+      "action",
+    ]) {
+      expect(Schema.decodeUnknownOption(SkillsInput)({ ...list, [field]: undefined })._tag).toBe(
+        "None",
+      );
+    }
+    const encodedList = Schema.encodeSync(SkillsInput)(list as never) as Record<string, unknown>;
+    for (const field of ["id", "query", "previewLines", "limit", "tier", "group", "category"]) {
+      expect(field in encodedList).toBe(false);
+    }
+    expect(() => Schema.encodeSync(SkillsInput)({ ...list, id: undefined } as never)).toThrow();
+  });
+
+  test("a real search output encodes and lacks absent optional keys", async () => {
+    const result = await Effect.runPromise(
+      skillsTool().execute({ action: "search", query: "routing" } as never, context),
+    );
+    expect(result.output).toBeDefined();
+    const encoded = Schema.encodeSync(SkillsOutput)(result.output as never) as unknown as {
+      items: Array<Record<string, unknown>>;
+    };
+    const first = result.output?.status === "matched" ? result.output.items[0] : undefined;
+    expect(first).toBeDefined();
+    expect("group" in (encoded.items[0] ?? {})).toBe(first?.group !== undefined);
+  });
+
+  test("listed and inspected real outputs encode with absent-vs-present optional keys", async () => {
+    const listedPull = await Effect.runPromise(
+      skillsTool().execute({ action: "list" } as never, context),
+    );
+    expect(listedPull.output?.status).toBe("listed");
+    const encodedPull = Schema.encodeSync(SkillsOutput)(listedPull.output as never) as unknown as {
+      items: Array<Record<string, unknown>>;
+    };
+    expect(encodedPull.items.every((item) => "category" in item)).toBe(true);
+    expect(encodedPull.items.every((item) => !("group" in item))).toBe(true);
+
+    const listedPush = await Effect.runPromise(
+      skillsTool().execute({ action: "list", group: "leaf" } as never, context),
+    );
+    const encodedPush = Schema.encodeSync(SkillsOutput)(listedPush.output as never) as unknown as {
+      items: Array<Record<string, unknown>>;
+    };
+    expect(encodedPush.items.every((item) => "group" in item)).toBe(true);
+    expect(encodedPush.items.every((item) => !("category" in item))).toBe(true);
+
+    for (const listed of [listedPull.output, listedPush.output]) {
+      if (listed?.status !== "listed") continue;
+      const id = listed.items[0]?.id;
+      if (id === undefined) continue;
+      const inspected = await Effect.runPromise(
+        skillsTool().execute({ action: "inspect", id } as never, context),
+      );
+      expect(inspected.output?.status).toBe("inspected");
+      const encodedInspected = Schema.encodeSync(SkillsOutput)(
+        inspected.output as never,
+      ) as unknown as Record<string, unknown>;
+      expect(
+        Schema.decodeUnknownOption(SkillsOutput)({
+          ...(inspected.output as object),
+          group: undefined,
+        })._tag,
+      ).toBe("None");
+      expect(encodedInspected.tier).toBeDefined();
+    }
+  });
+
+  test("siblingReferences on a missing directory yields no references", async () => {
+    const { siblingReferences } = await import("../../tools/definitions/skills/rank");
+    const refs = await Effect.runPromise(
+      siblingReferences({ path: "/nonexistent-spectre-probe/SKILL.md" } as never),
+    );
+    expect(refs).toEqual([]);
+  });
+});

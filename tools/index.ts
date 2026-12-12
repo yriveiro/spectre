@@ -1,21 +1,21 @@
 import type { Plugin } from "@opencode/plugin/effect";
-import { Effect } from "effect";
-import { attach, brain } from "./definitions/brain";
-import { canvases } from "./definitions/canvas";
+import { Context, Effect, Layer } from "effect";
+import { attach, brain, brainAppLayer } from "./definitions/brain";
+import { canvases, canvasLayer } from "./definitions/canvas";
 import { comments } from "./definitions/comments";
 import { files } from "./definitions/files";
-import { goal } from "./definitions/goal";
-import { historyTool } from "./definitions/history";
-import { issues } from "./definitions/issues";
-import { attachSkillTelemetry, nocturnaTool } from "./definitions/nocturna";
-import { papercuts } from "./definitions/papercuts";
-import { pr } from "./definitions/pr";
-import { prose } from "./definitions/prose";
-import { attachRoutingGuard, dictionaryPath, routing } from "./definitions/routing";
-import { attachSearch, ripwire, search } from "./definitions/search";
+import { goal, goalAppLayer } from "./definitions/goal";
+import { historyAppLayer, historyTool } from "./definitions/history";
+import { issues, issuesAppLayer } from "./definitions/issues";
+import { attachSkillTelemetry, nocturnaLayer, nocturnaTool } from "./definitions/nocturna";
+import { papercuts, papercutsAppLayer } from "./definitions/papercuts";
+import { pr, prAppLayer } from "./definitions/pr";
+import { prose, proseLayer } from "./definitions/prose";
+import { attachRoutingGuard, routing, routingAppLayer } from "./definitions/routing";
+import { attachSearch, ripwire, search, searchAppLayer } from "./definitions/search";
 import { skillsTool } from "./definitions/skills";
 import { solidjs } from "./definitions/solidjs";
-import { stack } from "./definitions/stack";
+import { stack, stackAppLayer } from "./definitions/stack";
 import { stackProfile } from "./definitions/stack-profile";
 import { sessionReturn, worktrees } from "./definitions/worktrees";
 
@@ -24,25 +24,42 @@ export const NAMESPACE_DESCRIPTION =
 
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
+    const brainContext = yield* Layer.build(brainAppLayer(ctx));
+    const papercutsContext = yield* Layer.build(papercutsAppLayer(ctx));
+    const nocturnaContext = yield* Layer.build(
+      nocturnaLayer(ctx).pipe(Layer.provideMerge(Layer.succeedContext(papercutsContext))),
+    );
+    const canvasContext = Context.merge(
+      brainContext,
+      Context.merge(nocturnaContext, yield* Layer.build(canvasLayer(ctx))),
+    );
+    const searchContext = yield* Layer.build(searchAppLayer(ctx));
     const listed = comments(ctx);
     const snapshot = files(ctx);
-    const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
-    const route = routing(ctx);
+    const routingContext = yield* Layer.build(routingAppLayer(ctx));
+    const said = prose(
+      yield* Layer.build(
+        proseLayer(ctx.location.directory).pipe(
+          Layer.provideMerge(Layer.succeedContext(routingContext)),
+        ),
+      ),
+    );
+    const route = routing(ctx, routingContext);
     const trees = worktrees(ctx);
-    const prs = stack(ctx.location.directory);
+    const prs = stack(yield* Layer.build(stackAppLayer(ctx.location.directory)));
     const profile = stackProfile(ctx.location.directory);
-    const opening = pr(ctx);
-    const filed = issues(ctx);
-    const why = historyTool(ctx.location.directory);
-    const pages = canvases(ctx);
-    const memory = brain(ctx);
-    const loop = goal(ctx);
+    const opening = pr(ctx, yield* Layer.build(prAppLayer(ctx)));
+    const filed = issues(ctx, yield* Layer.build(issuesAppLayer(ctx)));
+    const why = historyTool(yield* Layer.build(historyAppLayer(ctx.location.directory)));
+    const pages = canvases(ctx, canvasContext);
+    const memory = brain(ctx, brainContext);
+    const loop = goal(ctx, yield* Layer.build(goalAppLayer(ctx)));
     const solid = solidjs(ctx.location.directory);
-    const found = search(ctx);
-    const checked = ripwire(ctx);
+    const found = search(ctx, searchContext);
+    const checked = ripwire(ctx, searchContext);
     const catalog = skillsTool();
-    const audits = nocturnaTool(ctx);
-    const cuts = papercuts(ctx);
+    const audits = nocturnaTool(ctx, Date.now, nocturnaContext);
+    const cuts = papercuts(ctx, papercutsContext);
 
     yield* ctx.tool.transform((editor) => {
       editor.add(listed);
@@ -95,9 +112,9 @@ const register = (ctx: Plugin.Context) =>
     });
 
     yield* sessionReturn(ctx);
-    yield* attach(ctx);
-    yield* attachSearch(ctx);
-    yield* attachRoutingGuard(ctx);
+    yield* attach(ctx, brainContext);
+    yield* attachSearch(ctx, searchContext);
+    yield* attachRoutingGuard(ctx, routingContext);
     yield* attachSkillTelemetry(ctx);
   });
 
