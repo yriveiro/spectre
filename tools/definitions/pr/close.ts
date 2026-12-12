@@ -17,7 +17,7 @@ export const commitAcknowledgement = (
   const short = entries.filter((one) => one.length < 7);
   const lowered = commits.map((one) => one.toLowerCase());
   const missing = commits.filter(
-    (one, index) => !usable.some((entry) => lowered[index]?.startsWith(entry)),
+    (_one, index) => !usable.some((entry) => lowered[index]?.startsWith(entry)),
   );
   const stray = [
     ...short,
