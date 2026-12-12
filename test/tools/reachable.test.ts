@@ -55,12 +55,20 @@ describe("every registered tool is reachable from some skill", () => {
         }),
       ),
     );
+    const historyModule = await import("../../tools/definitions/history");
+    const historyBuilt = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(historyModule.historyAppLayer("/d"));
+        }),
+      ),
+    );
     const registered = [
       (await import("../../tools/definitions/brain")).brain(ctx),
       (await import("../../tools/definitions/canvas")).canvases(ctx),
       (await import("../../tools/definitions/comments")).comments(ctx),
       (await import("../../tools/definitions/goal")).goal(ctx),
-      (await import("../../tools/definitions/history")).historyTool(ctx),
+      historyModule.historyTool(historyBuilt),
       (await import("../../tools/definitions/issues")).issues(ctx),
       (await import("../../tools/definitions/nocturna")).nocturnaTool(ctx),
       (await import("../../tools/definitions/papercuts")).papercuts(ctx),

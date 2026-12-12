@@ -26,7 +26,7 @@ issues: 196
 | Status | built. Read-only, with no config, no cache, and no state |
 | OpenCode surface | `ctx.location.directory` supplies the working tree, and `ctx.tool.transform` registers the tool. The host exposes no commit log, blame, or pickaxe query, so the reader spawns `git` itself |
 | Entry points | `tools.spectre.history` |
-| Configuration | none. Defaults `DEFAULT_LIMIT = 20` and `DEFAULT_MAX_BODY_CHARS = 2000` (tools/definitions/history/read.ts:85) |
+| Configuration | none. Defaults `DEFAULT_LIMIT = 20` and `DEFAULT_MAX_BODY_CHARS = 2000` (tools/definitions/history/read.ts:93) |
 | Tests | test/history/history.test.ts, test/tools/history.test.ts |
 
 ## 1. Problem
@@ -86,7 +86,7 @@ Two asymmetries follow from the diagram. Ownership comes from the whole history,
 
 The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (index.ts:34-37). The transform returns a `Registration` bound to the plugin scope (packages/plugin/src/effect/registration.ts:27), so the tool lives and dies with the project instance. The reader uses `ctx.location.directory` rather than the process working directory, so the subprocess runs in the project directory.
 
-The host owns a VCS domain, and it offers no query this feature needs. At the pin, `VcsDefinition` exposes `info`, `base`, `branches`, `status`, and `diff` only (packages/plugin/src/effect/vcs.ts:27). A commit log, a line blame, and a diff pickaxe are outside that set, so the reader shells to `git` through `Bun.spawn`. The tool adds a value and never replaces a built-in.
+The host owns a VCS domain, and it offers no query this feature needs. At the pin, `VcsDefinition` exposes `info`, `base`, `branches`, `status`, and `diff` only (packages/plugin/src/effect/vcs.ts:27). A commit log, a line blame, and a diff pickaxe are outside that set, so the reader shells to `git` through the Process service. The tool adds a value and never replaces a built-in.
 
 ## 4. Using it
 
@@ -135,21 +135,21 @@ const Input = Schema.Struct({
   path: Schema.String.annotate({
     description: "File to read the history of, relative to the project directory or absolute.",
   }),
-  line: Schema.optional(Schema.Number).annotate({
+  line: Schema.optionalKey(Schema.Number).annotate({
     description: "Also blame this line, which answers who last changed it and when.",
   }),
-  contains: Schema.optional(Schema.String).annotate({
+  contains: Schema.optionalKey(Schema.String).annotate({
     description:
       "Only commits whose MESSAGE contains this. Use it to find the one that explained itself.",
   }),
-  matches: Schema.optional(Schema.String).annotate({
+  matches: Schema.optionalKey(Schema.String).annotate({
     description:
       "Only commits whose DIFF added or removed this exact text. This is the pickaxe, and it is how you find the commit that introduced a line nobody wrote a message about.",
   }),
-  limit: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
     description: `Commits to return, newest first. Default ${DEFAULT_LIMIT}.`,
   }),
-  maxBodyChars: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
+  maxBodyChars: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: `Maximum characters per commit body before truncation. Default ${DEFAULT_MAX_BODY_CHARS}.`,
   }),
 });
@@ -167,9 +167,9 @@ const Commit = Schema.Struct({
 const Output = Schema.Struct({
   path: Schema.String,
   found: Schema.Boolean,
-  introducedBy: Schema.optional(Commit),
+  introducedBy: Schema.optionalKey(Commit),
   commits: Schema.Array(Commit),
-  blame: Schema.optional(
+  blame: Schema.optionalKey(
     Schema.Struct({
       line: Schema.Number,
       sha: Schema.String,
@@ -178,7 +178,7 @@ const Output = Schema.Struct({
       summary: Schema.String,
     }),
   ),
-  ownership: Schema.optional(
+  ownership: Schema.optionalKey(
     Schema.Struct({
       commits: Schema.Number,
       authors: Schema.Number,
@@ -192,14 +192,14 @@ const Output = Schema.Struct({
   ),
   reverts: Schema.Number,
   authors: Schema.Array(Schema.String),
-  first: Schema.optional(Schema.String),
-  last: Schema.optional(Schema.String),
+  first: Schema.optionalKey(Schema.String),
+  last: Schema.optionalKey(Schema.String),
   bodies: Schema.Number,
-  problems: Schema.optional(Schema.String),
+  problems: Schema.optionalKey(Schema.String),
 });
 ```
 
-The reader also exports `history(directory: string, input): Promise<Report>` from tools/definitions/history/read.ts:123. `Report` keeps `problems` as a string array and every optional field as `null` (tools/definitions/history/read.ts:35). A direct caller handles nulls that the tool adapter already removed, and reads each git failure from the `problems` array.
+The reader also exports `history(directory: string, input): Effect<Report, never, Process>` from tools/definitions/history/read.ts:145. `Report` keeps `problems` as a string array and every optional field as `null` (tools/definitions/history/read.ts:33). A direct caller handles nulls that the tool adapter already removed, and reads each git failure from the `problems` array.
 
 ## 6. Lifecycle
 
@@ -225,30 +225,32 @@ sequenceDiagram
   Tool-->>Model: output
 ```
 
-A call runs five subprocesses at most, and each one finishes inside the call. The feature writes no file, opens no cache, and holds no state between calls, so `codemode.idempotent` is safe at a Code Mode suspend. The same input over the same repository returns the same output. Order matters inside the reader: the tracked check gates the rest, and a failed tracked check returns before any log read. The `limit` check follows the tracked check, and a refused `limit` also returns before any log read. The tool captures the directory once at registration (tools/index.ts:57), so every subprocess runs in the directory that the plugin instance was created for.
+A call runs five subprocesses at most, and each one finishes inside the call. The feature writes no file, opens no cache, and holds no state between calls, so `codemode.idempotent` is safe at a Code Mode suspend. The same input over the same repository returns the same output. Order matters inside the reader: the tracked check gates the rest, and a failed tracked check returns before any log read. The `limit` check follows the tracked check, and a refused `limit` also returns before any log read. The tool captures the directory once at registration (tools/index.ts:46), so every subprocess runs in the directory that the plugin instance was created for.
 
 ## 7. Failure modes
 
 | Condition | Surface | Recovery |
 | --- | --- | --- |
-| The path is not in the repository | `found: false`, `commits: []`, problem `"<path> is not in the repository"` (tools/definitions/history/read.ts:154) | fix the path |
-| The path exists on disk but git does not track it | `found: false`, problem `"<path> exists but git does not track it, so it has no history"` (tools/definitions/history/read.ts:153) | add the file to git |
-| `line` is out of range or negative | `blame` absent, problem with git's own message (tools/definitions/history/read.ts:206) | pick a line inside the file |
+| The path is not in the repository | `found: false`, `commits: []`, problem `"<path> is not in the repository"` (tools/definitions/history/read.ts:170) | fix the path |
+| The path exists on disk but git does not track it | `found: false`, problem `"<path> exists but git does not track it, so it has no history"` (tools/definitions/history/read.ts:169) | add the file to git |
+| `line` is out of range or negative | `blame` absent, problem with git's own message (tools/definitions/history/read.ts:222) | pick a line inside the file |
 | The main `git log` exits non-zero | `found: true`, `commits: []`, problem `"the commit log could not be read: <git's message>"` (tools/definitions/history/read.ts:81) | read the problem; the history is unread, not empty |
-| A `limit` below 1, or a `maxBodyChars` below 0, or either one fractional | a decode refusal (`None`); the reader also refuses a non-positive integer with a problem (`tools/definitions/history/read.ts:158`) | pass `limit` at least 1 and `maxBodyChars` at least 0 |
+| A `limit` below 1, or a `maxBodyChars` below 0, or either one fractional | a decode refusal (`None`); the reader also refuses a non-positive integer with a problem (`tools/definitions/history/read.ts:174`) | pass `limit` at least 1 and `maxBodyChars` at least 0 |
 | The filters match no commit | `found: true`, `commits: []`, no problem | widen the filter |
-| More than 90 days of churn covers part of the history | problem `"N of the last M commits to this file are under 90 days old, so its shape is still moving"` (tools/definitions/history/read.ts:206) | treat the newest commits as unstable |
+| More than 90 days of churn covers part of the history | problem `"N of the last M commits to this file are under 90 days old, so its shape is still moving"` (tools/definitions/history/read.ts:222) | treat the newest commits as unstable |
 
 ## 8. Evidence
 
 ```sh
 bun test test/history/ ./test/tools/history.test.ts
-# 29 pass, 0 fail, 66 expect() calls, Ran 29 tests across 2 files
+# 36 pass, 0 fail, 109 expect() calls, Ran 36 tests across 2 files
 ```
 
 ```sh
 bun -e 'const { history } = await import("./tools/definitions/history/read.ts");
-const r = await history(process.cwd(), { path: "tools/definitions/history/read.ts", line: 111 });
+const { Effect } = await import("effect");
+const { Process } = await import("./tools/process.ts");
+const r = await Effect.runPromise(history(process.cwd(), { path: "tools/definitions/history/read.ts", line: 111 }).pipe(Effect.provide(Process.layer)));
 console.log(JSON.stringify({ found: r.found, commits: r.commits.length, blame: r.blame,
   ownership: r.ownership, bodies: r.bodies, problems: r.problems }))'
 # {"found":true,"commits":6,"blame":{"line":111,"sha":"206c189ffd31e564a425ff37cc459da21b8930e3",
@@ -266,22 +268,27 @@ git log --format=%H --max-count=2.7 -- tools/definitions/history/read.ts; echo $
 
 ```sh
 bun -e 'const { history } = await import("./tools/definitions/history/read.ts");
-const r = await history(process.cwd(), { path: "tools/definitions/history/read.ts", limit: 2.7 });
+const { Effect } = await import("effect");
+const { Process } = await import("./tools/process.ts");
+const r = await Effect.runPromise(history(process.cwd(), { path: "tools/definitions/history/read.ts", limit: 2.7 }).pipe(Effect.provide(Process.layer)));
 console.log(r.found, r.commits.length, r.problems)'
 # true 0 [ "limit must be a positive integer: 2.7" ]
 ```
 
 ```sh
-bun -e 'import { Schema } from "effect"; const { historyTool } = await import("./tools/definitions/history/index.ts");
-const d = Schema.decodeUnknownOption(historyTool(".").input);
+bun -e 'import { Schema, Effect, Layer } from "effect"; const { historyTool, historyAppLayer } = await import("./tools/definitions/history/index.ts");
+const built = Effect.runSync(Effect.scoped(Effect.gen(function* () { return yield* Layer.build(historyAppLayer(process.cwd())); })));
+const d = Schema.decodeUnknownOption(historyTool(built).input);
 console.log(d({ path: "x", limit: 0 })._tag, d({ path: "x", limit: 2.7 })._tag, d({ path: "x", limit: -1 })._tag)'
 # None None None
 ```
 
 ```sh
 bun -e 'const { history } = await import("./tools/definitions/history/read.ts");
-const r = await history(process.cwd(), { path: "tools/definitions/history/read.ts",
-  matches: "zzz-no-such-text-anywhere" });
+const { Effect } = await import("effect");
+const { Process } = await import("./tools/process.ts");
+const r = await Effect.runPromise(history(process.cwd(), { path: "tools/definitions/history/read.ts",
+  matches: "zzz-no-such-text-anywhere" }).pipe(Effect.provide(Process.layer)));
 console.log(r.found, r.commits.length, r.introducedBy?.subject, r.ownership?.commits, r.problems)'
 # true 0 feat(tools): history, the git archaeology pstack's why had and we lacked 6 []
 ```
@@ -298,8 +305,8 @@ The seven gap-lens checks return pass for registration, scope, permission, suspe
 
 ## 10. References
 
-- **Entry points:** tools/definitions/history/index.ts:10, tools/definitions/history/read.ts:123
-- **Internals:** tools/definitions/history/parse.ts:26, tools/definitions/history/parse.ts:97, tools/definitions/history/read.ts:16, tools/definitions/history/read.ts:51
+- **Entry points:** tools/definitions/history/index.ts:10, tools/definitions/history/read.ts:145
+- **Internals:** tools/definitions/history/parse.ts:26, tools/definitions/history/parse.ts:81, tools/definitions/history/read.ts:16, tools/definitions/history/read.ts:52
 - **Registration:** tools/index.ts:57, tools/index.ts:62
 - **Tests:** test/history/history.test.ts, test/tools/history.test.ts
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/registration.ts:27`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:147`, `packages/plugin/src/effect/vcs.ts:27`

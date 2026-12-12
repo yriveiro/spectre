@@ -13,9 +13,7 @@ export type Ownership = {
   readonly minor: number;
 };
 
-export const ownershipOf = (
-  commits: ReadonlyArray<{ readonly author: string }>,
-): Ownership | null => {
+const ownershipOf = (commits: ReadonlyArray<{ readonly author: string }>): Ownership | null => {
   if (commits.length === 0) return null;
   const byAuthor = new Map<string, number>();
   for (const commit of commits) byAuthor.set(commit.author, (byAuthor.get(commit.author) ?? 0) + 1);
@@ -43,7 +41,6 @@ export type Report = {
   readonly authors: ReadonlyArray<string>;
   readonly first: string | null;
   readonly last: string | null;
-  /** The commit bodies, which is where the rationale actually is. */
   readonly bodies: number;
   readonly problems: ReadonlyArray<string>;
 };
@@ -51,8 +48,13 @@ export type Report = {
 const run = Effect.fn("spectre.history.git")(function* (cwd: string, args: ReadonlyArray<string>) {
   const process = yield* Process;
   const ran = yield* Effect.result(process.run({ command: "git", args, cwd }));
-  if (ran._tag === "Failure") return { out: "", err: ran.failure.message, code: 127 };
-  return { out: ran.success.out, err: ran.success.err.trim(), code: ran.success.code };
+  if (ran._tag === "Failure") return { ran: false as const, err: `${cwd}: ${ran.failure.message}` };
+  return {
+    ran: true as const,
+    out: ran.success.out,
+    err: ran.success.err.trim(),
+    code: ran.success.code,
+  };
 });
 
 const emptyReport = (path: string, found: boolean, problems: ReadonlyArray<string>): Report => ({
@@ -77,8 +79,10 @@ const log = Effect.fn("spectre.history.log")(function* (
   problems?: Array<string>,
 ) {
   const found = yield* run(cwd, ["log", `--format=${FORMAT}`, ...args, "--", file]);
-  if (found.code === 0) return parse(found.out);
-  problems?.push(`the commit log could not be read: ${found.err || `git exited ${found.code}`}`);
+  if (found.ran && found.code === 0) return parse(found.out);
+  problems?.push(
+    `the commit log could not be read: ${found.ran ? found.err || `git exited ${found.code}` : found.err}`,
+  );
   return [];
 });
 
@@ -107,9 +111,14 @@ const headers = Effect.fn("spectre.history.headers")(function* (
   cwd: string,
   file: string,
   args: ReadonlyArray<string>,
+  problems?: Array<string>,
 ) {
   const found = yield* run(cwd, ["log", "--format=%an%x09%aI", ...args, "--", file]);
-  return found.code === 0 ? parseHeaders(found.out) : [];
+  if (found.ran && found.code === 0) return parseHeaders(found.out);
+  problems?.push(
+    `the commit log could not be read: ${found.ran ? found.err || `git exited ${found.code}` : found.err}`,
+  );
+  return [];
 });
 
 const truncateBody = (body: string, maxChars: number): string =>
@@ -120,16 +129,18 @@ const withBoundedBody = (commit: Commit, maxChars: number): Commit =>
     ? commit
     : { ...commit, body: truncateBody(commit.body, maxChars) };
 
+export interface HistoryInput {
+  readonly path: string;
+  readonly limit?: number;
+  readonly line?: number;
+  readonly contains?: string;
+  readonly matches?: string;
+  readonly maxBodyChars?: number;
+}
+
 export const history = Effect.fn("spectre.history.read")(function* (
   directory: string,
-  input: {
-    readonly path: string;
-    readonly limit?: number;
-    readonly line?: number;
-    readonly contains?: string;
-    readonly matches?: string;
-    readonly maxBodyChars?: number;
-  },
+  input: HistoryInput,
 ) {
   const limit = input.limit ?? DEFAULT_LIMIT;
   const maxBodyChars =
@@ -139,6 +150,7 @@ export const history = Effect.fn("spectre.history.read")(function* (
   const problems: Array<string> = [];
 
   const tracked = yield* run(directory, ["ls-files", "--error-unmatch", input.path]);
+  if (!tracked.ran) return emptyReport(input.path, false, [`git could not be run: ${tracked.err}`]);
   if (tracked.code !== 0) {
     const onDiskFound = yield* Effect.result(
       Effect.tryPromise({
@@ -172,7 +184,7 @@ export const history = Effect.fn("spectre.history.read")(function* (
   );
   const commits = rawCommits.map((one) => withBoundedBody(one, maxBodyChars));
 
-  const added = yield* log(directory, input.path, ["--diff-filter=A", "--max-count=1"]);
+  const added = yield* log(directory, input.path, ["--diff-filter=A", "--max-count=1"], problems);
   const introducedBy = added[0] ? withBoundedBody(added[0], maxBodyChars) : null;
 
   let blame: Blame | null = null;
@@ -188,17 +200,17 @@ export const history = Effect.fn("spectre.history.read")(function* (
       `${input.line},${input.line}`,
       input.path,
     ]);
-    if (found.code === 0) {
+    if (found.ran && found.code === 0) {
       const read = parsePorcelain(found.out, input.line);
       if (read === null) problems.push(`line ${input.line} came back without a commit header`);
       else blame = read;
     } else
       problems.push(
-        `line ${input.line} could not be blamed: ${found.err || `git exited ${found.code}`}`,
+        `line ${input.line} could not be blamed: ${found.ran ? found.err || `git exited ${found.code}` : found.err}`,
       );
   }
 
-  const total = yield* headers(directory, input.path, ["--max-count=100000"]);
+  const total = yield* headers(directory, input.path, ["--max-count=100000"], problems);
   const cut = new Date(Date.now() - 90 * 86_400_000).toISOString();
   const recent = total.filter((one) => one.date >= cut);
   if (recent.length > 0 && total.length > recent.length)

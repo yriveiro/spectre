@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { Tool } from "@opencode/plugin/effect";
-import { Effect, Layer, Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, Layer, Schema } from "effect";
 import { Process } from "#tools/process";
 import { historyAppLayer, historyLayer, historyTool } from "../../tools/definitions/history";
 import { Input, Output } from "../../tools/definitions/history/service";
+import { type FakeSpawn, type ProcessCall, stubLayer } from "../stub-process";
 
 const toolFor = (directory: string) =>
   historyTool(
@@ -16,7 +17,7 @@ const toolFor = (directory: string) =>
     ),
   );
 
-import { parse, parsePorcelain, parseShort } from "../../tools/definitions/history/parse";
+import { parse, parsePorcelain } from "../../tools/definitions/history/parse";
 
 type Commit = {
   sha: string;
@@ -209,25 +210,9 @@ describe("blame", () => {
     });
   });
 
-  test("the short form carries no author or date, and says so rather than guessing", () => {
-    const read = parseShort("abc1234 42) the actual line", 42);
-    expect(read).toEqual({
-      line: 42,
-      sha: "abc1234",
-      author: "",
-      date: "",
-      summary: "the actual line",
-    });
-  });
-
-  test("a boundary commit's caret is not part of the sha", () => {
-    expect(parseShort("^abc1234 1) hi", 1)?.sha).toBe("^abc1234");
-  });
-
-  test("output that is not a blame line yields null", () => {
-    expect(parsePorcelain("", 1)).toBeNull();
-    expect(parsePorcelain("fatal: no such path", 1)).toBeNull();
-    expect(parseShort("", 1)).toBeNull();
+  test("a non-numeric author-time yields an empty date instead of throwing", () => {
+    const raw = ["abc1234 42 42 1", "author Ana", "author-time abc", "summary hi"].join("\n");
+    expect(parsePorcelain(raw, 42)?.date).toBe("");
   });
 });
 
@@ -558,5 +543,99 @@ describe("built context wiring", () => {
     expect(res.output?.problems).toContain("is not in the repository");
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((call) => call.command === "git" && call.cwd === root)).toBe(true);
+  });
+});
+
+describe("spawn failure shapes", () => {
+  const FIELD = "\x1f";
+  const RECORD = "\x1e";
+  const commitLine = (subject: string, body = "") =>
+    ["a".repeat(40), "abc1234", "2026-01-02T03:04:05+00:00", "Dev One", subject, body].join(FIELD) +
+    RECORD;
+  const porcelain = [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 1",
+    "author Dev One",
+    "author-mail <dev@example.com>",
+    "author-time 1767312245",
+    "author-tz +0000",
+    "summary add a",
+    "\toriginal line",
+    "",
+  ].join("\n");
+
+  const wiringTool = async (fake: FakeSpawn, seen: Array<ProcessCall> = []) => {
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(
+            historyLayer("/repo-work").pipe(Layer.provideMerge(stubLayer(fake, seen))),
+          );
+        }),
+      ),
+    );
+    return historyTool(built);
+  };
+
+  test("a spawn failure at the tracked gate names the failure instead of untracked", async () => {
+    const fake: FakeSpawn = async () => ({ ran: false, err: "spawn git ENOENT" });
+    const tool = await wiringTool(fake);
+    const res = await Effect.runPromise(tool.execute({ path: "a.txt" } as never, context));
+    expect(res.output?.found).toBe(false);
+    expect(res.output?.problems).toContain("git could not be run:");
+    expect(res.output?.problems).toContain("spawn git ENOENT");
+    expect(res.output?.problems).not.toContain("does not track");
+  });
+
+  test("a spawn failure in the main log is a problem while the path stays found", async () => {
+    const fake: FakeSpawn = async (_program, args) => {
+      if (args[0] === "ls-files") return { ran: true, out: "a.txt\n", err: "", code: 0 };
+      if (args.includes("--diff-filter=A"))
+        return { ran: true, out: commitLine("add a"), err: "", code: 0 };
+      if (args[0] === "log" && args.some((arg) => arg === "--format=%an%x09%aI"))
+        return { ran: true, out: "Dev One\t2026-01-02T03:04:05+00:00\n", err: "", code: 0 };
+      return { ran: false, err: "spawn git ENOENT" };
+    };
+    const tool = await wiringTool(fake);
+    const res = await Effect.runPromise(tool.execute({ path: "a.txt" } as never, context));
+    expect(res.output?.found).toBe(true);
+    expect(res.output?.problems ?? "").toContain("the commit log could not be read");
+    expect(res.output?.problems ?? "").toContain("spawn git ENOENT");
+  });
+
+  test("full path: every spawn runs through the captured stub with cwd recorded", async () => {
+    const seen: Array<ProcessCall> = [];
+    const fake: FakeSpawn = async (_program, args) => {
+      if (args[0] === "ls-files") return { ran: true, out: "a.txt\n", err: "", code: 0 };
+      if (args[0] === "blame") return { ran: true, out: porcelain, err: "", code: 0 };
+      if (args.some((arg) => arg === "--format=%an%x09%aI"))
+        return { ran: true, out: "Dev One\t2026-01-02T03:04:05+00:00\n", err: "", code: 0 };
+      return { ran: true, out: commitLine("add a", "the body"), err: "", code: 0 };
+    };
+    const tool = await wiringTool(fake, seen);
+    const res = await Effect.runPromise(tool.execute({ path: "a.txt", line: 1 } as never, context));
+    expect(res.output?.found).toBe(true);
+    expect(res.output?.commits).toHaveLength(1);
+    expect(res.output?.blame?.sha).toBe("a".repeat(40));
+    expect(seen.map((call) => call.args[0])).toEqual(["ls-files", "log", "log", "blame", "log"]);
+    expect(seen.every((call) => call.command === "git" && call.cwd === "/repo-work")).toBe(true);
+    expect(seen.every((call) => call.stdin === undefined)).toBe(true);
+  });
+
+  test("a NUL-containing path reads as not in the repository instead of defecting", async () => {
+    const root = await repo();
+    const res = await Effect.runPromise(toolFor(root).execute({ path: "a\0b" } as never, context));
+    expect(res.output?.found).toBe(false);
+    expect(res.output?.problems).toContain("git could not be run:");
+  });
+
+  test("interrupting a never-returning spawn surfaces as interruption", async () => {
+    const fake: FakeSpawn = () => new Promise(() => {});
+    const tool = await wiringTool(fake);
+    const fiber = await Effect.runPromise(
+      Effect.forkDetach(tool.execute({ path: "a.txt" } as never, context)),
+    );
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const exit = await Effect.runPromise(Fiber.await(fiber));
+    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
   });
 });
