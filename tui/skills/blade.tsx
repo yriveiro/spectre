@@ -42,6 +42,9 @@ const COLUMNS: ReadonlyArray<Column<SkillRow>> = [
   },
 ];
 
+export const skillMatches = (row: SkillRow, query: string): boolean =>
+  `${row.id} ${row.name} ${row.description ?? ""}`.toLowerCase().includes(query);
+
 const summaryLines = (rows: ReadonlyArray<SkillRow>, loads: number): ReadonlyArray<SummaryLine> => {
   const loadedCount = rows.filter((one) => one.loads > 0).length;
   const orphans = rows.filter((one) => one.loads > 0 && !one.inCatalog).length;
@@ -83,6 +86,10 @@ export const skillsBlade = (input: {
     sections: () => [{ rows: rows() }],
     columns: COLUMNS,
     expand: expandText,
+    filter: {
+      placeholder: "Filter skills…",
+      matches: skillMatches,
+    },
     rowKey: (one) => one.id,
     summary: () => summaryLines(rows(), report().loads),
   });

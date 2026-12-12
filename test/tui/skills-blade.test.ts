@@ -3,8 +3,9 @@ import type { SessionMessageInfo, SkillInfo, ToolContent } from "@opencode/clien
 import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
-import { skillsBlade } from "../../tui/skills/blade.tsx";
-import { skillUsage } from "../../tui/skills/usage.ts";
+import { filterRows } from "../../tui/blade.tsx";
+import { skillMatches, skillsBlade } from "../../tui/skills/blade.tsx";
+import { skillRows, skillUsage } from "../../tui/skills/usage.ts";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
 const MUTED = RGBA.fromInts(150, 156, 168, 255);
@@ -107,6 +108,51 @@ describe("skills blade layout", () => {
     expect(frame).toContain("esc close (s)");
 
     await setup.dispose();
+  });
+
+  test("the filter row renders and / is bound", async () => {
+    type Captured = { readonly bind?: false | string; readonly run: () => void };
+    let captured: ReadonlyArray<Captured> = [];
+    const filterContext = {
+      theme,
+      data: {
+        session: {
+          get: () => ({ title: "draft session" }),
+          message: { list: () => messages },
+        },
+      },
+      keymap: {
+        layer: (factory: () => { commands?: ReadonlyArray<Captured> }) => {
+          captured = factory().commands ?? [];
+        },
+        shortcuts: () => ["/"],
+      },
+    } as unknown as Plugin.Context;
+    const setup = await testRender(
+      () =>
+        skillsBlade({
+          context: filterContext,
+          panel,
+          catalog: () => catalog,
+          report: () => skillUsage(messages),
+        }),
+      { width: 60, height: 24 },
+    );
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("Filter skills");
+    expect(setup.captureCharFrame()).toContain("/ filter");
+
+    expect(captured.some((one) => one.bind === "/")).toBe(true);
+
+    await setup.dispose();
+  });
+
+  test("the skills predicate matches id, name, and description", () => {
+    const all = skillRows(catalog, skillUsage(messages));
+    expect(filterRows(all, "TDD", skillMatches).map((one) => one.id)).toEqual(["tdd"]);
+    expect(filterRows(all, "failing", skillMatches).map((one) => one.id)).toEqual(["tdd"]);
+    expect(filterRows(all, "gone", skillMatches).map((one) => one.id)).toEqual(["gone-skill"]);
+    expect(filterRows(all, "zzz", skillMatches)).toEqual([]);
   });
 
   test("an empty catalog and an untouched session show the empty line", async () => {

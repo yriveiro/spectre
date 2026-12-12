@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
-import { type BladeSpec, blade, bladeCommands } from "../../tui/blade.tsx";
+import { type BladeSpec, blade, bladeCommands, filterRows } from "../../tui/blade.tsx";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
 const MUTED = RGBA.fromInts(150, 156, 168, 255);
@@ -216,6 +216,38 @@ describe("blade engine", () => {
     expect(setup.captureCharFrame()).toContain("←→ nested");
 
     await setup.dispose();
+  });
+
+  test("a filter blade binds / to its search command", () => {
+    let searched = 0;
+    const table = bladeCommands({
+      id: "spectre.fake",
+      title: "Fake blade",
+      close: () => undefined,
+      expand: undefined,
+      search: () => {
+        searched += 1;
+      },
+      moveRow: () => undefined,
+      nested: undefined,
+    });
+    expect(table.map((one) => one.bind)).toEqual(["escape", "/", "up", "down"]);
+    table.find((one) => one.bind === "/")?.run();
+    expect(searched).toBe(1);
+  });
+
+  test("filterRows folds the query and passes blank queries through", () => {
+    const seen: Array<string> = [];
+    const matches = (row: Row, query: string): boolean => {
+      seen.push(query);
+      return row.name.toLowerCase().includes(query);
+    };
+    expect(filterRows(rows, "  ", matches)).toBe(rows);
+    const built = filterRows(rows, "  BUILD ", matches);
+    expect(built).toHaveLength(1);
+    expect(built[0]?.name).toBe("build");
+    expect(seen).toEqual(["build", "build"]);
+    expect(filterRows(rows, "zzz", matches)).toEqual([]);
   });
 
   test("a blade without a nested table binds no left or right key", async () => {

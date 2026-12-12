@@ -1,5 +1,5 @@
 import type { Plugin } from "@opencode/plugin/tui";
-import { TextAttributes } from "@opentui/core";
+import { type KeyEvent, TextAttributes } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { createMemo, createSignal } from "solid-js";
 import {
@@ -14,7 +14,7 @@ import {
   type Section,
   type Tone,
 } from "./blade-layout.ts";
-import { clampIndex, h, show } from "./render.ts";
+import { bindKeyboard, clampIndex, h, show } from "./render.ts";
 
 /** The panel slot the host hands a blade, unchanged from every blade today. */
 export type BladePanel = {
@@ -75,6 +75,12 @@ export type BladeSpec<Row, Picked = undefined> = {
   readonly rowKey?: (row: Row) => string;
   readonly summary: () => ReadonlyArray<SummaryLine>;
   readonly detail?: Detail<Row, Picked>;
+  /** A live text filter over the rows. The engine owns the query, the input
+   * row and the `/` toggle; the blade owns only what counts as a match. */
+  readonly filter?: {
+    readonly placeholder: string;
+    readonly matches: (row: Row, query: string) => boolean;
+  };
 };
 
 type Theme = Plugin.Context["theme"];
@@ -185,6 +191,7 @@ type BladeCommands = {
   readonly title: string;
   readonly close: () => void;
   readonly expand: (() => void) | undefined;
+  readonly search?: (() => void) | undefined;
   readonly moveRow: (delta: number) => void;
   readonly nested:
     | {
@@ -213,6 +220,16 @@ export const bladeCommands = (input: BladeCommands) => {
             run: input.expand,
           },
         ]),
+    ...(input.search === undefined
+      ? []
+      : [
+          {
+            id: `${input.id}.search`,
+            title: "Filter rows",
+            bind: "/",
+            run: input.search,
+          },
+        ]),
     { bind: "up", run: () => input.moveRow(-1) },
     { bind: "down", run: () => input.moveRow(1) },
     ...(nested === undefined
@@ -223,6 +240,79 @@ export const bladeCommands = (input: BladeCommands) => {
         ]),
   ];
 };
+
+export const filterRows = <Row,>(
+  rows: ReadonlyArray<Row>,
+  query: string,
+  matches: (row: Row, query: string) => boolean,
+): ReadonlyArray<Row> => {
+  const folded = query.trim().toLowerCase();
+  return folded === "" ? rows : rows.filter((one) => matches(one, folded));
+};
+
+const emptyForQuery = (query: string, empty: () => string | undefined): string | undefined => {
+  const folded = query.trim();
+  return folded === "" ? empty() : `No matches for "${folded}".`;
+};
+
+type FilterRowInput = {
+  readonly placeholder: string;
+  readonly query: () => string;
+  readonly searching: () => boolean;
+  readonly focused: () => boolean;
+  readonly onInput: (value: string) => void;
+  readonly onSubmit: () => void;
+};
+
+const filterInputRow = (theme: Theme, input: FilterRowInput): JSX.Element =>
+  h(
+    "box",
+    { flexDirection: "row", gap: 1, width: "100%", flexShrink: 0 },
+    h("text", { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 }, "/"),
+    h("input", {
+      placeholder: input.placeholder,
+      value: () => input.query(),
+      focused: () => input.searching() && input.focused(),
+      onInput: input.onInput,
+      onSubmit: input.onSubmit,
+      flexGrow: 1,
+      flexShrink: 1,
+      minWidth: 0,
+      textColor: theme.text.base,
+      placeholderColor: theme.text.faint,
+    }),
+  );
+
+const bindSearchEscape = (
+  filter: { readonly placeholder: string } | undefined,
+  renderer: Parameters<typeof bindKeyboard>[0],
+  searching: () => boolean,
+  focused: () => boolean,
+  exit: () => void,
+): void => {
+  if (filter === undefined) return;
+  bindKeyboard(renderer, (event: KeyEvent) => {
+    if (event.name === "escape" && searching() && focused()) exit();
+  });
+};
+
+const escHint = (searching: boolean, closeShortcut: string): string =>
+  searching ? "· ↵ done · esc back" : `· esc close (${closeShortcut})`;
+
+const filterHint = (
+  theme: Theme,
+  present: boolean,
+  shortcutText: string,
+): ReadonlyArray<JSX.Element> =>
+  present
+    ? [
+        h(
+          "text",
+          { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 },
+          `· / filter (${shortcutText})`,
+        ),
+      ]
+    : [];
 
 /**
  * The one blade component. A blade author declares columns, sections, a
@@ -239,10 +329,18 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
   const theme = spec.context.theme;
   const inner = Math.max(0, spec.panel.width - 2);
 
+  const filter = spec.filter;
+  const [query, setQuery] = createSignal("");
+  const [searching, setSearching] = createSignal(false);
+
   // One row list in selection order; every read downstream goes through
   // this memo, so a message landing mid-render cannot fork the totals.
-  const rows = createMemo(() => flatten(spec.sections()));
-  const emptyText = (): string | undefined => (rows().length > 0 ? undefined : spec.empty());
+  const allRows = createMemo(() => flatten(spec.sections()));
+  const rows = createMemo(() =>
+    filter === undefined ? allRows() : filterRows(allRows(), query(), filter.matches),
+  );
+  const emptyText = (): string | undefined =>
+    rows().length > 0 ? undefined : emptyForQuery(query(), spec.empty);
 
   const [selected, setSelected] = createSignal(0);
   /** The clamped selection index: a revert can shorten the list under the
@@ -277,14 +375,18 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
   };
 
   spec.context.keymap.layer(() => ({
-    enabled: () => spec.panel.focused,
+    enabled: () => spec.panel.focused && !searching(),
     // No letter bindings: a panel open beside the prompt must never eat a
     // letter someone is typing. Arrows and escape cannot collide with prose.
+    // A filter blade binds `/` instead, and only while the panel is focused:
+    // the layer is off while the prompt owns the keyboard, and off again
+    // while the filter input owns it.
     commands: bladeCommands({
       id: spec.id,
       title: spec.title,
       close: () => spec.panel.close(),
       expand: spec.expand === undefined ? undefined : toggleExpand,
+      search: filter === undefined ? undefined : () => setSearching(true),
       moveRow: move,
       nested:
         table === undefined
@@ -295,6 +397,14 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
             },
     }),
   }));
+
+  bindSearchEscape(
+    filter,
+    spec.context.renderer,
+    searching,
+    () => spec.panel.focused,
+    () => setSearching(false),
+  );
 
   const resolved = createMemo(() => resolveColumns(spec.columns, rows(), inner));
   const pickedResolved = createMemo(() =>
@@ -316,6 +426,21 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
   /** One empty row, never a shareable one: shrinking air would move the
    * bands it separates. */
   const air = (): JSX.Element => h("box", { height: 1, flexShrink: 0 });
+
+  const filterRow = (): JSX.Element | null =>
+    filter === undefined
+      ? null
+      : filterInputRow(theme, {
+          placeholder: filter.placeholder,
+          query,
+          searching,
+          focused: () => spec.panel.focused,
+          onInput: (value: string) => {
+            setQuery(value);
+            setSelected(0);
+          },
+          onSubmit: () => setSearching(false),
+        });
 
   /** The head over one section's rows: every column's head in declaration
    * order — the flexible column's slot carries the section's own label —
@@ -379,6 +504,7 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
       ),
     ),
     rule(),
+    filterRow(),
     air(),
     show(
       () => emptyText() === undefined,
@@ -610,10 +736,9 @@ export const blade = <Row, Picked = undefined>(spec: BladeSpec<Row, Picked>): JS
           ...(spec.expand === undefined
             ? []
             : [h("text", { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 }, "· ↵ expand")]),
-          h(
-            "text",
-            { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 },
-            `· esc close (${shortcut(`${spec.id}.close`, "escape")})`,
+          ...filterHint(theme, filter !== undefined, shortcut(`${spec.id}.search`, "/")),
+          h("text", { fg: theme.text.faint, wrapMode: "none", flexShrink: 0 }, () =>
+            escHint(searching(), shortcut(`${spec.id}.close`, "escape")),
           ),
         ),
     ),
