@@ -196,11 +196,11 @@ const Refused = Schema.Struct({
 export const Output = Schema.Union([DetectResult, AuditResult, Refused]);
 ```
 
-`Report` carries `directory`, `mode`, `compatible`, `framework`, `solid` (`declared`, `resolved`, `line`, `prerelease`), optional `start`, `router`, and `meta` package lines, optional `jsxImportSource`, `config` (`appConfig`, `viteConfig`, `startPlugin`, `solidPlugin`), `evidence`, `warnings`, and `incompatible` (tools/definitions/solidjs/detect.ts:27-51). `directory` is relative to the caller's base, or absolute when the target sits outside it, and the base defaults to the target itself (tools/definitions/solidjs/detect.ts:637-641). A `Finding` carries `rule`, `severity` (`"error"` or `"warn"`), `file`, optional `line`, `message`, and `fix` (tools/definitions/solidjs/audit.ts:39-46). `AUDIT_RULES` holds the 18 rule ids, and the catalogue names every one (tools/definitions/solidjs/audit.ts:16-35, skills/definitions/solidjs-best-practices/references/anti-patterns.md:3). Severity depends on the rule and on the detected mode, so `v2-effect-arity` is an error on `solid-2` and a warning on `mixed` (tools/definitions/solidjs/audit.ts:408-411).
+`Report` carries `directory`, `mode`, `compatible`, `framework`, `solid` (`declared`, `resolved`, `line`, `prerelease`), optional `start`, `router`, and `meta` package lines, optional `jsxImportSource`, `config` (`appConfig`, `viteConfig`, `startPlugin`, `solidPlugin`), `evidence`, `warnings`, and `incompatible` (tools/definitions/solidjs/detect.ts:30). `directory` is relative to the caller's base, or absolute when the target sits outside it, and the base defaults to the target itself (tools/definitions/solidjs/detect.ts:640). A `Finding` carries `rule`, `severity` (`"error"` or `"warn"`), `file`, optional `line`, `message`, and `fix` (tools/definitions/solidjs/audit.ts:39-46). `AUDIT_RULES` holds the 18 rule ids, and the catalogue names every one (tools/definitions/solidjs/audit.ts:16-35, skills/definitions/solidjs-best-practices/references/anti-patterns.md:3). Severity depends on the rule and on the detected mode, so `v2-effect-arity` is an error on `solid-2` and a warning on `mixed` (tools/definitions/solidjs/audit.ts:408-411).
 
-- **Errors:** a `target` that does not exist returns `status: "refused"` with `Cannot read <target>: <message>` (tools/definitions/solidjs/execute.ts:148-157). A `target` that is not a directory returns `status: "refused"` with `Not a directory: <target>` (tools/definitions/solidjs/execute.ts:148-157). A call that crosses a read bound returns `status: "refused"` with the bound message for either action, such as `Source files exceed preload bound (200)` (tools/definitions/solidjs/execute.ts:166-185). An unknown action or an unknown `rule` fails the input schema (tools/definitions/solidjs/execute.ts:19, tools/definitions/solidjs/execute.ts:90).
+- **Errors:** a `target` that does not exist returns `status: "refused"` with `Cannot read <target>: <message>` (tools/definitions/solidjs/execute.ts:163). A `target` that is not a directory returns `status: "refused"` with `Not a directory: <target>` (tools/definitions/solidjs/execute.ts:163). A call that crosses a read bound returns `status: "refused"` with the bound message for either action, such as `Source files exceed preload bound (200)` (tools/definitions/solidjs/execute.ts:148-157). An unknown action or an unknown `rule` fails the input schema (tools/definitions/solidjs/execute.ts:19, tools/definitions/solidjs/execute.ts:90).
 
-`detect` and `audit` are also exported for a direct caller: `detect(directory: string, options?: DetectOptions)` returns a `Report` (tools/definitions/solidjs/detect.ts:455), and `audit(directory: string, options?: DetectOptions)` returns an `Audit` (tools/definitions/solidjs/audit.ts:466). `DetectOptions` adds `base`, `signal`, `canRead`, `maxSourceFiles`, `maxFileBytes`, `maxTotalBytes`, and `maxLockBytes`, and throws `DetectAbortedError` or `DetectBoundedError` when one applies (tools/definitions/solidjs/detect.ts:53-61).
+`detect` and `audit` are also exported for a direct caller: `detect(directory: string, options?: DetectOptions)` returns a `Report` (tools/definitions/solidjs/detect.ts:458), and `audit(directory: string, options?: DetectOptions)` returns an `Audit` (tools/definitions/solidjs/audit.ts:466). `DetectOptions` adds `base`, `signal`, `canRead`, `maxSourceFiles`, `maxFileBytes`, `maxTotalBytes`, and `maxLockBytes`, and throws `DetectAbortedError` or `DetectBoundedError` when one applies (tools/definitions/solidjs/detect.ts:56).
 
 ### `solidjs-best-practices`
 
@@ -243,21 +243,21 @@ sequenceDiagram
   Tool-->>Model: page, totals, truncated
 ```
 
-A call reads the tree and returns, so `codemode.idempotent` is safe at a Code Mode suspend. The feature writes no file, opens no cache, and keeps no state between calls. Order matters. The preload runs before the first model turn. `audit` runs `detect` before it reads a source file, so every finding reflects one verdict. The preload runs again when the model calls the skill tool, and an existing preload block on the result suppresses a second one (skills/preload.ts:798). The tool passes `SOLIDJS_DETECT_BOUNDS` to both actions, and it turns `DetectBoundedError` into `status: "refused"` with the cap message (tools/definitions/solidjs/execute.ts:8-13, tools/definitions/solidjs/execute.ts:166-185). The preload turns the same error into `kind: "skip"` (skills/definitions/solidjs-best-practices/index.ts:102-107).
+A call reads the tree and returns, so `codemode.idempotent` is safe at a Code Mode suspend. The feature writes no file, opens no cache, and keeps no state between calls. Order matters. The preload runs before the first model turn. `audit` runs `detect` before it reads a source file, so every finding reflects one verdict. The preload runs again when the model calls the skill tool, and an existing preload block on the result suppresses a second one (skills/preload.ts:798). The tool passes `SOLIDJS_DETECT_BOUNDS` to both actions, and it turns `DetectBoundedError` into `status: "refused"` with the cap message (tools/definitions/solidjs/execute.ts:8-13, tools/definitions/solidjs/execute.ts:148-157). The preload turns the same error into `kind: "skip"` (skills/definitions/solidjs-best-practices/index.ts:102-107).
 
 ## 7. Failure modes
 
 | Condition | Surface | Recovery |
 | --- | --- | --- |
-| `target` is missing | `status: "refused"`, `problems: "Cannot read <target>: ENOENT ..."` (tools/definitions/solidjs/execute.ts:148-157) | fix the path |
-| `target` is a file | `status: "refused"`, `problems: "Not a directory: <target>"` (tools/definitions/solidjs/execute.ts:148-157) | pass a directory |
-| no Solid evidence | `mode: "unknown"`, `compatible: false`, empty `evidence` (tools/definitions/solidjs/detect.ts:625-631) | ask which version the project uses |
-| both lines in one tree | `mode: "mixed"`, one `version-mixing` finding (tools/definitions/solidjs/detect.ts:563-567) | pick one line and migrate the module |
-| Solid 2 with SolidStart | `compatible: false`, an `incompatible` string that names the peer range (tools/definitions/solidjs/detect.ts:569-573) | keep Solid 1.9 or drop SolidStart |
+| `target` is missing | `status: "refused"`, `problems: "Cannot read <target>: ENOENT ..."` (tools/definitions/solidjs/execute.ts:163) | fix the path |
+| `target` is a file | `status: "refused"`, `problems: "Not a directory: <target>"` (tools/definitions/solidjs/execute.ts:163) | pass a directory |
+| no Solid evidence | `mode: "unknown"`, `compatible: false`, empty `evidence` (tools/definitions/solidjs/detect.ts:628) | ask which version the project uses |
+| both lines in one tree | `mode: "mixed"`, one `version-mixing` finding (tools/definitions/solidjs/detect.ts:566) | pick one line and migrate the module |
+| Solid 2 with SolidStart | `compatible: false`, an `incompatible` string that names the peer range (tools/definitions/solidjs/detect.ts:572) | keep Solid 1.9 or drop SolidStart |
 | `rule` is a typo | the input schema refuses the call, so no audit runs (tools/definitions/solidjs/execute.ts:19, tools/definitions/solidjs/execute.ts:90) | read the ids from `AUDIT_RULES` |
-| `offset` is past the end | `findings: []`, `total: 3`, `truncated: false` (tools/definitions/solidjs/execute.ts:192-194) | reset `offset` |
+| `offset` is past the end | `findings: []`, `total: 3`, `truncated: false` (tools/definitions/solidjs/execute.ts:193) | reset `offset` |
 | the preload hits a read bound | no block, the prompt continues (skills/definitions/solidjs-best-practices/index.ts:102-107) | narrow `target`, or ask the skill for one subtree |
-| the tree is large | `status: "refused"`, `problems: "Source files exceed preload bound (200)"` for both actions (tools/definitions/solidjs/execute.ts:166-185) | pass `target` at a smaller directory |
+| the tree is large | `status: "refused"`, `problems: "Source files exceed preload bound (200)"` for both actions (tools/definitions/solidjs/execute.ts:148-157) | pass `target` at a smaller directory |
 
 ## 8. Evidence
 
@@ -367,14 +367,14 @@ The fixtures pin each verdict: `v1`, `v2`, `start-v1`, `start-v2`, `start-v2-on-
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| `limit` and `offset` use `Schema.Number`, so a fraction or a negative decodes and then silently truncates or clamps, where `Schema.Int` would refuse it | tools/definitions/solidjs/execute.ts:94-99 and tools/definitions/solidjs/execute.ts:202-204. A `limit: 1.5` returned one finding, and an `offset: -5` returned the page from zero | #196 |
+| `limit` and `offset` use `Schema.Number`, so a fraction or a negative decodes and then silently truncates or clamps, where `Schema.Int` would refuse it | tools/definitions/solidjs/execute.ts:94-99 and tools/definitions/solidjs/execute.ts:203. A `limit: 1.5` returned one finding, and an `offset: -5` returned the page from zero | #196 |
 
-The seven gap-lens checks keep their previous verdicts except on the closed gaps. Check 1 names `ctx.location.directory`, `ctx.tool.transform`, `ctx.skill.transform`, and the session and tool hooks. It no longer measures a `process.cwd()` deviation, because `report.directory` follows the caller's base (tools/definitions/solidjs/detect.ts:637-641). Check 4 passes because `permission: "read"` is the host action name. The refusal for a bad `target` is a validation result inside `execute`, not a security boundary. Check 5 fails once, on `limit` and `offset`. Check 6 passes because a read-only tool may set `codemode.idempotent`, and it writes nothing. Check 7 passes for the OpenCode claims at `v2.5.1`.
+The seven gap-lens checks keep their previous verdicts except on the closed gaps. Check 1 names `ctx.location.directory`, `ctx.tool.transform`, `ctx.skill.transform`, and the session and tool hooks. It no longer measures a `process.cwd()` deviation, because `report.directory` follows the caller's base (tools/definitions/solidjs/detect.ts:640). Check 4 passes because `permission: "read"` is the host action name. The refusal for a bad `target` is a validation result inside `execute`, not a security boundary. Check 5 fails once, on `limit` and `offset`. Check 6 passes because a read-only tool may set `codemode.idempotent`, and it writes nothing. Check 7 passes for the OpenCode claims at `v2.5.1`.
 
 ## 10. References
 
-- **Entry points:** tools/definitions/solidjs/index.ts:25, tools/definitions/solidjs/detect.ts:455, tools/definitions/solidjs/audit.ts:466, skills/definitions/solidjs-best-practices/index.ts:113
-- **Internals:** tools/definitions/solidjs/detect.ts:238, tools/definitions/solidjs/detect.ts:258, tools/definitions/solidjs/detect.ts:319, tools/definitions/solidjs/audit.ts:190, tools/definitions/solidjs/audit.ts:454, skills/preload.ts:702, skills/preload.ts:904
+- **Entry points:** tools/definitions/solidjs/index.ts:25, tools/definitions/solidjs/detect.ts:458, tools/definitions/solidjs/audit.ts:466, skills/definitions/solidjs-best-practices/index.ts:113
+- **Internals:** tools/definitions/solidjs/detect.ts:241, tools/definitions/solidjs/detect.ts:261, tools/definitions/solidjs/detect.ts:322, tools/definitions/solidjs/audit.ts:190, tools/definitions/solidjs/audit.ts:454, skills/preload.ts:702, skills/preload.ts:904
 - **Registration:** tools/index.ts:57, skills/index.ts:16, skills/index.ts:26
 - **Catalogue:** skills/definitions/solidjs-best-practices/SKILL.md:5, skills/definitions/solidjs-best-practices/references/anti-patterns.md:3, skills/definitions/solidjs-best-practices/references/version-gate.md
 - **Tests:** test/tools/solidjs.test.ts, test/skills/solidjs-best-practices.test.ts

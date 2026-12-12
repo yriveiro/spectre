@@ -10,6 +10,9 @@
  * and it says `unknown` rather than guessing from a filename.
  *
  * The `solidjs` tool is the agent surface; the tests call this function directly.
+ * This promise API is also consumed cross-folder by the solidjs-best-practices
+ * preload and the stack-profile SolidJS detector, which is why it is not an
+ * Effect generator and why its errors stay `DetectBoundedError` instances.
  */
 
 import { join, relative, resolve, sep } from "node:path";

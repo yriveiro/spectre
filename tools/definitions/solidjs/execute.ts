@@ -141,6 +141,21 @@ const refuse = (action: "detect" | "audit", problems: string): Result => ({
   output: { status: "refused" as const, action, problems },
 });
 
+type Attempt<T> =
+  | { readonly _tag: "ok"; readonly value: T }
+  | { readonly _tag: "refused"; readonly problems: string };
+
+const attemptBounded = <T>(run: () => Promise<T>): Effect.Effect<Attempt<T>> =>
+  Effect.gen(function* () {
+    const attempted = yield* Effect.result(
+      Effect.tryPromise({ try: run, catch: (cause) => cause }),
+    );
+    if (attempted._tag === "Success") return { _tag: "ok" as const, value: attempted.success };
+    if (attempted.failure instanceof DetectBoundedError)
+      return { _tag: "refused" as const, problems: attempted.failure.message };
+    return yield* Effect.failCause(Cause.die(attempted.failure));
+  });
+
 export const executeSolidjs = (directory: AbsolutePath) =>
   Effect.fn("spectre.solidjs.execute")(function* (input: typeof Input.Type) {
     const asked = input.target ?? ".";
@@ -157,34 +172,20 @@ export const executeSolidjs = (directory: AbsolutePath) =>
       return refuse(input.action ?? "detect", `Not a directory: ${asked}`);
 
     if (input.action !== "audit") {
-      const attempted = yield* Effect.result(
-        Effect.tryPromise({
-          try: () => detect(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
-          catch: (cause) => cause,
-        }),
+      const attempted = yield* attemptBounded(() =>
+        detect(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
       );
-      if (attempted._tag === "Failure") {
-        if (attempted.failure instanceof DetectBoundedError)
-          return refuse("detect", attempted.failure.message);
-        return yield* Effect.failCause(Cause.die(attempted.failure));
-      }
+      if (attempted._tag === "refused") return refuse("detect", attempted.problems);
       return {
-        output: { status: "ok" as const, action: "detect" as const, report: attempted.success },
+        output: { status: "ok" as const, action: "detect" as const, report: attempted.value },
       } satisfies Result;
     }
 
-    const attempted = yield* Effect.result(
-      Effect.tryPromise({
-        try: () => audit(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
-        catch: (cause) => cause,
-      }),
+    const attempted = yield* attemptBounded(() =>
+      audit(target, { ...SOLIDJS_DETECT_BOUNDS, base: directory }),
     );
-    if (attempted._tag === "Failure") {
-      if (attempted.failure instanceof DetectBoundedError)
-        return refuse("audit", attempted.failure.message);
-      return yield* Effect.failCause(Cause.die(attempted.failure));
-    }
-    const result = attempted.success;
+    if (attempted._tag === "refused") return refuse("audit", attempted.problems);
+    const result = attempted.value;
     const filtered =
       input.rule === undefined
         ? result.findings
