@@ -2077,6 +2077,8 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
       "session.panel",
       "sidebar.content",
       "session.panel",
+      "sidebar.content",
+      "session.panel",
     ]);
     if (commandRun === undefined) throw new Error("the entrypoint registered no opener command");
     commandRun();
