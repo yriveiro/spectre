@@ -1,9 +1,9 @@
 import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { assertPermission } from "#tools/guard";
-import { provideWith } from "#tools/result";
+import { statOrFail } from "#tools/paths";
 
 const SKIP = new Set(["node_modules", ".git", "dist", "build", "coverage", ".next", ".turbo"]);
 
@@ -107,24 +107,8 @@ const scanFile = (text: string, ext: string): ReadonlyArray<RawHit> => {
 };
 
 const filesIn = Effect.fn("spectre.comments.filesIn")(function* (target: string) {
-  const stat = yield* Effect.result(
-    Effect.tryPromise({
-      try: () => Bun.file(target).stat(),
-      catch: (cause) => cause,
-    }),
-  );
-  if (stat._tag === "Failure") {
-    const cause = stat.failure;
-    const code = (cause as { readonly code?: unknown } | null)?.code;
-    return yield* Effect.fail(
-      code === "ENOENT"
-        ? new Error("no such file or directory")
-        : cause instanceof Error
-          ? cause
-          : new Error(String(cause)),
-    );
-  }
-  if (stat.success.isFile()) return [target] as const;
+  const stat = yield* statOrFail(target);
+  if (stat.isFile()) return [target] as const;
 
   const collected = yield* Effect.result(
     Effect.tryPromise({
@@ -149,7 +133,6 @@ const filesIn = Effect.fn("spectre.comments.filesIn")(function* (target: string)
 
 const reason = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 
-/** Whether `target` is lexically at or under `root`. */
 const within = (root: string, target: string): boolean => {
   const rel = relative(root, target);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
@@ -162,8 +145,7 @@ const realOf = Effect.fn("spectre.comments.realpath")(function* (path: string) {
   return found._tag === "Success" ? found.success : undefined;
 });
 
-/** Read and scan one file, refusing a real path that leaves the root. */
-const scanInto = Effect.fn("spectre.comments.scanFile")(function* (
+const scanInto = Effect.fn("spectre.comments.scanInto")(function* (
   directory: string,
   file: string,
   root: string,
@@ -240,7 +222,7 @@ const inventory = Effect.fn("spectre.comments.inventory")(function* (
 
 type Result = Tool.Result<typeof Output>;
 
-const executeComments = (ctx: Plugin.Context) =>
+export const executeComments = (ctx: Plugin.Context) =>
   Effect.fn("spectre.comments.execute")(function* (
     input: typeof Input.Type,
     context: Tool.Context,
@@ -272,25 +254,3 @@ const executeComments = (ctx: Plugin.Context) =>
 
     return { output: { ...page, errors: [...refused, ...page.errors] } } satisfies Result;
   });
-
-interface CommentsInterface {
-  readonly execute: (
-    input: typeof Input.Type,
-    context: Tool.Context,
-  ) => Effect.Effect<Result, Tool.Error>;
-}
-
-export class Comments extends Context.Service<Comments, CommentsInterface>()("spectre/Comments") {}
-
-const layerFor = (ctx: Plugin.Context) =>
-  Layer.succeed(Comments)({
-    execute: (input, context) => executeComments(ctx)(input, context),
-  });
-
-export const appLayer = (ctx: Plugin.Context) => layerFor(ctx);
-
-export const provideComments = <A, E>(
-  ctx: Plugin.Context,
-  context: Context.Context<Comments> | undefined,
-  program: Effect.Effect<A, E, Comments>,
-): Effect.Effect<A, E, never> => provideWith(appLayer(ctx), context, program);

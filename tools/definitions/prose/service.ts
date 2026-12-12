@@ -2,6 +2,7 @@ import { relative, resolve } from "node:path";
 import { Tool } from "@opencode/plugin/effect";
 import type { AbsolutePath } from "@opencode/schema/schema";
 import { Context, Effect, Layer, Schema } from "effect";
+import { statOrFail } from "#tools/paths";
 import { Process } from "#tools/process";
 import { Routing } from "../routing/service";
 import { approves, deciding, type Loaded, loadDictionary, lookup } from "./dictionary";
@@ -83,21 +84,8 @@ const DEFAULT_LIMIT = 400;
 const PROSE = new Set([".md", ".mdx", ".markdown"]);
 
 const filesIn = Effect.fn("spectre.prose.filesIn")(function* (target: string) {
-  const stat = yield* Effect.result(
-    Effect.tryPromise({ try: () => Bun.file(target).stat(), catch: (cause) => cause }),
-  );
-  if (stat._tag === "Failure") {
-    const cause = stat.failure;
-    const code = (cause as { readonly code?: unknown } | null)?.code;
-    return yield* Effect.fail(
-      code === "ENOENT"
-        ? new Error("no such file or directory")
-        : cause instanceof Error
-          ? cause
-          : new Error(String(cause)),
-    );
-  }
-  if (stat.success.isFile()) return [target] as const;
+  const stat = yield* statOrFail(target);
+  if (stat.isFile()) return [target] as const;
 
   const found = yield* Effect.result(
     Effect.tryPromise({

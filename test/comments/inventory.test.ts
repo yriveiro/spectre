@@ -490,3 +490,30 @@ describe("optionalKey wire boundary", () => {
     expect(() => Schema.encodeSync(Input)({ targets: [], offset: undefined } as never)).toThrow();
   });
 });
+
+describe("stat failure reasons", () => {
+  test("a missing target keeps the plain ENOENT reason", async () => {
+    const root = await scratchRoot();
+    const page = await execute(root, ["nope.ts"]);
+    expect(page.errors).toEqual([{ target: "nope.ts", reason: "no such file or directory" }]);
+  });
+
+  test("a target under a denied directory keeps the real cause", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/denied/inside.ts`, "// hidden\n");
+    await Bun.$`chmod 000 ${root}/denied`.quiet();
+    try {
+      const page = await execute(root, ["denied/inside.ts"]);
+      expect(page.errors[0]?.reason).toContain("EACCES");
+    } finally {
+      await Bun.$`chmod 700 ${root}/denied`.quiet();
+    }
+  });
+
+  test("a path through a file keeps the real ENOTDIR cause", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/a.ts`, "// one\n");
+    const page = await execute(root, ["a.ts/child"]);
+    expect(page.errors[0]?.reason).toContain("ENOTDIR");
+  });
+});
