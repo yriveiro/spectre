@@ -158,6 +158,7 @@ type BladeSpec<Row, Picked> = {
   rowKey?: (row: Row) => string
   summary: () => ReadonlyArray<SummaryLine>
   detail?: Detail<Row, Picked>
+  filter?: { placeholder: string; matches: (row: Row, query: string) => boolean }
 }
 ```
 
@@ -173,7 +174,7 @@ type BladeSpec<Row, Picked> = {
 | `rowKey` | `(row: Row) => string` | no | row position | keys the fold set, so a reorder keeps a row open |
 | `detail` | `Detail<Row, Picked>` | no | unset | `table`, `bands`, `cap`, `labelColumn`, `indent` |
 
-- **Returns / effects:** a full-panel element. It binds `escape` to `panel.close()`, `up` and `down` to the clamped selection, and `enter` to the fold when `expand` is set (`tui/blade.tsx:279-297`). When the spec declares a detail table, `left` and `right` move the nested selection, clamped to its first and last row (`tui/blade.tsx:197-225`). It creates its own keymap layer, so the keys vanish when the host unmounts the panel. Column widths, the section fold, and the band cap come from `tui/blade-layout.ts`, which holds no Solid code and is tested as pure data.
+- **Returns / effects:** a full-panel element. It binds `escape` to `panel.close()`, `up` and `down` to the clamped selection, and `enter` to the fold when `expand` is set (`tui/blade.tsx:377-399`). When the spec declares a detail table, `left` and `right` move the nested selection, clamped to its first and last row (`tui/blade.tsx:204-238`). It creates its own keymap layer, so the keys vanish when the host unmounts the panel. A spec with `filter` binds `/` to a one-line input under the title rule (`tui/blade.tsx:267`). While the input owns the keyboard the layer is off, and `escape` leaves the input instead of closing the panel (`tui/blade.tsx:401`). Column widths, the section fold, and the band cap come from `tui/blade-layout.ts`, which holds no Solid code and is tested as pure data.
 - **Errors:** `resolveColumns` throws `a blade declares exactly one flexible column, got ${flexible.length}` when a spec declares zero or two (`tui/blade-layout.ts:84`).
 
 ### `registerSidebarPanel` and `registerTranscriptSidebarPanel`
@@ -282,9 +283,9 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `name` | `"spectre.skills"` | yes | none | the panel id, declared at `tui/skills/index.tsx:8` |
 | `viewKey` | `"skills.view"` | yes | `{ open: true }` | the block's fold state |
 | `report` | `(messages, boundary) => SkillReport` | yes | none | `skillUsage`, joined to the catalog by `skillRows` |
-| `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `enter` for the fold |
+| `keys` | blade layer | yes | none | `escape`, `up`, `down`, `enter` for the fold, and `/` for the filter input |
 
-- **Returns / effects:** columns `skill`, `status`, `loads`, and `via`, with loaded skills first. `enter` folds the description and the trigger counts (`tui/skills/blade.tsx:85`). The catalog sync fires when `skill.list` is unset or empty (`tui/skills/index.tsx:17`). The block hides when the session loaded nothing and the catalog is empty (`tui/skills/sidebar.tsx:31`).
+- **Returns / effects:** columns `skill`, `status`, `loads`, and `via`, with loaded skills first. `enter` folds the description and the trigger counts (`tui/skills/blade.tsx:88`). `/` focuses the filter input under the title rule. Typing filters by id, name, and description (`tui/skills/blade.tsx:45`). `enter` and `escape` leave the input without closing the panel. The catalog sync fires when `skill.list` is unset or empty (`tui/skills/index.tsx:17`). The block hides when the session loaded nothing and the catalog is empty (`tui/skills/sidebar.tsx:31`).
 - **Errors:** none. A failed or streaming `skill` call loads nothing. A skill the session loaded but the catalog no longer lists keeps its own row.
 
 ### Opener and artifact commands
@@ -393,7 +394,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tui/index.tsx:52`, `tui/index.tsx:21`, `tui/artifacts/index.ts:82`
-- **Internals:** `tui/blade.tsx:238`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:61`, `tui/artifacts/server.ts:669`
+- **Internals:** `tui/blade.tsx:328`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:50`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:64`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`, `test/tui/skills-usage.test.ts`, `test/tui/skills-blade.test.ts`, `test/tui/skills-sidebar.test.ts`
 - **Upstream:** `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2139`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)
