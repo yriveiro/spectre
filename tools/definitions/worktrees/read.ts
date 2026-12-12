@@ -328,6 +328,161 @@ export const pullRequests = Effect.fn("worktrees.read.pullRequests")(function* (
   return { ok: true as const, prs: decoded.success };
 });
 
+export type Dependency =
+  | {
+      readonly kind: "merged";
+      readonly given: string | number;
+      readonly branch: string;
+      readonly number: number | undefined;
+    }
+  | {
+      readonly kind: "unmerged";
+      readonly given: string | number;
+      readonly branch: string;
+      readonly number: number | undefined;
+      readonly closed: boolean;
+    }
+  | { readonly kind: "missing"; readonly given: string | number; readonly why: string };
+
+const ghRun = Effect.fn("worktrees.read.gh")(function* (cwd: string, args: ReadonlyArray<string>) {
+  const process = yield* Process;
+  const ran = yield* Effect.result(process.run({ command: "gh", args, cwd }));
+  if (ran._tag === "Failure") return { ran: false as const, err: ran.failure.message };
+  return {
+    ran: true as const,
+    out: ran.success.out.trim(),
+    err: ran.success.err.trim(),
+    code: ran.success.code,
+  };
+});
+
+const missingDependency = (given: string | number, why: string): Dependency => ({
+  kind: "missing",
+  given,
+  why,
+});
+
+export const dependencyOf = Effect.fn("worktrees.read.dependency")(function* (
+  cwd: string,
+  given: string | number,
+) {
+  if (typeof given === "number") {
+    const process = yield* Process;
+    if (!(yield* process.available("gh")))
+      return missingDependency(given, "`gh` is not on PATH, so the pull request cannot be read");
+    const view = yield* ghRun(cwd, [
+      "pr",
+      "view",
+      String(given),
+      "--json",
+      "number,state,headRefName",
+    ]);
+    if (!answered(view)) {
+      const first = view.err.split("\n").find((line) => line.trim() !== "");
+      return missingDependency(
+        given,
+        `\`gh pr view ${given}\` failed: ${first?.trim() ?? view.err}`,
+      );
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(view.out);
+    } catch {
+      return missingDependency(given, "`gh pr view` returned output that is not JSON");
+    }
+    const row = parsed as Record<string, unknown> | null;
+    if (
+      row === null ||
+      typeof row !== "object" ||
+      typeof row.state !== "string" ||
+      typeof row.headRefName !== "string"
+    )
+      return missingDependency(
+        given,
+        "`gh pr view` returned a pull request this tool does not accept",
+      );
+    if (row.state === "MERGED")
+      return { kind: "merged" as const, given, branch: row.headRefName, number: given };
+    if (row.state === "OPEN")
+      return {
+        kind: "unmerged" as const,
+        given,
+        branch: row.headRefName,
+        number: given,
+        closed: false,
+      };
+    if (row.state === "CLOSED")
+      return {
+        kind: "unmerged" as const,
+        given,
+        branch: row.headRefName,
+        number: given,
+        closed: true,
+      };
+    return missingDependency(given, `\`gh pr view ${given}\` reported unknown state ${row.state}`);
+  }
+
+  const listed = yield* pullRequests(cwd);
+  if (listed.ok) {
+    const matches = listed.prs.filter((one) => one.headRefName === given);
+    const open = matches.find((one) => one.state === "OPEN");
+    if (open !== undefined)
+      return {
+        kind: "unmerged" as const,
+        given,
+        branch: given,
+        number: open.number,
+        closed: false,
+      };
+    const merged = matches.find((one) => one.state === "MERGED");
+    if (merged !== undefined)
+      return { kind: "merged" as const, given, branch: given, number: merged.number };
+    const closed = matches.find((one) => one.state === "CLOSED");
+    if (closed !== undefined)
+      return {
+        kind: "unmerged" as const,
+        given,
+        branch: given,
+        number: closed.number,
+        closed: true,
+      };
+  }
+  const exists = (yield* branchExists(cwd, given)) || (yield* resolves(cwd, `origin/${given}`));
+  if (exists)
+    return { kind: "unmerged" as const, given, branch: given, number: undefined, closed: false };
+  return missingDependency(
+    given,
+    listed.ok
+      ? "no pull request and no branch with that name"
+      : `no branch with that name locally or on origin, and pull requests could not be listed (${listed.reason})`,
+  );
+});
+
+const bareRef = (ref: string): string => {
+  if (ref.startsWith("refs/heads/")) return ref.slice("refs/heads/".length);
+  if (ref.startsWith("origin/")) return ref.slice("origin/".length);
+  return ref;
+};
+
+export const stacksOn = Effect.fn("worktrees.read.stacksOn")(function* (
+  cwd: string,
+  base: string | undefined,
+  branch: string,
+) {
+  if (base === undefined) return false;
+  if (bareRef(base) === branch) return true;
+  const depRef = (yield* resolves(cwd, branch))
+    ? branch
+    : (yield* resolves(cwd, `origin/${branch}`))
+      ? `origin/${branch}`
+      : undefined;
+  if (depRef === undefined) return false;
+  const depCommit = yield* commitOf(cwd, depRef);
+  const baseCommit = yield* commitOf(cwd, base);
+  if (depCommit.kind !== "read" || baseCommit.kind !== "read") return false;
+  return (yield* isAncestor(cwd, depCommit.value, baseCommit.value)) === true;
+});
+
 /**
  * `Worktree.OperationError` carries `forceRequired`, which the host computes by
  * matching git's own refusal text (`packages/core/src/git.ts` at v2.5.1). A boolean

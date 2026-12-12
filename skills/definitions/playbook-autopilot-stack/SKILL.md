@@ -4,6 +4,13 @@ As `playbook-autopilot-full`, but every item builds and verifies rather than
 merges: the chain is handed to a person who lands it. Capacity is `subagent`, whose
 children always run in the background, and every worker shares this filesystem, so owner paths are disjoint by construction.
 
+A request to close, supersede, or replace a pull request or a worktree with a
+new one does not belong to this playbook. This playbook never closes a pull
+request. Route the request to `playbook-shipping`: verify the stack with
+`tools.spectre.stack`, land a verified mergeable dependency first, and close
+through `tools.spectre.pr` only with `supersedeReason` stated and every head
+commit acknowledged.
+
 ## Start
 
 Call `todowrite` with one entry per phase when the host exposes it (`experimental.todo` on a released build). State the plan when asked and stop. A

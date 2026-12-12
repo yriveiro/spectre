@@ -1,5 +1,7 @@
 import { join } from "node:path";
-import { type ListedWorktree, type PullRequest, trunkOf } from "./read";
+import { type Dependency, type ListedWorktree, type PullRequest, trunkOf } from "./read";
+
+export type { Dependency };
 
 export const BUCKETS = ["hold-wip", "hold-unpushed", "safe", "review"] as const;
 
@@ -174,6 +176,12 @@ export type Start = {
   /** The calling session's directory, or undefined when the call has no session. */
   readonly sessionDirectory: string | undefined;
   readonly rows: ReadonlyArray<ListedWorktree>;
+  /** The caller's declared dependency, resolved, or undefined when none was declared. */
+  readonly dependency: Dependency | undefined;
+  /** Whether the resolved base stacks on the dependency branch. */
+  readonly dependencyStacks: boolean;
+  /** The caller's stated reason the work is independent of an unmerged dependency. */
+  readonly allowUnmergedReason: string | undefined;
 };
 
 /**
@@ -206,7 +214,8 @@ export type Refusal =
   | { readonly kind: "invalid"; readonly why: string }
   | { readonly kind: "wrong-session"; readonly why: string }
   | { readonly kind: "already-taken"; readonly why: string }
-  | { readonly kind: "no-base"; readonly why: string };
+  | { readonly kind: "no-base"; readonly why: string }
+  | { readonly kind: "unmerged-dependency"; readonly why: string };
 
 /**
  * Ordered, and the order is the contract: a session that cannot be placed is told that
@@ -275,7 +284,29 @@ export const refusal = (start: Start): Refusal | undefined => {
     };
   }
 
-  return undefined;
+  return dependencyRefusal(start);
+};
+
+const dependencyRefusal = (start: Start): Refusal | undefined => {
+  if (start.branchState.kind !== "new" || start.dependency === undefined) return undefined;
+  const dependency = start.dependency;
+  if (dependency.kind === "missing")
+    return {
+      kind: "unmerged-dependency",
+      why: `dependsOn ${dependency.given} does not resolve: ${dependency.why}. Name an open or merged pull request number or an existing branch, or drop dependsOn.`,
+    };
+  if (dependency.kind !== "unmerged" || start.dependencyStacks) return undefined;
+  const reason = start.allowUnmergedReason?.trim();
+  if (reason !== undefined && reason !== "") return undefined;
+  const source =
+    dependency.number === undefined
+      ? `branch ${dependency.branch}`
+      : `pull request #${dependency.number} on ${dependency.branch}`;
+  const cut = start.base ?? start.requestedBase ?? "an unresolved base";
+  return {
+    kind: "unmerged-dependency",
+    why: `dependsOn ${dependency.given} is unmerged (${source}${dependency.closed ? ", closed without merging" : ""}), and this start cuts from ${cut}. Stack on it with base: "${dependency.branch}", merge it first, or pass allowUnmergedReason stating why this work is independent.`,
+  };
 };
 
 export type Reads = {
