@@ -17,11 +17,20 @@ const portOf = async (name: string): Promise<number | undefined> => {
   return port === undefined || Number.isNaN(port) ? undefined : port;
 };
 
-const hasMock = (
+const inCatalogue = (
   models: ReadonlyArray<{ readonly providerID: string; readonly id: string }>,
-): boolean => models.some((model) => model.providerID === "mock" && model.id === "resume");
+  providerID: string,
+  id: string,
+): boolean => models.some((model) => model.providerID === providerID && model.id === id);
 
-const config = (baseURL: string): string =>
+const catalogueReady = (
+  models: ReadonlyArray<{ readonly providerID: string; readonly id: string }>,
+  forwardEnabled: boolean,
+): boolean =>
+  inCatalogue(models, "mock", "resume") ||
+  (forwardEnabled && inCatalogue(models, "opencode", "muse-ember-1.1-free"));
+
+const config = (baseURL: string, forwardBaseURL?: string): string =>
   `${JSON.stringify(
     {
       $schema: "https://opencode.ai/config.json",
@@ -39,6 +48,21 @@ const config = (baseURL: string): string =>
             resume: { name: "Resume", tool_call: true },
           },
         },
+        ...(forwardBaseURL === undefined
+          ? {}
+          : {
+              opencode: {
+                name: "OpenCode (forwarded)",
+                npm: "@ai-sdk/openai-compatible",
+                options: {
+                  baseURL: `${forwardBaseURL}/v1`,
+                  apiKey: "forwarded",
+                },
+                models: {
+                  "muse-ember-1.1-free": { name: "Muse Ember 1.1 Free", tool_call: true },
+                },
+              },
+            }),
       },
       experimental: {},
     },
@@ -62,11 +86,15 @@ export const start = async (input: {
   readonly configDir: string;
   readonly pluginDir: string;
   readonly mockBaseURL: string;
+  readonly forwardBaseURL?: string;
 }): Promise<Running> => {
   const name = `spectre-eval-${crypto.randomUUID().slice(0, 8)}`;
   const password = crypto.randomUUID();
   const envFile = `${input.configDir}/server.env`;
-  await Bun.write(`${input.configDir}/opencode.json`, config(input.mockBaseURL));
+  await Bun.write(
+    `${input.configDir}/opencode.json`,
+    config(input.mockBaseURL, input.forwardBaseURL),
+  );
   await Bun.write(envFile, `OPENCODE_SERVER_PASSWORD=${password}\n`);
 
   const run = await (async () => {
@@ -104,7 +132,7 @@ export const start = async (input: {
   for (let attempt = 0; attempt < 40; attempt++) {
     try {
       models = await client.models();
-      if (hasMock(models)) {
+      if (catalogueReady(models, input.forwardBaseURL !== undefined)) {
         found = true;
         break;
       }
