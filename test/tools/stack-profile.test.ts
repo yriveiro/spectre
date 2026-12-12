@@ -273,19 +273,42 @@ describe("optionalKey wire boundary", () => {
       const first = result.rows[0];
       expect(first).toBeDefined();
       if (first !== undefined) {
-        expect(
-          Schema.decodeUnknownOption(Output)({
-            ...result,
-            rows: [{ ...first, framework: undefined }],
-          })._tag,
-        ).toBe("None");
-        expect(() =>
-          Schema.encodeSync(Output)({
-            ...result,
-            rows: [{ ...first, version: { ...first.version, declared: undefined } }],
-          } as never),
-        ).toThrow();
+        const mutations: Array<Record<string, unknown>> = [
+          { ...first, framework: undefined },
+          { ...first, skill: undefined },
+          { ...first, version: { ...first.version, declared: undefined } },
+          { ...first, version: { ...first.version, installed: undefined } },
+          {
+            ...first,
+            evidence: [{ file: "package.json", line: undefined, detail: "probe" }],
+          },
+        ];
+        for (const row of mutations) {
+          expect(Schema.decodeUnknownOption(Output)({ ...result, rows: [row] })._tag).toBe("None");
+          expect(() => Schema.encodeSync(Output)({ ...result, rows: [row] } as never)).toThrow();
+        }
       }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("detector failure degradation", () => {
+  test("an oversized Solid source degrades the SolidJS detector to a problem, other rows still profile", async () => {
+    const root = await workspace({
+      "package.json": JSON.stringify({ dependencies: { "solid-js": "^1.9.0" } }),
+      "tsconfig.json": "{}",
+      "a.ts": "export const a = 1;\n",
+      "big.tsx": "export const x = 1;\n//" + "a".repeat(300_000),
+    });
+    try {
+      const result = await run(root, {});
+      expect(
+        result.problems.some((problem) => problem.startsWith("SolidJS detector failed:")),
+      ).toBe(true);
+      expect(result.rows.map((row) => row.language)).toContain("TypeScript");
+      expect(result.rows.some((row) => row.framework === "SolidJS")).toBe(false);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

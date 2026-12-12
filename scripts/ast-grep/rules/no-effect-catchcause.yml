@@ -62,6 +62,10 @@ files:
   - tools/definitions/stack-profile/index.ts
   - tools/definitions/stack-profile/detect.ts
   - tools/definitions/stack-profile/stacks/solidjs.ts
+  - tools/definitions/stack-profile/stacks/effect.ts
+  - tools/definitions/stack-profile/stacks/elysia.ts
+  - tools/definitions/stack-profile/stacks/opencode.ts
+  - tools/definitions/stack-profile/stacks/typescript.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

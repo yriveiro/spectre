@@ -2,9 +2,9 @@ import { Effect } from "effect";
 import {
   dependencyNames,
   dependencyVersion,
+  type EvidenceItem,
   frameworkRow,
   installedVersion,
-  type Row,
   type StackContext,
 } from "../detect";
 
@@ -18,7 +18,7 @@ export const effectStack = Effect.fn("spectre.stackProfile.effect")(function* (
 
   const declared = dependencyVersion(context.manifest, "effect", context.problems);
   const installed = yield* installedVersion(context.workspace, "effect", context.problems);
-  const evidence: Row["evidence"] = [];
+  const evidence: Array<EvidenceItem> = [];
   if (declared !== undefined) {
     evidence.push({ file: "package.json", detail: `effect ${declared}` });
   } else {

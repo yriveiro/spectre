@@ -1,10 +1,5 @@
 import { Effect } from "effect";
-import {
-  DetectAbortedError,
-  DetectBoundedError,
-  detect,
-  SOLIDJS_DETECT_BOUNDS,
-} from "../../solidjs";
+import { detect, SOLIDJS_DETECT_BOUNDS } from "../../solidjs";
 import { dependencyNames, frameworkRow, MAX_EVIDENCE, type StackContext } from "../detect";
 
 const isSolidPackage = (name: string): boolean =>
@@ -17,18 +12,14 @@ export const solidjsStack = Effect.fn("spectre.stackProfile.solidjs")(function* 
 
   const attempted = yield* Effect.result(
     Effect.tryPromise({
-      try: () => detect(context.workspace, { ...SOLIDJS_DETECT_BOUNDS, base: context.workspace }),
+      try: (signal) =>
+        detect(context.workspace, { ...SOLIDJS_DETECT_BOUNDS, base: context.workspace, signal }),
       catch: (cause) => cause,
     }),
   );
   if (attempted._tag === "Failure") {
     const cause = attempted.failure;
-    const message =
-      cause instanceof DetectBoundedError || cause instanceof DetectAbortedError
-        ? cause.message
-        : cause instanceof Error
-          ? cause.message
-          : String(cause);
+    const message = cause instanceof Error ? cause.message : String(cause);
     context.problems.push(`SolidJS detector failed: ${message}`);
     return undefined;
   }

@@ -3,11 +3,11 @@ import { Effect } from "effect";
 import {
   confidenceOf,
   dependencyVersion,
+  type EvidenceItem,
   fileExists,
   MAX_EVIDENCE,
   mappedId,
   mappedIds,
-  type Row,
   type StackContext,
 } from "../detect";
 
@@ -23,7 +23,7 @@ export const typescriptStack = Effect.fn("spectre.stackProfile.typescript")(func
   if (!hasConfig && !hasPath) return undefined;
 
   const declared = dependencyVersion(context.manifest, "typescript", context.problems);
-  const evidence: Row["evidence"] = [];
+  const evidence: Array<EvidenceItem> = [];
   if (hasConfig)
     evidence.push({ file: "tsconfig.json", detail: "TypeScript project configuration" });
   if (declared !== undefined)

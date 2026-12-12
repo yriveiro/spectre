@@ -10,57 +10,12 @@ import {
   MAX_ROWS,
   type Manifest,
   type Row,
+  RowSchema,
   readJson,
   type StackContext,
+  statFile,
 } from "./detect";
 import { DETECTORS } from "./stacks";
-
-const Evidence = Schema.Struct({
-  file: Schema.String.annotate({
-    description: "Project-relative file, or `package.json` for a manifest entry.",
-  }),
-  line: Schema.optionalKey(Schema.Number).annotate({
-    description: "1-based line when the evidence is a source hit.",
-  }),
-  detail: Schema.String.annotate({
-    description: "What the file proved, such as the declared range or the installed version.",
-  }),
-});
-
-const Version = Schema.Struct({
-  declared: Schema.optionalKey(Schema.String).annotate({
-    description: "Dependency range declared in the workspace manifest.",
-  }),
-  installed: Schema.optionalKey(Schema.String).annotate({
-    description: "Version read from `node_modules`; omitted when no install was found.",
-  }),
-});
-
-const RowSchema = Schema.Struct({
-  language: Schema.String.annotate({
-    description: "Base language of the row, such as `TypeScript`.",
-  }),
-  framework: Schema.optionalKey(Schema.String).annotate({
-    description: "Stack or framework layered on the language, such as `Effect` or `SolidJS`.",
-  }),
-  version: Version,
-  confidence: Schema.Literals(["detected", "inferred"]).annotate({
-    description:
-      "`detected` when a manifest proves the stack and the supplied paths are in its language, or when no paths were supplied; `inferred` when only a path extension suggests the stack.",
-  }),
-  skill: Schema.optionalKey(Schema.String).annotate({
-    description: "Registered stack skill id to load, when the mapping is registered.",
-  }),
-  principles: Schema.Array(Schema.String).annotate({
-    description: "Registered principle ids to apply to this stack.",
-  }),
-  oracle: Schema.String.annotate({
-    description: "Where to read the version or types that define correct API use.",
-  }),
-  evidence: Schema.Array(Evidence).annotate({
-    description: "At most 10 files or lines that justify the row.",
-  }),
-});
 
 export const Input = Schema.Struct({
   paths: Schema.optionalKey(
@@ -123,13 +78,7 @@ const suppliedPaths = Effect.fn("spectre.stackProfile.suppliedPaths")(function* 
       unknown.push(entry);
       continue;
     }
-    const statAttempt = yield* Effect.result(
-      Effect.tryPromise({
-        try: () => Bun.file(absolute).stat(),
-        catch: (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause))),
-      }),
-    );
-    const stat = statAttempt._tag === "Success" ? statAttempt.success : statAttempt.failure;
+    const stat = yield* statFile(absolute);
     if (stat instanceof Error) {
       problems.push(`Cannot read ${entry}: ${stat.message}`);
       unknown.push(entry);
