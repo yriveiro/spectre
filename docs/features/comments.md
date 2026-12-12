@@ -26,7 +26,7 @@ issues: 196
 | Status | built. Read-only, with no config, no cache, and no state |
 | OpenCode surface | `ctx.location.directory` supplies the project root, and `ctx.tool.transform` registers the tool (tools/index.ts:24, tools/index.ts:63) |
 | Entry points | `tools.spectre.comments` inside Code Mode, and the `code-hygiene` skill and `playbook-refactoring` playbook that call it |
-| Configuration | none. The page size default is `DEFAULT_LIMIT = 400` (tools/definitions/comments/index.ts:14) |
+| Configuration | none. The page size default is `DEFAULT_LIMIT = 400` (tools/definitions/comments/service.ts:16) |
 | Tests | test/comments/inventory.test.ts |
 
 ## 1. Problem
@@ -73,7 +73,7 @@ flowchart LR
   Output -->|"return"| Execute
 ```
 
-The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:63). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/index.ts:186). The `execute` edge carries the input object, and `inventory` resolves each target against the directory bound at registration (tools/definitions/comments/index.ts:144). A directory target crosses `walk` to `filesIn`, which globs a fixed extension list, drops the skip set, and sorts the result (tools/definitions/comments/index.ts:110-126). Each file crosses `read` and `scanFile`, where one regular expression tokenizes comments and string literals together (tools/definitions/comments/index.ts:54-58). `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/index.ts:60-65). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/index.ts:169). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
+The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:63). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/service.ts:208). The `execute` edge carries the input object, and `inventory` resolves each target against the directory bound at registration (tools/definitions/comments/service.ts:92). A directory target crosses `walk` to `filesIn`, which globs a fixed extension list, drops the skip set, and sorts the result (tools/definitions/comments/service.ts:109-141). Each file crosses `read` and `scanFile`, where one regular expression tokenizes comments and string literals together (tools/definitions/comments/service.ts:53-57). `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/service.ts:59-64). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/service.ts:97). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
 
 ## 3. How it integrates with OpenCode
 
@@ -124,7 +124,7 @@ Read `suppressions` for the count, and filter `hits` on `kind === "suppression"`
 ### `tools.spectre.comments`
 
 - **Kind:** tool, in the `spectre` namespace, Code Mode idempotent, permission `read`
-- **Signature:** `comments(directory: AbsolutePath): Tool.Info<typeof Input, typeof Output>` (tools/definitions/comments/index.ts:181)
+- **Signature:** `comments(directory: AbsolutePath): Tool.Info<typeof Input, typeof Output>` (tools/definitions/comments/index.ts:10)
 - **Parameters / properties:**
 
 | Name | Type | Required | Default | Meaning |
@@ -133,8 +133,8 @@ Read `suppressions` for the count, and filter `hits` on `kind === "suppression"`
 | `limit` | integer | no | 400 | hits to return in the page, refused below 0 |
 | `offset` | integer | no | 0 | hits to skip before the page starts, refused below 0 |
 
-- **Returns / effects:** one object wrapped by the host as `{ output }` (tools/definitions/comments/index.ts:187). The tool writes no file and keeps no state.
-- **Errors:** no `Tool.Error`. A target that does not resolve becomes an `errors` entry, and the other targets still scan (tools/definitions/comments/index.ts:148-156).
+- **Returns / effects:** one object wrapped by the host as `{ output }` (tools/definitions/comments/service.ts:279). The tool writes no file and keeps no state.
+- **Errors:** no `Tool.Error`. A target that does not resolve becomes an `errors` entry, and the other targets still scan (tools/definitions/comments/service.ts:208-232).
 
 The output shape, copied from source:
 
@@ -167,7 +167,7 @@ const Output = Schema.Struct({
 | `scanned` | files that produced at least one hit, not files read (test/comments/inventory.test.ts:274-278) |
 | `truncated` | true when hits remain after this page |
 
-`file` is relative to the project directory, and a target outside that directory yields a path with a leading `..` (tools/definitions/comments/index.ts:162). `kind` follows three rules in order: a suppression directive wins, then a doc block or a line whose trimmed text starts with `*` or `///`, then `comment` (tools/definitions/comments/index.ts:60-65).
+`file` is relative to the project directory, and a target outside that directory yields a path with a leading `..` (tools/definitions/comments/service.ts:182). `kind` follows three rules in order: a suppression directive wins, then a doc block or a line whose trimmed text starts with `*` or `///`, then `comment` (tools/definitions/comments/service.ts:59-64).
 
 ## 6. Lifecycle
 
@@ -189,19 +189,19 @@ sequenceDiagram
   Execute-->>Model: result
 ```
 
-Registration happens once per project instance, and `execute` runs per call. A call reads every file in scope, so work grows with the tree, not with `limit`. `limit` and `offset` only cut the returned array (tools/definitions/comments/index.ts:178). The tool holds no state between calls, so `codemode.idempotent` is honest here. A suspend and a re-run read the same files and return the same page. Order is deterministic because `filesIn` sorts its result and `inventory` keeps the target order (tools/definitions/comments/index.ts:125). A file that changes between two calls changes the output, and that is the only source of variation.
+Registration happens once per project instance, and `execute` runs per call. A call reads every file in scope, so work grows with the tree, not with `limit`. `limit` and `offset` only cut the returned array (tools/definitions/comments/service.ts:200). The tool holds no state between calls, so `codemode.idempotent` is honest here. A suspend and a re-run read the same files and return the same page. Order is deterministic because `filesIn` sorts its result and `inventory` keeps the target order (tools/definitions/comments/service.ts:140). A file that changes between two calls changes the output, and that is the only source of variation.
 
 ## 7. Failure modes
 
 | Condition | Surface | Recovery |
 | --- | --- | --- |
-| A target does not resolve | an `errors` entry with reason `no such file or directory` (tools/definitions/comments/index.ts:114), and the other targets still scan | fix the path |
-| A target has no supported file | the target name in `empty` (tools/definitions/comments/index.ts:175) | use a listed extension |
-| A dot directory such as `.github` holds the file | the glob runs with `dot: false` (tools/definitions/comments/index.ts:120), so the file yields no hit | name the file as a target |
+| A target does not resolve | an `errors` entry with reason `no such file or directory` (tools/definitions/comments/service.ts:121), and the other targets still scan | fix the path |
+| A target has no supported file | the target name in `empty` (tools/definitions/comments/service.ts:232) | use a listed extension |
+| A dot directory such as `.github` holds the file | the glob runs with `dot: false` (tools/definitions/comments/service.ts:134), so the file yields no hit | name the file as a target |
 | `limit` or `offset` is negative | a decode refusal (`None`) | pass a non-negative integer |
-| Two targets overlap, such as `.` and a file inside it | the same line appears twice and `total` counts both (tools/definitions/comments/index.ts:145-175) | de-duplicate the target list |
-| A plain block line starts with `*` | the line classifies as `doc`, not `comment` (tools/definitions/comments/index.ts:62) | read `kind` as a hint |
-| A file cannot be read between the walk and the read | an `errors` row names the file and the read reason (tools/definitions/comments/index.ts:161-168), and the other targets still scan | fix the permission, or run the call again |
+| Two targets overlap, such as `.` and a file inside it | the same line appears twice and `total` counts both (tools/definitions/comments/service.ts:195-245) | de-duplicate the target list |
+| A plain block line starts with `*` | the line classifies as `doc`, not `comment` (tools/definitions/comments/service.ts:60) | read `kind` as a hint |
+| A file cannot be read between the walk and the read | an `errors` row names the file and the read reason (tools/definitions/comments/service.ts:172-193), and the other targets still scan | fix the permission, or run the call again |
 
 ## 8. Evidence
 
@@ -263,8 +263,8 @@ The seven gap-lens checks return pass for primitive, registration, scope, permis
 
 ## 10. References
 
-- **Entry points:** tools/definitions/comments/index.ts:190, tools/definitions/comments/index.ts:130
-- **Internals:** tools/definitions/comments/index.ts:70, tools/definitions/comments/index.ts:60, tools/definitions/comments/index.ts:110, tools/definitions/comments/index.ts:14, tools/definitions/comments/index.ts:16, tools/definitions/comments/index.ts:29
+- **Entry points:** tools/definitions/comments/service.ts:249, tools/definitions/comments/service.ts:150
+- **Internals:** tools/definitions/comments/service.ts:69, tools/definitions/comments/service.ts:59, tools/definitions/comments/service.ts:109, tools/definitions/comments/service.ts:16, tools/definitions/comments/service.ts:16, tools/definitions/comments/service.ts:18
 - **Registration:** tools/index.ts:24, tools/index.ts:63, tools/index.ts:79
 - **Tests:** test/comments/inventory.test.ts
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:28`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:80`, `packages/schema/src/tool.ts:147`, `packages/schema/src/location.ts:20`, `packages/core/src/tool.ts:637`, `packages/core/src/tool/runtime.ts:384`, `packages/core/src/codemode/tool.ts:1411`, `packages/codemode/src/codemode/tool-runtime.ts:126`

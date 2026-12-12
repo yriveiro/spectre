@@ -51,6 +51,7 @@ files:
   - tools/definitions/history/read.ts
   - tools/definitions/prose/service.ts
   - tools/definitions/prose/dictionary.ts
+  - tools/definitions/comments/service.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

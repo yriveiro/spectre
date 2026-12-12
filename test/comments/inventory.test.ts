@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
-import { comments } from "../../tools/definitions/comments";
+import { comments, Input } from "../../tools/definitions/comments";
 import { allowPermission } from "../permission";
 import { toolContext } from "../tool-context";
 
@@ -472,5 +472,21 @@ describe("this repository", () => {
 
     expect(page.total).toBe(page.hits.length);
     expect(page.truncated).toBe(false);
+  });
+});
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({ targets: [] })._tag).toBe("Some");
+    for (const field of ["limit", "offset"]) {
+      expect(Schema.decodeUnknownOption(Input)({ targets: [], [field]: undefined })._tag).toBe(
+        "None",
+      );
+    }
+    const encoded = Schema.encodeSync(Input)({ targets: [] }) as Record<string, unknown>;
+    expect("limit" in encoded).toBe(false);
+    expect("offset" in encoded).toBe(false);
+    expect(() => Schema.encodeSync(Input)({ targets: [], limit: undefined } as never)).toThrow();
+    expect(() => Schema.encodeSync(Input)({ targets: [], offset: undefined } as never)).toThrow();
   });
 });

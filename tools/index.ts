@@ -2,7 +2,7 @@ import type { Plugin } from "@opencode/plugin/effect";
 import { Context, Effect, Layer } from "effect";
 import { attach, brain, brainAppLayer } from "./definitions/brain";
 import { canvases, canvasLayer } from "./definitions/canvas";
-import { comments } from "./definitions/comments";
+import { comments, commentsAppLayer } from "./definitions/comments";
 import { files } from "./definitions/files";
 import { goal, goalAppLayer } from "./definitions/goal";
 import { historyAppLayer, historyTool } from "./definitions/history";
@@ -34,7 +34,7 @@ const register = (ctx: Plugin.Context) =>
       Context.merge(nocturnaContext, yield* Layer.build(canvasLayer(ctx))),
     );
     const searchContext = yield* Layer.build(searchAppLayer(ctx));
-    const listed = comments(ctx);
+    const listed = comments(ctx, yield* Layer.build(commentsAppLayer(ctx)));
     const snapshot = files(ctx);
     const routingContext = yield* Layer.build(routingAppLayer(ctx));
     const said = prose(

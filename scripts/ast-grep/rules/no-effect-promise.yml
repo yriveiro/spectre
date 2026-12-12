@@ -21,5 +21,6 @@ files:
   - tools/definitions/goal/**/*.ts
   - tools/definitions/history/**/*.ts
   - tools/definitions/prose/**/*.ts
+  - tools/definitions/comments/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)
