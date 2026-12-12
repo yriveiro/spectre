@@ -19,5 +19,6 @@ files:
   - tools/definitions/papercuts/**/*.ts
   - tools/definitions/stack/**/*.ts
   - tools/definitions/goal/**/*.ts
+  - tools/definitions/history/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)

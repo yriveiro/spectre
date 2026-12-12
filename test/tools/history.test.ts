@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Effect } from "effect";
-import { historyTool } from "../../tools/definitions/history";
+import { Effect, Layer } from "effect";
+import { historyAppLayer, historyTool } from "../../tools/definitions/history";
 
 /**
  * `ownership` reads a file's whole history, and the numbers it reports are the
@@ -35,7 +35,15 @@ const call = async (
   dir: string,
   input: Parameters<ReturnType<typeof historyTool>["execute"]>[0],
 ) => {
-  const tool = historyTool(dir);
+  const tool = historyTool(
+    Effect.runSync(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(historyAppLayer(dir));
+        }),
+      ),
+    ),
+  );
   const result = await Effect.runPromise(
     tool.execute(input, {
       sessionID: "ses_test" as never,

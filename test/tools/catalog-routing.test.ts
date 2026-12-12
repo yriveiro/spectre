@@ -8,7 +8,7 @@ import { brain } from "../../tools/definitions/brain";
 import { canvases } from "../../tools/definitions/canvas";
 import { comments } from "../../tools/definitions/comments";
 import { goal } from "../../tools/definitions/goal";
-import { historyTool } from "../../tools/definitions/history";
+import { historyAppLayer, historyTool } from "../../tools/definitions/history";
 import { issues } from "../../tools/definitions/issues";
 import { nocturnaTool } from "../../tools/definitions/nocturna";
 import { papercuts } from "../../tools/definitions/papercuts";
@@ -57,12 +57,20 @@ const stackContext = Effect.runSync(
   ),
 );
 
+const historyContext = Effect.runSync(
+  Effect.scoped(
+    Effect.gen(function* () {
+      return yield* Layer.build(historyAppLayer(directory));
+    }),
+  ),
+);
+
 const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   brain(ctx),
   canvases(ctx),
   comments(ctx),
   goal(ctx),
-  historyTool(directory),
+  historyTool(historyContext),
   issues(ctx),
   nocturnaTool(ctx),
   papercuts(ctx),

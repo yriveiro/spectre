@@ -1,7 +1,21 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { Tool } from "@opencode/plugin/effect";
-import { Effect, Schema } from "effect";
-import { historyTool } from "../../tools/definitions/history";
+import { Effect, Layer, Schema } from "effect";
+import { Process } from "#tools/process";
+import { historyAppLayer, historyLayer, historyTool } from "../../tools/definitions/history";
+import { Input, Output } from "../../tools/definitions/history/service";
+
+const toolFor = (directory: string) =>
+  historyTool(
+    Effect.runSync(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(historyAppLayer(directory));
+        }),
+      ),
+    ),
+  );
+
 import { parse, parsePorcelain, parseShort } from "../../tools/definitions/history/parse";
 
 type Commit = {
@@ -35,8 +49,7 @@ let seq = 0;
 const context = { progress: () => Effect.void } as unknown as Tool.Context;
 
 describe("history input schema", () => {
-  const decode = (payload: unknown) =>
-    Schema.decodeUnknownOption(historyTool(".").input)(payload)._tag;
+  const decode = (payload: unknown) => Schema.decodeUnknownOption(toolFor(".").input)(payload)._tag;
 
   test("refuses a negative or fractional limit and maxBodyChars", () => {
     expect(decode({ path: "a.ts" })).toBe("Some");
@@ -83,7 +96,7 @@ const repo = async () => {
 };
 
 const call = async (directory: string, input: Record<string, unknown>) => {
-  const result = await Effect.runPromise(historyTool(directory).execute(input as never, context));
+  const result = await Effect.runPromise(toolFor(directory).execute(input as never, context));
   return result.output as Report;
 };
 
@@ -407,6 +420,7 @@ describe("a failed read is not an empty history", () => {
   const READ = Bun.fileURLToPath(
     new URL("../../tools/definitions/history/read.ts", import.meta.url),
   );
+  const PROCESS = Bun.fileURLToPath(new URL("../../tools/process.ts", import.meta.url));
 
   // Bun gives a `Bun.spawn` child the environment it started with unless `env` is
   // passed, so a PATH shim set here never reaches the reader. The read runs in a
@@ -425,7 +439,9 @@ describe("a failed read is not an empty history", () => {
     input: Record<string, unknown>,
   ): Promise<{ found: boolean; commits: number; problems: ReadonlyArray<string> }> => {
     const script = `const { history } = await import(${JSON.stringify(READ)});
-const report = await history(${JSON.stringify(root)}, ${JSON.stringify(input)});
+const { Effect } = await import("effect");
+const { Process } = await import(${JSON.stringify(PROCESS)});
+const report = await Effect.runPromise(history(${JSON.stringify(root)}, ${JSON.stringify(input)}).pipe(Effect.provide(Process.layer)));
 console.log(JSON.stringify({ found: report.found, commits: report.commits.length, problems: report.problems }));`;
     const proc = Bun.spawn([process.execPath, "-e", script], {
       cwd: root,
@@ -483,5 +499,64 @@ exec "${REAL_GIT}" "$@"
     expect(report.commits).toBe(0);
     expect(report.problems.join("\n")).toContain("limit must be a positive integer");
     expect(await Bun.file(calls).text()).toBe("");
+  });
+});
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({ path: "a.ts" })._tag).toBe("Some");
+    for (const field of ["line", "contains", "matches", "limit", "maxBodyChars"]) {
+      expect(Schema.decodeUnknownOption(Input)({ path: "a.ts", [field]: undefined })._tag).toBe(
+        "None",
+      );
+    }
+    const encoded = Schema.encodeSync(Input)({ path: "a.ts" }) as Record<string, unknown>;
+    for (const field of ["line", "contains", "matches", "limit", "maxBodyChars"]) {
+      expect(field in encoded).toBe(false);
+    }
+    expect(() => Schema.encodeSync(Input)({ path: "a.ts", limit: undefined } as never)).toThrow();
+  });
+
+  test("output optionals encode absent and refuse explicit undefined", () => {
+    const out = {
+      path: "a.ts",
+      found: false,
+      commits: [],
+      reverts: 0,
+      authors: [],
+      bodies: 0,
+    };
+    expect(() => Schema.encodeSync(Output)(out as never)).not.toThrow();
+    for (const field of ["introducedBy", "blame", "ownership", "first", "last", "problems"]) {
+      expect(() => Schema.encodeSync(Output)({ ...out, [field]: undefined } as never)).toThrow();
+    }
+  });
+});
+
+describe("built context wiring", () => {
+  test("history serves through the captured stub Process at the bound directory", async () => {
+    const root = await repo();
+    const seen: Array<{ command: string; args: ReadonlyArray<string>; cwd: string }> = [];
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(true),
+      run: (input) => {
+        seen.push({ command: input.command, args: input.args, cwd: input.cwd });
+        return Effect.succeed({ out: "", err: "not tracked", code: 1 });
+      },
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(historyLayer(root).pipe(Layer.provideMerge(stub)));
+        }),
+      ),
+    );
+    const res = await Effect.runPromise(
+      historyTool(built).execute({ path: "missing.txt" } as never, context),
+    );
+    expect(res.output?.found).toBe(false);
+    expect(res.output?.problems).toContain("is not in the repository");
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.command === "git" && call.cwd === root)).toBe(true);
   });
 });

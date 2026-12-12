@@ -47,6 +47,8 @@ files:
   - tools/definitions/goal/service.ts
   - tools/definitions/goal/read.ts
   - tools/definitions/goal/ledger.ts
+  - tools/definitions/history/service.ts
+  - tools/definitions/history/read.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)
