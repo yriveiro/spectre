@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { Effect, Layer, Schema } from "effect";
+import { Process } from "#tools/process";
+import { stack, stackAppLayer } from "../../tools/definitions/stack/index";
 import { listingOf, mergeability } from "../../tools/definitions/stack/read";
+import { Input, Output } from "../../tools/definitions/stack/service";
 
 /**
  * A `gh pr list` that fails and a `gh pr list` that returns nothing are two
@@ -401,4 +405,67 @@ describe("review threads are read across every page", () => {
     expect(said).toContain("truncated");
     expect(said).not.toContain('PROBLEMS=""');
   }, 30_000);
+});
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", async () => {
+    expect(Schema.decodeUnknownOption(Input)({})._tag).toBe("Some");
+    for (const field of ["prs", "allowDraft"]) {
+      expect(Schema.decodeUnknownOption(Input)({ [field]: undefined })._tag).toBe("None");
+    }
+    const encoded = Schema.encodeSync(Input)({});
+    expect("prs" in encoded).toBe(false);
+    expect("allowDraft" in encoded).toBe(false);
+    expect(() => Schema.encodeSync(Input)({ prs: undefined } as never)).toThrow();
+    const out = { stack: "clear", ready: [], rows: [] };
+    expect(() => Schema.encodeSync(Output)(out as never)).not.toThrow();
+    expect(() => Schema.encodeSync(Output)({ ...out, blocker: undefined } as never)).toThrow();
+    expect(() => Schema.encodeSync(Output)({ ...out, problems: undefined } as never)).toThrow();
+  });
+});
+
+describe("built context wiring", () => {
+  test("stack serves a listing through a stubbed Process built context", async () => {
+    const seen: Array<{ command: string; args: ReadonlyArray<string>; cwd: string }> = [];
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(true),
+      run: (input) => {
+        seen.push({ command: input.command, args: input.args, cwd: input.cwd });
+        if (input.args[0] === "repo") return Effect.succeed({ out: "acme/repo", err: "", code: 0 });
+        if (input.args[0] === "pr")
+          return Effect.succeed({
+            out: JSON.stringify({
+              number: 11,
+              state: "OPEN",
+              isDraft: false,
+              mergeable: "MERGEABLE",
+              mergeStateStatus: "CLEAN",
+              reviewDecision: null,
+              statusCheckRollup: [],
+              mergedAt: null,
+            }),
+            err: "",
+            code: 0,
+          });
+        return Effect.succeed({
+          out: '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}',
+          err: "",
+          code: 0,
+        });
+      },
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(Layer.mergeAll(stackAppLayer("/repo-work"), stub));
+        }),
+      ),
+    );
+    const tool = stack("/repo-work", built);
+    const res = await Effect.runPromise(tool.execute({ prs: [11] }, {} as never));
+    expect(res.output?.rows.map((row) => row.number)).toEqual([11]);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.cwd === "/repo-work")).toBe(true);
+    expect(seen.every((call) => call.command === "gh")).toBe(true);
+  });
 });

@@ -42,6 +42,8 @@ files:
   - tools/definitions/nocturna/telemetry-store.ts
   - tools/definitions/papercuts/service.ts
   - tools/definitions/papercuts/store.ts
+  - tools/definitions/stack/service.ts
+  - tools/definitions/stack/read.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

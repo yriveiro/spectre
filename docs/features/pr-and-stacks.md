@@ -100,7 +100,7 @@ flowchart TD
 | `Tool.durable` | `pr` declares `start`, `wait`, and `cancel`, and its job data survives a Code Mode suspend | `packages/schema/src/tool.ts:211` |
 | `Tool.Error` | the refusal `stack` raises when `gh` cannot list the pull requests, and the refusal a denied `pr` permission raises | `packages/schema/src/tool.ts:116` |
 
-Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:57`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:40`, while `pr` resolves the directory per call at `tools/definitions/pr/service.ts:111`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
+Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:60`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:40`, while `pr` resolves the directory per call at `tools/definitions/pr/service.ts:111`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
 
 The host reads `options.codemode` to decide whether a call runs inside Code Mode, and it reads `options.permission` to filter the tool by policy. The Code Mode decision reads that option at `packages/core/src/tool.ts:637`. `pr` sets `codemode: true` and `Tool.durable`, because it mutates a remote and can outlive a Code Mode step. `stack` sets `codemode.idempotent`, because it only reads. Neither tool calls `ctx.vcs`. The VCS domain exposes branch, base, status and diff queries at the pin, and the pr tool runs its own `git` reads instead. Section 9 records that difference as a gap.
 
@@ -190,7 +190,7 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 ### `tools.spectre.stack`
 
 - **Kind:** tool, namespace `spectre`, `codemode.idempotent`, permission `read`
-- **Signature:** `stack(directory: string): Tool.Info<typeof Input, typeof Output>` at `tools/definitions/stack/index.ts:58`, with `execute(input: { prs?: number[], allowDraft?: boolean })` returning an `Effect` of `{ output }`
+- **Signature:** `stack(directory: string): Tool.Info<typeof Input, typeof Output>` at `tools/definitions/stack/index.ts:11`, with `execute(input: { prs?: number[], allowDraft?: boolean })` returning an `Effect` of `{ output }`
 - **Parameters / properties:**
 
 | Name | Type | Required | Default | Meaning |
@@ -243,9 +243,9 @@ sequenceDiagram
   Tool-->>Caller: { output }
 ```
 
-Registration happens once. `tools/index.ts:40` binds the directory into `stack`, and `tools/index.ts:57` adds both tools in one transform. Nothing runs until a call arrives. `pr` is a `Tool.durable` call. The host runs `start` and then `wait`. A Code Mode suspend runs `wait` again on resume (`packages/schema/src/tool.ts:211`). `start` asserts the permission and resolves the directory. It then calls `startJob` at `tools/jobs.ts:125`, which launches `run` and returns JSON `{ job, input }`. `wait` calls `waitJob` at `tools/jobs.ts:138`. It awaits the promise `start` launched. When the job id is absent because the resume runs in a fresh process, it runs `run` again from `data.input`. `cancel` calls `cancelJob` at `tools/jobs.ts:162` and drops the job. Cancel interrupts the fiber, and interruption kills the `git` or `gh` child in flight through the Process service.
+Registration happens once. `tools/index.ts:40` binds the directory into `stack`, and `tools/index.ts:60` adds both tools in one transform. Nothing runs until a call arrives. `pr` is a `Tool.durable` call. The host runs `start` and then `wait`. A Code Mode suspend runs `wait` again on resume (`packages/schema/src/tool.ts:211`). `start` asserts the permission and resolves the directory. It then calls `startJob` at `tools/jobs.ts:125`, which launches `run` and returns JSON `{ job, input }`. `wait` calls `waitJob` at `tools/jobs.ts:138`. It awaits the promise `start` launched. When the job id is absent because the resume runs in a fresh process, it runs `run` again from `data.input`. `cancel` calls `cancelJob` at `tools/jobs.ts:162` and drops the job. Cancel interrupts the fiber, and interruption kills the `git` or `gh` child in flight through the Process service.
 
-The job data is the only state that crosses the suspend: `{ job, input: { cwd, input } }`. Everything durable lives in git refs and the GitHub pull-request record, so a re-run converges rather than duplicates. `commitChanges` returns `committed: false` when `HEAD` already carries the message and the named files are clean at `tools/definitions/pr/read.ts:153`. `push` returns `pushed: false` when the upstream holds every commit at `tools/definitions/pr/read.ts:210`. `edit` returns `changed: false` when the title and body match at `tools/definitions/pr/read.ts:414`. A job whose promise settles before `wait` runs stays in the map, so `wait` returns that result instead of re-running it. `stack` keeps no cache and declares `codemode.idempotent`, so it needs none of this. It resolves the repository slug once per listing at `tools/definitions/stack/index.ts:93`. A long-lived process would outlive an auth lapse or a rename, as the comment at `tools/definitions/stack/read.ts:56` states.
+The job data is the only state that crosses the suspend: `{ job, input: { cwd, input } }`. Everything durable lives in git refs and the GitHub pull-request record, so a re-run converges rather than duplicates. `commitChanges` returns `committed: false` when `HEAD` already carries the message and the named files are clean at `tools/definitions/pr/read.ts:153`. `push` returns `pushed: false` when the upstream holds every commit at `tools/definitions/pr/read.ts:210`. `edit` returns `changed: false` when the title and body match at `tools/definitions/pr/read.ts:414`. A job whose promise settles before `wait` runs stays in the map, so `wait` returns that result instead of re-running it. `stack` keeps no cache and declares `codemode.idempotent`, so it needs none of this. It resolves the repository slug once per listing at `tools/definitions/stack/service.ts:76`. A long-lived process would outlive an auth lapse or a rename, as the comment at `tools/definitions/stack/read.ts:58` states.
 
 ## 7. Failure modes
 
@@ -260,7 +260,7 @@ The job data is the only state that crosses the suspend: `{ job, input: { cwd, i
 | the open pull request cannot be read | `failed` with the `gh pr list` message at `tools/definitions/pr/read.ts:271` | fix the `gh` access, then call again |
 | `gh pr create` returns no URL | `failed` with `reported success without a URL` at `tools/definitions/pr/read.ts:378` | read the branch on GitHub, then call again |
 | the edit does not stick | `failed` with `does not carry the composed title and body` at `tools/definitions/pr/read.ts:431` | read the pull request, then call again |
-| `gh` cannot list for `stack` | `Tool.Error` with `so this stack decides nothing` at `tools/definitions/stack/index.ts:83` | authenticate `gh` |
+| `gh` cannot list for `stack` | `Tool.Error` with `so this stack decides nothing` at `tools/definitions/stack/service.ts:66` | authenticate `gh` |
 | a row cannot be read | that row reads `threads: -1` and `ci: "pending"`, so it never becomes `ready` | fix the access and call again |
 | mergeability is `UNKNOWN` | the stack reports `waiting`, not `clear`, at `tools/definitions/stack/classify.ts:52` | call again after GitHub finishes computing |
 
@@ -332,8 +332,8 @@ The durable split leaves one tradeoff rather than a gap. `cancel` drops the job.
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/pr/index.ts:11`, `tools/definitions/stack/index.ts:58`, `commands/definitions/pr/index.ts:5`
-- **Internals:** `tools/definitions/pr/render.ts:33`, `tools/definitions/pr/lint.ts:212`, `tools/definitions/pr/read.ts:99`, `tools/definitions/pr/read.ts:440`, `tools/definitions/stack/classify.ts:121`, `tools/definitions/stack/read.ts:191`
+- **Entry points:** `tools/definitions/pr/index.ts:11`, `tools/definitions/stack/index.ts:11`, `commands/definitions/pr/index.ts:5`
+- **Internals:** `tools/definitions/pr/render.ts:33`, `tools/definitions/pr/lint.ts:212`, `tools/definitions/pr/read.ts:99`, `tools/definitions/pr/read.ts:440`, `tools/definitions/stack/classify.ts:121`, `tools/definitions/stack/read.ts:204`
 - **Tests:** `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:79`, `packages/schema/src/session.ts:57`
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [commands.md](./commands.md), [tools-system.md](./tools-system.md)

@@ -17,5 +17,6 @@ files:
   - tools/definitions/issues/**/*.ts
   - tools/definitions/nocturna/**/*.ts
   - tools/definitions/papercuts/**/*.ts
+  - tools/definitions/stack/**/*.ts
 rule:
   pattern: Effect.promise($$$ARGS)

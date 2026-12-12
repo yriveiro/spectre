@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { Process } from "#tools/process";
 import type { Ci, Mergeability, Snapshot } from "./classify";
 
 const FIELDS =
@@ -58,15 +60,14 @@ const ci = (rollup: ReadonlyArray<Rollup>, mergeStateStatus: string): Ci => {
   return rollup.some(waiting) ? "pending" : "clean";
 };
 
-const run = async (cwd: string, args: ReadonlyArray<string>) => {
-  const proc = Bun.spawn(["gh", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { out: out.trim(), err: err.trim(), code };
-};
+const run = Effect.fn("spectre.stack.gh")(function* (cwd: string, args: ReadonlyArray<string>) {
+  const process = yield* Process;
+  const available = yield* process.available("gh");
+  if (!available) return { out: "", err: "`gh` is not on PATH", code: 127 };
+  const ran = yield* Effect.result(process.run({ command: "gh", args, cwd }));
+  if (ran._tag === "Failure") return { out: "", err: ran.failure.message, code: 127 };
+  return { out: ran.success.out.trim(), err: ran.success.err.trim(), code: ran.success.code };
+});
 
 /**
  * The repository's `owner/name`, or undefined when `gh` could not say.
@@ -78,14 +79,17 @@ const run = async (cwd: string, args: ReadonlyArray<string>) => {
  * that made a cached slug name the wrong repository, and neither failure looks
  * like itself from the inside.
  */
-export const repo = async (cwd: string): Promise<string | undefined> => {
-  const found = await run(cwd, ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]);
+export const repo = Effect.fn("spectre.stack.repo")(function* (cwd: string) {
+  const found = yield* run(cwd, [
+    "repo",
+    "view",
+    "--json",
+    "nameWithOwner",
+    "-q",
+    ".nameWithOwner",
+  ]);
   return found.code === 0 ? found.out : undefined;
-};
-
-type Threads =
-  | { readonly count: number; readonly truncated: boolean }
-  | { readonly problem: string };
+});
 
 type ThreadsReply = {
   readonly pageInfo?: { readonly hasNextPage?: boolean; readonly endCursor?: string | null };
@@ -102,12 +106,12 @@ const REVIEW_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$a
  */
 const THREAD_PAGES = 20;
 
-const reviewThreads = async (
+const reviewThreads = Effect.fn("spectre.stack.threads")(function* (
   cwd: string,
   owner: string,
   name: string,
   number: number,
-): Promise<Threads> => {
+) {
   let after: string | null = null;
   let unresolved = 0;
 
@@ -126,10 +130,15 @@ const reviewThreads = async (
     ];
     if (after !== null) args.push("-F", `after=${after}`);
 
-    const found = await run(cwd, args);
+    const found = yield* run(cwd, args);
     if (found.code !== 0) return { problem: found.err.split("\n")[0] ?? `exit ${found.code}` };
 
-    const parsed: unknown = JSON.parse(found.out);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(found.out);
+    } catch {
+      return { problem: "the GraphQL reply was not JSON" };
+    }
     const reply = (
       parsed as {
         data?: {
@@ -151,15 +160,13 @@ const reviewThreads = async (
   }
 
   return { count: unresolved, truncated: true };
-};
+});
 
-type ThreadFacts = { readonly threads: number; readonly problem?: string };
-
-const threadFacts = async (
+const threadFacts = Effect.fn("spectre.stack.threadFacts")(function* (
   cwd: string,
   slug: string | undefined,
   number: number,
-): Promise<ThreadFacts> => {
+) {
   if (slug === undefined)
     return {
       threads: -1,
@@ -167,7 +174,7 @@ const threadFacts = async (
     };
 
   const [owner, name] = slug.split("/");
-  const read = await reviewThreads(cwd, owner ?? "", name ?? "", number);
+  const read = yield* reviewThreads(cwd, owner ?? "", name ?? "", number);
   if ("problem" in read)
     return { threads: -1, problem: `#${number}: review threads unreadable, ${read.problem}` };
   if (read.truncated)
@@ -176,7 +183,7 @@ const threadFacts = async (
       problem: `#${number}: review threads truncated after ${THREAD_PAGES} pages, so ${read.count} unresolved is a lower bound`,
     };
   return { threads: read.count };
-};
+});
 
 export type Read = {
   readonly snapshot: Snapshot;
@@ -203,30 +210,36 @@ const unreadable = (number: number, reason: string): Read => ({
   problems: [`#${number}: ${reason}`],
 });
 
-export const readPr = async (
+export const readPr = Effect.fn("spectre.stack.readPr")(function* (
   cwd: string,
   number: number,
   slug: string | undefined,
-): Promise<Read> => {
+) {
   const problems: Array<string> = [];
 
-  if (Bun.which("gh") === null)
+  const process = yield* Process;
+  if (!(yield* process.available("gh")))
     return unreadable(number, "`gh` is not on PATH, so this row decides nothing");
 
-  const found = await run(cwd, ["pr", "view", String(number), "--json", FIELDS]);
+  const found = yield* run(cwd, ["pr", "view", String(number), "--json", FIELDS]);
   if (found.code !== 0)
     return unreadable(number, found.err.split("\n")[0] ?? `gh exited ${found.code}`);
 
-  const facts = JSON.parse(found.out) as Facts;
-  const thread = await threadFacts(cwd, slug, number);
+  let facts: Facts;
+  try {
+    facts = JSON.parse(found.out) as Facts;
+  } catch {
+    return unreadable(number, "`gh pr view` returned output that is not JSON");
+  }
+  const thread = yield* threadFacts(cwd, slug, number);
   if (thread.problem !== undefined) problems.push(thread.problem);
 
   const kind =
     facts.state === "MERGED" || facts.mergedAt !== null
-      ? "merged"
+      ? ("merged" as const)
       : facts.state === "CLOSED"
-        ? "closed"
-        : "open";
+        ? ("closed" as const)
+        : ("open" as const);
 
   return {
     snapshot: {
@@ -242,7 +255,7 @@ export const readPr = async (
     },
     problems,
   };
-};
+});
 
 /**
  * What `gh pr list` gave back. An empty list and a failed command are different
@@ -258,7 +271,12 @@ export const listingOf = (found: {
 }): Listing => {
   if (found.code !== 0) return { problem: found.err.split("\n")[0] ?? `gh exited ${found.code}` };
 
-  const parsed: unknown = JSON.parse(found.out === "" ? "[]" : found.out);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(found.out === "" ? "[]" : found.out);
+  } catch {
+    return { problem: "gh pr list did not return JSON" };
+  }
   if (!Array.isArray(parsed)) return { problem: "gh pr list did not return a list of numbers" };
 
   return {
@@ -268,17 +286,20 @@ export const listingOf = (found: {
   };
 };
 
-export const openPullRequests = async (cwd: string): Promise<Listing> => {
-  if (Bun.which("gh") === null)
-    return { problem: "`gh` is not on PATH, so this listing decides nothing" };
+export const openPullRequests = Effect.fn("spectre.stack.listing")(function* (cwd: string) {
+  const process = yield* Process;
+  if (!(yield* process.available("gh")))
+    return { problem: "`gh` is not on PATH, so this listing decides nothing" } as const;
 
   return listingOf(
-    await run(cwd, ["pr", "list", "--state", "open", "--limit", "200", "--json", "number"]),
+    yield* run(cwd, ["pr", "list", "--state", "open", "--limit", "200", "--json", "number"]),
   );
-};
+});
 
 /** The caller's own list when it named the pull requests, `gh` otherwise. */
-export const listingFor = async (
+export const listingFor = Effect.fn("spectre.stack.listingFor")(function* (
   cwd: string,
   asked: ReadonlyArray<number> | undefined,
-): Promise<Listing> => (asked === undefined ? openPullRequests(cwd) : { numbers: asked });
+) {
+  return asked === undefined ? yield* openPullRequests(cwd) : ({ numbers: asked } as const);
+});

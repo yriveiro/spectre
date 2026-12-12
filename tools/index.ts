@@ -15,7 +15,7 @@ import { attachRoutingGuard, dictionaryPath, routing } from "./definitions/routi
 import { attachSearch, ripwire, search, searchAppLayer } from "./definitions/search";
 import { skillsTool } from "./definitions/skills";
 import { solidjs } from "./definitions/solidjs";
-import { stack } from "./definitions/stack";
+import { stack, stackAppLayer } from "./definitions/stack";
 import { stackProfile } from "./definitions/stack-profile";
 import { sessionReturn, worktrees } from "./definitions/worktrees";
 
@@ -39,7 +39,10 @@ const register = (ctx: Plugin.Context) =>
     const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
     const route = routing(ctx);
     const trees = worktrees(ctx);
-    const prs = stack(ctx.location.directory);
+    const prs = stack(
+      ctx.location.directory,
+      yield* Layer.build(stackAppLayer(ctx.location.directory)),
+    );
     const profile = stackProfile(ctx.location.directory);
     const opening = pr(ctx, yield* Layer.build(prAppLayer(ctx)));
     const filed = issues(ctx, yield* Layer.build(issuesAppLayer(ctx)));
