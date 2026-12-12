@@ -56,6 +56,8 @@ files:
   - tools/definitions/files/index.ts
   - tools/definitions/skills/execute.ts
   - tools/definitions/skills/rank.ts
+  - tools/definitions/solidjs/execute.ts
+  - tools/definitions/solidjs/index.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)

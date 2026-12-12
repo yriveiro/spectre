@@ -372,3 +372,51 @@ describe("the v2 API rule follows the solid-js import", () => {
     expect(findings[0]?.line).toBe(2);
   });
 });
+
+describe("optionalKey wire boundary", () => {
+  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    const detectInput = {};
+    expect(Schema.decodeUnknownOption(Input)(detectInput)._tag).toBe("Some");
+    for (const base of [{}, { action: "audit" }]) {
+      for (const field of ["target", "action"]) {
+        if (field === "action" && "action" in base) continue;
+        expect(Schema.decodeUnknownOption(Input)({ ...base, [field]: undefined })._tag).toBe(
+          "None",
+        );
+      }
+    }
+    const auditInput = { action: "audit", limit: 5 };
+    expect(Schema.decodeUnknownOption(Input)(auditInput)._tag).toBe("Some");
+    for (const field of ["target", "rule", "limit", "offset"]) {
+      expect(Schema.decodeUnknownOption(Input)({ ...auditInput, [field]: undefined })._tag).toBe(
+        "None",
+      );
+      expect(() =>
+        Schema.encodeSync(Input)({ ...auditInput, [field]: undefined } as never),
+      ).toThrow();
+    }
+    const encoded = Schema.encodeSync(Input)(auditInput as never) as Record<string, unknown>;
+    for (const field of ["target", "rule", "offset"]) expect(field in encoded).toBe(false);
+  });
+
+  test("a real detect output encodes, absent solid keys stay absent, explicit undefined refuses", async () => {
+    const out = await call({ target: fixture("v1") });
+    expect(out.status).toBe("ok");
+    const encoded = Schema.encodeSync(Output)(out as never) as unknown as {
+      report: { solid: Record<string, unknown>; config: Record<string, unknown> };
+    };
+    expect(() => Schema.encodeSync(Output)(out as never)).not.toThrow();
+    if (out.status === "ok" && out.action === "detect") {
+      expect("declared" in encoded.report.solid).toBe(out.report.solid.declared !== undefined);
+      expect("solidPlugin" in encoded.report.config).toBe(
+        out.report.config.solidPlugin !== undefined,
+      );
+      expect(
+        Schema.decodeUnknownOption(Output)({
+          ...out,
+          report: { ...out.report, solid: { ...out.report.solid, declared: undefined } },
+        })._tag,
+      ).toBe("None");
+    }
+  });
+});

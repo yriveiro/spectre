@@ -24,6 +24,7 @@ files:
   - tools/definitions/comments/**/*.ts
   - tools/definitions/files/**/*.ts
   - tools/definitions/skills/**/*.ts
+  - tools/definitions/solidjs/**/*.ts
   - commands/definitions/brain/**/*.ts
 rule:
   pattern: Effect.catch($$$ARGS)
