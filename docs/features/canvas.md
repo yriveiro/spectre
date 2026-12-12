@@ -204,10 +204,10 @@ The content kinds and their write behaviour:
 | `session` | optional `sessionID`, `includeChildren` | no | `tools/definitions/canvas/session.ts:432` |
 | `nocturna` | optional `days`, `limit`, `includeAnalyzed` | as a board | `tools/definitions/canvas/nocturna.ts:244` |
 
-`PatchOp` unions ten operations: `set-title`, `set-summary`, `replace-section`, `append-markdown`, `set-diagram`, `upsert-point`, `remove-point`, `upsert-group`, `upsert-board-section`, and `remove-board-section` (`tools/definitions/canvas/content.ts:338`).
+`PatchOp` unions ten operations: `set-title`, `set-summary`, `replace-section`, `append-markdown`, `set-diagram`, `upsert-point`, `remove-point`, `upsert-group`, `upsert-board-section`, and `remove-board-section` (`tools/definitions/canvas/content.ts:333`).
 
-- **Returns / effects:** `Published` carries `status`, `id`, `url`, `provider`, `title`, `bytes`, and `warnings`. `ReadOutput` carries `status`, `token`, `subject`, `totals`, `cross`, `files`, and `warnings` (`tools/definitions/canvas/content.ts:407`). A `publish` or `update` calls the host artifact tool through `context.tool.call` and stores the file map. A `patch` writes a new revision of the same artifact. `execute` is `Tool.durable({ start, wait, cancel })` (`tools/definitions/canvas/index.ts:29`): `start` runs the existing publish, update, diff, or patch and returns `{ kind: "answer", output }`; `wait` returns that stored output; `cancel` is a no-op because the data already holds the result. A fresh-process wait therefore never calls `artifact_create` or `artifact_update` a second time.
-- **Errors:** a recoverable problem returns `{ status: "refused", problem }` (`tools/definitions/canvas/content.ts:418`). A blank title, or a blank report body, returns the same refusal before a composer runs (`tools/definitions/canvas/content.ts:444`). A permission decline from `ctx.permission.assert` fails the call as a `Tool.Error` instead, so the host keeps the user's decision (`tools/definitions/canvas/service.ts:247`).
+- **Returns / effects:** `Published` carries `status`, `id`, `url`, `provider`, `title`, `bytes`, and `warnings`. `ReadOutput` carries `status`, `token`, `subject`, `totals`, `cross`, `files`, and `warnings` (`tools/definitions/canvas/content.ts:402`). A `publish` or `update` calls the host artifact tool through `context.tool.call` and stores the file map. A `patch` writes a new revision of the same artifact. `execute` is `Tool.durable({ start, wait, cancel })` (`tools/definitions/canvas/index.ts:29`): `start` runs the existing publish, update, diff, or patch and returns `{ kind: "answer", output }`; `wait` returns that stored output; `cancel` is a no-op because the data already holds the result. A fresh-process wait therefore never calls `artifact_create` or `artifact_update` a second time.
+- **Errors:** a recoverable problem returns `{ status: "refused", problem }` (`tools/definitions/canvas/content.ts:413`). A blank title, or a blank report body, returns the same refusal before a composer runs (`tools/definitions/canvas/content.ts:441`). A permission decline from `ctx.permission.assert` fails the call as a `Tool.Error` instead, so the host keeps the user's decision (`tools/definitions/canvas/service.ts:247`).
 
 ### `canvas`, `diagram`, `pr-canvas`
 
@@ -276,7 +276,7 @@ The tool is durable (`tools/definitions/canvas/index.ts:29`). `start` completes 
 | Failure | Surfaces as | Recovers by |
 | --- | --- | --- |
 | artifact flag off | `refused` with the flag name and the `diff` exception (`tools/definitions/canvas/publish.ts:26`) | turn on `experimental.artifacts` or set `OPENCODE_FLAGS=artifacts` |
-| empty title, or an empty report body | `refused` naming the empty field, before a composer runs (`tools/definitions/canvas/content.ts:444`) | set the title and the body |
+| empty title, or an empty report body | `refused` naming the empty field, before a composer runs (`tools/definitions/canvas/content.ts:441`) | set the title and the body |
 | `patch` on a canvas with no state file | `refused` naming `.spectre-canvas.json` and `update` (`tools/definitions/canvas/patch.ts:15`) | run `update` once, then `patch` |
 | `patch` on a brain or session canvas | the same refusal, because neither kind writes state | use `update` |
 | `pr` token missing or expired | `refused` naming the token and asking for `diff` again (`tools/definitions/canvas/service.ts:119`) | run `diff` again |
@@ -352,7 +352,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tools/definitions/canvas/index.ts:20`, `tools/definitions/canvas/service.ts:158`, `tools/definitions/canvas/service.ts:262`, `tools/definitions/canvas/service.ts:322`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:26`, `commands/definitions/session-dag/index.ts:4`
-- **Internals:** `tools/definitions/canvas/content.ts:313`, `tools/definitions/canvas/publish.ts:33`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:109`, `tools/definitions/canvas/markdown.ts:89`, `tools/definitions/canvas/d3.ts:118`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:357`
+- **Internals:** `tools/definitions/canvas/content.ts:308`, `tools/definitions/canvas/publish.ts:33`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:109`, `tools/definitions/canvas/markdown.ts:89`, `tools/definitions/canvas/d3.ts:118`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:357`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:13`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

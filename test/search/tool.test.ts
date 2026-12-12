@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { search } from "../../tools/definitions/search";
 import { CONTRACT } from "../../tools/definitions/search/contract";
+import { RipwireInput, RipwireOutput } from "../../tools/definitions/search/ripwire";
 import {
   cleanupDirs,
   makeBin,
@@ -546,5 +547,39 @@ exit 0
         "Widened with --limit=40 because initial coverage was 32% (<50%).",
       );
     });
+  });
+});
+
+describe("ripwire wire optionalKey boundary", () => {
+  test("RipwireInput optionals refuse explicit undefined both ways", () => {
+    expect(Schema.decodeUnknownOption(RipwireInput)({})._tag).toBe("Some");
+    const encoded = Schema.encodeSync(RipwireInput)({}) as Record<string, unknown>;
+    for (const field of ["action", "paths", "range"]) {
+      expect(field in encoded).toBe(false);
+      expect(Schema.decodeUnknownOption(RipwireInput)({ [field]: undefined })._tag).toBe("None");
+      expect(() => Schema.encodeSync(RipwireInput)({ [field]: undefined } as never)).toThrow();
+    }
+  });
+
+  test("a report finding without parent encodes absent and refuses explicit undefined", () => {
+    const report = {
+      action: "report",
+      status: "reported",
+      project: "p",
+      sessions: 1,
+      findings: [{ session: "ses_1", count: 2, missing: "ripwire . --quality-delta" }],
+      summary: "s",
+    };
+    expect(Schema.decodeUnknownOption(RipwireOutput)(report)._tag).toBe("Some");
+    const encoded = Schema.encodeSync(RipwireOutput)(report as never) as unknown as {
+      findings: Array<Record<string, unknown>>;
+    };
+    expect(encoded.findings[0]).not.toHaveProperty("parent");
+    const withUndefined = {
+      ...report,
+      findings: [{ ...report.findings[0], parent: undefined }],
+    };
+    expect(Schema.decodeUnknownOption(RipwireOutput)(withUndefined)._tag).toBe("None");
+    expect(() => Schema.encodeSync(RipwireOutput)(withUndefined as never)).toThrow();
   });
 });

@@ -1,23 +1,19 @@
 import type { ModelInfo, ModelRef } from "@opencode/client";
 
 /**
- * The one model the eval runs on, and the reason it is the only one. The
- * measurements that decided it:
- *
- * - `longcat` measured 23m56s for 54 rows at concurrency 6, an order of magnitude
- *   slower per call than the pinned model, and it exhausted the session twice.
- * - The rest of the free catalogue is paid per token on some providers, and
- *   routing quality is not the variable under test here. The pinned model costs
- *   zero.
- *
- * One model with five variants is worth more than nine models with one arm each:
- * `low` through `max` differ only in reasoning effort, so the spread between
- * them is the part of the measurement that is actually about our descriptions.
- *
- * The provider is part of the ref on purpose. The catalogue carries the same
+ * The one model the eval runs on: Muse Ember 1.1 Free, pinned by operator
+ * instruction. Its six variants (minimal through max) differ only in
+ * reasoning effort, so the spread between them is the part of the measurement
+ * that is actually about our descriptions, and the free tier costs zero.
+ * The provider is part of the ref on purpose: the catalogue carries the same
  * model id on two providers, and a pin without one reaches both.
+ * Every eval default imports PINNED from here; restating the literal in a
+ * runner is drift this file exists to prevent.
  */
-export const PINNED = "opencode-go/minimax-m3.1-flash-free";
+export const PINNED = "opencode-go/muse-ember-1.1-free";
+
+/** The pinned model at the high reasoning arm, for single-arm live runs. */
+export const PINNED_HIGH = `${PINNED}#high`;
 
 export type Selection = {
   readonly models: ReadonlyArray<ModelRef>;

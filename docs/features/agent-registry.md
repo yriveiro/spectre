@@ -96,7 +96,7 @@ The host tool takes `agent` as a string, resolves the id, then asserts the `suba
 
 ### Choose a hub
 
-Select `spectre` when the session needs the skill catalog in the prompt, and `spectre-lean` when it does not. Both use `mode: "all"`, so either one runs as a primary agent. Model routing treats `spectre` as the default and maps the mechanical, search, and worker profiles to `operator` (`tools/definitions/routing/types.ts:214`).
+Select `spectre` when the session needs the skill catalog in the prompt, and `spectre-lean` when it does not. Both use `mode: "all"`, so either one runs as a primary agent. Model routing treats `spectre` as the default and maps the mechanical, search, and worker profiles to `operator` (`tools/definitions/routing/types.ts:216`).
 
 ### Call the finisher
 

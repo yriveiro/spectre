@@ -62,6 +62,8 @@ export const RowSchema = Schema.Struct({
 export type EvidenceItem = typeof Evidence.Type;
 export type Row = typeof RowSchema.Type;
 
+export type ReportProblem = (problem: string) => void;
+
 export interface StackContext {
   readonly workspace: string;
   readonly manifest: Manifest | undefined;
@@ -69,7 +71,7 @@ export interface StackContext {
   readonly tsPaths: ReadonlyArray<string>;
   readonly noPaths: boolean;
   readonly registered: ReadonlySet<string>;
-  readonly problems: string[];
+  readonly reportProblem: ReportProblem;
 }
 
 export type ReadResult<T> =
@@ -131,16 +133,16 @@ export const readJson = <T>(
 export const fileExists = Effect.fn("spectre.stackProfile.fileExists")(function* (
   path: string,
   label: string,
-  problems: string[],
+  reportProblem: ReportProblem,
 ) {
   const stat = yield* statFile(path);
   if (stat instanceof Error) {
     const code = "code" in stat ? (stat as { code?: unknown }).code : undefined;
-    if (code !== "ENOENT") problems.push(`Cannot read ${label}: ${stat.message}`);
+    if (code !== "ENOENT") reportProblem(`Cannot read ${label}: ${stat.message}`);
     return false;
   }
   if (!stat.isFile()) {
-    problems.push(`${label} is not a file`);
+    reportProblem(`${label} is not a file`);
     return false;
   }
   return true;
@@ -149,7 +151,7 @@ export const fileExists = Effect.fn("spectre.stackProfile.fileExists")(function*
 export const dependencyVersion = (
   manifest: Manifest | undefined,
   name: string,
-  problems: string[],
+  reportProblem: ReportProblem,
 ): string | undefined => {
   const value =
     manifest?.dependencies?.[name] ??
@@ -158,7 +160,7 @@ export const dependencyVersion = (
     manifest?.optionalDependencies?.[name];
   if (value === undefined) return undefined;
   if (typeof value === "string") return value;
-  problems.push(`package.json ${name} is not a string version`);
+  reportProblem(`package.json ${name} is not a string version`);
   return undefined;
 };
 
@@ -178,7 +180,7 @@ export const dependencyNames = (manifest: Manifest | undefined): ReadonlyArray<s
 export const installedVersion = Effect.fn("spectre.stackProfile.installedVersion")(function* (
   workspace: string,
   name: string,
-  problems: string[],
+  reportProblem: ReportProblem,
 ) {
   const label = `node_modules/${name}/package.json`;
   const result = yield* readJson<{ version?: unknown }>(
@@ -188,11 +190,11 @@ export const installedVersion = Effect.fn("spectre.stackProfile.installedVersion
   );
   if (result.status === "missing") return undefined;
   if (result.status !== "ok") {
-    problems.push(result.detail);
+    reportProblem(result.detail);
     return undefined;
   }
   if (typeof result.value.version === "string") return result.value.version;
-  problems.push(`${label} has no string version`);
+  reportProblem(`${label} has no string version`);
   return undefined;
 });
 
@@ -202,17 +204,17 @@ export const isTypeScriptPath = (path: string): boolean =>
 export const mappedId = (
   id: string,
   registered: ReadonlySet<string>,
-  problems: string[],
-): string | undefined => mappedIds([id], registered, problems)[0];
+  reportProblem: ReportProblem,
+): string | undefined => mappedIds([id], registered, reportProblem)[0];
 
 export const mappedIds = (
   ids: ReadonlyArray<string>,
   registered: ReadonlySet<string>,
-  problems: string[],
+  reportProblem: ReportProblem,
 ): string[] =>
   ids.filter((id) => {
     if (registered.has(id)) return true;
-    problems.push(`mapped id not registered: ${id}`);
+    reportProblem(`mapped id not registered: ${id}`);
     return false;
   });
 
@@ -235,7 +237,7 @@ export const frameworkRow = (
     readonly confidence?: Row["confidence"];
   },
 ): Row => {
-  const skill = mappedId(input.skillId, context.registered, context.problems);
+  const skill = mappedId(input.skillId, context.registered, context.reportProblem);
   return {
     language: "TypeScript",
     framework: input.framework,
@@ -245,7 +247,7 @@ export const frameworkRow = (
     },
     confidence: input.confidence ?? confidenceOf(context, true),
     ...(skill === undefined ? {} : { skill }),
-    principles: mappedIds(input.principles, context.registered, context.problems),
+    principles: mappedIds(input.principles, context.registered, context.reportProblem),
     oracle: input.oracle,
     evidence: input.evidence.slice(0, MAX_EVIDENCE),
   };

@@ -189,7 +189,7 @@ A profile row carries `name`, `agent`, a `Spent` model, and an `excluded` array.
 | `judge` | `{ kind?, model?, timeout?, threshold? } \| null` | absent | the classifier. `kind` accepts only `"jev"`, `timeout` is a non-negative integer, and `threshold` is in 0..1 |
 | `setup` | `"declined"` | absent | the stored refusal |
 
-`profiles` falls back to `DEFAULT_PROFILES` when a file decodes, states no profiles, and stores no marker (`tools/definitions/routing/load.ts:213`). `judge.timeout` defaults to 2000 ms (`tools/definitions/routing/jev.ts:13`), `judge.threshold` to 0.7 (`tools/definitions/routing/policy.ts:13`), and `profiles.*.agent` to `spectre` (`tools/definitions/routing/types.ts:214`). The tool reads neither `$schema` nor `dictionary`. Discovery and merge belong to [Configuration](./configuration.md).
+`profiles` falls back to `DEFAULT_PROFILES` when a file decodes, states no profiles, and stores no marker (`tools/definitions/routing/load.ts:213`). `judge.timeout` defaults to 2000 ms (`tools/definitions/routing/jev.ts:13`), `judge.threshold` to 0.7 (`tools/definitions/routing/policy.ts:13`), and `profiles.*.agent` to `spectre` (`tools/definitions/routing/types.ts:216`). The tool reads neither `$schema` nor `dictionary`. Discovery and merge belong to [Configuration](./configuration.md).
 
 - **Errors:** a fault names its key, as `profiles.worker.effort: "low" is not an effort any model in the catalogue declares` (`tools/definitions/routing/check.ts:189`).
 
@@ -214,7 +214,7 @@ export const resolve = (
 
 - **Parameters / properties:** `profile` is the report name. `entry` is one decoded profile. `candidates` are the allowlist entries that resolved against the catalogue. `defaultAgent` is `DEFAULT_AGENT`. `crosscheck` is the fallback order, and `undefined` means every candidate can serve.
 
-- **Returns / effects:** a `Resolution` with `profile`, `agent`, `primary`, optional `crosscheck`, optional `crosscheckProblem`, and `excluded` (`tools/definitions/routing/types.ts:191`). It is pure and reads no host state.
+- **Returns / effects:** a `Resolution` with `profile`, `agent`, `primary`, optional `crosscheck`, optional `crosscheckProblem`, and `excluded` (`tools/definitions/routing/types.ts:193`). It is pure and reads no host state.
 
 - **Errors:** four problem strings, and no throw. `profiles.<p>.model: "<alias>" is not an allowed model in this session, so the pin cannot be resolved.` (`tools/definitions/routing/resolve.ts:329`). The same line for `crosscheck.model` (`tools/definitions/routing/resolve.ts:351`). `profiles.<p>: it states no effort and no model, so the resolver has no requirement.` (`tools/definitions/routing/resolve.ts:381`). `profiles.<p>.effort: no allowed model reaches "<effort>". Highest rungs: <alias> <rung>, ...` (`tools/definitions/routing/resolve.ts:407`).
 

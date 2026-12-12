@@ -154,7 +154,7 @@ None measured. The tool is read-only, registers through `ctx.tool.transform`, re
 ## 10. References
 
 - **Entry points:** `tools/definitions/stack-profile/index.ts:10`, `skills/definitions/playbook-resolve-issue/SKILL.md:92`
-- **Internals:** `tools/definitions/stack-profile/detect.ts:93`, `tools/definitions/stack-profile/detect.ts:131`, `tools/definitions/stack-profile/stacks/index.ts:9`
+- **Internals:** `tools/definitions/stack-profile/detect.ts:95`, `tools/definitions/stack-profile/detect.ts:133`, `tools/definitions/stack-profile/stacks/index.ts:9`
 - **Tests:** `test/tools/stack-profile.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/reachable.test.ts`, `test/tools/schema-boundary.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`
 - **Related:** [Tool registration](./tools-system.md), [Solid version detection](./solidjs.md), [Skill registration](./skills-system.md)

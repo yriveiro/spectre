@@ -9,6 +9,7 @@ import type { Opencode } from "./opencode";
 import { plan } from "./progress";
 import { deltas, deltaTable, flips, type Run, snapshot } from "./record";
 import { reporter } from "./reporter";
+import { providerKeyEnv } from "./resume/live";
 import { hitRateOf, NONE, type Prediction, type Report, score, table } from "./score";
 import { readSlice } from "./slice";
 import { startHost } from "./subject";
@@ -128,7 +129,11 @@ const judged = corpus.filter((row) => row.label !== NONE).length;
 
 const scratch = join(Bun.env.TMPDIR ?? "/tmp", `spectre-skill-eval-${process.pid}`);
 const booting = log.bar("starting opencode", 1);
-const { client, registered, stop } = await startHost({ plugin: PLUGIN, directory: scratch });
+const { client, registered, stop } = await startHost({
+  plugin: PLUGIN,
+  directory: scratch,
+  env: providerKeyEnv(Bun.env),
+});
 booting.advance();
 booting.finish("listening");
 

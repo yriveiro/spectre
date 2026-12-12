@@ -17,7 +17,7 @@
 
 import type { ModelRef } from "@opencode/client";
 import { type Booted, boot } from "./boot";
-import { select } from "./models";
+import { PINNED, select } from "./models";
 import type { Opencode } from "./opencode";
 
 const ROOT = new URL("./outcome/", import.meta.url).pathname;
@@ -26,7 +26,7 @@ const PLUGIN = (() => {
   const raw = Bun.env.SPECTRE_EVAL_PLUGIN ?? new URL("../", import.meta.url).pathname;
   return raw.endsWith("/") ? raw : `${raw}/`;
 })();
-const MODEL = Bun.env.SPECTRE_OUTCOME_MODEL ?? "opencode-go/deepseek-v4.1-flash";
+const MODEL = Bun.env.SPECTRE_OUTCOME_MODEL ?? PINNED;
 const VARIANT = Bun.env.SPECTRE_OUTCOME_VARIANT ?? "high";
 const PORT = Number(Bun.env.SPECTRE_OUTCOME_PORT ?? 4510);
 const ONLY = Bun.argv.slice(2);

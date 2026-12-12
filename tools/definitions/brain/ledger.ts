@@ -36,10 +36,10 @@ export type Brain = {
 const EdgeRow = Schema.Struct({
   kind: Schema.Literals(["relates", "supersedes", "contradicts", "derived-from", "demoted"]),
   from: Schema.NonEmptyString,
-  to: Schema.optional(Schema.Union([Schema.String, Schema.Null])),
+  to: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
   why: Schema.String,
-  at: Schema.optional(Schema.String),
-  until: Schema.optional(Schema.Union([Schema.String, Schema.Null])),
+  at: Schema.optionalKey(Schema.String),
+  until: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
 });
 
 const row = (edge: Edge) => ({

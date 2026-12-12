@@ -12,12 +12,19 @@ export const startHost = async (input: {
   readonly plugin?: string;
   readonly root?: string;
   readonly directory: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly extraConfig?: Readonly<Record<string, unknown>>;
 }): Promise<Subject> => {
   let pluginRoot: string | undefined;
 
   const start = async (): Promise<Live> => {
     await Bun.$`mkdir -p ${input.directory}`.quiet();
-    if (input.plugin === undefined) return startLive({ workspace: input.directory });
+    if (input.plugin === undefined)
+      return startLive({
+        workspace: input.directory,
+        ...(input.env === undefined ? {} : { env: input.env }),
+        ...(input.extraConfig === undefined ? {} : { extraConfig: input.extraConfig }),
+      });
 
     pluginRoot = (
       await Bun.$`mktemp -d ${join(Bun.env.TMPDIR ?? "/tmp", "spectre-subject.XXXXXX")}`.quiet()
@@ -25,7 +32,12 @@ export const startHost = async (input: {
       .toString()
       .trim();
     const pluginDir = await preparePlugin(pluginRoot, "live", input.root ?? input.plugin);
-    return startLive({ workspace: input.directory, pluginDir });
+    return startLive({
+      workspace: input.directory,
+      pluginDir,
+      ...(input.env === undefined ? {} : { env: input.env }),
+      ...(input.extraConfig === undefined ? {} : { extraConfig: input.extraConfig }),
+    });
   };
 
   const live = await start().catch(async (cause) => {

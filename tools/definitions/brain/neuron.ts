@@ -19,12 +19,12 @@ export class NeuronError extends Schema.TaggedError<NeuronError>()("Brain.Neuron
 const SCHEMA_VERSION = 1;
 
 const Frontmatter = Schema.Struct({
-  id: Schema.optional(Schema.String),
-  schema_version: Schema.optional(Schema.Number),
+  id: Schema.optionalKey(Schema.String),
+  schema_version: Schema.optionalKey(Schema.Number),
   kind: Schema.Literals(["feature", "gotcha", "decision", "constraint", "lesson"]),
   claim: Schema.String,
-  subject: Schema.optional(Schema.Array(Schema.String)),
-  at: Schema.optional(Schema.String),
+  subject: Schema.optionalKey(Schema.Array(Schema.String)),
+  at: Schema.optionalKey(Schema.String),
 });
 
 const BLOCK = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;

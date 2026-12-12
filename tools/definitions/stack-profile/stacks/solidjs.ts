@@ -20,7 +20,7 @@ export const solidjsStack = Effect.fn("spectre.stackProfile.solidjs")(function* 
   if (attempted._tag === "Failure") {
     const cause = attempted.failure;
     const message = cause instanceof Error ? cause.message : String(cause);
-    context.problems.push(`SolidJS detector failed: ${message}`);
+    context.reportProblem(`SolidJS detector failed: ${message}`);
     return undefined;
   }
   const report = attempted.success;

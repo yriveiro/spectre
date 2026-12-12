@@ -84,7 +84,7 @@ The harness adds no `ctx.*` call of its own. It measures the call Spectre alread
 | `GET /api/skill` | the weaker catalogue fallback | `@opencode/protocol` `v2.5.1` `packages/protocol/src/groups/skill.ts` line 10 |
 | config `plugins` | the staged plugin path the child loads | `@opencode/core` `v2.5.1` `packages/core/src/config/normalize.ts` line 210 |
 
-Spectre owns the `Registered skills` line. `skills/index.ts:28` emits it with `Effect.logInfo`, and the child server prints it because the harness passes `--log-level info`. The harness reads it as the only statement of what the plugin contributed, then falls back to `GET /api/skill` and names the source it used. The plugin path goes through `preparePlugin`, which copies the `package.json` `files` allowlist, so `eval/` and `.git` never reach the host (`eval/container/plugin.ts:40`). `startLive` refuses a CLI below `engines.opencode` and throws `LiveVersionError` (`eval/resume/live.ts:545`). The harness deliberately skips a direct provider call for the skill arms, because that would measure a reconstruction of the prompt instead of the prompt.
+Spectre owns the `Registered skills` line. `skills/index.ts:28` emits it with `Effect.logInfo`, and the child server prints it because the harness passes `--log-level info`. The harness reads it as the only statement of what the plugin contributed, then falls back to `GET /api/skill` and names the source it used. The plugin path goes through `preparePlugin`, which copies the `package.json` `files` allowlist, so `eval/` and `.git` never reach the host (`eval/container/plugin.ts:40`). `startLive` refuses a CLI below `engines.opencode` and throws `LiveVersionError` (`eval/resume/live.ts:661-662`). The harness deliberately skips a direct provider call for the skill arms, because that would measure a reconstruction of the prompt instead of the prompt.
 
 ## 4. Using it
 
@@ -96,7 +96,7 @@ SPECTRE_EVAL_BASELINE=eval/baseline.json bun run eval -- --held-out
 bun run eval -- --blind --rows=12
 ```
 
-The first run prints a table and writes `eval/last-run.log` and `eval/last-run.json`. With a baseline set, the next run prints a signed delta per arm, lists every answer that flipped, then rewrites the baseline (`eval/run.ts:280-296`). `--fast` sends the first 12 rows at concurrency 1 with a 1500 ms gap, which suits a model that answers 429 under load.
+The first run prints a table and writes `eval/last-run.log` and `eval/last-run.json`. With a baseline set, the next run prints a signed delta per arm, lists every answer that flipped, then rewrites the baseline (`eval/run.ts:285`). `--fast` sends the first 12 rows at concurrency 1 with a 1500 ms gap, which suits a model that answers 429 under load.
 
 ### Score a routing table change
 
@@ -105,7 +105,7 @@ bun run eval:routing -- --blind
 bun run eval:routing -- --no-model
 ```
 
-The table prints the hit rate and the price of the misses, priced by the tool's own resolver. `--no-model` drops the chat arm only. The `jev` arm still calls the judge model when the config names one (`eval/routing/run.ts:258`). `--tuned` selects the in-sample slice, which holds zero rows at HEAD. The runner refuses it rather than scoring an empty arm (`eval/routing/fixture.ts:30`, `eval/routing/select.ts:18`).
+The table prints the hit rate and the price of the misses, priced by the tool's own resolver. `--no-model` drops the chat arm only. The `jev` arm still calls the judge model when the config names one (`eval/routing/run.ts:263`). `--tuned` selects the in-sample slice, which holds zero rows at HEAD. The runner refuses it rather than scoring an empty arm (`eval/routing/fixture.ts:30`, `eval/routing/select.ts:18`).
 
 ### Run the delegation A/B
 
@@ -130,7 +130,7 @@ The self-test needs no credential and no server. The live run stages three arms 
 ### `bun run eval`
 
 - **Kind:** command (`package.json:27`)
-- **Signature:** flag and environment reads, copied from `eval/run.ts:18-35`
+- **Signature:** flag and environment reads, copied from `eval/run.ts:19`
 
 ```ts
 const FAST = Bun.argv.includes("--fast")
@@ -149,7 +149,7 @@ const SKIP_LEXICAL = Bun.argv.includes("--no-ripwire")
 | `--blind`, `--held-out` | flag, flag | off | Score only the `blind` or the `heldOut` slice. |
 | `--slice=<path>`, `SPECTRE_EVAL_SLICE` | path | none | Score a JSON slice of `{ rows, negatives }`. Conflicts with `--blind` and `--held-out`. |
 | `--rows=<n>` | number | 0, else 12 with `--fast` | Score the head of the corpus. |
-| `--model=<provider/id>` | string | pinned `opencode-go/minimax-m3.1-flash-free` | Keep one model, one arm per variant (`eval/models.ts:47`). |
+| `--model=<provider/id>` | string | pinned `opencode-go/muse-ember-1.1-free` | Keep one model, one arm per variant (`eval/models.ts:43`). |
 | `--agent=<id>` | string | none | Create each session under that agent. |
 | `--no-ripwire`, `--fast` | flag, flag | off | Skip the lexical arms, or set rows 12, concurrency 1, delay 1500. |
 | `SPECTRE_EVAL_PLUGIN` | path | this checkout | Plugin root the child stages and loads. |
@@ -160,16 +160,16 @@ const SKIP_LEXICAL = Bun.argv.includes("--no-ripwire")
 | `SPECTRE_EVAL_LOG`, `SPECTRE_EVAL_STATUS` | paths | `eval/last-run.log`, `eval/last-run.json` | Reporter destinations (`eval/reporter.ts:30-31`). |
 
 - **Returns:** a table per arm plus a miss list. Writes the log and the status JSON. No exit-code gate on the score.
-- **Errors:** `--slice` with `--blind` or `--held-out` throws (`eval/run.ts:110-111`). An unverified catalogue prints `REFUSING` lines and throws (`eval/run.ts:181-185`). An empty model set throws `every free model was excluded` (`eval/run.ts:147`).
+- **Errors:** `--slice` with `--blind` or `--held-out` throws (`eval/run.ts:111`). An unverified catalogue prints `REFUSING` lines and throws (`eval/run.ts:186`). An empty model set throws `every free model was excluded` (`eval/run.ts:152`).
 
 ### `bun run eval:routing`
 
 - **Kind:** command (`package.json:31`)
-- **Signature:** reads, copied from `eval/routing/run.ts:41`
+- **Signature:** reads, copied from `eval/routing/run.ts:43`
 
 ```ts
 const PROJECT = Bun.env.SPECTRE_ROUTING_PROJECT ?? PLUGIN
-const ARM_MODEL = Bun.env.SPECTRE_ROUTING_MODEL ?? "opencode-go/minimax-m3.1-flash-free"
+const ARM_MODEL = Bun.env.SPECTRE_ROUTING_MODEL ?? PINNED
 const CONCURRENCY = Math.max(1, Number(Bun.env.SPECTRE_ROUTING_CONCURRENCY ?? 3))
 const DELAY = Number(Bun.env.SPECTRE_ROUTING_DELAY ?? 0)
 const TIMEOUT_MS = Number(Bun.env.SPECTRE_ROUTING_TIMEOUT ?? 120_000)
@@ -179,15 +179,15 @@ const ABORT_AFTER = Number(Bun.env.SPECTRE_ROUTING_ABORT_AFTER ?? 3)
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `SPECTRE_ROUTING_PROJECT` | this checkout | Project whose config the tool's loader reads. |
-| `SPECTRE_ROUTING_MODEL` | `opencode-go/minimax-m3.1-flash-free` | Chat arm model. |
+| `SPECTRE_ROUTING_MODEL` | `opencode-go/muse-ember-1.1-free` (`PINNED`) | Chat arm model. |
 | `SPECTRE_ROUTING_CONCURRENCY` | 3 | In-flight calls in the chat arm. |
 | `SPECTRE_ROUTING_DELAY`, `SPECTRE_ROUTING_TIMEOUT` | 0, 120000 | Gap and per-call timeout in ms. |
 | `SPECTRE_ROUTING_ABORT_AFTER` | 3 | Identical failures that halt the arm. |
 | `--blind`, `--tuned`, `--rows=<n>` | off, off, 0 | Select a slice, or score the head of the corpus. Default is `tuned` plus `blind`. |
 | `--no-model` | off | Skip the chat arm. The `jev` arm still runs. |
 
-- **Returns:** one table with `hit/scored`, hit rate, regret, regret per row, abstentions, and fired negative rows (`eval/routing/run.ts:93`). Prints the priced profile list and the miss list. Writes no file.
-- **Errors:** an empty selected slice, a config problem, an empty allowlist, a missing model, an unpriced judged row, or no `match` line sets `exitCode = 1` (`eval/routing/run.ts:125`, `:131-144`, `:210-219`, `:371`).
+- **Returns:** one table with `hit/scored`, hit rate, regret, regret per row, abstentions, and fired negative rows (`eval/routing/run.ts:95`). Prints the priced profile list and the miss list. Writes no file.
+- **Errors:** an empty selected slice, a config problem, an empty allowlist, a missing model, an unpriced judged row, or no `match` line sets `exitCode = 1` (`eval/routing/run.ts:127`, `:131-144`, `:210-219`, `:371`).
 
 ### `bun run eval:delegation`
 
@@ -211,7 +211,7 @@ Options:
   --keep                 Keep live server processes and trial workspaces
 ```
 
-- **Returns:** the comparison table and `eval/delegation/.runs/<stamp>/report.json` plus one `observation.json` and `server.log` per trial (`eval/delegation/ab.ts:303-307`, `:368`).
+- **Returns:** the comparison table and `eval/delegation/.runs/<stamp>/report.json` plus one `observation.json` and `server.log` per trial (`eval/delegation/ab.ts:304`, `:368`).
 - **Errors:** exactly one mode is required, else exit 1 (`eval/delegation/run.ts:32-35`). A failed release gate exits 1 (`eval/delegation/run.ts:258`).
 
 ```ts
@@ -227,7 +227,7 @@ The gates are `correctness_non_regression`, `no_task_regressions`, and one rate 
 
 ### `bun run eval:ablation`
 
-- **Kind:** command (`package.json:34`)
+- **Kind:** command (`package.json:35`)
 - **Signature:** the usage block, copied from `eval/ablation/run.ts:20-23`
 
 ```text
@@ -312,22 +312,22 @@ sequenceDiagram
   R->>D: remove scratch dir
 ```
 
-A run owns one child server and one scratch directory. The `finally` block stops the server, closes the reporter, and removes the scratch directory (`eval/run.ts:300-303`). The reporter writes each line synchronously, so a killed run keeps its tail. The durable state is the log, the status JSON, and the baseline file. A baseline run rewrites that file, so keep a copy before a comparison you need to repeat. The ablation runner installs `SIGINT` and `SIGTERM` handlers that stop every active server (`eval/ablation/runner.ts:788-792`). No other runner retries a row. A retry lives in the routing chat arm only, at three attempts (`eval/routing/run.ts:313`).
+A run owns one child server and one scratch directory. The `finally` block stops the server, closes the reporter, and removes the scratch directory (`eval/run.ts:305`). The reporter writes each line synchronously, so a killed run keeps its tail. The durable state is the log, the status JSON, and the baseline file. A baseline run rewrites that file, so keep a copy before a comparison you need to repeat. The ablation runner installs `SIGINT` and `SIGTERM` handlers that stop every active server (`eval/ablation/runner.ts:788-792`). No other runner retries a row. A retry lives in the routing chat arm only, at three attempts (`eval/routing/run.ts:318`).
 
 ## 7. Failure modes
 
 | Failure | Surfaces as | Recovery | Probe |
 | --- | --- | --- | --- |
-| Catalogue not verified | `REFUSING` lines, then a throw and exit 1 | remove the global plugin line, rerun | `eval/run.ts:181-185` |
-| Systemic upstream failure | the arm is skipped after 3 identical reasons | rerun when the quota resets | `eval/run.ts:239-247` |
-| `ripwire` absent from PATH | a message, and the lexical arms are skipped | install `ripwire` | `eval/run.ts:196-197` |
+| Catalogue not verified | `REFUSING` lines, then a throw and exit 1 | remove the global plugin line, rerun | `eval/run.ts:186` |
+| Systemic upstream failure | the arm is skipped after 3 identical reasons | rerun when the quota resets | `eval/run.ts:244` |
+| `ripwire` absent from PATH | a message, and the lexical arms are skipped | install `ripwire` | `eval/run.ts:201` |
 | `ripwire` output format changes | every lexical arm reads 0 percent, with no refusal | inspect the output and fix the parser | `eval/score.ts:137-138` |
-| Selected slice holds zero rows | `REFUSING`, exit 1 | select `--blind`, or add rows to the slice | `eval/routing/run.ts:125` |
-| Routing config absent or empty | `REFUSING`, exit 1 | write `models` into `spectre.json` | `eval/routing/run.ts:133` |
-| Judged row with no price | `REFUSING`, exit 1 | add the profile or fix the alias | `eval/routing/run.ts:212` |
+| Selected slice holds zero rows | `REFUSING`, exit 1 | select `--blind`, or add rows to the slice | `eval/routing/run.ts:127` |
+| Routing config absent or empty | `REFUSING`, exit 1 | write `models` into `spectre.json` | `eval/routing/run.ts:135` |
+| Judged row with no price | `REFUSING`, exit 1 | add the profile or fix the alias | `eval/routing/run.ts:217` |
 | Delegation gate fails | `Release Gates: FAIL`, exit 1 | read `report.json` and the trial observations | `eval/delegation/run.ts:258` |
 | Ablation validity fails | `Validity Gates: FAIL`, exit 1 | read `report.md` and the arm table | `eval/ablation/run.ts:111` |
-| Host below the pin | `LiveVersionError`, no score | install the pinned CLI or use the container | `eval/resume/live.ts:545` |
+| Host below the pin | `LiveVersionError`, no score | install the pinned CLI or use the container | `eval/resume/live.ts:661-662` |
 
 ## 8. Evidence
 
@@ -385,11 +385,11 @@ Checks 1 to 6 from the gap lens pass or do not apply. The harness adds no regist
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The skill run defaults to one pinned model with its variants, not "every free model" as `eval/README.md:15` says. | `eval/models.ts:20` and `eval/models.ts:47`. | #201 |
+| The skill run defaults to one pinned model with its variants, not "every free model" as `eval/README.md:15` says. | `eval/models.ts:13` and `eval/models.ts:43`. | #201 |
 
 ## 10. References
 
-- **Entry points:** `package.json:27`, `eval/run.ts:131`, `eval/routing/run.ts:158`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`
+- **Entry points:** `package.json:27`, `eval/run.ts:132`, `eval/routing/run.ts:160`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`
 - **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:908`, `eval/fixture.ts:1049`, `eval/fixture.ts:1255`, `eval/score.ts:56`, `eval/observe.ts:35`, `eval/reporter.ts:30`, `eval/subject.ts:11`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/score.ts:103`, `eval/ablation/report.ts:105`
 - **Tests:** `eval/tests/score.test.ts`, `eval/tests/guard.test.ts`, `eval/tests/fixture.test.ts`, `eval/routing/tests/fixture.test.ts`, `eval/delegation/tests/score.test.ts`, `eval/ablation/tests/self-test.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` line 59 and `packages/plugin/src/effect/skill.ts` line 14, `@opencode/protocol` `v2.5.1` `packages/protocol/src/groups/session.ts` line 382 and line 530, `packages/protocol/src/groups/generate.ts` line 39, `packages/protocol/src/groups/skill.ts` line 10, `@opencode/cli` `v2.5.1` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616, `@opencode/core` `v2.5.1` `packages/core/src/config/normalize.ts` line 210

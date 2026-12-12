@@ -15,26 +15,26 @@ const ModelNames = Schema.Union([Schema.String, Schema.Array(Schema.String)]);
 
 /** The second opinion: the effort it is asked for, and an optional pin. */
 const Crosscheck = Schema.Struct({
-  effort: Schema.optional(Schema.String),
+  effort: Schema.optionalKey(Schema.String),
   /** A pin. It wins over the crosscheck list and the different-family rule. */
-  model: Schema.optional(ModelNames),
+  model: Schema.optionalKey(ModelNames),
 });
 export type Crosscheck = typeof Crosscheck.Type;
 
 const Profile = Schema.Struct({
   /** The thinking this task needs. A name from the catalogue, not a closed set. */
-  effort: Schema.optional(Schema.String),
+  effort: Schema.optionalKey(Schema.String),
   /** A pin. It wins over `effort`. */
-  model: Schema.optional(ModelNames),
+  model: Schema.optionalKey(ModelNames),
   /** The second opinion, stated as a requirement. */
-  crosscheck: Schema.optional(Crosscheck),
+  crosscheck: Schema.optionalKey(Crosscheck),
   /** The routing surface: the moment, with the nouns a prompt would carry. */
-  match: Schema.optional(Schema.String),
+  match: Schema.optionalKey(Schema.String),
   /** The rationale, for the human. The resolver never reads it. */
-  why: Schema.optional(Schema.String),
-  agent: Schema.optional(Schema.String),
+  why: Schema.optionalKey(Schema.String),
+  agent: Schema.optionalKey(Schema.String),
   /** Absent means enabled; false keeps the profile in the file without routing to it. */
-  enabled: Schema.optional(Schema.Boolean),
+  enabled: Schema.optionalKey(Schema.Boolean),
 });
 export type ProfileEntry = typeof Profile.Type;
 
@@ -48,15 +48,15 @@ export const modelNames = (
 
 const Judge = Schema.Struct({
   /** Which arm answers. Only the System One arm ships, and it asks a model. */
-  kind: Schema.optional(Schema.Literals(["jev"])),
-  model: Schema.optional(Schema.String),
+  kind: Schema.optionalKey(Schema.Literals(["jev"])),
+  model: Schema.optionalKey(Schema.String),
   /** The budget for one question, in milliseconds. */
-  timeout: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  timeout: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   /**
    * The probability below which the judge is treated as unsure. A profile the
    * judge names with less confidence than this is spent one step higher.
    */
-  threshold: Schema.optional(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+  threshold: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
 });
 export type JudgeConfig = typeof Judge.Type;
 
@@ -75,34 +75,36 @@ const Dictionary = Schema.Union([Schema.String, Schema.Null]);
  * problem that names itself.
  */
 export const Config = Schema.Struct({
-  $schema: Schema.optional(Schema.String),
+  $schema: Schema.optionalKey(Schema.String),
   /**
    * The stored answer to the setup question. `declined` says this repository
    * routes on no model, so the question does not come again. An accepted answer
    * writes the starter set itself, so it needs no marker.
    */
-  setup: Schema.optional(Schema.Literals(["declined"])),
+  setup: Schema.optionalKey(Schema.Literals(["declined"])),
   /** The default provider the page opens with, and the starter set. */
-  provider: Schema.optional(Schema.String),
-  models: Schema.optional(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Null]))),
+  provider: Schema.optionalKey(Schema.String),
+  models: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Null])),
+  ),
   /**
    * The allowlist in priority order, highest first. The resolver reads this
    * list, never the order the `models` object happens to have in the file.
    */
-  priority: Schema.optional(Schema.Array(Schema.String)),
+  priority: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
    * The models that may serve as a crosscheck, in fallback order. Every name
    * is an alias in `models`. A model that is absent is off; an empty list
    * means no second opinion is available.
    */
-  crosscheck: Schema.optional(Schema.Array(Schema.String)),
-  profiles: Schema.optional(Schema.Record(Schema.String, Schema.Union([Profile, Schema.Null]))),
+  crosscheck: Schema.optionalKey(Schema.Array(Schema.String)),
+  profiles: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Profile, Schema.Null]))),
   /**
    * The judge, when the file asks for one. `null` says no, and it removes a
    * judge's setting that an earlier file made.
    */
-  judge: Schema.optional(Schema.Union([Judge, Schema.Null])),
-  dictionary: Schema.optional(Dictionary),
+  judge: Schema.optionalKey(Schema.Union([Judge, Schema.Null])),
+  dictionary: Schema.optionalKey(Dictionary),
 });
 
 export type File = typeof Config.Type;
