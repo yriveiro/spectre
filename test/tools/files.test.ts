@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
-import { files } from "../../tools/definitions/files";
+import { Effect, Schema } from "effect";
+import { files, Input } from "../../tools/definitions/files";
 import { allowPermission } from "../permission";
 import { toolContext } from "../tool-context";
 
@@ -178,5 +178,19 @@ describe("the boundary", () => {
     expect(empty.status).toBe("refused");
     const many = await call(dir, { paths: Array.from({ length: 21 }, () => "state.json") });
     expect(many.status).toBe("refused");
+  });
+});
+
+describe("optionalKey wire boundary", () => {
+  test("maxBytes: absent decodes and encodes, explicit undefined refuses both ways", () => {
+    expect(Schema.decodeUnknownOption(Input)({ paths: ["a.json"] })._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(Input)({ paths: ["a.json"], maxBytes: undefined })._tag).toBe(
+      "None",
+    );
+    const encoded = Schema.encodeSync(Input)({ paths: ["a.json"] }) as Record<string, unknown>;
+    expect("maxBytes" in encoded).toBe(false);
+    expect(() =>
+      Schema.encodeSync(Input)({ paths: ["a.json"], maxBytes: undefined } as never),
+    ).toThrow();
   });
 });
