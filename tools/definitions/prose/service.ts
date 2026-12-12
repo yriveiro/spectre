@@ -258,7 +258,7 @@ const inventory = Effect.fn("spectre.prose.inventory")(function* (
     scanned,
     truncated: offset + page.length < ordered.length,
     rulings: said.rulings,
-    dictionary: said.dictionary,
+    ...("dictionary" in said ? { dictionary: said.dictionary } : {}),
   };
 });
 
