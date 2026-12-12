@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 
 /**
  * The host advertises a tool's `input` as JSON Schema, then decodes the model's
@@ -76,6 +76,14 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
 
   test("no listed tool input or output schema resolves to a class instance", async () => {
     const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
+    const stackModule = await import("../../tools/definitions/stack");
+    const stackBuilt = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(stackModule.stackAppLayer("/d"));
+        }),
+      ),
+    );
     const registered = [
       (await import("../../tools/definitions/brain")).brain(ctx),
       (await import("../../tools/definitions/canvas")).canvases(ctx),
@@ -92,7 +100,7 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
       (await import("../../tools/definitions/search")).search(ctx),
       (await import("../../tools/definitions/skills")).skillsTool(),
       (await import("../../tools/definitions/solidjs")).solidjs(ctx),
-      (await import("../../tools/definitions/stack")).stack(ctx),
+      stackModule.stack(stackBuilt),
       (await import("../../tools/definitions/stack-profile")).stackProfile(ctx),
       (await import("../../tools/definitions/worktrees")).worktrees(ctx),
     ];

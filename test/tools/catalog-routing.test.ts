@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CodeMode, Namespace, Tool } from "@opencode/codemode";
 import type { Tool as PluginTool } from "@opencode/plugin/effect";
 import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { NAMESPACE_DESCRIPTION } from "../../tools";
 import { brain } from "../../tools/definitions/brain";
 import { canvases } from "../../tools/definitions/canvas";
@@ -18,7 +18,7 @@ import { routing } from "../../tools/definitions/routing";
 import { ripwire } from "../../tools/definitions/search";
 import { skillsTool } from "../../tools/definitions/skills";
 import { solidjs } from "../../tools/definitions/solidjs";
-import { stack } from "../../tools/definitions/stack";
+import { stack, stackAppLayer } from "../../tools/definitions/stack";
 import { stackProfile } from "../../tools/definitions/stack-profile";
 import { worktrees } from "../../tools/definitions/worktrees";
 
@@ -49,6 +49,14 @@ type RegisteredTool = {
   readonly options?: PluginTool.Options;
 };
 
+const stackContext = Effect.runSync(
+  Effect.scoped(
+    Effect.gen(function* () {
+      return yield* Layer.build(stackAppLayer(directory));
+    }),
+  ),
+);
+
 const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   brain(ctx),
   canvases(ctx),
@@ -64,7 +72,7 @@ const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   routing(ctx),
   skillsTool(),
   solidjs(directory),
-  stack(directory),
+  stack(stackContext),
   stackProfile(directory),
   worktrees(ctx),
 ];

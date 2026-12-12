@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { load } from "../../skills/definitions/index";
 
 /**
@@ -47,6 +47,14 @@ describe("every registered tool is reachable from some skill", () => {
     // The namespace is declared per tool and nothing else enforces it, so a
     // tool added without it lands at `tools.<name>` and looks fine everywhere.
     const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
+    const stackModule = await import("../../tools/definitions/stack");
+    const stackBuilt = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(stackModule.stackAppLayer("/d"));
+        }),
+      ),
+    );
     const registered = [
       (await import("../../tools/definitions/brain")).brain(ctx),
       (await import("../../tools/definitions/canvas")).canvases(ctx),
@@ -62,7 +70,7 @@ describe("every registered tool is reachable from some skill", () => {
       (await import("../../tools/definitions/routing")).routing(ctx),
       (await import("../../tools/definitions/skills")).skillsTool(),
       (await import("../../tools/definitions/solidjs")).solidjs(ctx),
-      (await import("../../tools/definitions/stack")).stack(ctx),
+      stackModule.stack(stackBuilt),
       (await import("../../tools/definitions/stack-profile")).stackProfile(ctx),
       (await import("../../tools/definitions/worktrees")).worktrees(ctx),
     ];

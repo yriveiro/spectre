@@ -1,17 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Layer, Schema } from "effect";
-import { Process } from "#tools/process";
-import { stack, stackAppLayer } from "../../tools/definitions/stack/index";
+import { Cause, Effect, Exit, Fiber, Layer, Schema } from "effect";
+import { Process, SpawnError } from "#tools/process";
+import { stack, stackLayer } from "../../tools/definitions/stack/index";
 import { listingOf, mergeability } from "../../tools/definitions/stack/read";
 import { Input, Output } from "../../tools/definitions/stack/service";
-
-/**
- * A `gh pr list` that fails and a `gh pr list` that returns nothing are two
- * different answers, and this file is what keeps them apart. It used to be one
- * answer: a non-zero exit returned `[]`, the tool read that as an empty stack,
- * and reported `stack: "clear"` with no `problems` line, which is the opposite
- * of what its own description promises.
- */
 
 describe("mergeability is a closed set", () => {
   test("keeps the two answers the type allows", () => {
@@ -57,11 +49,9 @@ describe("a listing that failed is not an empty listing", () => {
   });
 });
 
-/** The directory holding the committed failing `gh`, and the only PATH entry it needs. */
 const SHIM = `${import.meta.dir}/fixtures`;
 const TOOL = `${import.meta.dir}/../../tools/definitions/stack/index.ts`;
 
-/** The `api` and fallback arms every shim shares. */
 const THREADS_SHIM = `if [ "$1" = "api" ]; then
   echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'
   exit 0
@@ -70,10 +60,11 @@ echo "unexpected: $@" >&2
 exit 1`;
 
 const PRELUDE = `
-    const { Effect } = await import("effect");
-    const { stack } = await import(${JSON.stringify(TOOL)});
+    const { Effect, Layer } = await import("effect");
+    const { stack, stackAppLayer } = await import(${JSON.stringify(TOOL)});
     const context = { sessionID: "ses", agent: "build", messageID: "m", id: "c", progress: () => Effect.void };
-    const execute = (input) => Effect.runPromise(stack(process.cwd()).execute(input, context));
+    const built = await Effect.runPromise(Effect.scoped(Effect.gen(function* () { return yield* Layer.build(stackAppLayer(process.cwd())); })));
+    const execute = (input) => Effect.runPromise(stack(built).execute(input, context));
 `;
 
 /**
@@ -93,7 +84,6 @@ const inAClient = async (path: string, script: string): Promise<string> => {
   return out.trim();
 };
 
-/** A `gh` shim written OUTSIDE the repository, and a child bun with it first on PATH. */
 const withAShimGh = async (
   body: (dir: string) => string,
   script: (dir: string) => string,
@@ -136,12 +126,7 @@ describe("the tool refuses rather than reporting a clear stack", () => {
   });
 });
 
-/**
- * A `gh` that succeeds and logs every invocation, written to a temp directory
- * OUTSIDE the repository at test time. `Bun.which` answers from a cache, so the
- * only way to hand `readPr` a counting `gh` is a fresh `bun` subprocess whose
- * PATH starts with the shim directory.
- */
+// Bun.which answers from a cache, so a counting `gh` needs a fresh subprocess whose PATH starts with the shim directory.
 const withACountingGh = (repoViewFails: boolean): Promise<string> =>
   withAShimGh(
     (dir) => `echo "$@" >> "${dir}/count.log"
@@ -184,13 +169,6 @@ describe("the repository slug resolves once per listing, not once per PR", () =>
   }, 30_000);
 });
 
-/**
- * A `repo view` that fails ONCE and then answers, so the second row in the same
- * process can only succeed if a failed resolution is not remembered. Sharing the
- * slug while it is in flight is the point; caching the failure is the hazard the
- * sharing opens, because the plugin is one long-lived process and an auth lapse
- * would otherwise outlive itself.
- */
 const withARecoveringGh = (): Promise<string> =>
   withAShimGh(
     (dir) => `echo "$@" >> "${dir}/count.log"
@@ -457,15 +435,144 @@ describe("built context wiring", () => {
     const built = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          return yield* Layer.build(Layer.mergeAll(stackAppLayer("/repo-work"), stub));
+          return yield* Layer.build(stackLayer("/repo-work").pipe(Layer.provideMerge(stub)));
         }),
       ),
     );
-    const tool = stack("/repo-work", built);
+    const tool = stack(built);
     const res = await Effect.runPromise(tool.execute({ prs: [11] }, {} as never));
     expect(res.output?.rows.map((row) => row.number)).toEqual([11]);
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((call) => call.cwd === "/repo-work")).toBe(true);
     expect(seen.every((call) => call.command === "gh")).toBe(true);
+  });
+});
+
+describe("listing shape validation", () => {
+  test("malformed elements are problems, not defects or undefined numbers", () => {
+    for (const out of ["[null]", "[42]", '[{"number":"x"}]', '[{"number":1.5}]', "not json"]) {
+      const listing = listingOf({ out, err: "", code: 0 });
+      expect("problem" in listing).toBe(true);
+    }
+  });
+});
+
+describe("shape-bad rows do not kill the stack", () => {
+  test("a shape-bad pr view becomes an unreadable row and its sibling survives", async () => {
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(true),
+      run: (input) => {
+        if (input.args[0] === "repo") return Effect.succeed({ out: "acme/repo", err: "", code: 0 });
+        if (input.args[0] === "pr")
+          return Effect.succeed({
+            out:
+              input.args[2] === "11"
+                ? "{}"
+                : JSON.stringify({
+                    number: 22,
+                    state: "OPEN",
+                    isDraft: false,
+                    mergeable: "MERGEABLE",
+                    mergeStateStatus: "CLEAN",
+                    reviewDecision: null,
+                    statusCheckRollup: [],
+                    mergedAt: null,
+                  }),
+            err: "",
+            code: 0,
+          });
+        return Effect.succeed({
+          out: '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}',
+          err: "",
+          code: 0,
+        });
+      },
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(stackLayer("/repo-work").pipe(Layer.provideMerge(stub)));
+        }),
+      ),
+    );
+    const res = await Effect.runPromise(stack(built).execute({ prs: [11, 22] }, {} as never));
+    expect(res.output?.rows.map((row) => row.number)).toEqual([11, 22]);
+    expect(res.output?.rows[0]?.blocker?.kind).toBe("unreadable");
+    expect(res.output?.rows[1]?.decision).toBe("ready");
+    expect(res.output?.problems).toContain("returned a shape this reader does not accept");
+  });
+
+  test("gh absence refuses the listing and marks rows unreadable without spawning", async () => {
+    let runs = 0;
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(false),
+      run: () => {
+        runs += 1;
+        return Effect.fail(new SpawnError({ message: "spawn gh ENOENT" }));
+      },
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(stackLayer("/repo-work").pipe(Layer.provideMerge(stub)));
+        }),
+      ),
+    );
+    const tool = stack(built);
+    const listingExit = await Effect.runPromiseExit(tool.execute({}, {} as never));
+    expect(Exit.isFailure(listingExit)).toBe(true);
+    expect(runs).toBe(0);
+    const rowRes = await Effect.runPromise(tool.execute({ prs: [11] }, {} as never));
+    expect(rowRes.output?.problems).toContain("`gh` is not on PATH, so this row decides nothing");
+    expect(rowRes.output?.rows[0]?.blocker?.kind).toBe("unreadable");
+    expect(runs).toBe(1);
+  });
+
+  test("interrupting a never-returning spawn surfaces as interruption", async () => {
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(true),
+      run: () => Effect.never,
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(stackLayer("/repo-work").pipe(Layer.provideMerge(stub)));
+        }),
+      ),
+    );
+    const fiber = await Effect.runPromise(
+      Effect.forkDetach(stack(built).execute({ prs: [11] }, {} as never)),
+    );
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const exit = await Effect.runPromise(Fiber.await(fiber));
+    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
+  });
+});
+
+describe("row blocker boundary", () => {
+  test("row blocker: absent encodes, explicit undefined refuses decode and encode", () => {
+    const row = {
+      number: 11,
+      kind: "open",
+      mergeable: "MERGEABLE",
+      mergeStateStatus: "CLEAN",
+      isDraft: false,
+      reviewDecision: "APPROVED",
+      ci: "clean",
+      threads: 0,
+      decision: "ready",
+    };
+    const out = { stack: "clear", ready: [11], rows: [row] };
+    expect(Schema.decodeUnknownOption(Output)(out)._tag).toBe("Some");
+    expect(
+      Schema.decodeUnknownOption(Output)({
+        ...out,
+        rows: [{ ...row, blocker: undefined }],
+      })._tag,
+    ).toBe("None");
+    expect(() => Schema.encodeSync(Output)(out as never)).not.toThrow();
+    expect(() =>
+      Schema.encodeSync(Output)({ ...out, rows: [{ ...row, blocker: undefined }] } as never),
+    ).toThrow();
   });
 });

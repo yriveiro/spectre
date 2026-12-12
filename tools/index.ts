@@ -39,10 +39,7 @@ const register = (ctx: Plugin.Context) =>
     const said = prose(ctx.location.directory, () => dictionaryPath(ctx, ctx.location.directory));
     const route = routing(ctx);
     const trees = worktrees(ctx);
-    const prs = stack(
-      ctx.location.directory,
-      yield* Layer.build(stackAppLayer(ctx.location.directory)),
-    );
+    const prs = stack(yield* Layer.build(stackAppLayer(ctx.location.directory)));
     const profile = stackProfile(ctx.location.directory);
     const opening = pr(ctx, yield* Layer.build(prAppLayer(ctx)));
     const filed = issues(ctx, yield* Layer.build(issuesAppLayer(ctx)));

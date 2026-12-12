@@ -1,7 +1,6 @@
 import { Tool } from "@opencode/plugin/effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Process } from "#tools/process";
-import { provideWith } from "#tools/result";
 import { type Blocker, decide, decideStack, type Snapshot } from "./classify";
 import { listingFor, readPr, repo } from "./read";
 
@@ -26,7 +25,13 @@ const Row = Schema.Struct({
   decision: Schema.Literals(["blocker", "waiting", "ready", "merged"]),
   blocker: Schema.optionalKey(
     Schema.Struct({
-      kind: Schema.Literals(["merge-conflicts", "review-threads", "failing-checks", "merge-gate"]),
+      kind: Schema.Literals([
+        "merge-conflicts",
+        "review-threads",
+        "failing-checks",
+        "merge-gate",
+        "unreadable",
+      ]),
       pr: Schema.Number,
       detail: Schema.String,
     }),
@@ -37,7 +42,13 @@ export const Output = Schema.Struct({
   stack: Schema.Literals(["blocker", "waiting", "clear"]),
   blocker: Schema.optionalKey(
     Schema.Struct({
-      kind: Schema.Literals(["merge-conflicts", "review-threads", "failing-checks", "merge-gate"]),
+      kind: Schema.Literals([
+        "merge-conflicts",
+        "review-threads",
+        "failing-checks",
+        "merge-gate",
+        "unreadable",
+      ]),
       pr: Schema.Number,
       detail: Schema.String,
     }),
@@ -110,20 +121,24 @@ const executeStack = (directory: string) =>
   });
 
 interface StackInterface {
-  readonly execute: (input: typeof Input.Type) => Effect.Effect<Result, Tool.Error, Process>;
+  readonly execute: (input: typeof Input.Type) => Effect.Effect<Result, Tool.Error>;
 }
 
 export class Stack extends Context.Service<Stack, StackInterface>()("spectre/Stack") {}
 
 const layerFor = (directory: string) =>
-  Layer.succeed(Stack)({
-    execute: (input) => executeStack(directory)(input),
-  });
+  Layer.effect(
+    Stack,
+    Effect.gen(function* () {
+      const process = yield* Process;
+      return {
+        execute: (input: typeof Input.Type) =>
+          executeStack(directory)(input).pipe(Effect.provideService(Process, process)),
+      } satisfies StackInterface;
+    }),
+  );
 
-export const appLayer = (directory: string) => Layer.mergeAll(layerFor(directory), Process.layer);
+export const stackLayer = (directory: string) => layerFor(directory);
 
-export const provideStack = <A, E>(
-  directory: string,
-  context: Context.Context<Stack | Process> | undefined,
-  program: Effect.Effect<A, E, Stack | Process>,
-): Effect.Effect<A, E, never> => provideWith(appLayer(directory), context, program);
+export const appLayer = (directory: string) =>
+  layerFor(directory).pipe(Layer.provideMerge(Process.layer));
