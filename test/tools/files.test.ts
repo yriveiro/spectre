@@ -194,3 +194,66 @@ describe("optionalKey wire boundary", () => {
     ).toThrow();
   });
 });
+
+describe("io failure reasons", () => {
+  const scratch = async (files: Record<string, string>) => {
+    const root = await Bun.$`mktemp -d ${(Bun.env.TMPDIR ?? "/tmp") + "/spectre-files-io-XXXXXX"}`
+      .text()
+      .then((s) => s.trim());
+    for (const [name, content] of Object.entries(files)) {
+      const at = `${root}/${name}`;
+      await Bun.$`mkdir -p ${at.slice(0, at.lastIndexOf("/"))}`.quiet();
+      await Bun.write(at, content);
+    }
+    return root;
+  };
+
+  test("a denied subdirectory inside a glob scan reads unreadable, sibling entries still return", async () => {
+    const root = await scratch({ "ok.json": "{}\n", "denied/secret.json": "{}\n" });
+    await Bun.$`chmod 000 ${root}/denied`.quiet();
+    try {
+      const tool = files(ctxFor(root));
+      const result = await Effect.runPromise(
+        tool.execute({ paths: ["**/*.json", "ok.json"] }, toolContext("ses_test")),
+      );
+      if (result.output?.status !== "ok") throw new Error("expected ok output");
+      expect(result.output.skipped).toContainEqual({ path: "**/*.json", reason: "unreadable" });
+      expect(result.output.files.map((one) => one.path)).toEqual(["ok.json"]);
+    } finally {
+      await Bun.$`chmod 755 ${root}/denied`.quiet();
+      await Bun.$`rm -rf ${root}`.quiet();
+    }
+  });
+
+  test("a stat-denied file reads unreadable, not missing", async () => {
+    const root = await scratch({ "denied/inside.json": "{}\n" });
+    await Bun.$`chmod 000 ${root}/denied`.quiet();
+    try {
+      const tool = files(ctxFor(root));
+      const result = await Effect.runPromise(
+        tool.execute({ paths: ["denied/inside.json"] }, toolContext("ses_test")),
+      );
+      if (result.output?.status !== "ok") throw new Error("expected ok output");
+      expect(result.output.skipped).toEqual([{ path: "denied/inside.json", reason: "unreadable" }]);
+    } finally {
+      await Bun.$`chmod 755 ${root}/denied`.quiet();
+      await Bun.$`rm -rf ${root}`.quiet();
+    }
+  });
+
+  test("a chmod-000 file is unreadable at read time", async () => {
+    const root = await scratch({ "secret.json": "{}\n" });
+    await Bun.$`chmod 000 ${root}/secret.json`.quiet();
+    try {
+      const tool = files(ctxFor(root));
+      const result = await Effect.runPromise(
+        tool.execute({ paths: ["secret.json"] }, toolContext("ses_test")),
+      );
+      if (result.output?.status !== "ok") throw new Error("expected ok output");
+      expect(result.output.skipped).toEqual([{ path: "secret.json", reason: "unreadable" }]);
+    } finally {
+      await Bun.$`chmod 644 ${root}/secret.json`.quiet();
+      await Bun.$`rm -rf ${root}`.quiet();
+    }
+  });
+});

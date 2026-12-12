@@ -5,6 +5,13 @@ import { Effect, Schema } from "effect";
 import { assertPermission } from "#tools/guard";
 import { statOrFail } from "#tools/paths";
 
+/**
+ * A Code Mode runtime has no filesystem of its own (`packages/codemode/README.md`
+ * at `v2.5.1`), and this install runs the confined mode where `Bun` and `path`
+ * are absent. So a script that needs twenty JSON files otherwise spends twenty
+ * shell turns. This tool is that read, bounded and composable.
+ */
+
 const MAX_PATHS = 20;
 const MAX_BYTES = 1_048_576;
 const DEFAULT_BYTES = 65_536;
@@ -82,7 +89,6 @@ const within = (root: string, target: string): boolean => {
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 };
 
-/** Whether an entry resolves, lexically, outside the project directory. */
 const leaves = (directory: string, entry: string): boolean => {
   const root = resolve(directory);
   return !within(root, resolve(root, entry));
@@ -118,36 +124,41 @@ const expand = Effect.fn("spectre.files.expand")(function* (directory: string, e
       catch: (cause) => cause,
     }),
   );
-  if (collected._tag === "Failure") return undefined;
+  if (collected._tag === "Failure") return "unreadable" as const;
   return collected.success.toSorted((left, right) => left.localeCompare(right));
 });
 
-const validate = (input: typeof Input.Type): string | undefined => {
-  if (input.paths.length === 0) return "Provide at least one path.";
+const validate = (
+  input: typeof Input.Type,
+): { readonly problems: string } | { readonly budget: number } => {
+  if (input.paths.length === 0) return { problems: "Provide at least one path." };
   if (input.paths.length > MAX_PATHS) {
-    return `Provide at most ${MAX_PATHS} paths, got ${input.paths.length}.`;
+    return { problems: `Provide at most ${MAX_PATHS} paths, got ${input.paths.length}.` };
   }
   const budget = input.maxBytes ?? DEFAULT_BYTES;
   if (budget <= 0 || budget > MAX_BYTES) {
-    return `maxBytes must be between 1 and ${MAX_BYTES}, got ${budget}.`;
+    return { problems: `maxBytes must be between 1 and ${MAX_BYTES}, got ${budget}.` };
   }
-  return undefined;
+  return { budget };
 };
 
-/** Every absolute target an entry names, or the reason the entry names none. */
 const classify = Effect.fn("spectre.files.classify")(function* (directory: string, entry: string) {
   if (!globbish(entry)) {
     return leaves(directory, entry) ? ("outside-project" as const) : [resolve(directory, entry)];
   }
   const matches = yield* expand(directory, entry);
-  if (matches === undefined) return "outside-project";
+  if (matches === undefined) return "outside-project" as const;
+  if (matches === "unreadable") return "unreadable" as const;
   return matches.length === 0 ? ("missing" as const) : matches;
 });
 
-/** The byte size of a readable file, or the reason it is not read. */
 const inspect = Effect.fn("spectre.files.inspect")(function* (path: string, target: string) {
   const stat = yield* Effect.result(statOrFail(target));
-  if (stat._tag === "Failure") return "missing" as const;
+  if (stat._tag === "Failure") {
+    const code = (stat.failure as { readonly code?: unknown } | null)?.code;
+    if (code === "EACCES") return "unreadable" as const;
+    return "missing" as const;
+  }
   if (stat.success.isDirectory()) return "directory" as const;
   if (!READABLE.has(extensionOf(path))) return "extension" as const;
   return { size: stat.success.size };
@@ -239,13 +250,14 @@ type Result = Tool.Result<typeof Output>;
 export const executeFiles = (ctx: Plugin.Context) =>
   Effect.fn("spectre.files.execute")(function* (input: typeof Input.Type, context: Tool.Context) {
     const directory = ctx.location.directory;
-    const problems = validate(input);
-    if (problems !== undefined) return { output: { status: "refused" as const, problems } };
+    const validated = validate(input);
+    if ("problems" in validated)
+      return { output: { status: "refused" as const, problems: validated.problems } };
 
     const state: State = {
       read: [],
       skipped: [],
-      remaining: input.maxBytes ?? DEFAULT_BYTES,
+      remaining: validated.budget,
       total: 0,
     };
 

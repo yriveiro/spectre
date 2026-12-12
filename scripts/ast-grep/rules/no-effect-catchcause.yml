@@ -53,6 +53,7 @@ files:
   - tools/definitions/prose/dictionary.ts
   - tools/definitions/comments/execute.ts
   - tools/definitions/files/execute.ts
+  - tools/definitions/files/index.ts
 rule:
   any:
     - pattern: Effect.catchCause($$$ARGS)
