@@ -152,14 +152,14 @@ export const loadDictionary = Effect.fn("spectre.prose.dictionary.load")(functio
       problem: `${path}: no "entries" array, so this is not a dictionary export`,
     };
 
-  return {
-    problem: undefined,
+  const loaded: Loaded = {
     entries: buildIndex(doc.entries),
     issue: doc.meta?.issue ?? "",
     sourceUrl: doc.meta?.source_url ?? "",
     copyright: doc.meta?.copyright ?? "",
     count: doc.entries.length,
   };
+  return loaded;
 });
 
 /** Every ruling for one word, most specific first. Empty when the dictionary has no entry. */

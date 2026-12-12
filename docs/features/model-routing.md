@@ -127,7 +127,7 @@ The guard checks a new spawn against `models`. A model outside that list fails t
 ### `tools.spectre.routing`
 
 - **Kind:** tool
-- **Signature:** `Tool.Info<typeof Input, typeof Output>` ([index.ts, line 622](tools/definitions/routing/index.ts:9))
+- **Signature:** `Tool.Info<typeof Input, typeof Output>` ([index.ts, line 622](tools/definitions/routing/index.ts:11))
 
 ```ts
 const Input = Schema.Struct({
@@ -195,7 +195,7 @@ A profile row carries `name`, `agent`, a `Spent` model, and an `excluded` array.
 
 ### `resolve`
 
-- **Kind:** module function, exported as `resolveProfile` ([index.ts, line 962](tools/definitions/routing/index.ts:80))
+- **Kind:** module function, exported as `resolveProfile` ([index.ts, line 962](tools/definitions/routing/index.ts:89))
 - **Signature:** ([resolve.ts, line 302](tools/definitions/routing/resolve.ts:303))
 
 ```ts
@@ -245,10 +245,10 @@ export const decide = (
 
 | Hook | Job | Source |
 | --- | --- | --- |
-| `execute.before` | refuse a `subagent` agent outside `agentIds`, a model outside `models`, and a same-family review | `tools/definitions/routing/guard.ts:407` |
-| `execute.after` | count drift and write or clear the delegation entry | `tools/definitions/routing/guard.ts:410` |
-| `session.hook("context")` | rewrite the `subagent.model` description, shape escalation notes | `tools/definitions/routing/guard.ts:396` |
-| `session.hook("prompt")` | drop an accidental YubiKey OTP, reset drift | `tools/definitions/routing/guard.ts:400` |
+| `execute.before` | refuse a `subagent` agent outside `agentIds`, a model outside `models`, and a same-family review | `tools/definitions/routing/guard.ts:410` |
+| `execute.after` | count drift and write or clear the delegation entry | `tools/definitions/routing/guard.ts:413` |
+| `session.hook("context")` | rewrite the `subagent.model` description, shape escalation notes | `tools/definitions/routing/guard.ts:399` |
+| `session.hook("prompt")` | drop an accidental YubiKey OTP, reset drift | `tools/definitions/routing/guard.ts:403` |
 
 - **Returns / effects:** four scoped hooks and two in-memory maps, both capped at 256 sessions (`tools/definitions/routing/guard.ts:221`).
 
@@ -392,7 +392,7 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers throu
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/routing/index.ts:9`, `tools/definitions/routing/guard.ts:389`, `skills/definitions/model-router/SKILL.md:1`
+- **Entry points:** `tools/definitions/routing/index.ts:11`, `tools/definitions/routing/guard.ts:389`, `skills/definitions/model-router/SKILL.md:1`
 - **Internals:** `tools/definitions/routing/resolve.ts:303`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:65`, `tools/definitions/routing/jev.ts:99`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:93`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:139`, `tools/definitions/routing/locate.ts:161`, `tools/definitions/routing/host.ts:27`, `tools/definitions/routing/write.ts:72`, `tools/definitions/routing/delegation.ts:29`
 - **Tests:** `test/routing/resolve.test.ts`, `test/routing/effort.test.ts`, `test/routing/policy.test.ts`, `test/routing/judge.test.ts`, `test/routing/jev.test.ts`, `test/routing/guard.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/skills/model-router.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1592`, `packages/client/src/effect/api/api.ts:1490`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:96`, `packages/schema/src/model.ts:146`

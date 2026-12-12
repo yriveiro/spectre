@@ -183,7 +183,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:11` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:10` |
 | `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:597` |
-| `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:9` |
+| `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:11` |
 | `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/service.ts:196` |
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:240` |
 | `solidjs` | `{ idempotent: true }` | `read` | Detect Solid 1 or 2 and audit JSX reactivity. | `tools/definitions/solidjs/index.ts:152` |

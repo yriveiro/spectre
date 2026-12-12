@@ -1,5 +1,5 @@
 import { type Model, type Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect, Layer } from "effect";
+import { type Context, Effect, Layer } from "effect";
 import type { Process } from "#tools/process";
 import { orUndefined } from "#tools/result";
 import { agentIds } from "../../../agents";
@@ -386,9 +386,12 @@ const filterYubiKeyOtpPrompt = (event: PromptFilterEvent): boolean => {
   return true;
 };
 
-export const attachRoutingGuard = (ctx: Plugin.Context) =>
+export const attachRoutingGuard = (
+  ctx: Plugin.Context,
+  context?: Context.Context<Routing | Process>,
+) =>
   Effect.gen(function* () {
-    const built = yield* Layer.build(appLayer(ctx));
+    const built = context ?? (yield* Layer.build(appLayer(ctx)));
     const driftStates = new Map<string, TurnDriftState>();
     const sessionCache = new Map<string, CachedSession>();
 

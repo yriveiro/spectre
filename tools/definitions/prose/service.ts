@@ -1,10 +1,8 @@
 import { relative, resolve } from "node:path";
-import type { Plugin } from "@opencode/plugin/effect";
 import { Tool } from "@opencode/plugin/effect";
 import type { AbsolutePath } from "@opencode/schema/schema";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Process } from "#tools/process";
-import { routingAppLayer } from "../routing";
 import { Routing } from "../routing/service";
 import { approves, deciding, type Loaded, loadDictionary, lookup } from "./dictionary";
 import { lint, RULE_NAMES } from "./rules";
@@ -82,16 +80,23 @@ type Page = typeof Output.Type;
 
 const DEFAULT_LIMIT = 400;
 
-const _DESCRIPTION = `Check Markdown prose against ASD-STE100 Simplified Technical English grammar rules and approved-word dictionaries.
-Reports hard violations (semicolons, phrasal verbs, nominalizations, marketing adjectives, sentences over 25 words) and advisory findings (passive voice, present perfect) across .md, .mdx and .markdown files, plus optional lexical word rulings against a configured STE dictionary JSON export.`;
-
 const PROSE = new Set([".md", ".mdx", ".markdown"]);
 
 const filesIn = Effect.fn("spectre.prose.filesIn")(function* (target: string) {
   const stat = yield* Effect.result(
     Effect.tryPromise({ try: () => Bun.file(target).stat(), catch: (cause) => cause }),
   );
-  if (stat._tag === "Failure") return yield* Effect.fail(new Error("no such file or directory"));
+  if (stat._tag === "Failure") {
+    const cause = stat.failure;
+    const code = (cause as { readonly code?: unknown } | null)?.code;
+    return yield* Effect.fail(
+      code === "ENOENT"
+        ? new Error("no such file or directory")
+        : cause instanceof Error
+          ? cause
+          : new Error(String(cause)),
+    );
+  }
   if (stat.success.isFile()) return [target] as const;
 
   const found = yield* Effect.result(
@@ -132,7 +137,6 @@ const unrecognized = (names: ReadonlyArray<string>): Tool.Error =>
     message: `unknown rule: ${names.join(", ")}. known: ${RULE_NAMES.join(", ")}`,
   });
 
-/** One target, one answer. A target that cannot be read is an error row, never a throw. */
 const scanTarget = Effect.fn("spectre.prose.scanTarget")(function* (
   asked: string,
   directory: string,
@@ -156,7 +160,10 @@ const scanTarget = Effect.fn("spectre.prose.scanTarget")(function* (
       Effect.tryPromise({ try: () => Bun.file(file).text(), catch: (cause) => cause }),
     );
     if (text._tag === "Failure") {
-      errors.push({ target: asked, reason: reason(text.failure) });
+      errors.push({
+        target: relative(directory, file).split("\\").join("/"),
+        reason: reason(text.failure),
+      });
       continue;
     }
     const found = lint(text.success, disabled);
@@ -166,36 +173,34 @@ const scanTarget = Effect.fn("spectre.prose.scanTarget")(function* (
     for (const one of found) findings.push({ ...one, file: name });
   }
 
-  return { findings, errors, empty: findings.length === 0 ? [asked] : [], scanned };
+  return {
+    findings,
+    errors,
+    empty: findings.length === 0 && errors.length === 0 ? [asked] : [],
+    scanned,
+  };
 });
 
-/** One word, one row. The verdict plus the entry a reader would check in their own PDF. */
 const rule = (loaded: Loaded, word: string): Page["rulings"][number] => {
   const asked = word.trim();
   const got = approves(loaded, asked);
-  // The entry that decided the verdict, not the first one in the file: `check`
-  // has two, and the noun is approved while the verb is not.
   const decided = deciding(got);
   const known = decided === undefined ? lookup(loaded, asked) : got.all;
 
+  const pos = decided?.pos === "" || decided === undefined ? undefined : decided.pos;
   return {
     word: asked,
     verdict: got.verdict,
-    pos: decided?.pos === "" || decided === undefined ? undefined : decided.pos,
+    ...(pos === undefined ? {} : { pos }),
     headword: decided?.headword ?? "",
     approvedFor: got.applicable.filter((one) => one.approved).map((one) => one.pos || "any"),
-    // The alternatives belong to the entries that were ruled on, not to every
-    // sense the word happens to have.
     alternatives: got.applicable.flatMap((one) => one.alternatives),
     meaning: decided?.meaning ?? "",
     page: decided?.page ?? "",
-    // One word, more than one verdict, when the dictionary splits it by part of
-    // speech and the caller did not say which. A reader needs to see both.
     alsoNotApprovedFor: known.filter((one) => !one.approved).map((one) => one.pos || "any"),
   };
 };
 
-/** Words, or nothing. The structural half does not need a dictionary. */
 const rulings = Effect.fn("spectre.prose.rulings")(function* (
   words: ReadonlyArray<string> | undefined,
   path: string | undefined,
@@ -209,22 +214,14 @@ const rulings = Effect.fn("spectre.prose.rulings")(function* (
       path,
       issue: loaded.issue,
       entries: loaded.count,
-      problem: "problem" in loaded ? loaded.problem : undefined,
+      ...("problem" in loaded && loaded.problem !== undefined ? { problem: loaded.problem } : {}),
     },
   };
 });
 
 const inventory = Effect.fn("spectre.prose.inventory")(function* (
   directory: string,
-  input: {
-    readonly targets?: ReadonlyArray<string>;
-    readonly text?: string;
-    readonly disable?: ReadonlyArray<string>;
-    readonly words?: ReadonlyArray<string>;
-    readonly dictionary?: string;
-    readonly limit?: number;
-    readonly offset?: number;
-  },
+  input: typeof Input.Type,
   configured: string | undefined,
 ) {
   const offset = input.offset ?? 0;
@@ -313,6 +310,3 @@ const layerFor = (directory: AbsolutePath) =>
   );
 
 export const proseLayer = (directory: AbsolutePath) => layerFor(directory);
-
-export const appLayer = (directory: AbsolutePath, ctx: Plugin.Context) =>
-  layerFor(directory).pipe(Layer.provideMerge(routingAppLayer(ctx)));

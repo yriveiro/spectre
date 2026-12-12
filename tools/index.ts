@@ -44,7 +44,7 @@ const register = (ctx: Plugin.Context) =>
         ),
       ),
     );
-    const route = routing(ctx);
+    const route = routing(ctx, routingContext);
     const trees = worktrees(ctx);
     const prs = stack(yield* Layer.build(stackAppLayer(ctx.location.directory)));
     const profile = stackProfile(ctx.location.directory);
@@ -114,7 +114,7 @@ const register = (ctx: Plugin.Context) =>
     yield* sessionReturn(ctx);
     yield* attach(ctx, brainContext);
     yield* attachSearch(ctx, searchContext);
-    yield* attachRoutingGuard(ctx);
+    yield* attachRoutingGuard(ctx, routingContext);
     yield* attachSkillTelemetry(ctx);
   });
 

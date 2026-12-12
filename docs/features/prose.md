@@ -178,7 +178,7 @@ A relative path resolves against the config file that names it. A value of `null
 | `rulings` | array of `{ word, verdict, pos, headword, approvedFor, alternatives, meaning, page, alsoNotApprovedFor }` | One row per asked word. |
 | `dictionary` | `{ path, issue, entries, problem? }` | Present only when the call ruled on words. |
 
-- **Errors:** an unknown name in `disable` fails the call with `Tool.Error` and the message `unknown rule: <names>. known: <rule list>` (`tools/definitions/prose/service.ts:127-133`, `tools/definitions/prose/service.ts:282-291`). An unreadable target becomes an `errors` row, never a throw (`tools/definitions/prose/service.ts:136-146`). An unreadable dictionary becomes `dictionary.problem` and every verdict is `unknown` (`tools/definitions/prose/dictionary.ts:137`).
+- **Errors:** an unknown name in `disable` fails the call with `Tool.Error` and the message `unknown rule: <names>. known: <rule list>` (`tools/definitions/prose/service.ts:132`, `tools/definitions/prose/service.ts:279`). An unreadable target becomes an `errors` row, never a throw (`tools/definitions/prose/service.ts:140`). An unreadable dictionary becomes `dictionary.problem` and every verdict is `unknown` (`tools/definitions/prose/dictionary.ts:137`).
 
 The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adjective`, `passive-voice`, `present-perfect`, and `long-sentence` (`tools/definitions/prose/rules.ts:81`). The first four and the length cap are hard. Passive voice and present perfect are advisory.
 
@@ -206,7 +206,7 @@ The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adject
 ### `lintProse` and `countWords`
 
 - **Kind:** library export
-- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/service.ts:291`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:207`)
+- **Signature:** `export const lint = (text: string, disabled: ReadonlySet<string> = new Set()): Array<Finding>` and `export const countWords = (text: string): number` (`tools/definitions/prose/service.ts:288`, `tools/definitions/prose/rules.ts:91`, `tools/definitions/prose/rules.ts:207`)
 - **Parameters / properties:** `text` is Markdown. `disabled` names rule ids to skip.
 - **Returns / effects:** `lint` returns findings with `rule`, `level`, `line`, `text`, and `why`. `countWords` counts an inline code span, a link, and a hyphenated compound as one word each (`tools/definitions/prose/rules.ts:83-91`).
 - **Errors:** none. An unknown disabled name is ignored here, and only the tool refuses it.
@@ -235,7 +235,7 @@ sequenceDiagram
   X-->>M: output page
 ```
 
-The tool registers once per plugin instance, in the third load step after agents and skills (`index.ts:34-37`). Registration is the only durable effect, and it ends with the plugin scope. The dictionary file is read on every call that asks about words, so an edit to the export lands on the next call. The configured path is not re-read, because the factory receives it at registration and holds it in a closure (`tools/definitions/prose/service.ts:286-291`). No finding is cached, and two calls with the same input return the same page.
+The tool registers once per plugin instance, in the third load step after agents and skills (`index.ts:34-37`). Registration is the only durable effect, and it ends with the plugin scope. The dictionary file is read on every call that asks about words, so an edit to the export lands on the next call. The configured path is not re-read, because the factory receives it at registration and holds it in a closure (`tools/definitions/prose/service.ts:283`). No finding is cached, and two calls with the same input return the same page.
 
 ## 7. Failure modes
 
@@ -245,7 +245,7 @@ The tool registers once per plugin instance, in the third load step after agents
 | `disable` names no known rule | the call fails with `Tool.Error` and `unknown rule: ...`, plus the known list | remove the name |
 | The dictionary file is missing or is not JSON | `dictionary.problem` names the file, and every ruling is `unknown` | fix the path and call again |
 | No dictionary is configured and `words` is asked | `rulings: []` with no `dictionary` block | nothing to fix, the question was not answerable |
-| A file vanishes between the walk and the read | the call rejects, because `Bun.file(path).text()` throws inside the loop (`tools/definitions/prose/service.ts:162`) | call again. Read at source, not probed as a race. |
+| A file vanishes between the walk and the read | the call rejects, because `Bun.file(path).text()` throws inside the loop (`tools/definitions/prose/service.ts:169`) | call again. Read at source, not probed as a race. |
 | `limit` or `offset` is negative | a decode refusal (`None`) | pass a non-negative integer |
 
 The structural half never throws on content. A bad sentence is a finding, and a bad file name is an error row.
@@ -317,7 +317,7 @@ bun run docs.check -- docs/features/prose.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
 ```
 
-Two claims rest on a source line alone. The first is the position of tools in the load order, which `index.ts:34-37` states and no test drives. The second is the race in `tools/definitions/prose/service.ts:146`, which is read at source and not induced.
+Two claims rest on a source line alone. The first is the position of tools in the load order, which `index.ts:34-37` states and no test drives. The second is the race in `tools/definitions/prose/service.ts:150`, which is read at source and not induced.
 
 ## 9. Gaps and friction
 

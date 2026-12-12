@@ -1,12 +1,17 @@
 import type { Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { type Context, Effect } from "effect";
+import type { Process } from "#tools/process";
+import { provideWith } from "#tools/result";
 import { Input, Output } from "./contract";
 import { appLayer, Routing } from "./service";
 
 const DESCRIPTION = `Resolve subagent model selection from spectre.json profiles, effort rungs, allowlist priority, and task judging.
 Returns each profile's resolved provider/model#rung ref, agent, cost, and crosscheck model, or runs the configured task judge when task is given. Also handles initial routing setup ("accepted" or "declined") and reports config validation problems before spawning subagents.`;
 
-export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Output> => {
+export const routing = (
+  ctx: Plugin.Context,
+  context?: Context.Context<Routing | Process>,
+): Tool.Info<typeof Input, typeof Output> => {
   const layer = appLayer(ctx);
   return {
     name: "routing",
@@ -18,12 +23,16 @@ export const routing = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof Out
       codemode: true,
       permission: "edit",
     },
-    execute: (input, context) =>
-      Effect.gen(function* () {
-        const service = yield* Routing;
-        const output = yield* service.resolve(input, context);
-        return { output };
-      }).pipe(Effect.provide(layer)),
+    execute: (input, toolContext) =>
+      provideWith(
+        layer,
+        context,
+        Effect.gen(function* () {
+          const service = yield* Routing;
+          const output = yield* service.resolve(input, toolContext);
+          return { output };
+        }),
+      ),
   };
 };
 

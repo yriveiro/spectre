@@ -66,7 +66,7 @@ The call reads `package.json` once. It resolves each supplied path against the w
 | `Tool.Info` | name, description, input schema, output schema, options, and execute | `@opencode/plugin` `v2.5.1`: `packages/schema/src/tool.ts:147` |
 | `Tool.Options` | `permission: "read"` and `codemode.idempotent: true` | `@opencode/plugin` `v2.5.1`: `packages/schema/src/tool.ts:74` |
 
-The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (`index.ts:34-37`). It captures `ctx.location.directory` once, so every call reads the project the plugin loaded for (`tools/index.ts:47`). The host offers no file-read domain on the plugin context, so the tool reads the fixed manifests and the literal install paths with `Bun.file`. The tool declares `permission: "read"`, and the host filters the catalog by that action name. It doesn't replace a host registry entry. It reports candidates that the playbook loads through the native `skill` tool.
+The tool registers inside `tools.update`, which runs third in the plugin effect, after agents and skills (`index.ts:34-37`). It captures `ctx.location.directory` once, so every call reads the project the plugin loaded for (`tools/index.ts:49`). The host offers no file-read domain on the plugin context, so the tool reads the fixed manifests and the literal install paths with `Bun.file`. The tool declares `permission: "read"`, and the host filters the catalog by that action name. It doesn't replace a host registry entry. It reports candidates that the playbook loads through the native `skill` tool.
 
 ## 4. Using it
 

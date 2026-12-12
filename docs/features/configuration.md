@@ -127,7 +127,7 @@ tools.spectre.routing({ profile: "worker" })
 ### `tools.spectre.routing`
 
 - **Kind:** tool
-- **Signature:** `Tool.Info<typeof Input, typeof Output>`, with the input below ([index.ts](tools/definitions/routing/index.ts:9))
+- **Signature:** `Tool.Info<typeof Input, typeof Output>`, with the input below ([index.ts](tools/definitions/routing/index.ts:11))
 
 ```ts
 Schema.Struct({
@@ -391,8 +391,8 @@ Three statements have no runtime probe. The claim that the guard reads config af
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/routing/index.ts:9` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
-- **Internals:** `tools/definitions/routing/locate.ts:29` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:64` (`oneFile`), `tools/definitions/routing/locate.ts:161` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:173` (`writePath`), `tools/definitions/routing/locate.ts:185` (`configPaths`), `tools/definitions/routing/load.ts:25` (`decode`), `tools/definitions/routing/load.ts:101` (`loadProject`), `tools/definitions/routing/load.ts:139` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:225` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:72` (`writeConfig`), `tools/definitions/routing/host.ts:27` (`sessionState`), `tools/definitions/routing/host.ts:49` (`configFacts`), `tools/definitions/routing/guard.ts:396` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
+- **Entry points:** `tools/definitions/routing/index.ts:11` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
+- **Internals:** `tools/definitions/routing/locate.ts:29` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:64` (`oneFile`), `tools/definitions/routing/locate.ts:161` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:173` (`writePath`), `tools/definitions/routing/locate.ts:185` (`configPaths`), `tools/definitions/routing/load.ts:25` (`decode`), `tools/definitions/routing/load.ts:101` (`loadProject`), `tools/definitions/routing/load.ts:139` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:225` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:72` (`writeConfig`), `tools/definitions/routing/host.ts:27` (`sessionState`), `tools/definitions/routing/host.ts:49` (`configFacts`), `tools/definitions/routing/guard.ts:399` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
 - **Tests:** `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25-36`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:174`, `packages/client/src/effect/api/api.ts:1534`, `packages/client/src/effect/api/api.ts:1538`, `packages/client/src/effect/api/api.ts:3147`, `packages/schema/src/location.ts:25`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:636`
 - **Tables:** [configuration.references.md](./configuration.references.md) holds the profile keys and the seven default profiles
