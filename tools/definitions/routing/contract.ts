@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-
+import { MechanicalShellMetricsSchema } from "./metrics";
 export const Input = Schema.Struct({
   profile: Schema.optionalKey(Schema.String).annotate({
     description: "One profile name, to get just that row. Omit it for the whole table.",
@@ -114,8 +114,8 @@ const Resolved = Schema.Struct({
     description: "The judge's answer, or why it was not asked. Present on every answer.",
   }),
   warnings: Schema.optionalKey(Schema.Array(Schema.String)),
+  metrics: MechanicalShellMetricsSchema,
 });
-
 export const StarterProfile = Schema.Struct({
   name: Schema.String,
   effort: Schema.optionalKey(Schema.String),

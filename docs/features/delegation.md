@@ -3,7 +3,7 @@ feature: delegation
 title: Delegation to subagents
 description: Delegate bounded work to operator subagents under the routing allowlist, with drift nudges and a typed escalation contract.
 status: built
-owner: tools/definitions/routing/guard.ts, tools/definitions/routing/delegation.ts, agents/definitions/operator.ts, agents/definitions/spectre.ts, skills/definitions/model-router/SKILL.md
+owner: tools/definitions/routing/guard.ts, tools/definitions/routing/delegation.ts, tools/definitions/routing/metrics.ts, tools/definitions/routing/contract.ts, tools/definitions/routing/service.ts, agents/definitions/operator.ts, agents/definitions/spectre.ts, skills/definitions/model-router/SKILL.md
 opencode: 2.5.1
 verified: 2026-12-08
 issues: 191
@@ -27,7 +27,7 @@ issues: 191
 | OpenCode surface | `ctx.tool.hook` (`execute.before`, `execute.after`), `ctx.session.hook` (`context`, `prompt`), `ctx.session.get`, `ctx.session.instructions.entry`, `ctx.agent.transform` |
 | Entry points | `tools.spectre.routing`, the host `subagent` tool, the `operator` and `spectre` agents, the `model-router` skill |
 | Configuration | `spectre.json` `profiles.<name>.agent`, `effort`, and `crosscheck`. Depth is host config: `experimental.subagent_depth`, default 1 |
-| Tests | `test/routing/delegation.test.ts`, `test/routing/guard.test.ts`, `test/skills/delegation-contract.test.ts`, `test/tools/catalog-routing.test.ts` |
+| Tests | `test/routing/delegation.test.ts`, `test/routing/guard.test.ts`, `test/routing/shell-guard.test.ts`, `test/skills/delegation-contract.test.ts`, `test/tools/catalog-routing.test.ts` |
 
 ## 1. Problem
 
@@ -87,7 +87,7 @@ Every OpenCode source below is at `v2.5.1` in the reference checkout, and every 
 | the host `subagent` tool | `model`, `sessionID`, the depth gate, and the child session | `packages/core/src/tool/plugin/subagent.ts:37` |
 | `experimental.subagent_depth` | nothing. The host reads it, and Spectre never sets it | `packages/core/src/config/normalize.ts:46` |
 
-`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:389`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:94`). The `execute.before` hook returns early unless the call names `subagent` and the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:172`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:320`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
+`attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:389`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:94`). The `execute.before` hook returns early for `subagent` unless the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:172`). For those callers it refuses an `agent` outside `agentIds` before it reads the config. The same hook checks a root `spectre` session's host `shell` call against `classifyShellMechanical`: the first exact mechanical command fails with `[spectre:mechanical-shell]`, and the identical repeat passes. The `execute.after` hook accepts every completed call from a `spectre` session and classifies it as a drift signal (`tools/definitions/routing/guard.ts:320`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
 
 Spectre does not override model resolution. `tools.spectre.routing` returns a ref, and the host `subagent` tool parses it at the boundary. Spectre does not own depth either. The host reads `experimental.subagent_depth` on every `subagent` call and refuses a spawn that would exceed it (`packages/core/src/session/subagent-depth.ts:9`). No file in this repository sets that key.
 
@@ -157,6 +157,16 @@ Schema.Struct({
 - **Errors:** the guard fails `execute.before` with `Tool.Error` `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:145`), `Model "<ref>" is not in spectre.json models allowlist (<list>).` (`tools/definitions/routing/guard.ts:216`), or `Cross-family review required: ...` (`tools/definitions/routing/guard.ts:126`). The host fails with `Unknown agent: <id>`, `Agent <id> cannot run as a subagent`, `Subagent denied: <id>`, `Subagent depth limit reached (<n>)`, and `Session <id> is not a child of the current session` (`packages/core/src/tool/plugin/subagent.ts:96-124`).
 
 The guard checks a new spawn only when the config has no `setup` marker and no problems. It also needs one spendable allowlist model (`tools/definitions/routing/guard.ts:211`). The agent check runs before any config read, so it holds even when the config is declined or broken. An allowlist entry with no `#variant` accepts any variant of that model, and an entry with a variant demands the exact string (`tools/definitions/routing/guard.ts:29`).
+
+### Mechanical shell guard
+
+- **Kind:** tool guard (`execute.before` on the host `shell` tool)
+- **Signature:** host `shell` payload `{ command: Schema.String, workdir?: string, timeout?: number, background?: boolean }`, in a root `spectre` session when `classifyShellMechanical(command)` is true and routing is not in `setup` or `problems` state.
+- **Parameters / properties:** the guard holds exact command strings per session in a bounded set. It keeps at most 64 commands per session across 256 sessions, evicting the oldest past each cap. A command evicted past the cap is refused again on its next first run. Raw command text lives only in that bounded guard set.
+- **Returns / effects:** the first run of a mechanical command fails `execute.before` with `Tool.Error` starting `[spectre:mechanical-shell]`. The message directs delegation to `operator` through `tools.spectre.routing({ profile: "mechanical" })` with a `Scope`/`Invariants`/`Verification`/`Stop` brief and resumption of the child `sessionID`, or a repeat of the exact command for inline execution. The identical repeat passes inline. Child sessions, non-`spectre` agents, and unconfigured routing states are exempt.
+- **Errors:** `Tool.Error` with message `[spectre:mechanical-shell] Mechanical shell commands belong to operator. Delegate with tools.spectre.routing({ profile: "mechanical" }) and a subagent brief (Scope/Invariants/Verification/Stop), resuming the same child sessionID for more detail; or repeat this exact command to run inline now.`
+
+Resolved `tools.spectre.routing` answers carry `metrics: { refused, allowedAfterRefusal, eventsByBucket }`. `eventsByBucket` counts refusal and pass-after-refusal events per bucket. Buckets are `test`, `typecheck`, `lint`, `build`, `format`, and `other`, derived from the command head. The counters hold no command text, arguments, env values, paths, or session ids. The guard and the routing tool share module-level counters in process memory. No production code resets them.
 
 ### `operator`
 
@@ -286,9 +296,9 @@ sequenceDiagram
   G->>I: remove(spectre.delegation)
 ```
 
-Registration happens once per project instance, inside the plugin scope. `attachRoutingGuard` creates two maps and registers the four hooks, and the scope disposes them when the project instance ends (`tools/definitions/routing/guard.ts:389`). Both maps cap at 256 sessions and evict the oldest key, so a long-lived process does not grow without bound (`tools/definitions/routing/guard.ts:221`).
+Registration happens once per project instance, inside the plugin scope. `attachRoutingGuard` creates three maps and registers the four hooks. The scope disposes them when the project instance ends (`tools/definitions/routing/guard.ts:389`). The drift, session, and shell-refusal maps cap at 256 sessions and evict the oldest key (`tools/definitions/routing/guard.ts:221`). The shell-refusal map also caps at 64 commands per session.
 
-The drift counters live in memory only. A `prompt` hook resets the turn and clears a stale nudge (`tools/definitions/routing/guard.ts:306`), and a completed `subagent` call resets them too. The guard writes a nudge at most once per turn because the state sets `nudged` before the `put` (`tools/definitions/routing/delegation.ts:111`). The parent session alone counts, because `syncDriftAfterTool` returns for a non-root session (`tools/definitions/routing/guard.ts:339`).
+The drift counters live in memory only. A `prompt` hook resets the turn and clears a stale nudge (`tools/definitions/routing/guard.ts:306`). A completed `subagent` call resets them too. The guard writes a nudge at most once per turn because the state sets `nudged` before the `put` (`tools/definitions/routing/delegation.ts:111`). The parent session alone counts, because `syncDriftAfterTool` returns for a non-root session (`tools/definitions/routing/guard.ts:339`). The shell refusal set holds exact command strings, not hashes. It lasts for the plugin instance lifetime within the bounded maps. The metrics counters live in module memory, and no production code resets them.
 
 Escalation decoration is idempotent. The guard skips a message that already carries `[spectre:escalation-handled]`, so a second context pass changes nothing (`tools/definitions/routing/delegation.ts:259`). The decoration mutates the user message in place. It never edits the system prompt, and it never starts a new turn.
 
@@ -307,6 +317,9 @@ Escalation decoration is idempotent. The guard skips a message that already carr
 | Child stops on `FAILURE_CAP` | `STATUS: ESCALATE` with `OPTIONS_OR_ATTEMPTS` | settle the defect inline, or route a higher profile and resume with its ref |
 | Report has no status line | `unstructured`, and no decoration | read the raw message, or spawn a new child |
 | Nudge written twice | not possible within a turn, because `nudged` gates the write | none needed |
+| First mechanical shell in a root `spectre` session | `Tool.Error` starting `[spectre:mechanical-shell]` | delegate to `operator` with the `mechanical` profile, or repeat the exact command inline |
+| Mechanical shell in a child session, another agent, or setup/problems state | the call passes without a refusal or metric | none needed |
+| Metrics counters | they live in process memory, and no production code resets them | none needed |
 
 The `prompt` hook also rewrites a prompt that looks like a YubiKey OTP, and it queues that text (`tools/definitions/routing/guard.ts:372`). The rewritten text never reaches the model as a task. That filter shares the hook with the drift reset, and it runs first.
 
