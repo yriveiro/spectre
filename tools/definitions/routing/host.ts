@@ -50,10 +50,11 @@ export const sessionState = (
 export const configFacts = (ctx: Plugin.Context, directory: string): Effect.Effect<HostFacts> =>
   Effect.gen(function* () {
     const canonical = ctx.location.project?.canonical;
+    // At v2.5.1, `ctx.vcs.status` ignores its location argument and reports the instance location.
     const status =
-      typeof ctx.vcs?.status === "function"
-        ? yield* orUndefined(ctx.vcs.status({ location: { directory } }))
-        : undefined;
+      directory !== ctx.location.directory || typeof ctx.vcs?.status !== "function"
+        ? undefined
+        : yield* orUndefined(ctx.vcs.status({ location: { directory } }));
     const dirtyConfig =
       status === undefined
         ? undefined

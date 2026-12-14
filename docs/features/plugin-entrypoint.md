@@ -160,7 +160,7 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 - **Signature:** `update(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`tools/index.ts:113`)
 - **Parameters / properties:** the full context. The step uses `ctx.location.directory` to build each tool's closure (`tools/index.ts:25-62`).
 - **Returns / effects:** registers one tool transform that adds nineteen tools and names the namespace `spectre` (`tools/index.ts:60`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:106`). It logs the tool ids (`tools/index.ts:85`).
-- **Errors:** none typed, because the config read returns problems as data (`tools/definitions/routing/load.ts` L98-105). A JSON syntax error in `spectre.json` reaches the routing tool's output, not a load failure.
+- **Errors:** none typed, because the config read returns problems as data (`tools/definitions/routing/load.ts` L120-131). A JSON syntax error in `spectre.json` reaches the routing tool's output, not a load failure.
 
 ### `commands.update(ctx)`
 
@@ -204,7 +204,7 @@ Registrations are durable only for that scope. A reload removes every callback, 
 | A `SKILL.md` exists on disk but not in the index | the effect dies inside `skills.update`, so no domain registers (`skills/definitions/index.ts:233-234`) | an edited `skills/definitions/index.ts` |
 | A second copy carries the same id | the later copy is not activated, and the inventory holds `Duplicate plugin ID: yriveiro.spectre` (`packages/core/src/plugin/supervisor.ts` L106-113) | removing one copy |
 | The module exports the wrong shape | `Plugin must export a default definition with an id and an effect or setup function.` (`packages/core/src/plugin/module.ts` L192-202) | a corrected export |
-| `spectre.json` is malformed | no load failure. The routing tool returns the problem to its caller (`tools/definitions/routing/load.ts` L98-105) | a corrected file, on the next call |
+| `spectre.json` is malformed | no load failure. The routing tool returns the problem to its caller (`tools/definitions/routing/load.ts` L120-131) | a corrected file, on the next call |
 
 ## 8. Evidence
 

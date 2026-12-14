@@ -164,6 +164,32 @@ const resolveProjectFile = (
     return mainFile ?? localFile;
   });
 
+export type ShadowedConfig = {
+  readonly local: string;
+  readonly main: string;
+  readonly dirty: boolean;
+};
+
+export const shadowedConfig = (
+  directory: string,
+  facts?: HostFacts,
+): Effect.Effect<ShadowedConfig | undefined, never, Process> =>
+  Effect.gen(function* () {
+    const mainDir = yield* mainWorktree(directory, facts);
+    if (mainDir === undefined) return undefined;
+    const [localFile, mainFile, dirty] = yield* Effect.all(
+      [oneFile(directory), oneFile(mainDir), dirtyConfig(directory, facts)],
+      { concurrency: "unbounded" },
+    );
+    if (localFile === undefined || mainFile === undefined || localFile === mainFile)
+      return undefined;
+    const [localText, mainText] = yield* Effect.all([readText(localFile), readText(mainFile)], {
+      concurrency: "unbounded",
+    });
+    if (localText === mainText) return undefined;
+    return { local: localFile, main: mainFile, dirty };
+  });
+
 export const writePath = (
   directory: string,
   facts?: HostFacts,
