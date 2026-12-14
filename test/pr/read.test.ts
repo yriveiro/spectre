@@ -193,15 +193,15 @@ describe("SSH remote fallback and REST PR updates", () => {
       body: [
         "## Summary",
         "",
-        "A hand-added closing line did not survive the next run.",
+        "Fixes #255. A hand-added closing line did not survive the next run.",
         "",
-        "## Closes",
+        "## How it fixes it",
         "",
-        "Fixes #255",
+        "render.ts prefixes the closing line to the summary text.",
         "",
-        "## Merge Gate",
+        "## Validation",
         "",
-        "- [ ] Explicit direct user approval is recorded.",
+        "- bun test test/pr → pass",
       ].join("\n"),
     };
     const calls: Array<{ program: string; args: ReadonlyArray<string>; stdin?: string }> = [];
@@ -248,7 +248,7 @@ describe("SSH remote fallback and REST PR updates", () => {
       problems: "",
     });
     const patch = calls.find((c) => c.args[0] === "api");
-    expect(JSON.parse(patch?.stdin ?? "{}").body).toContain("## Closes\n\nFixes #255");
+    expect(JSON.parse(patch?.stdin ?? "{}").body).toContain("## Summary\n\nFixes #255.");
     expect(JSON.parse(patch?.stdin ?? "{}").base).toBe("main");
 
     const second = await ask(
@@ -345,7 +345,7 @@ describe("convergent commit staging and session directory resolution", () => {
           scope: "pr",
           subject: "read active session directory",
           summary: "Boot location stayed on main after session_move ran.",
-          review: "Does the error name the moved session directory?",
+          fix: "service.ts resolves the session directory before it reads the boot location.",
           scopeItems: ["tools/definitions/pr/index.ts"],
           validation: [
             { check: "bun test test/pr", result: "pass" },

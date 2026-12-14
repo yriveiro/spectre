@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, type Schema } from "effect";
 import { pr } from "#tools/definitions/pr";
-import type { Fields } from "#tools/definitions/pr/fields";
 import { worktrees } from "#tools/definitions/worktrees";
 import { cancelJob, type JobData, jobCount, startJob, waitJob } from "#tools/jobs";
+import { fields } from "../pr-fields";
 import { toolContext } from "../tool-context";
 import { prContext as ctx } from "./host";
 
@@ -21,22 +21,6 @@ const cancel = (data: { readonly job: string }): Promise<void> =>
   Effect.runPromise(cancelJob(data));
 
 const context = toolContext("ses_durable");
-
-const fields = (over: Partial<Fields> = {}): Fields => ({
-  type: "feat",
-  scope: "spectre",
-  subject: "compose the pull request title from fields",
-  summary: "Agents wrote pull requests by hand, so the shape of one was whatever the run produced.",
-  review: "Is the lint fail-closed, or does it only warn?",
-  scopeItems: ["tools/definitions/pr/render.ts"],
-  validation: [
-    { check: "bun test test/pr", result: "38 pass, 0 fail" },
-    { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
-    { check: "ripwire . --affected=tools/definitions/pr", result: "tests=30 reached=168" },
-  ],
-  risk: "Adds a tool. Reverting the folder removes it.",
-  ...over,
-});
 
 const phases = (tool: { readonly execute: unknown }) => {
   const found = Tool.durablePhases(tool.execute);

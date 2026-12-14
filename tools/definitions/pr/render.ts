@@ -21,24 +21,21 @@ const closingLine = (issues: ReadonlyArray<number>): string =>
     .map((one, at) => `${at === 0 ? "Fixes" : "fixes"} #${one}`)
     .join(", ");
 
-const MERGE_GATE = [
-  "- [ ] Explicit direct user approval is recorded.",
-  "- [ ] All required GitHub Actions checks are green.",
-  "- [ ] If checks are not green, the direct user override names the failed checks and reason.",
-].join("\n");
-
 export const composeTitle = (fields: Pick<Fields, "type" | "scope" | "breaking" | "subject">) =>
   `${fields.type}(${fields.scope})${fields.breaking === undefined ? "" : "!"}: ${fields.subject}`;
 
 export const compose = (fields: Fields): Draft => {
   const title = composeTitle(fields);
+  const summary =
+    fields.closes === undefined || fields.closes.length === 0
+      ? fields.summary
+      : `${closingLine(fields.closes)}. ${fields.summary.trim()}`;
 
   const sections = [
     heading("Summary"),
-    fields.summary,
-    heading("Review"),
-    fields.review,
-    heading("Scope"),
+    summary,
+    heading("How it fixes it"),
+    fields.fix,
     bullets(fields.scopeItems),
     ...(fields.tradeoffs === undefined ? [] : [heading("Tradeoffs"), fields.tradeoffs]),
     heading("Validation"),
@@ -46,11 +43,6 @@ export const compose = (fields: Fields): Draft => {
     heading("Risk and Rollback"),
     fields.risk,
     ...(fields.breaking === undefined ? [] : [heading("Breaking Changes"), fields.breaking]),
-    ...(fields.closes === undefined || fields.closes.length === 0
-      ? []
-      : [heading("Closes"), closingLine(fields.closes)]),
-    heading("Merge Gate"),
-    MERGE_GATE,
   ];
 
   return { title, body: sections.join("\n\n") };
