@@ -120,7 +120,7 @@ const pr = await tools.spectre.pr({
   scope: "spectre",
   subject: "report reading a PR gh could not",
   summary: "A row gh could not read looked clean, so a broken stack reported clear.",
-  review: "Does unknown stay distinct from clear across every caller?",
+  fix: "read.ts returns an unreadable state when gh pr list fails, and classify.ts blocks on it instead of reporting clear.",
   scopeItems: ["tools/definitions/stack/read.ts"],
   validation: [
     { check: "bun test test/stack", result: "17 pass, 0 fail" },
@@ -140,11 +140,12 @@ returns `{ status: "composed", title, body }` with zero `git` or `gh` calls.
 - **Title:** `<type>(<scope>)[!]: <subject>` under 72 characters, lowercase scope,
   no trailing period, and one clause (`and`, `;`, and `,` in `subject` fail).
 - **Body cap and shape:** At most 40 lines, no commit SHAs, no numbered commit
-  lists, no heading inside `summary`, and no optional field set to `None.`.
+  lists, no heading inside `summary` or `fix`, and no optional field set to `None.`.
 - **Closes:** when the branch fixes a GitHub issue, pass its number in `closes`.
-  The tool renders `Fixes #<n>` under `## Closes`. GitHub honors the keyword only
-  on a pull request that targets the default branch, so a stacked pull request
-  does not close the issue.
+  `Fixes #<n>` renders as the first line under `## Summary`, prefixed to the
+  summary text. GitHub honors the keyword only on a pull request that targets
+  the default branch, so a stacked pull request does not close the issue.
+  GitLab uses the same closing pattern in the MR description (compose action).
 - **Prose:** Active voice, plain words, no semicolons, no phrasal verbs, no
   marketing adjectives, and at most 25 words per sentence.
 - **Validation:** Run `ripwire . --quality-delta` and `ripwire . --affected=<paths>`

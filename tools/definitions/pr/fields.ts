@@ -66,14 +66,15 @@ const Fields = Schema.Struct({
   }),
   summary: Schema.String.annotate({
     description:
-      "Why the change exists, in plain words. It goes under the `## Summary` heading the body writes, so bring no heading of your own. One paragraph or several short ones. The body describes the change, not the commits: no SHA, no numbered commit list.",
+      "The issue this pull request resolves, in plain words. It goes under the `## Summary` heading the body writes, so bring no heading of your own. One paragraph or several short ones. When `closes` is present, the closing line is prefixed automatically, so do not write `Fixes #` yourself. The body describes the change, not the commits: no SHA, no numbered commit list.",
   }),
-  review: Schema.String.annotate({
-    description: "The one piece of feedback you want, in one line.",
+  fix: Schema.String.annotate({
+    description:
+      "How the change solves the issue named in `summary`: the mechanism, with real symbols and paths. It goes under the `## How it fixes it` heading the body writes, so bring no heading of your own.",
   }),
   scopeItems: Schema.Array(Schema.String).annotate({
     description:
-      "The `## Scope` bullets: real symbols and paths, grouped by what belongs together. At least one.",
+      "The bullets under `## How it fixes it`, after the `fix` prose: real symbols and paths, grouped by what belongs together. At least one.",
   }),
   validation: Schema.Array(Check).annotate({
     description:
@@ -95,7 +96,7 @@ const Fields = Schema.Struct({
     Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   ).annotate({
     description:
-      "GitHub issue numbers in this repository that this pull request closes on merge into the default branch. Renders `Fixes #<n>` under `## Closes`. A non-default `base` leaves the keyword inert. GitHub links at most ten issues to one pull request.",
+      "GitHub issue numbers in this repository that this pull request closes on merge into the default branch. Renders `Fixes #<n>` as the first line of the `## Summary` body, followed by `. ` before the summary text. GitHub and GitLab both honor the keyword on merge into the default branch. A non-default `base` leaves the keyword inert. GitHub links at most ten issues to one pull request.",
   }),
   base: Schema.optionalKey(Schema.String).annotate({
     description:

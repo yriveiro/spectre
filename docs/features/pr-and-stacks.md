@@ -116,7 +116,7 @@ const pr = await tools.spectre.pr({
   scope: "pr",
   subject: "name the push the remote refused",
   summary: "A refused push returned a generic failure, so the caller could not tell a credential problem from a conflict.",
-  review: "Does the retry cover every SSH host spelling?",
+  fix: "read.ts returns the first push failure after the credential retry, so the caller can tell a credential problem from a conflict.",
   scopeItems: ["tools/definitions/pr/read.ts"],
   validation: [
     { check: "bun test test/pr", result: "34 pass, 0 fail" },
@@ -172,23 +172,25 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 | `type` | one of eleven conventional types | yes | none | the commit type, never a new one |
 | `scope` | `string` | yes | none | lowercase noun naming the changed area |
 | `subject` | `string` | yes | none | one imperative clause, no trailing period |
-| `summary` | `string` | yes | none | why the change exists, under the `## Summary` heading |
-| `review` | `string` | yes | none | the one piece of feedback wanted, on one line |
-| `scopeItems` | `string[]` | yes | none | the `## Scope` bullets, at least one |
+| `summary` | `string` | yes | none | the issue this pull request resolves, under the `## Summary` heading |
+| `fix` | `string` | yes | none | how the change solves the issue named in `summary`, under the `## How it fixes it` heading |
+| `scopeItems` | `string[]` | yes | none | the bullets under `## How it fixes it`, after the `fix` prose, at least one |
 | `validation` | `{ check: string, result: string }[]` | yes | none | the `## Validation` bullets, at least one |
 | `risk` | `string` | yes | none | what it touches and how to revert it |
 | `tradeoffs` | `string` | no | none | the alternative a reviewer would ask about |
 | `breaking` | `string` | no | none | adds `!` to the title and a `## Breaking Changes` section |
-| `closes` | `number[]` | no | none | up to ten issue numbers in this repository that the pull request closes on merge into the default branch; renders `## Closes` with `Fixes #<n>` |
+| `closes` | `number[]` | no | none | up to ten issue numbers in this repository that the pull request closes on merge into the default branch, rendered as `Fixes #<n>` at the start of the `## Summary` body |
 | `base` | `string` | no | repository default | parent branch for a stack |
 | `number` | `number` | for `close` | none | pull request number to close |
 | `supersedeReason` | `string` | for `close` | none | why the pull request is superseded instead of merged. Posted as the closing comment |
 | `acknowledgedCommits` | `string[]` | for `close` | none | every head commit the close abandons, by full or short SHA. The close refuses while any head commit lacks an acknowledgement |
 
-- **Returns / effects:** one of five shapes at `tools/definitions/pr/fields.ts:205`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `closed` carries `number`, `url`, `headRefName` and `title`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
+- **Returns / effects:** one of five shapes at `tools/definitions/pr/fields.ts:206`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `closed` carries `number`, `url`, `headRefName` and `title`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
 - **Errors:** a lint finding returns `status: "lint-failed"` and touches nothing. A git or gh failure returns `status: "failed"` with the tool's own message. Neither path throws, so a caller reads `status` rather than catching.
 
-`closes` renders `Fixes #<n>` under a `## Closes` heading before `## Merge Gate`. GitHub closes the named issues only when the pull request targets the default branch. A stacked pull request whose `base` is not the default branch renders the keyword, but GitHub ignores it. Put `closes` on the pull request that targets the default branch.
+The body renders `## Summary` first. It renders `## How it fixes it` next, with the `fix` prose and then the `scopeItems` bullets. `## Tradeoffs` follows when `tradeoffs` is present. The body then renders `## Validation` and `## Risk and Rollback`. `## Breaking Changes` comes last when `breaking` is present.
+
+`closes` renders `Fixes #<n>` as the first line under `## Summary`, followed by `. ` before the summary text. GitHub closes the named issues only when the pull request targets the default branch. GitLab honors the same closing pattern in the MR description. A stacked pull request whose `base` is not the default branch renders the keyword, but GitHub ignores it. Put `closes` on the pull request that targets the default branch.
 
 ### `tools.spectre.stack`
 
@@ -298,7 +300,7 @@ env PATH=/Users/yriveiro/Development/github/spectre-worktrees/feature-docs/test/
 # FAILED gh could not list the open pull requests, so this stack decides nothing: gh: could not authenticate
 ```
 
-Probe C above ran in a fresh `mktemp -d` directory with no git repository, so the commit step refused before any push. The two compose probes call the tool's real `execute` with a stub `ctx` and no second argument, and neither reaches a process. Tests cover the paths this page cannot probe offline. `test/pr/compose.test.ts` composes `closes: [255]` and asserts `## Closes\n\nFixes #255` precedes `## Merge Gate`. `test/pr/read.test.ts:87` drives the SSH refusal and the HTTPS retry through a fake runner. `test/pr/read.test.ts:130` asserts the REST PATCH with stdin JSON. `test/pr/read.test.ts:190` asserts the PATCH body carries `## Closes` and a second call reports `changed: false`. `test/pr/read.test.ts:283` proves commit convergence and the untouched untracked file. `test/pr/read.test.ts:315` proves the moved session directory wins over the boot directory.
+Probe C above ran in a fresh `mktemp -d` directory with no git repository, so the commit step refused before any push. The two compose probes call the tool's real `execute` with a stub `ctx` and no second argument, and neither reaches a process. Tests cover the paths this page cannot probe offline. `test/pr/compose.test.ts` composes `closes: [255]` and asserts the closing line opens the `## Summary` body. `test/pr/read.test.ts:87` drives the SSH refusal and the HTTPS retry through a fake runner. `test/pr/read.test.ts:130` asserts the REST PATCH with stdin JSON. `test/pr/read.test.ts:190` asserts the PATCH body carries that prefix and a second call reports `changed: false`. `test/pr/read.test.ts:283` proves commit convergence and the untouched untracked file. `test/pr/read.test.ts:315` proves the moved session directory wins over the boot directory.
 
 ```sh
 cd /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev
@@ -336,7 +338,7 @@ The durable split leaves one tradeoff rather than a gap. `cancel` drops the job.
 ## 10. References
 
 - **Entry points:** `tools/definitions/pr/index.ts:11`, `tools/definitions/stack/index.ts:11`, `commands/definitions/pr/index.ts:5`
-- **Internals:** `tools/definitions/pr/render.ts:33`, `tools/definitions/pr/lint.ts:212`, `tools/definitions/pr/read.ts:99`, `tools/definitions/pr/read.ts:440`, `tools/definitions/stack/classify.ts:99`, `tools/definitions/stack/read.ts:185`
+- **Internals:** `tools/definitions/pr/render.ts:27`, `tools/definitions/pr/lint.ts:214`, `tools/definitions/pr/read.ts:99`, `tools/definitions/pr/read.ts:440`, `tools/definitions/stack/classify.ts:99`, `tools/definitions/stack/read.ts:185`
 - **Tests:** `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:79`, `packages/schema/src/session.ts:57`
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [commands.md](./commands.md), [tools-system.md](./tools-system.md)

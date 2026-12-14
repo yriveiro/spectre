@@ -98,8 +98,10 @@ const bodyRule = (fields: Fields, draft: Draft): Array<Finding> => {
         "`summary` brings its own heading, and one is already above it",
       ),
     );
-  if (fields.review.includes("\n"))
-    found.push(finding("review-one-line", "`review` is the one line of feedback you want"));
+  if (HEADING.test(fields.fix))
+    found.push(
+      finding("fix-carries-a-heading", "`fix` brings its own heading, and one is already above it"),
+    );
   if (fields.scopeItems.length === 0)
     found.push(
       finding("scope-items", "`scopeItems` is empty, so the body names no symbol or path"),
@@ -123,7 +125,7 @@ const bodyRule = (fields: Fields, draft: Draft): Array<Finding> => {
 
   found.push(
     ...proseRule("summary", fields.summary),
-    ...proseRule("review", fields.review),
+    ...proseRule("fix", fields.fix),
     ...proseRule("risk", fields.risk),
     ...proseRule("tradeoffs", fields.tradeoffs),
     ...proseRule("breaking", fields.breaking),
