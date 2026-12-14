@@ -4,6 +4,7 @@ import { Goal } from "@opencode/schema/goal";
 import { AbsolutePath } from "@opencode/schema/schema";
 import type { Session } from "@opencode/schema/session";
 import { Context, Effect, Layer } from "effect";
+import { FILE_NAME, inheritedConfigPath } from "#tools/definitions/routing/locate";
 import { canonical } from "#tools/paths";
 import { Process } from "#tools/process";
 import {
@@ -384,6 +385,52 @@ const beginStart = (ctx: Plugin.Context) =>
     } satisfies BeginResult;
   });
 
+const copySessionConfig = (
+  ctx: Plugin.Context,
+  data: StartData,
+): Effect.Effect<string | undefined, never, Process> =>
+  Effect.gen(function* () {
+    if (data.sessionID === null) return undefined;
+    const origin = yield* whereIs(ctx, data.sessionID as Session.ID);
+    const sourcePath =
+      origin.kind === "found" ? yield* inheritedConfigPath(origin.directory) : undefined;
+    if (sourcePath === undefined) return undefined;
+    const source = yield* Effect.result(
+      Effect.tryPromise({ try: () => Bun.file(sourcePath).text(), catch: (cause) => cause }),
+    );
+    if (source._tag === "Failure")
+      return `the worktree is ready but the session configuration in ${sourcePath} could not be read, so it was not copied into the worktree. Left intact, and this session has not moved.`;
+
+    const target = join(data.directory, FILE_NAME);
+    const targetFile = Bun.file(target);
+    const present = yield* Effect.result(
+      Effect.tryPromise({ try: () => targetFile.exists(), catch: (cause) => cause }),
+    );
+    const exists = present._tag === "Success" && present.success;
+    let identical = false;
+    let dirtyTarget = false;
+    if (exists) {
+      const current = yield* Effect.result(
+        Effect.tryPromise({ try: () => targetFile.text(), catch: (cause) => cause }),
+      );
+      identical = current._tag === "Success" && current.success === source.success;
+      const treeStatus = yield* statusPorcelain(data.directory);
+      dirtyTarget =
+        answered(treeStatus) &&
+        treeStatus.out.split("\n").some((line) => line.slice(3) === FILE_NAME);
+    }
+    if (identical || dirtyTarget) return undefined;
+    const wrote = yield* Effect.result(
+      Effect.tryPromise({
+        try: () => Bun.write(target, source.success),
+        catch: (cause) => cause,
+      }),
+    );
+    if (wrote._tag === "Failure")
+      return `the worktree is ready but the session configuration could not be copied to ${target}: ${String(wrote.failure)}. Left intact, and this session has not moved.`;
+    return undefined;
+  });
+
 const finishStart = (ctx: Plugin.Context) =>
   Effect.fn("spectre.worktrees.start.finish")(function* (data: StartData) {
     const projectDirectory = ctx.location.project.directory;
@@ -409,6 +456,14 @@ const finishStart = (ctx: Plugin.Context) =>
         status: "unverified" as const,
         directory,
         problems: `${verified.wrong}. Left intact, and this session has not moved.`,
+      } satisfies OutputValue;
+
+    const copyProblem = yield* copySessionConfig(ctx, data);
+    if (copyProblem !== undefined)
+      return {
+        status: "unverified" as const,
+        directory,
+        problems: copyProblem,
       } satisfies OutputValue;
 
     if (data.sessionID !== null) {

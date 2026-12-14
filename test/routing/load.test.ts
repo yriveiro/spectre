@@ -550,6 +550,9 @@ describe("linked git worktree inheritance", () => {
     const inherited = await run(linkedDir);
     expect(inherited.tables.provider).toBe("github-copilot");
     expect(inherited.tables.models).toEqual({ carbon: "github-copilot/gemini-4-carbon" });
+    expect(inherited.notices).toHaveLength(1);
+    expect(inherited.notices[0]).toContain(`${linkedDir}/spectre.json`);
+    expect(inherited.notices[0]).toContain(`${mainDir}/spectre.json`);
 
     await Bun.write(
       `${linkedDir}/spectre.json`,
@@ -563,5 +566,24 @@ describe("linked git worktree inheritance", () => {
     const overridden = await run(linkedDir);
     expect(overridden.tables.provider).toBe("anthropic");
     expect(overridden.tables.models).toEqual({ sonnet: "anthropic/claude-sonnet-4" });
+    expect(overridden.notices).toHaveLength(1);
+    expect(overridden.notices[0]).toContain(`${mainDir}/spectre.json`);
+  });
+
+  test("a clean committed linked file that matches main raises no notice", async () => {
+    const mainDir = `${scratch.projectDir()}-same-main`;
+    const linkedDir = `${scratch.projectDir()}-same-wt`;
+    const body = JSON.stringify({ models: { same: "acme/falcon-mini" } });
+    await Bun.write(`${mainDir}/spectre.json`, body);
+    await Bun.write(`${linkedDir}/spectre.json`, body);
+    await Bun.write(`${linkedDir}/.git`, "gitdir: nowhere\n");
+
+    const found = await Effect.runPromise(
+      load(linkedDir, { canonical: mainDir, dirtyConfig: false }).pipe(
+        Effect.provide(Process.layer),
+      ),
+    );
+    expect(found.sources).toEqual([`${mainDir}/spectre.json`]);
+    expect(found.notices).toEqual([]);
   });
 });

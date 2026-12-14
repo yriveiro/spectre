@@ -1,7 +1,14 @@
 import { dirname, resolve } from "node:path";
 import { Effect, Schema } from "effect";
 import type { Process } from "#tools/process";
-import { configPaths, fileExists, type HostFacts, inheritedConfigPath, readText } from "./locate";
+import {
+  configPaths,
+  fileExists,
+  type HostFacts,
+  inheritedConfigPath,
+  readText,
+  shadowedConfig,
+} from "./locate";
 import { Config, DEFAULT_PROFILES, type File, type ProfileEntry, type Tables } from "./types";
 
 /**
@@ -46,6 +53,15 @@ const read = Effect.fn("spectre.routing.load.read")(function* (path: string) {
   return { path, text: yield* readText(path) };
 });
 
+const shadowNotice = (shadow: {
+  readonly local: string;
+  readonly main: string;
+  readonly dirty: boolean;
+}): string =>
+  shadow.dirty
+    ? `The uncommitted config file ${shadow.local} differs from the session configuration in ${shadow.main}, so the worktree file is used.`
+    : `The committed config file ${shadow.local} differs from the session configuration in ${shadow.main}, so the session configuration is used. Edit ${shadow.local} to make the worktree file win.`;
+
 const one = (entry: ProfileEntry) => ({
   ...entry,
   model: typeof entry.model === "string" ? [entry.model] : entry.model,
@@ -77,6 +93,7 @@ const empty = (paths: ReadonlyArray<string> = []): Loaded => ({
   paths,
   problems: [],
   configuredProfiles: false,
+  notices: [],
 });
 
 export type Loaded = {
@@ -88,6 +105,8 @@ export type Loaded = {
   readonly paths: ReadonlyArray<string>;
   readonly problems: ReadonlyArray<string>;
   readonly configuredProfiles: boolean;
+  /** The config files routing passed over because another file wins. */
+  readonly notices: ReadonlyArray<string>;
 };
 
 /**
@@ -100,14 +119,16 @@ export type Loaded = {
  */
 export const loadProject = (directory: string): Effect.Effect<Loaded, never, Process> =>
   Effect.gen(function* () {
+    const shadow = yield* shadowedConfig(directory);
+    const notices = shadow === undefined ? [] : [shadowNotice(shadow)];
     const path = yield* inheritedConfigPath(directory);
-    if (path === undefined) return empty();
+    if (path === undefined) return { ...empty(), notices };
     const found = yield* read(path);
-    if (found === undefined) return empty();
+    if (found === undefined) return { ...empty(), notices };
     const decoded = decode(found.path, found.text);
     if (decoded.problem !== undefined)
-      return { ...empty([found.path]), problems: [decoded.problem] };
-    if (decoded.file === undefined) return empty([found.path]);
+      return { ...empty([found.path]), notices, problems: [decoded.problem] };
+    if (decoded.file === undefined) return { ...empty([found.path]), notices };
     const configuredProfiles =
       decoded.file.profiles !== undefined && Object.keys(decoded.file.profiles).length > 0;
     const settledProfiles = settle(decoded.file.profiles, one);
@@ -132,6 +153,7 @@ export const loadProject = (directory: string): Effect.Effect<Loaded, never, Pro
       paths: [found.path],
       problems: [],
       configuredProfiles,
+      notices,
     };
   });
 
@@ -139,6 +161,8 @@ export const loadProject = (directory: string): Effect.Effect<Loaded, never, Pro
 export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded, never, Process> =>
   Effect.gen(function* () {
     const found = yield* Effect.forEach(yield* configPaths(directory, facts), read);
+    const shadow = yield* shadowedConfig(directory, facts);
+    const notices = shadow === undefined ? [] : [shadowNotice(shadow)];
 
     // `null` is kept through the merge, because a removal is a value that
     // overwrites the key it removes. Dropping it first would leave the earlier
@@ -220,5 +244,6 @@ export const load = (directory: string, facts?: HostFacts): Effect.Effect<Loaded
       paths,
       problems,
       configuredProfiles,
+      notices,
     };
   });

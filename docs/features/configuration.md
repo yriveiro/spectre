@@ -62,7 +62,7 @@ flowchart TD
   check -->|"any problem"| problems["status: problems"]
 ```
 
-The tool starts from the invoking session, not from the plugin instance. `sessionState` reads `ctx.session.get` and takes `location.directory` from the row ([host.ts](tools/definitions/routing/host.ts:27)). It walks the parent chain for a model that a child session did not choose. `configPaths` then produces at most two files, global first and project second ([locate.ts](tools/definitions/routing/locate.ts:185)). Each directory contributes one file, and the canonical `spectre.json` wins over `spectre.jsonc` beside it ([locate.ts](tools/definitions/routing/locate.ts:64)). `load` reads them in that order and folds each file into the tables, key by key. A later file's value for a key replaces the earlier one, and `priority` and `crosscheck` replace whole. A `null` value survives the fold and removes the key an earlier file set ([load.ts](tools/definitions/routing/load.ts:134)). A file that fails to decode contributes a problem and no table, and the other file still merges. `writePath` picks where a write lands, and it prefers the main worktree unless the linked worktree changed the config ([locate.ts](tools/definitions/routing/locate.ts:173)). The tool asks the host for the main worktree and the dirty file, so it spawns no git ([host.ts](tools/definitions/routing/host.ts:49)).
+The tool starts from the invoking session, not from the plugin instance. `sessionState` reads `ctx.session.get` and takes `location.directory` from the row ([host.ts](tools/definitions/routing/host.ts:29)). It walks the parent chain for a model that a child session did not choose. `configPaths` then produces at most two files, global first and project second ([locate.ts](tools/definitions/routing/locate.ts:211)). Each directory contributes one file, and the canonical `spectre.json` wins over `spectre.jsonc` beside it ([locate.ts](tools/definitions/routing/locate.ts:64)). `load` reads them in that order and folds each file into the tables, key by key. A later file's value for a key replaces the earlier one, and `priority` and `crosscheck` replace whole. A `null` value survives the fold and removes the key an earlier file set ([load.ts](tools/definitions/routing/load.ts:161)). A file that fails to decode contributes a problem and no table, and the other file still merges. `writePath` picks where a write lands, and it prefers the main worktree unless the linked worktree changed the config ([locate.ts](tools/definitions/routing/locate.ts:193)). When the worktree file and the session configuration differ, routing warns, whichever one wins. The tool asks the host for the main worktree and the dirty file, so it spawns no git ([host.ts](tools/definitions/routing/host.ts:50)).
 
 ## 3. How it integrates with OpenCode
 
@@ -157,7 +157,7 @@ Schema.Struct({
 ### `spectre.json`
 
 - **Kind:** config
-- **Signature:** `Config`, decoded with `Schema.decodeUnknownSync(Config, { onExcessProperty: "error" })` ([load.ts](tools/definitions/routing/load.ts:37))
+- **Signature:** `Config`, decoded with `Schema.decodeUnknownSync(Config, { onExcessProperty: "error" })` ([load.ts](tools/definitions/routing/load.ts:44))
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -177,15 +177,15 @@ A judge holds four optional keys. `kind` accepts only `"jev"`. `timeout` is a no
 
 **Default profiles.** Seven ship in `DEFAULT_PROFILES` ([types.ts](tools/definitions/routing/types.ts:224)). The table of all seven, with each effort and each agent, is in [configuration.references.md](./configuration.references.md). `defaultAgentFor` sends `mechanical`, `search`, and `worker` to `operator`, and every other profile to `spectre` ([types.ts](tools/definitions/routing/types.ts:221)).
 
-**Errors.** An unknown key produces `<path>: <key.path>: Expected no excess property`. A wrong type produces the same shape with the expected type. A broken document produces `<path>: JSONC Parse error: <message>` and no position ([load.ts](tools/definitions/routing/load.ts:25)).
+**Errors.** An unknown key produces `<path>: <key.path>: Expected no excess property`. A wrong type produces the same shape with the expected type. A broken document produces `<path>: JSONC Parse error: <message>` and no position ([load.ts](tools/definitions/routing/load.ts:32)).
 
 ### Module surface
 
 Other tools import these functions, so their shapes belong to the contract.
 
-- `decode(path, text): { file?: File, problem?: string }` ([load.ts](tools/definitions/routing/load.ts:25))
-- `loadProject(directory): Effect<Loaded>` reads the project file alone, so a page write cannot copy global settings into the repository ([load.ts](tools/definitions/routing/load.ts:101))
-- `load(directory): Effect<Loaded>` returns `{ tables, sources, paths, problems, configuredProfiles }` ([load.ts](tools/definitions/routing/load.ts:139))
+- `decode(path, text): { file?: File, problem?: string }` ([load.ts](tools/definitions/routing/load.ts:32))
+- `loadProject(directory): Effect<Loaded>` reads the project file alone, so a page write cannot copy global settings into the repository ([load.ts](tools/definitions/routing/load.ts:120))
+- `load(directory): Effect<Loaded>` returns `{ tables, sources, paths, problems, configuredProfiles }` ([load.ts](tools/definitions/routing/load.ts:161))
 - `writeConfig(path, config): Effect<void, string | Tool.Error>` refuses a target that does not decode, then writes through a temporary file and a rename ([write.ts](tools/definitions/routing/write.ts:72))
 - `check(tables, catalogue, defaultAgent, spectreAgents): Checked` returns `{ models, profiles, problems }` and collects every problem in one pass ([check.ts](tools/definitions/routing/check.ts:93))
 - `priorityOf(models, priority)` and `crosscheckOf(models, crosscheck, fallback)` return their rows plus one problem per disagreement ([order.ts](tools/definitions/routing/order.ts:34), [order.ts](tools/definitions/routing/order.ts:92))
@@ -223,9 +223,9 @@ sequenceDiagram
   Tool-->>OC: resolved, setup, declined, or problems
 ```
 
-The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/service.ts:514), [index.ts](tools/definitions/routing/service.ts:522)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:185)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:350)). Every read site calls `load` again, so an edit lands on the next call.
+The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/service.ts:514), [index.ts](tools/definitions/routing/service.ts:526)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:185)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:350)). Every read site calls `load` again, so an edit lands on the next call.
 
-The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:173)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:456)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:321)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:25)). A config problem surfaces on the routing call that reads it, and never stops registration.
+The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:193)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:456)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:321)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:25)). A config problem surfaces on the routing call that reads it, and never stops registration.
 
 ## 7. Failure modes
 
@@ -307,7 +307,7 @@ console.log(JSON.stringify({ models: found.tables.models, priority: found.tables
 # {"models":{"a":"acme/one","c":"acme/three"},"priority":["a","b"],"provider":"acme"}
 ```
 
-A `null` removes a model and a judge. A key that a later file omits leaves the earlier value standing ([load.ts](tools/definitions/routing/load.ts:176), [load.ts](tools/definitions/routing/load.ts:187)). The test `null removes an inherited model, and a profile that needs it says so` asserts the same. The inherited `priority` list still names `b`, which the next call reports as a missing model.
+A `null` removes a model and a judge. A key that a later file omits leaves the earlier value standing ([load.ts](tools/definitions/routing/load.ts:200), [load.ts](tools/definitions/routing/load.ts:210)). The test `null removes an inherited model, and a profile that needs it says so` asserts the same. The inherited `priority` list still names `b`, which the next call reports as a missing model.
 
 ```sh
 bun -e '
@@ -392,7 +392,7 @@ Three statements have no runtime probe. The claim that the guard reads config af
 ## 10. References
 
 - **Entry points:** `tools/definitions/routing/index.ts:11` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
-- **Internals:** `tools/definitions/routing/locate.ts:29` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:64` (`oneFile`), `tools/definitions/routing/locate.ts:161` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:173` (`writePath`), `tools/definitions/routing/locate.ts:185` (`configPaths`), `tools/definitions/routing/load.ts:25` (`decode`), `tools/definitions/routing/load.ts:101` (`loadProject`), `tools/definitions/routing/load.ts:139` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:224` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:72` (`writeConfig`), `tools/definitions/routing/host.ts:27` (`sessionState`), `tools/definitions/routing/host.ts:49` (`configFacts`), `tools/definitions/routing/guard.ts:399` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
+- **Internals:** `tools/definitions/routing/locate.ts:29` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:64` (`oneFile`), `tools/definitions/routing/locate.ts:152` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:193` (`writePath`), `tools/definitions/routing/locate.ts:211` (`configPaths`), `tools/definitions/routing/load.ts:32` (`decode`), `tools/definitions/routing/load.ts:120` (`loadProject`), `tools/definitions/routing/load.ts:161` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:224` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:72` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/host.ts:50` (`configFacts`), `tools/definitions/routing/guard.ts:399` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
 - **Tests:** `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25-36`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:174`, `packages/client/src/effect/api/api.ts:1534`, `packages/client/src/effect/api/api.ts:1538`, `packages/client/src/effect/api/api.ts:3147`, `packages/schema/src/location.ts:25`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:636`
 - **Tables:** [configuration.references.md](./configuration.references.md) holds the profile keys and the seven default profiles

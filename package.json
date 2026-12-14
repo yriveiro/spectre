@@ -106,6 +106,7 @@
     "#tools/definitions/papercuts/*": "./tools/definitions/papercuts/*.ts",
     "#tools/definitions/brain/*": "./tools/definitions/brain/*.ts",
     "#tools/definitions/worktrees/*": "./tools/definitions/worktrees/*.ts",
+    "#tools/definitions/routing/*": "./tools/definitions/routing/*.ts",
     "#tools/definitions/goal/*": "./tools/definitions/goal/*.ts",
     "#tools/definitions/pr/*": "./tools/definitions/pr/*.ts",
     "#tools/definitions/issues/*": "./tools/definitions/issues/*.ts"

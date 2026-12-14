@@ -835,4 +835,42 @@ describe("start through the durable start and wait phases", () => {
     const on = await git(done.output.directory, ["rev-parse", "--abbrev-ref", "HEAD"]);
     expect(on.out).toBe("fix-login");
   });
+
+  test("a new worktree receives the session spectre.json when the committed one differs", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const committed = JSON.stringify({ models: { old: "acme/falcon-mini" } });
+    const session = JSON.stringify({ models: { current: "acme/falcon-max" } });
+    await Bun.write(`${main}/spectre.json`, committed);
+    await git(main, ["add", "spectre.json"]);
+    await git(main, ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "config"]);
+    await git(main, ["push", "-q", bare, "HEAD:refs/heads/main"]);
+    // The session configuration now differs from the committed file.
+    await Bun.write(`${main}/spectre.json`, session);
+
+    const fake = host(bare, resolved);
+    const outcome = await start(fake, main, "cfg-copy", { base: "main" });
+
+    expect(outcome.status).toBe("opened");
+    if (outcome.status !== "opened") throw new Error(`expected opened, got ${outcome.status}`);
+    expect(await Bun.file(`${outcome.directory}/spectre.json`).text()).toBe(session);
+    const dirty = await git(outcome.directory, ["status", "--porcelain", "--", "spectre.json"]);
+    expect(dirty.out).not.toBe("");
+  });
+
+  test("a new worktree keeps a committed spectre.json that already matches the session one", async () => {
+    const { resolved, bare, main } = await bareLayout();
+    const body = JSON.stringify({ models: { same: "acme/falcon-mini" } });
+    await Bun.write(`${main}/spectre.json`, body);
+    await git(main, ["add", "spectre.json"]);
+    await git(main, ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "config"]);
+    await git(main, ["push", "-q", bare, "HEAD:refs/heads/main"]);
+
+    const fake = host(bare, resolved);
+    const outcome = await start(fake, main, "cfg-same", { base: "main" });
+
+    expect(outcome.status).toBe("opened");
+    if (outcome.status !== "opened") throw new Error(`expected opened, got ${outcome.status}`);
+    const dirty = await git(outcome.directory, ["status", "--porcelain", "--", "spectre.json"]);
+    expect(dirty.out).toBe("");
+  });
 });
