@@ -3,6 +3,7 @@ import { generatedDocument } from "./compose";
 import type { D3Resolver } from "./d3";
 import { documentShell, TOKEN_CSS } from "./design";
 import { safeJson } from "./json";
+import { linkRfcsInText } from "./rfc";
 import type { SessionDagPayload } from "./session-graph";
 
 const STYLES = `
@@ -428,7 +429,7 @@ export const composeSession = Effect.fn("spectre.canvas.composeSession")(functio
     styles: `${TOKEN_CSS}\n${STYLES}`,
     head: `<meta name="d3-version" content="${Bun.escapeHTML(version)}">\n<script src="vendor/d3.min.js"></script>`,
     body: `<header>
-  <div><h1>${Bun.escapeHTML(payload.title)}</h1><small id="session-id">${Bun.escapeHTML(payload.sessionID)}</small><p id="resume"></p>${partialBanner(payload.warnings)}</div>
+  <div><h1>${linkRfcsInText(payload.title)}</h1><small id="session-id">${Bun.escapeHTML(payload.sessionID)}</small><p id="resume"></p>${partialBanner(payload.warnings)}</div>
   <div class="controls">
     <button id="fit" type="button" title="Fit to view (f)">Fit to view</button>
     <button id="zoom-in" type="button" aria-label="Zoom in">+</button>

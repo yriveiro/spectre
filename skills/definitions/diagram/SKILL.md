@@ -104,6 +104,13 @@ grid as the text around it.
 5. **The caption sits under the chart** and says what the reader is looking at,
    not what they should feel about it.
 
+## Cite an RFC with a link
+
+Every RFC mention links to its RFC Editor page,
+`https://www.rfc-editor.org/rfc/rfc<number>.html`. The takeaway and caption
+link a bare `RFC NNNN` mention automatically. In a Mermaid label, put the link
+in the caption or takeaway instead.
+
 ## The words obey the standard too
 
 Titles, axis labels, legends, and the caption are prose, and a canvas is not.

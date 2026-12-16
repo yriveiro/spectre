@@ -41,6 +41,15 @@ font, a label below 10px, a duplicate id, an undefined token, a missing theme
 token, or a contrast failure refuses the publish. A `page` stays freeform and
 the same checks return as warnings on its publish result.
 
+## RFC citations
+
+Every mention of an RFC must link to its RFC Editor page,
+`https://www.rfc-editor.org/rfc/rfc<number>.html`. Markdown prose and canvas text
+fields link a bare `RFC NNNN` mention automatically. A composed page with an
+unlinked RFC in its body refuses to publish. In a `page` or a Mermaid label,
+write the link yourself, for example
+`<a href="https://www.rfc-editor.org/rfc/rfc9113.html">RFC 9113</a>`.
+
 ## Report
 
 Write Markdown. Code blocks are syntax-highlighted on the host automatically. A

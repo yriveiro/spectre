@@ -6,6 +6,7 @@ import type { Evidence } from "./evidence";
 import { highlightLine, languageForPath } from "./highlight";
 import { render as renderMarkdown } from "./markdown";
 import type { DiffRow, ParsedFile, ReadFile, RemovedRow } from "./parse";
+import { linkRfcsInText } from "./rfc";
 import { document as pageDocument } from "./shell";
 
 /**
@@ -303,15 +304,17 @@ const KIND_LABEL: Record<Point["kind"], string> = {
   question: "Question",
 };
 
+const prose = (value: string): string => linkRfcsInText(value);
+
 const annotationHtml = ({ ordinal, point }: Placement): string => {
   const label = KIND_LABEL[point.kind];
   const source =
-    point.kind === "requirement" ? `<p class="source">Source: ${esc(point.source)}</p>` : "";
+    point.kind === "requirement" ? `<p class="source">Source: ${prose(point.source)}</p>` : "";
   const note =
     point.note === undefined || point.note.trim() === ""
       ? ""
-      : `<p class="note">${esc(point.note)}</p>`;
-  return `<tr class="annotation" id="p-${ordinal}"><td colspan="4"><p class="point point-${point.kind}"><span class="badge">${label}</span> ${esc(point.text)}</p>${source}${note}</td></tr>`;
+      : `<p class="note">${prose(point.note)}</p>`;
+  return `<tr class="annotation" id="p-${ordinal}"><td colspan="4"><p class="point point-${point.kind}"><span class="badge">${label}</span> ${prose(point.text)}</p>${source}${note}</td></tr>`;
 };
 
 const placementsFor = (
@@ -405,14 +408,14 @@ const reviewPath = (points: ReadonlyArray<ResolvedPoint>): string => {
         .map(({ point, ordinal }) => {
           const source =
             point.kind === "requirement"
-              ? `<p class="source">Source: ${esc(point.source)}</p>`
+              ? `<p class="source">Source: ${prose(point.source)}</p>`
               : "";
           const note =
             point.note === undefined || point.note.trim() === ""
               ? ""
-              : `<p class="note">${esc(point.note)}</p>`;
+              : `<p class="note">${prose(point.note)}</p>`;
           return `<li class="point point-${point.kind}">
-<p>${esc(point.text)}</p>
+<p>${prose(point.text)}</p>
 ${source}${note}
 <p class="at"><a href="#p-${ordinal}">${esc(point.at.path)}:${point.at.line} (${point.at.side})</a></p>
 </li>`;
@@ -441,9 +444,9 @@ const changeMap = (validated: Validated): string => {
     const note =
       group.note === undefined || group.note.trim() === ""
         ? ""
-        : `<p class="note">${esc(group.note)}</p>`;
+        : `<p class="note">${prose(group.note)}</p>`;
     return `<div class="group">
-<h3>${esc(group.heading)}</h3>
+<h3>${prose(group.heading)}</h3>
 ${note}
 <ul>
 ${items}
@@ -537,7 +540,7 @@ const limits = (evidence: Evidence, validated: Validated, review: Review): strin
   ];
 
   for (const unknown of review.unknowns ?? [])
-    items.push(`<strong>Unknown.</strong> ${esc(unknown)}`);
+    items.push(`<strong>Unknown.</strong> ${prose(unknown)}`);
 
   if (evidence.cross.kind === "mismatched") {
     const cross = evidence.cross;

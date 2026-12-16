@@ -1,5 +1,6 @@
 import { documentShell, TOKEN_CSS } from "./design";
 import type { Heading } from "./markdown";
+import { linkRfcsInText } from "./rfc";
 
 /**
  * The one document shell every generated page is wrapped in. It owns the page
@@ -264,7 +265,7 @@ export const document = ({ title, body, toc = [] }: DocumentInput): string => {
     body: `<a class="skip-link" href="#main">Skip to content</a>
 <header class="page-header">
 <p class="kicker">Spectre canvas</p>
-<h1>${Bun.escapeHTML(title)}</h1>
+<h1>${linkRfcsInText(title)}</h1>
 </header>
 <main id="main">
 ${tocHtml(toc)}

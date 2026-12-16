@@ -19,9 +19,12 @@ import { designProblem } from "./design";
 import { highlightBlock, languageForPath } from "./highlight";
 import { figure, headings, render as renderMarkdown } from "./markdown";
 import { firstLine } from "./read";
+import { linkRfcsInText } from "./rfc";
 import { document as pageDocument } from "./shell";
 
 const esc = (value: string): string => Bun.escapeHTML(value);
+
+const prose = (value: string): string => linkRfcsInText(value);
 
 const slugOf = (heading: string, index: number): string => {
   const base = heading
@@ -110,10 +113,10 @@ const renderKpiSection = (section: KpiSection, id: string): SectionOutcome => {
       const delta =
         item.delta === undefined || item.delta.trim() === ""
           ? ""
-          : `<span class="kpi-delta">${esc(item.delta)}</span>`;
+          : `<span class="kpi-delta">${prose(item.delta)}</span>`;
       return `<div class="kpi-card" data-tone="${esc(tone)}">
-<span class="kpi-label">${esc(item.label)}</span>
-<span class="kpi-value">${esc(item.value)}</span>
+<span class="kpi-label">${prose(item.label)}</span>
+<span class="kpi-value">${prose(item.value)}</span>
 ${delta}
 </div>`;
     })
@@ -121,7 +124,7 @@ ${delta}
   return {
     ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
-<h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
+<h2 id="${esc(id)}-h">${prose(section.heading)}</h2>
 <div class="kpi-grid">${cards}</div>
 </section>`,
     warnings: [],
@@ -187,11 +190,11 @@ const renderChartSection = (section: ChartSection, id: string): SectionOutcome =
   const note =
     section.note === undefined || section.note.trim() === ""
       ? ""
-      : `<figcaption>${esc(section.note)}</figcaption>`;
+      : `<figcaption>${prose(section.note)}</figcaption>`;
   return {
     ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
-<h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
+<h2 id="${esc(id)}-h">${prose(section.heading)}</h2>
 <figure class="chart-figure">${renderChartSvg(section)}${note}</figure>
 </section>`,
     warnings: [],
@@ -208,16 +211,18 @@ const renderTableHtml = (
   const ths = columns
     .map(
       (col, idx) =>
-        `<th scope="col" data-col="${idx}" title="Sort by ${esc(col)}">${esc(col)}</th>`,
+        `<th scope="col" data-col="${idx}" title="Sort by ${esc(col)}">${prose(col)}</th>`,
     )
     .join("");
   const trs = rows
-    .map((row) => `<tr>${columns.map((_, idx) => `<td>${esc(row[idx] ?? "")}</td>`).join("")}</tr>`)
+    .map(
+      (row) => `<tr>${columns.map((_, idx) => `<td>${prose(row[idx] ?? "")}</td>`).join("")}</tr>`,
+    )
     .join("\n");
   const noteHtml =
-    note === undefined || note.trim() === "" ? "" : `<p class="note">${esc(note)}</p>`;
+    note === undefined || note.trim() === "" ? "" : `<p class="note">${prose(note)}</p>`;
   return `<section class="board-section" id="${esc(id)}">
-<h2 id="${esc(id)}-h">${esc(heading)}</h2>
+<h2 id="${esc(id)}-h">${prose(heading)}</h2>
 ${noteHtml}
 <div class="data-table-wrap">
 <table class="data-table" data-table>
@@ -252,7 +257,7 @@ const renderDiagramSection = (section: DiagramSection, id: string): SectionOutco
   return {
     ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
-<h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
+<h2 id="${esc(id)}-h">${prose(section.heading)}</h2>
 ${built.value}
 </section>`,
     warnings: [],
@@ -272,7 +277,7 @@ const renderCodeSection = Effect.fn("spectre.canvas.board.code")(function* (
   return {
     ok: true as const,
     html: `<section class="board-section" id="${esc(id)}">
-<h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
+<h2 id="${esc(id)}-h">${prose(section.heading)}</h2>
 ${cited.html}
 <pre>${copyBtn}<code class="language-${esc(lang)}" data-language="${esc(lang)}">${highlightBlock(section.code, lang)}</code></pre>
 </section>`,
@@ -298,7 +303,7 @@ const renderCalloutSection = Effect.fn("spectre.canvas.board.callout")(function*
   return {
     ok: true as const,
     html: `<section class="board-section callout" id="${esc(id)}" data-tone="${esc(tone)}">
-<h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
+<h2 id="${esc(id)}-h">${prose(section.heading)}</h2>
 ${cited.html}
 ${rendered.value.html}
 </section>`,
@@ -390,7 +395,7 @@ const collectGoalEvidence = Effect.fn("spectre.canvas.board.goalEvidence")(funct
   return {
     ok: true as const,
     html: `<section class="board-section callout" id="${esc(id)}">
-<h2 id="${esc(id)}-h">${esc(section.heading)}</h2>
+<h2 id="${esc(id)}-h">${prose(section.heading)}</h2>
 ${rendered.value.html}
 </section>`,
     warnings: rendered.value.warnings,

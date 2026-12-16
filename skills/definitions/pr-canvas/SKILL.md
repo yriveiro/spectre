@@ -95,8 +95,10 @@ launcher, or an HTML tag.
 
 The composer refuses review text that contains a risk verdict (`SAFE`,
 `LOW RISK`, `MERGEABLE`, `NO IMPACT`, `VERIFIED PR`). Report evidence, changes,
-and questions instead. The page renders through the shared canvas design
-system and a consistency failure refuses the publish.
+and questions instead. Cite an RFC with a link to its RFC Editor page. The
+composer links bare `RFC NNNN` mentions in the summary, point text, and notes.
+The page renders through the shared canvas design system and a consistency
+failure refuses the publish.
 
 Update with `{ action: "update", id, content }`. The id and URL stay.
 

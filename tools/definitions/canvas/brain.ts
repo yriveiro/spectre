@@ -6,6 +6,7 @@ import type { D3Resolver } from "./d3";
 import { documentShell, TOKEN_CSS } from "./design";
 import { safeJson } from "./json";
 import { render as renderMarkdown } from "./markdown";
+import { linkRfcsInText } from "./rfc";
 
 type ClientNeuron = Omit<NeuronNode, "body"> & {
   readonly bodyHtml: string | null;
@@ -464,7 +465,7 @@ const buildBrainDocument = (title: string, version: string, payload: ClientPaylo
     head: `<meta name="d3-version" content="${Bun.escapeHTML(version)}">\n<script src="vendor/d3.min.js"></script>`,
     body: [
       '<div class="app">',
-      `<header><div class="brand"><h1>${Bun.escapeHTML(title)}</h1><p>Canonical Spectre Brain inspector over <code>.spectre/brain/</code></p></div><div class="vitals" id="vitalsBar"></div></header>`,
+      `<header><div class="brand"><h1>${linkRfcsInText(title)}</h1><p>Canonical Spectre Brain inspector over <code>.spectre/brain/</code></p></div><div class="vitals" id="vitalsBar"></div></header>`,
       BODY_SHELL_HTML,
       "</div>",
     ].join("\n"),

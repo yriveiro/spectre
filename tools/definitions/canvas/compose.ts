@@ -11,6 +11,7 @@ import type { Composed, DiagramContent, PageContent, ReportContent } from "./con
 import type { D3Resolver } from "./d3";
 import { designAdvisories, designProblem } from "./design";
 import { figure, headings, render as renderMarkdown } from "./markdown";
+import { linkRfcsInText } from "./rfc";
 import { document as pageDocument } from "./shell";
 
 type Guarded =
@@ -86,7 +87,7 @@ export const diagram = (content: DiagramContent): Composed => {
   }
 
   const body = `<section class="summary">
-<p>${Bun.escapeHTML(content.takeaway)}</p>
+<p>${linkRfcsInText(content.takeaway)}</p>
 ${built.value}
 </section>`;
   const html = pageDocument({ title: content.title, body });

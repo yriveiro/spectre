@@ -5,6 +5,8 @@
  * at compose time, so a drifted page never reaches publish.
  */
 
+import { rfcUrl, unlinkedRfcReferences } from "./rfc";
+
 export const DESIGN_SYSTEM_ID = "spectre-canvas";
 
 export const FOUNDATION_TOKENS = {
@@ -644,6 +646,16 @@ const controlLabelProblems = (html: string, problems: Array<DesignViolation>): v
   }
 };
 
+const rfcLinkProblems = (html: string, problems: Array<DesignViolation>): void => {
+  for (const mention of unlinkedRfcReferences(html)) {
+    const number = mention.replace(/\D/g, "");
+    problems.push({
+      rule: "canvas/rfc-link",
+      message: `${mention} is referenced without a link to ${rfcUrl(number)}`,
+    });
+  }
+};
+
 export const designViolations = (html: string): ReadonlyArray<DesignViolation> => {
   const problems: Array<DesignViolation> = [];
   const styleText = documentProblems(html, problems);
@@ -654,6 +666,7 @@ export const designViolations = (html: string): ReadonlyArray<DesignViolation> =
   fontRuleProblems(css, html, problems);
   duplicateIdProblems(html, problems);
   controlLabelProblems(html, problems);
+  rfcLinkProblems(html, problems);
   return problems;
 };
 
@@ -664,6 +677,7 @@ const ADVISORY_RULES = new Set([
   "design-system/legibility-floor",
   "design-system/duplicate-id",
   "design-system/control-label",
+  "canvas/rfc-link",
 ]);
 
 export const designAdvisories = (html: string): ReadonlyArray<string> =>
