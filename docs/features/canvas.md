@@ -239,7 +239,7 @@ The content kinds and their write behaviour:
 | `report` | `title`, `markdown` | yes | `tools/definitions/canvas/render/documents.ts:14` |
 | `diagram` | `title`, `takeaway`, `mermaid`, optional `caption` | yes | `tools/definitions/canvas/render/documents.ts:45` |
 | `pr` | `token`, `review` | yes | `tools/definitions/canvas/producers/pr.ts:604` |
-| `board` | `title`, optional `summary`, `sections` | yes | `tools/definitions/canvas/producers/board.ts:376` |
+| `board` | `title`, optional `summary`, `sections` | yes | `tools/definitions/canvas/producers/board.ts:372` |
 | `layout` | `layout`, `title`, optional `lead`, `meta`, `blocks` | yes | `tools/definitions/canvas/render/layout.ts:954` |
 | `brain` | optional `focus` | no | `tools/definitions/canvas/producers/brain.ts:226` |
 | `session` | optional `sessionID`, `includeChildren` | no | `tools/definitions/canvas/producers/session.ts:74` |
@@ -390,7 +390,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tools/definitions/canvas/index.ts:20`, `tools/definitions/canvas/service.ts:502`, `tools/definitions/canvas/contract.ts:1274`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:26`, `commands/definitions/session-dag/index.ts:10`
-- **Internals:** `tools/definitions/canvas/contract.ts:1137`, `tools/definitions/canvas/contract.ts:1257`, `tools/definitions/canvas/contract.ts:2170`, `tools/definitions/canvas/document.ts:63`, `tools/definitions/canvas/verify.ts:273`, `tools/definitions/canvas/artifact.ts:105`, `tools/definitions/canvas/patch.ts:367`, `tools/definitions/canvas/assets.ts:256`, `tools/definitions/canvas/render/design.ts:1464`, `tools/definitions/canvas/render/layout.ts:954`, `tools/definitions/canvas/render/documents.ts:14`, `tools/definitions/canvas/producers/board.ts:376`, `tools/definitions/canvas/producers/pr.ts:604`, `tools/definitions/canvas/producers/brain.ts:226`, `tools/definitions/canvas/producers/session.ts:74`, `tools/definitions/canvas/producers/nocturna.ts:244`, `tools/definitions/canvas/diff/evidence.ts:113`, `tools/definitions/canvas/diff/read.ts:357`
+- **Internals:** `tools/definitions/canvas/contract.ts:1137`, `tools/definitions/canvas/contract.ts:1257`, `tools/definitions/canvas/contract.ts:2170`, `tools/definitions/canvas/document.ts:63`, `tools/definitions/canvas/verify.ts:273`, `tools/definitions/canvas/artifact.ts:105`, `tools/definitions/canvas/patch.ts:367`, `tools/definitions/canvas/assets.ts:256`, `tools/definitions/canvas/render/design.ts:1464`, `tools/definitions/canvas/render/layout.ts:954`, `tools/definitions/canvas/render/documents.ts:14`, `tools/definitions/canvas/producers/board.ts:372`, `tools/definitions/canvas/producers/pr.ts:604`, `tools/definitions/canvas/producers/brain.ts:226`, `tools/definitions/canvas/producers/session.ts:74`, `tools/definitions/canvas/producers/nocturna.ts:244`, `tools/definitions/canvas/diff/evidence.ts:113`, `tools/definitions/canvas/diff/read.ts:360`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:13`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

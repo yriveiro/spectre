@@ -207,6 +207,25 @@ describe("board composer", () => {
     expect(html).toContain('id="section-2"');
   });
 
+  test("normalizes relative citation paths before rendering", async () => {
+    const result = await board(PROJECT, {
+      kind: "board",
+      title: "Citation path",
+      sections: [
+        {
+          kind: "code",
+          heading: "Sample",
+          code: "export const computeScore = 1;",
+          at: { path: "./src/sample.ts", line: 1 },
+        },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.problem);
+    expect(result.files["index.html"]).toContain("src/sample.ts:1");
+    expect(result.files["index.html"]).not.toContain("./src/sample.ts");
+  });
+
   test("refuses a citation to a non-existent file, out-of-range line, or missing symbol", async () => {
     const missingFile = await board(PROJECT, {
       kind: "board",

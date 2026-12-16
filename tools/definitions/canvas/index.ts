@@ -10,7 +10,7 @@ export { canvasLayer } from "./service";
 
 const DESCRIPTION = `Publish or update visual HTML pages, Mermaid diagrams, Markdown reports, dashboards, brain graphs, and PR reviews.
 Use action "diff" to parse a pull request or local diff into review evidence, "publish" to create a visual OpenCode artifact URL, "update" to replace an art_ artifact, and "patch" to edit saved canvas state.
-Content kinds cover "page" (with bundled d3.min.js), "report", "diagram", "pr", "board" dashboards, "brain" connectome graphs, "session" active-context DAGs, and "nocturna" for a Nocturna telemetry dashboard.`;
+Content kinds cover "page" (with bundled d3.min.js), "report", "diagram", "pr", "board" dashboards, "layout" built-in layouts, "brain" connectome graphs, "session" active-context DAGs, and "nocturna" for a Nocturna telemetry dashboard.`;
 
 type Data = { readonly kind: "answer"; readonly output: Schema.Json };
 

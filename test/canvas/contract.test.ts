@@ -53,6 +53,9 @@ describe("branded smart constructors", () => {
     expect(prNumber(1.5)._tag).toBe("Failure");
     expect(lineNumber(1)._tag).toBe("Success");
     expect(lineNumber(0)._tag).toBe("Failure");
+    const cleaned = relativePath("./src/a.ts");
+    expect(cleaned._tag).toBe("Success");
+    if (cleaned._tag === "Success") expect(String(cleaned.success)).toBe("src/a.ts");
     expect(relativePath("src/a.ts")._tag).toBe("Success");
     expect(relativePath("/abs/a.ts")._tag).toBe("Failure");
     expect(relativePath("../outside.ts")._tag).toBe("Failure");

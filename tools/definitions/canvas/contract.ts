@@ -116,7 +116,7 @@ export const relativePath = (
   const clean = raw.trim().replace(/^\.\//, "");
   return clean === "" || clean.startsWith("/") || clean.includes("..")
     ? failWith("canvas/citation-missing", message)
-    : succeed(raw as RelativePath);
+    : succeed(clean as RelativePath);
 };
 
 export const lineNumber = (

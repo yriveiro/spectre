@@ -1,6 +1,15 @@
 import { Effect, Schema } from "effect";
 import { Process } from "#tools/process";
-import type { Cross, LocalDiffSubject, PullRequestSubject, Subject, Totals } from "../contract";
+import {
+  type Cross,
+  type LocalDiffSubject,
+  type PullRequestSubject,
+  prNumber,
+  ref,
+  type Subject,
+  type Totals,
+} from "../contract";
+import { primaryMessage } from "../problem";
 import { type ParsedFile, parseDiff } from "./parse";
 
 export type { LocalDiffSubject, PullRequestSubject, Subject, Totals };
@@ -10,10 +19,6 @@ export type State = PullRequestSubject["state"];
 
 export const stateOf = (raw: string): State | undefined =>
   raw === "OPEN" ? "open" : raw === "CLOSED" ? "closed" : raw === "MERGED" ? "merged" : undefined;
-
-const SEGMENT = /^[A-Za-z0-9._-]+$/;
-
-const TRAVERSAL = new Set([".", ".."]);
 
 /**
  * A segment may not start with `-`. That is the whole injection surface here:
@@ -25,13 +30,9 @@ const TRAVERSAL = new Set([".", ".."]);
  * allowlist covers a branch name, a tag and a SHA, and widening it to reach one
  * convenience spelling would widen it for every ref the tool ever takes.
  */
-const segmentOk = (one: string): boolean =>
-  SEGMENT.test(one) && !one.startsWith("-") && !TRAVERSAL.has(one);
-
 export const refOf = (raw: string): string | undefined => {
-  if (raw === "") return undefined;
-  const segments = raw.split("/");
-  return segments.every(segmentOk) ? raw : undefined;
+  const checked = ref(raw);
+  return checked._tag === "Success" ? checked.success : undefined;
 };
 
 export const slugOf = (raw: string): string | undefined => {
@@ -50,15 +51,15 @@ export type UrlRead =
 
 export const pullRequestUrl = (url: string): UrlRead => {
   const found = URL.exec(url);
-  const owner = refOf(found?.[1] ?? "");
-  const name = refOf(found?.[2] ?? "");
-  const number = Number(found?.[3]);
-  if (owner === undefined || name === undefined || !Number.isInteger(number) || number < 1)
+  const owner = ref(found?.[1] ?? "");
+  const name = ref(found?.[2] ?? "");
+  const number = prNumber(Number(found?.[3]));
+  if (owner._tag === "Failure" || name._tag === "Failure" || number._tag === "Failure")
     return {
       ok: false,
       why: `not a GitHub pull request URL: ${url}. Expected https://github.com/OWNER/REPO/pull/NUMBER`,
     };
-  return { ok: true, repository: `${owner}/${name}`, number };
+  return { ok: true, repository: `${owner.success}/${name.success}`, number: number.success };
 };
 
 export type PrTarget =
@@ -314,12 +315,14 @@ const readLocalDiff = Effect.fn("spectre.canvas.read.localDiff")(function* (
   base: string,
   head: string,
 ) {
-  const safeBase = refOf(base);
-  const safeHead = refOf(head);
-  if (safeBase === undefined)
-    return { status: "refused" as const, problem: `base ref is not an allowlisted ref: ${base}` };
-  if (safeHead === undefined)
-    return { status: "refused" as const, problem: `head ref is not an allowlisted ref: ${head}` };
+  const checkedBase = ref(base, `base ref is not an allowlisted ref: ${base}`);
+  if (checkedBase._tag === "Failure")
+    return { status: "refused" as const, problem: primaryMessage(checkedBase.failure) };
+  const checkedHead = ref(head, `head ref is not an allowlisted ref: ${head}`);
+  if (checkedHead._tag === "Failure")
+    return { status: "refused" as const, problem: primaryMessage(checkedHead.failure) };
+  const safeBase = checkedBase.success;
+  const safeHead = checkedHead.success;
 
   const rev = yield* run(cwd, ["git", ...revParseArgs(safeHead)]);
   if (!rev.ran) return { status: "refused" as const, problem: rev.err };
@@ -377,12 +380,10 @@ export const read = Effect.fn("spectre.canvas.read.diff")(function* (cwd: string
     };
 
   if ("pr" in input) {
-    if (!Number.isInteger(input.pr) || input.pr < 1)
-      return {
-        status: "refused" as const,
-        problem: `not a pull request number: ${String(input.pr)}`,
-      };
-    return yield* readPullRequest(cwd, { kind: "number", number: input.pr });
+    const checked = prNumber(input.pr);
+    if (checked._tag === "Failure")
+      return { status: "refused" as const, problem: primaryMessage(checked.failure) };
+    return yield* readPullRequest(cwd, { kind: "number", number: checked.success });
   }
 
   const url = pullRequestUrl(input.url);
