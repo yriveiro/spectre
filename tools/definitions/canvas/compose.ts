@@ -7,6 +7,7 @@ import {
   titleOf,
   unsafeLinks,
 } from "./check";
+import { COMPARISON_KIT_CSS, COMPARISON_KIT_PATH } from "./comparison-kit";
 import type { Composed, DiagramContent, PageContent, ReportContent } from "./content";
 import type { D3Resolver } from "./d3";
 import { designAdvisories, designProblem } from "./design";
@@ -167,6 +168,10 @@ export const page = Effect.fn("spectre.canvas.compose.page")(function* (
   if (referencesAsset(html, EXPLAINER_KIT_PATH)) {
     files[EXPLAINER_KIT_PATH] = EXPLAINER_KIT_CSS;
     warnings.push(`attached the Spectre explainer kit at ${EXPLAINER_KIT_PATH}`);
+  }
+  if (referencesAsset(html, COMPARISON_KIT_PATH)) {
+    files[COMPARISON_KIT_PATH] = COMPARISON_KIT_CSS;
+    warnings.push(`attached the Spectre comparison kit at ${COMPARISON_KIT_PATH}`);
   }
 
   const loads = externalLoads(html, files);

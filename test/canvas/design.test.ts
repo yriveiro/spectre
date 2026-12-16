@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { COMPARISON_KIT_CSS } from "../../tools/definitions/canvas/comparison-kit";
 import { diagram, report } from "../../tools/definitions/canvas/compose";
 import type { Review } from "../../tools/definitions/canvas/content";
 import {
@@ -59,6 +60,15 @@ describe("the consistency check", () => {
       title: "Explainer",
       styles: EXPLAINER_KIT_CSS,
       body: '<article class="spectre-explainer"></article>',
+    });
+    expect(designViolations(html)).toEqual([]);
+  });
+
+  test("passes a document styled with the comparison kit", () => {
+    const html = documentShell({
+      title: "Comparison",
+      styles: COMPARISON_KIT_CSS,
+      body: '<article class="spectre-comparison"></article>',
     });
     expect(designViolations(html)).toEqual([]);
   });

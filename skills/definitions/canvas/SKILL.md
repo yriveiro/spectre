@@ -95,6 +95,12 @@ header, metrics, 7/5 panel grid, chart frame, numbered timeline, info tooltip,
 and citation chips. Read `references/explainer-layout.md` before you write the
 page.
 
+For a side-by-side comparison or decision page, link
+`vendor/spectre-comparison.css` in the page head. The tool attaches the
+comparison kit with the recommendation block, decision meta grid, option cards,
+effort bars, matrix table, 7/5 panel grid, numbered timeline, checks, and
+citation chips. Read `references/comparison-layout.md` before you write the page.
+
 Call `tools.spectre.canvas` with `{ action: "publish", content: { kind: "page",
 title, html } }`. Report the artifact id and the relative URL.
 

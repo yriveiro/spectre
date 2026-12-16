@@ -251,4 +251,20 @@ describe("page", () => {
       "attached the Spectre explainer kit at vendor/spectre-explainer.css",
     );
   });
+
+  test("attaches the comparison kit when the page links its stylesheet", async () => {
+    const source = complete(
+      '<link rel="stylesheet" href="vendor/spectre-comparison.css">',
+      '<article class="spectre-comparison"></article>',
+    );
+    const result = await page({ kind: "page", title: "Comparison", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    const kit = composed.files["vendor/spectre-comparison.css"] ?? "";
+    expect(kit).toContain(".spectre-comparison {");
+    expect(kit).toContain("table.matrix");
+    expect(kit).toContain(".option-footer");
+    expect(composed.warnings).toContain(
+      "attached the Spectre comparison kit at vendor/spectre-comparison.css",
+    );
+  });
 });
