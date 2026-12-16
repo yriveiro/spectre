@@ -106,7 +106,7 @@ Registration order is load order. `setup` runs `registerRouting`, `registerTools
 
 ### Open the routing editor
 
-Type `/routing`, or pick `Routing` from the command palette. `spectre.routing.open` carries both a palette entry and the slash name `routing` (`tui/index.tsx:28-35`). The editor opens on the session's directory. When the configured provider is unavailable, a provider picker runs first and the editor follows it (`tui/routing/controller-modal.tsx:189-211`).
+Type `/routing`, or pick `Routing` from the command palette. `spectre.routing.open` carries both a palette entry and the slash name `routing` (`tui/index.tsx:28-35`). The editor opens on the session's directory. When the configured provider is unavailable, a provider picker runs first and the editor follows it (`tui/routing/controller-modal.tsx:189-211`). With no explicit `judge.model`, the profile selection bar shows the session LLM path and checks no default judge model.
 
 ### Read a session panel
 
@@ -221,7 +221,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `columns` | `Column<RoutingCall>[]` | yes | none | `time`, `task`, `judge`, `spent` |
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`. No `enter`, because the spec passes no `expand` |
 
-- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:322`, `tui/routing/data.ts:471`).
+- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:325`, `tui/routing/data.ts:474`).
 - **Errors:** a config that will not read shows the toast `The config could not be read: <message>` and leaves an empty draft (`tui/routing/controller-snapshot.ts:99-103`). A failed write shows the toast with the thrown message (`tui/routing/controller-modal.tsx:75-82`).
 
 ### `spectre.savings`
@@ -300,7 +300,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `spectre.artifacts.search` | `KeymapCommand` | yes | none | palette `Artifact Search`, slash `artifact-search` |
 | `spectre.artifacts.gallery` | `KeymapCommand` | yes | none | palette `Artifact Gallery`, slash `artifact-gallery` |
 
-- **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:348`), not from this layer.
+- **Returns / effects:** `run` opens the dialog page, the artifact picker, or the gallery. All three set `palette: true` and `group: "Spectre"`. The modal's letter keys come from `bindKeyboard(context.renderer, ...)` (`tui/routing/page.tsx:355`), not from this layer.
 - **Errors:** with `experimental.artifacts` off, the picker toasts `Enable experimental.artifacts in opencode.json (or OPENCODE_FLAGS=artifacts) to view artifacts` (`tui/artifacts/filesystem.ts:237-249`).
 
 ## 6. Lifecycle

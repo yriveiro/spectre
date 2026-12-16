@@ -2,13 +2,14 @@ import {
   DEFAULT_AGENT,
   DEFAULT_TIMEOUT_MS,
   isDefaultProfile,
-  JEV_MODEL,
   judgeRef,
 } from "../../tools/definitions/routing/index.ts";
-import { type Draft, isProfileEnabled, type Profile } from "./data.ts";
+import { type Draft, explicitJudgeModel, isProfileEnabled, type Profile } from "./data.ts";
 
-export const isJevAvailable = (draft: Draft, decisions: ReadonlySet<string>): boolean =>
-  decisions.has(judgeRef(draft.judge?.model));
+export const isJevAvailable = (draft: Draft, decisions: ReadonlySet<string>): boolean => {
+  const model = explicitJudgeModel(draft.judge);
+  return model !== undefined && decisions.has(judgeRef(model));
+};
 
 export type Edit =
   | {
@@ -130,17 +131,20 @@ const applyCrosscheck = (
   ),
 });
 
-const applyJudge = (draft: Draft, edit: Extract<Edit, { readonly kind: "judge" }>): Draft => ({
-  ...draft,
-  judge: edit.enabled
-    ? {
-        kind: "jev",
-        model: draft.judge?.model ?? JEV_MODEL,
-        timeout: draft.judge?.timeout ?? DEFAULT_TIMEOUT_MS,
-        threshold: draft.judge?.threshold,
-      }
-    : undefined,
-});
+const applyJudge = (draft: Draft, edit: Extract<Edit, { readonly kind: "judge" }>): Draft => {
+  const model = explicitJudgeModel(draft.judge);
+  return {
+    ...draft,
+    judge: edit.enabled
+      ? {
+          kind: "jev",
+          ...(model === undefined ? {} : { model }),
+          timeout: draft.judge?.timeout ?? DEFAULT_TIMEOUT_MS,
+          threshold: draft.judge?.threshold,
+        }
+      : undefined,
+  };
+};
 
 const applyProvider = (draft: Draft, edit: Extract<Edit, { readonly kind: "provider" }>): Draft => {
   const models = draft.models.filter((one) => one.ref.startsWith(`${edit.provider}/`));

@@ -243,7 +243,8 @@ describe("the modal draws what the session would spend", () => {
     expect(drawn).toContain("acme");
     expect(drawn).toContain("Profile selection:");
     expect(drawn).toContain("(●) Session LLM");
-    expect(drawn).toContain("(○) JEV unavailable (jev-1.13-free)");
+    expect(drawn).toContain("(○) JEV unavailable (no model)");
+    expect(drawn).not.toContain("jev-1.13-free");
     expect(drawn).not.toContain("Warnings:");
     expect(drawn).toContain("Configured (2)");
     expect(drawn).toContain("Profiles (2)");
@@ -410,7 +411,7 @@ describe("the modal draws what the session would spend", () => {
     await setup.dispose();
   });
 
-  test("Profile selection shows the session model, disables JEV when unavailable, and toggles JEV on and off when available", async () => {
+  test("Profile selection uses the session model without a pinned judge model, and keeps explicit judge models", async () => {
     let changed: Draft | undefined;
     const { setup: disabledSetup } = await frame({
       jevAvailable: false,
@@ -422,7 +423,8 @@ describe("the modal draws what the session would spend", () => {
     const disabledFrame = disabledSetup.captureCharFrame();
     expect(disabledFrame).toContain("Profile selection:");
     expect(disabledFrame).toContain("(●) Session LLM (gemini-4-carbon)");
-    expect(disabledFrame).toContain("(○) JEV unavailable (jev-1.13-free)");
+    expect(disabledFrame).toContain("(○) JEV unavailable (no model)");
+    expect(disabledFrame).not.toContain("jev-1.13-free");
     const disabledLines = disabledFrame.split("\n");
     const disabledRow = disabledLines.findIndex((one) => one.includes("Profile selection:"));
     expect(disabledRow).toBeGreaterThan(-1);
@@ -431,43 +433,41 @@ describe("the modal draws what the session would spend", () => {
     expect(changed).toBeUndefined();
     await disabledSetup.dispose();
 
-    const { setup: availableSetup } = await frame({
+    const unpinnedSetup = await frame({
       jevAvailable: true,
       sessionModel: "github-copilot/gemini-4-carbon",
       onChange: (next) => {
         changed = next;
       },
     });
-    const availableFrame = availableSetup.captureCharFrame();
-    expect(availableFrame).toContain("(●) Session LLM (gemini-4-carbon)   ( ) JEV (jev-1.13-free)");
+    const unpinnedFrame = unpinnedSetup.setup.captureCharFrame();
+    expect(unpinnedFrame).toContain("(●) Session LLM (gemini-4-carbon)");
+    expect(unpinnedFrame).toContain("(○) JEV unavailable (no model)");
+    expect(unpinnedFrame).not.toContain("jev-1.13-free");
+    await unpinnedSetup.setup.dispose();
+
+    const pinnedDraft: Draft = {
+      ...draft,
+      judge: { kind: "jev", model: "acme/judge-1" },
+    };
+    const availableSetup = await frame({
+      jevAvailable: true,
+      sessionModel: "github-copilot/gemini-4-carbon",
+      draft: pinnedDraft,
+      onChange: (next) => {
+        changed = next;
+      },
+    });
+    const availableFrame = availableSetup.setup.captureCharFrame();
+    expect(availableFrame).toContain("( ) Session LLM (gemini-4-carbon)   (●) JEV (acme/judge-1)");
     const availableRow = availableFrame
       .split("\n")
       .findIndex((one) => one.includes("Profile selection:"));
     expect(availableRow).toBeGreaterThan(-1);
-    await availableSetup.mockMouse.click(10, availableRow);
-    await availableSetup.flush();
-    expect(changed?.judge?.kind).toBe("jev");
-    expect(changed?.judge?.model).toBe("opencode/jev-1.13-free");
-    await availableSetup.dispose();
-
-    const { setup: enabledSetup } = await frame({
-      jevAvailable: true,
-      sessionModel: "github-copilot/gemini-4-carbon",
-      draft: changed,
-      onChange: (next) => {
-        changed = next;
-      },
-    });
-    const enabledFrame = enabledSetup.captureCharFrame();
-    expect(enabledFrame).toContain("( ) Session LLM (gemini-4-carbon)   (●) JEV (jev-1.13-free)");
-    const enabledRow = enabledFrame
-      .split("\n")
-      .findIndex((one) => one.includes("Profile selection:"));
-    expect(enabledRow).toBeGreaterThan(-1);
-    await enabledSetup.mockMouse.click(10, enabledRow);
-    await enabledSetup.flush();
+    await availableSetup.setup.mockMouse.click(10, availableRow);
+    await availableSetup.setup.flush();
     expect(changed?.judge).toBeUndefined();
-    await enabledSetup.dispose();
+    await availableSetup.setup.dispose();
   });
 
   test("clicking Esc in the modal closes it", async () => {

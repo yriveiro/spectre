@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { type Page, routing } from "../../tools/definitions/routing";
-import { context, type SessionModel, type Sessions, useScratch } from "./fixture";
+import { context, type Generate, type SessionModel, type Sessions, useScratch } from "./fixture";
 
 type AssertInput = {
   readonly sessionID: string;
@@ -25,6 +25,45 @@ type Thin = {
 const listOf = (models: ReadonlyArray<Thin>) => () =>
   Effect.succeed({ location: {}, data: models });
 
+const invoke = (
+  directory: string,
+  input: { profile?: string; task?: string; setup?: "accepted" | "declined" } = {},
+  list?: () => Effect.Effect<unknown, unknown>,
+  session?: {
+    readonly id: string;
+    readonly sessions: Sessions;
+    readonly defaultModel?: SessionModel;
+  },
+  options: {
+    readonly decide?: () => Effect.Effect<unknown, unknown>;
+    readonly assert?: (input: AssertInput) => Effect.Effect<void, unknown>;
+    readonly generate?: Generate;
+  } = {},
+): Promise<{ readonly output: Page }> => {
+  const sessions = session?.sessions ?? { ses_project: directory };
+  const sessionID = session?.id ?? "ses_project";
+  const row = sessions[sessionID];
+  const sessionDirectory = typeof row === "string" ? row : row?.directory;
+  const base = context(
+    directory,
+    list,
+    sessions,
+    options.decide,
+    session?.defaultModel,
+    sessionDirectory,
+    options.generate,
+  );
+  const ctx =
+    options.assert === undefined
+      ? base
+      : ({ ...base, permission: { assert: options.assert } } as unknown as typeof base);
+  const run = routing(ctx).execute as unknown as (
+    given: typeof input,
+    context: { readonly sessionID: string; readonly agent: string },
+  ) => Effect.Effect<{ output: Page }>;
+  return Effect.runPromise(run(input, { sessionID, agent: "build" }));
+};
+
 const call = async (
   directory: string,
   input: { profile?: string; task?: string; setup?: "accepted" | "declined" } = {},
@@ -34,24 +73,32 @@ const call = async (
     readonly sessions: Sessions;
     readonly defaultModel?: SessionModel;
   },
-  decide?: () => Effect.Effect<unknown, unknown>,
-  assert?: (input: AssertInput) => Effect.Effect<void, unknown>,
+  options: {
+    readonly decide?: () => Effect.Effect<unknown, unknown>;
+    readonly assert?: (input: AssertInput) => Effect.Effect<void, unknown>;
+    readonly generate?: Generate;
+  } = {},
 ) => {
-  const sessions = session?.sessions ?? { ses_project: directory };
-  const sessionID = session?.id ?? "ses_project";
-  const row = sessions[sessionID];
-  const sessionDirectory = typeof row === "string" ? row : row?.directory;
-  const base = context(directory, list, sessions, decide, session?.defaultModel, sessionDirectory);
-  const ctx =
-    assert === undefined ? base : ({ ...base, permission: { assert } } as unknown as typeof base);
-  const run = routing(ctx).execute as unknown as (
-    given: typeof input,
-    context: { readonly sessionID: string; readonly agent: string },
-  ) => Effect.Effect<{
-    output: Page;
-  }>;
-  return (await Effect.runPromise(run(input, { sessionID, agent: "build" }))).output;
+  const given =
+    input.profile !== undefined || input.task !== undefined || input.setup !== undefined
+      ? input
+      : { task: "resolve the routing table" };
+  return (await invoke(directory, given, list, session, options)).output;
 };
+
+const callFailure = async (
+  directory: string,
+  input: { profile?: string; task?: string; setup?: "accepted" | "declined" } = {},
+  options: {
+    readonly decide?: () => Effect.Effect<unknown, unknown>;
+    readonly assert?: (input: AssertInput) => Effect.Effect<void, unknown>;
+    readonly generate?: Generate;
+  } = {},
+): Promise<unknown> =>
+  invoke(directory, input, undefined, undefined, options).then(
+    (result) => result.output,
+    (error: unknown) => error,
+  );
 
 /** The answer, once the test states which status it expects. */
 const at = <S extends Page["status"]>(out: Page, status: S): Extract<Page, { status: S }> => {
@@ -109,7 +156,7 @@ const withJudge = (judge: Record<string, string>): string =>
     judge,
   });
 
-const judged = withJudge({ kind: "jev" });
+const judged = withJudge({ kind: "jev", model: "acme/jev-1" });
 
 /** The same judge, over profiles already at the top rung, so nothing is above them. */
 const atCeiling = JSON.stringify({
@@ -118,7 +165,7 @@ const atCeiling = JSON.stringify({
     explorer: { effort: "max", match: "Use when one named file has to be read" },
     designer: { effort: "max", match: "Use when a design decision spans several files" },
   },
-  judge: { kind: "jev" },
+  judge: { kind: "jev", model: "acme/jev-1" },
 });
 
 /** A decision answer that names `explorer` at `confidence`, with its runner-up. */
@@ -189,7 +236,7 @@ describe("tools.spectre.routing", () => {
       `${worktree}/spectre.json`,
       JSON.stringify({
         ...allow({ max: "acme/falcon-max" }),
-        profiles: { explorer: { effort: "high" } },
+        profiles: { explorer: { effort: "high", match: "one named file" } },
       }),
     );
 
@@ -245,7 +292,7 @@ describe("tools.spectre.routing", () => {
     await scratch.writeGlobal(
       JSON.stringify({
         ...allow({ light: "acme/falcon-mini" }),
-        profiles: { explorer: { effort: "high" } },
+        profiles: { explorer: { effort: "high", match: "one named file" } },
       }),
     );
     const out = at(await call(scratch.projectDir()), "resolved");
@@ -612,9 +659,11 @@ describe("tools.spectre.routing", () => {
     await scratch.writeProject(good);
     let asserted = 0;
     const out = at(
-      await call(scratch.projectDir(), {}, undefined, undefined, undefined, () => {
-        asserted += 1;
-        return Effect.void;
+      await call(scratch.projectDir(), {}, undefined, undefined, {
+        assert: () => {
+          asserted += 1;
+          return Effect.void;
+        },
       }),
       "resolved",
     );
@@ -657,11 +706,14 @@ describe("tools.spectre.routing", () => {
         },
       };
       const run = routing(ctx as unknown as typeof base).execute as unknown as (
-        given: Record<string, never>,
+        given: { readonly profile?: string },
         context: { readonly sessionID: string; readonly agent: string },
       ) => Effect.Effect<{ output: Page }>;
-      return (await Effect.runPromise(run({}, { sessionID: "ses_project", agent: "build" })))
-        .output;
+      return (
+        await Effect.runPromise(
+          run({ profile: "explorer" }, { sessionID: "ses_project", agent: "build" }),
+        )
+      ).output;
     };
 
     expect(at(await hostCall(false), "resolved").sources).toEqual([`${mainDir}/spectre.json`]);
@@ -699,11 +751,15 @@ describe("tools.spectre.routing", () => {
       },
     };
     const run = routing(ctx as unknown as typeof base).execute as unknown as (
-      given: Record<string, never>,
+      given: { readonly profile?: string },
       context: { readonly sessionID: string; readonly agent: string },
     ) => Effect.Effect<{ output: Page }>;
     const out = at(
-      (await Effect.runPromise(run({}, { sessionID: "ses_project", agent: "build" }))).output,
+      (
+        await Effect.runPromise(
+          run({ profile: "explorer" }, { sessionID: "ses_project", agent: "build" }),
+        )
+      ).output,
       "resolved",
     );
     expect(out.sources).toEqual([`${mainDir}/spectre.json`]);
@@ -712,17 +768,12 @@ describe("tools.spectre.routing", () => {
 
   test("a denied setup assert fails before the file is written", async () => {
     const seen: Array<AssertInput> = [];
-    const failure = await call(
-      scratch.projectDir(),
-      { setup: "accepted" },
-      undefined,
-      undefined,
-      undefined,
-      (input) => {
+    const failure = await call(scratch.projectDir(), { setup: "accepted" }, undefined, undefined, {
+      assert: (input) => {
         seen.push(input);
         return Effect.fail(new Tool.Error({ message: "denied" }));
       },
-    ).catch((error: unknown) => error);
+    }).catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(Tool.Error);
     expect(seen[0]?.action).toBe("edit");
@@ -784,12 +835,13 @@ describe("tools.spectre.routing", () => {
     expect(out.asked).toEqual(["reviewer"]);
   });
 
-  test("naming a profile that does not exist narrows to nothing, without an error", async () => {
+  test("naming a profile that does not exist fails closed and names the missing definition", async () => {
     await scratch.writeProject(good);
-    const out = at(await call(scratch.projectDir(), { profile: "nope" }), "resolved");
+    const failure = await callFailure(scratch.projectDir(), { profile: "nope" });
 
-    expect(out.profiles).toEqual([]);
-    expect(out.asked).toEqual(["nope"]);
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect((failure as Error).message).toContain("nope");
+    expect((failure as Error).message).toContain("no profile");
   });
 
   test("a catalogue that cannot be read is reported, and no model is claimed checked", async () => {
@@ -802,7 +854,9 @@ describe("tools.spectre.routing", () => {
   test("a judge that answers names the profile, and the row still carries the resolved model", async () => {
     await scratch.writeProject(judged);
     const out = at(
-      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, answers),
+      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, {
+        decide: answers,
+      }),
       "resolved",
     );
 
@@ -817,7 +871,9 @@ describe("tools.spectre.routing", () => {
   test("the judge's answer carries no model", async () => {
     await scratch.writeProject(judged);
     const out = at(
-      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, answers),
+      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, {
+        decide: answers,
+      }),
       "resolved",
     );
 
@@ -839,23 +895,24 @@ describe("tools.spectre.routing", () => {
   });
 
   test("a jev answer carries its runner-ups beside the profile it named", async () => {
-    await scratch.writeProject(withJudge({ kind: "jev" }));
+    await scratch.writeProject(withJudge({ kind: "jev", model: "acme/jev-1" }));
     const out = at(
-      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, () =>
-        Effect.succeed({
-          answers: [
-            {
-              name: "profile",
-              type: "choice",
-              choice: "explorer",
-              probabilities: [
-                { value: "explorer", probability: 0.82 },
-                { value: "designer", probability: 0.11 },
-              ],
-            },
-          ],
-        }),
-      ),
+      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, {
+        decide: () =>
+          Effect.succeed({
+            answers: [
+              {
+                name: "profile",
+                type: "choice",
+                choice: "explorer",
+                probabilities: [
+                  { value: "explorer", probability: 0.82 },
+                  { value: "designer", probability: 0.11 },
+                ],
+              },
+            ],
+          }),
+      }),
       "resolved",
     );
 
@@ -872,13 +929,9 @@ describe("tools.spectre.routing", () => {
   test("a judge below the play-safe threshold spends the profile one rung higher", async () => {
     await scratch.writeProject(judged);
     const out = at(
-      await call(
-        scratch.projectDir(),
-        { task: EXPLORE },
-        listOf(ESCALATION_LADDER),
-        undefined,
-        answersWith(0.4),
-      ),
+      await call(scratch.projectDir(), { task: EXPLORE }, listOf(ESCALATION_LADDER), undefined, {
+        decide: answersWith(0.4),
+      }),
       "resolved",
     );
 
@@ -897,13 +950,9 @@ describe("tools.spectre.routing", () => {
   test("a judge below the threshold keeps the original row when nothing is above it", async () => {
     await scratch.writeProject(atCeiling);
     const out = at(
-      await call(
-        scratch.projectDir(),
-        { task: EXPLORE },
-        listOf(ESCALATION_LADDER),
-        undefined,
-        answersWith(0.4),
-      ),
+      await call(scratch.projectDir(), { task: EXPLORE }, listOf(ESCALATION_LADDER), undefined, {
+        decide: answersWith(0.4),
+      }),
       "resolved",
     );
 
@@ -918,45 +967,131 @@ describe("tools.spectre.routing", () => {
     });
   });
 
-  test("a judge that cannot answer is skipped, and the reason is the arm's own", async () => {
-    await scratch.writeProject(withJudge({ kind: "jev" }));
-    const out = at(await call(scratch.projectDir(), { task: EXPLORE }), "resolved");
+  test("a judge that cannot answer fails closed with the arm's reason", async () => {
+    await scratch.writeProject(withJudge({ kind: "jev", model: "acme/jev-1" }));
+    const failure = await callFailure(scratch.projectDir(), { task: EXPLORE });
 
-    expect(out.judge.status).toBe("skipped");
-    if (out.judge.status === "skipped")
-      expect(out.judge.reason).toContain("Model not found: opencode/jev-1.13-free");
-    expect(out.profiles).toHaveLength(2);
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect((failure as Error).message).toContain("judge failed");
+    expect((failure as Error).message).toContain("Model not found");
   });
 
-  test("a judge that dies is skipped, and the tool still answers", async () => {
-    await scratch.writeProject(withJudge({ kind: "jev" }));
+  test("a judge that dies fails closed and names the crash", async () => {
+    await scratch.writeProject(withJudge({ kind: "jev", model: "acme/jev-1" }));
+    const failure = await callFailure(
+      scratch.projectDir(),
+      { task: EXPLORE },
+      {
+        decide: () => Effect.die(new Error("the host crashed")),
+      },
+    );
+
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect((failure as Error).message).toContain("judge failed");
+    expect((failure as Error).message).toContain("the host crashed");
+  });
+
+  test("a config with no judge routes the task through the session LLM", async () => {
+    await scratch.writeProject(good);
+    const seen: Array<string> = [];
     const out = at(
-      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, () =>
-        Effect.die(new Error("the host crashed")),
-      ),
+      await call(scratch.projectDir(), { task: "read one named file" }, undefined, undefined, {
+        generate: ({ sessionID, prompt }) => {
+          seen.push(`${sessionID}:${prompt}`);
+          return Effect.succeed({ text: "explorer" });
+        },
+      }),
       "resolved",
     );
 
-    expect(out.judge.status).toBe("skipped");
-    if (out.judge.status === "skipped") expect(out.judge.reason).toContain("the host crashed");
-    expect(out.profiles).toHaveLength(2);
-  });
-
-  test("a config with no judge says so, and the whole table still comes back", async () => {
-    await scratch.writeProject(good);
-    const out = at(await call(scratch.projectDir(), { task: "read one named file" }), "resolved");
-
-    expect(out.judge.status).toBe("skipped");
-    if (out.judge.status === "skipped") expect(out.judge.reason).toContain("names no judge");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain("ses_project:");
+    expect(seen[0]).toContain("read one named file");
+    expect(seen[0]).toContain("one named file");
+    expect(seen[0]).toContain("none");
+    expect(out.judge).toMatchObject({ status: "used", profile: "explorer" });
+    if (out.judge.status === "used") expect(out.judge.confidence).toBeUndefined();
     expect(out.profiles.map((one) => one.name)).toEqual(["explorer"]);
   });
 
-  test("a call with no task does not ask the judge", async () => {
-    await scratch.writeProject(judged);
-    const out = at(await call(scratch.projectDir()), "resolved");
+  test("a judge config with no model uses the session LLM instead of synthesizing a JEV model", async () => {
+    await scratch.writeProject(withJudge({ kind: "jev" }));
+    const seen: Array<string> = [];
+    const out = at(
+      await call(scratch.projectDir(), { task: EXPLORE }, undefined, undefined, {
+        decide: () => {
+          seen.push("decisions");
+          return Effect.succeed({ answers: [] });
+        },
+        generate: ({ prompt }) => {
+          seen.push(prompt);
+          return Effect.succeed({ text: "explorer" });
+        },
+      }),
+      "resolved",
+    );
 
-    expect(out.judge.status).toBe("skipped");
-    if (out.judge.status === "skipped") expect(out.judge.reason).toContain("names no task");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain("explorer");
+    expect(out.judge).toMatchObject({ status: "used", profile: "explorer" });
+    if (out.judge.status === "used") expect(out.judge.confidence).toBeUndefined();
+  });
+
+  test("a session judge answer of none fails closed as an unroutable task", async () => {
+    await scratch.writeProject(good);
+    const failure = await callFailure(
+      scratch.projectDir(),
+      { task: "hello" },
+      { generate: () => Effect.succeed({ text: "none" }) },
+    );
+
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect((failure as Error).message).toContain("Unroutable task");
+  });
+
+  test("a session judge answer naming no configured profile fails closed as unroutable", async () => {
+    await scratch.writeProject(good);
+    const failure = await callFailure(
+      scratch.projectDir(),
+      { task: EXPLORE },
+      { generate: () => Effect.succeed({ text: "ghost" }) },
+    );
+
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect((failure as Error).message).toContain("Unroutable task");
+    expect((failure as Error).message).toContain("ghost");
+  });
+
+  test("a malformed session judge answer fails closed as a judge failure", async () => {
+    await scratch.writeProject(good);
+    const failure = await callFailure(
+      scratch.projectDir(),
+      { task: EXPLORE },
+      { generate: () => Effect.succeed({ text: "explorer because it fits" }) },
+    );
+
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect((failure as Error).message).toContain("judge failed");
+  });
+
+  test("a config with no match text is a configuration problem when a task needs judging", async () => {
+    await scratch.writeProject(
+      JSON.stringify({
+        ...allow({ light: "acme/falcon-mini" }),
+        profiles: { explorer: { effort: "high" } },
+      }),
+    );
+    const out = at(await call(scratch.projectDir(), { task: EXPLORE }), "problems");
+
+    expect(out.problems).toContain("match");
+  });
+
+  test("a call with neither a task nor a profile fails closed", async () => {
+    await scratch.writeProject(judged);
+    const failure = await callFailure(scratch.projectDir(), {});
+
+    expect(failure).toBeInstanceOf(Tool.Error);
+    expect((failure as Error).message).toContain("No task or profile");
   });
 
   test("a named profile is the choice, so the judge is not asked", async () => {

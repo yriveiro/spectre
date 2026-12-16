@@ -3,7 +3,7 @@ import type { ResolvedTheme } from "@opencode/theme/tui";
 import { type KeyEvent, TextAttributes } from "@opentui/core";
 import { type JSX, useRenderer } from "@opentui/solid";
 import { createSignal } from "solid-js";
-import { JEV_MODEL, judgeRef } from "../../tools/definitions/routing/index.ts";
+import { judgeRef } from "../../tools/definitions/routing/index.ts";
 import { bindKeyboard, field, h, type Palette, palette, show } from "../render.ts";
 import { applied, type Edit } from "./controls.tsx";
 import { crosscheckEffortPicker, crosscheckModelPicker } from "./controls-crosscheck.tsx";
@@ -12,7 +12,14 @@ import { isProviderAvailable, modelPicker, pinPicker } from "./controls-models.t
 import { addProfilePrompt } from "./controls-preview.tsx";
 import { profileInfo, removeProfilePicker } from "./controls-profiles.tsx";
 import { providerPicker, removeModelPicker } from "./controls-provider.tsx";
-import { type Draft, isCustomProfile, isProfileEnabled, type Model, type Profile } from "./data.ts";
+import {
+  type Draft,
+  explicitJudgeModel,
+  isCustomProfile,
+  isProfileEnabled,
+  type Model,
+  type Profile,
+} from "./data.ts";
 import { entryRow, indentedLine, profileListRow, profileRow } from "./page-bands.tsx";
 import { dispatchModalKey, providerBar, selectionBar, stepRow, stepTab } from "./page-modal.tsx";
 import {
@@ -221,9 +228,9 @@ export const page = (input: PageInput): JSX.Element => {
   const [selectedCrosscheckRow, setSelectedCrosscheckRow] = createSignal(
     input.selectedCrosscheckRow ?? 0,
   );
-  const jevAvailable = input.jevAvailable;
+  const jevModel = explicitJudgeModel(input.draft.judge);
+  const jevAvailable = input.jevAvailable && jevModel !== undefined;
   const jevEnabled = jevAvailable && input.draft.judge !== undefined;
-  const jevModel = input.draft.judge?.model ?? JEV_MODEL;
   const providerAvailable = isProviderAvailable(input.draft.provider, input.catalogue);
   const usableModels = usableEntryRows(input.models, input.draft.provider);
   const crosscheckList = crosscheckRows(usableModels, input.draft.crosscheck);
@@ -584,6 +591,14 @@ export const page = (input: PageInput): JSX.Element => {
         enabled: jevEnabled,
         available: jevAvailable,
         onToggle: () => {
+          if (jevModel === undefined) {
+            context.ui.toast.show({
+              title: "Routing",
+              message: "Set judge.model in spectre.json to enable the JEV judge",
+              variant: "warning",
+            });
+            return;
+          }
           if (!jevAvailable) {
             context.ui.toast.show({
               title: "Routing",

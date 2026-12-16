@@ -91,10 +91,14 @@ const failureOf = (exit: Exit.Exit<void, Tool.Error>): Tool.Error => {
 const resolvedAnswer = async (directory: string): Promise<Page> => {
   const ctx = context(directory, undefined, { ses_project: directory });
   const run = routing(ctx).execute as unknown as (
-    given: Record<string, never>,
+    given: { readonly profile?: string },
     call: { readonly sessionID: string; readonly agent: string },
   ) => Effect.Effect<{ readonly output: Page }>;
-  return (await Effect.runPromise(run({}, { sessionID: "ses_project", agent: "build" }))).output;
+  return (
+    await Effect.runPromise(
+      run({ profile: "explorer" }, { sessionID: "ses_project", agent: "build" }),
+    )
+  ).output;
 };
 
 beforeEach(() => {

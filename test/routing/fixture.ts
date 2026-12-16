@@ -62,15 +62,26 @@ export type SessionRow =
 
 export type Sessions = Record<string, SessionRow>;
 
+export type Generate = (input: {
+  readonly sessionID: string;
+  readonly prompt: string;
+}) => Effect.Effect<unknown, unknown>;
+
+const firstProfile = (prompt: string): string => {
+  const found = prompt.match(/^Profiles:\n- ([^:]+):/m);
+  return found?.[1]?.trim() ?? "none";
+};
+
 export const context = (
   directory: string,
   list: () => Effect.Effect<unknown, unknown> = () =>
     Effect.succeed({ location: {}, data: CATALOGUE }),
   sessions: Sessions = {},
   decide: () => Effect.Effect<unknown, unknown> = () =>
-    Effect.fail({ message: "Model not found: opencode/jev-1.13-free" }),
+    Effect.fail({ message: "Model not found: acme/jev-1" }),
   defaultModel?: SessionModel,
   canonical: string = directory,
+  generate: Generate = ({ prompt }) => Effect.succeed({ text: firstProfile(prompt) }),
 ) =>
   ({
     location: { directory, project: { id: "proj_routing", directory, canonical } },
@@ -86,6 +97,7 @@ export const context = (
     },
     experimental: { generate: { decisions: decide } },
     session: {
+      generate,
       get: ({ sessionID }: { readonly sessionID: string }) => {
         const at = sessions[sessionID];
         if (at === undefined) return Effect.fail(new Error(`no session ${sessionID}`));

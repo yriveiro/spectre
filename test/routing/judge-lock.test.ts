@@ -5,6 +5,7 @@ import {
   jevJudge,
   NONE_LABEL,
   QUESTION_ID,
+  sessionJudge,
 } from "../../tools/definitions/routing/jev";
 import type { Judge, Verdict } from "../../tools/definitions/routing/judge";
 
@@ -33,10 +34,25 @@ const decision: Decision = {
 };
 
 describe("judge transport lock", () => {
-  test("the judge resolves the profile through the decisions effect", async () => {
+  test("a pinned judge resolves the profile through the decisions effect", async () => {
     const decide: Decide = () => Effect.succeed(decision);
     const judge: Judge = jevJudge({ model: "acme/jev-1", timeout: 50 }, MATCHES, decide);
     const verdict: Verdict = await judge.judge(TASK).pipe(Effect.runPromise);
     expect(verdict).toMatchObject({ kind: "profile", profile: "search", confidence: 0.8 });
+  });
+
+  test("the session judge resolves the profile through the session generate effect", async () => {
+    const prompts: Array<string> = [];
+    const judge: Judge = sessionJudge({ timeout: 50 }, MATCHES, (prompt) => {
+      prompts.push(prompt);
+      return Effect.succeed({ text: "search" });
+    });
+    const verdict: Verdict = await judge.judge(TASK).pipe(Effect.runPromise);
+    expect(prompts).toHaveLength(1);
+    expect(verdict).toStrictEqual({
+      kind: "profile",
+      profile: "search",
+      confidence: undefined,
+    });
   });
 });

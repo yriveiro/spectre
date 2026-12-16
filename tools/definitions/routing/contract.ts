@@ -2,11 +2,12 @@ import { Schema } from "effect";
 import { MechanicalShellMetricsSchema } from "./metrics";
 export const Input = Schema.Struct({
   profile: Schema.optionalKey(Schema.String).annotate({
-    description: "One profile name, to get just that row. Omit it for the whole table.",
+    description:
+      "One profile name, to get just that row. It skips the judge because the choice is already made. Omit it and pass task to let the judge choose.",
   }),
   task: Schema.optionalKey(Schema.String).annotate({
     description:
-      "The task statement, when the caller wants the judge to choose the profile. Omit it and choose the profile yourself against the `match` lines.",
+      "The task statement the judge routes. Required unless profile is given, because every prompt to an agent is a task.",
   }),
   setup: Schema.optionalKey(Schema.Literals(["accepted", "declined"])).annotate({
     description:
@@ -61,9 +62,8 @@ export const Profile = Schema.Struct({
 });
 
 /**
- * Which path chose the profile: the judge, or the caller reading the `match`
- * lines. A `skipped` answer carries the reason in words the session can say out
- * loud, because the session then chooses the profile itself.
+ * Which profile the judge chose, or why it was not asked. `skipped` appears
+ * only when the call names the profile explicitly.
  */
 export const Judged = Schema.Union([
   Schema.Struct({

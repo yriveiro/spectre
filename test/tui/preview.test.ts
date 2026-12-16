@@ -130,7 +130,7 @@ const draft: Draft = {
   ],
   judge: {
     kind: "jev",
-    model: "pele/jev-1.13-free",
+    model: "pele/judge-1",
     timeout: 2000,
     threshold: 0.7,
   },

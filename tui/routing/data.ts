@@ -12,7 +12,6 @@ import {
   defaultAgentFor,
   inheritedConfigPath,
   isDefaultProfile,
-  JEV_MODEL,
   type JudgeConfig,
   type Known,
   ladder,
@@ -204,13 +203,17 @@ export type SelectionMethod =
   | { readonly kind: "jev"; readonly badge: "JEV"; readonly model: string }
   | { readonly kind: "session"; readonly badge: "Session"; readonly model: string | undefined };
 
+export const explicitJudgeModel = (judge: Draft["judge"] | undefined): string | undefined =>
+  judge?.model ? judge.model : undefined;
+
 export const selectionMethodOf = (input: {
   readonly draft: Draft;
   readonly jevAvailable: boolean;
   readonly sessionModel?: string | undefined;
 }): SelectionMethod => {
-  if (input.jevAvailable && input.draft.judge !== undefined) {
-    return { kind: "jev", badge: "JEV", model: input.draft.judge.model ?? JEV_MODEL };
+  const model = explicitJudgeModel(input.draft.judge);
+  if (input.jevAvailable && model !== undefined) {
+    return { kind: "jev", badge: "JEV", model };
   }
   return { kind: "session", badge: "Session", model: input.sessionModel };
 };

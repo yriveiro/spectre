@@ -348,11 +348,12 @@ export const judgeView = (
       ? []
       : [{ profile: one.name, description: one.match }],
   );
-  if (judge === undefined)
+  const model = judge?.model;
+  if (judge === undefined || model === undefined || model === "")
     return { kind: "off", model: "Session LLM", instructions: undefined, choices };
   return {
     kind: "jev",
-    model: judgeRef(judge.model),
+    model: judgeRef(model),
     instructions: QUESTION_INSTRUCTIONS,
     // A choice question with a closed set always answers with one of them, so
     // the way out is a choice too — but only when there is a question at all.
@@ -383,7 +384,7 @@ export const expandBands = (one: RoutingCall, view: JudgeView): ReadonlyArray<De
   if (one.detail !== undefined) bands.push({ label: "·", value: one.detail });
   if (one.status !== "resolved") return bands;
 
-  const arm = view.kind === "jev" ? `JEV (${view.model})` : "Session LLM (no judge configured)";
+  const arm = view.kind === "jev" ? `JEV (${view.model})` : "Session LLM (no judge model pinned)";
 
   if (one.judge === undefined) {
     bands.push({ label: "·", value: "the answer carries no readable judge field" });

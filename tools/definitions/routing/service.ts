@@ -1,4 +1,4 @@
-import { Model, type Plugin, type Tool } from "@opencode/plugin/effect";
+import { Model, type Plugin, Tool } from "@opencode/plugin/effect";
 import { Context, Effect, Layer } from "effect";
 import { Process } from "#tools/process";
 import { agentIds } from "../../../agents";
@@ -16,7 +16,7 @@ import type {
 } from "./contract";
 import { clampEffort, effortOf } from "./effort";
 import { configFacts, hostCatalogue, sessionState } from "./host";
-import { jevJudge } from "./jev";
+import { jevJudge, sessionJudge } from "./jev";
 import { type Judge, surface, type Verdict } from "./judge";
 import { decode, type Loaded, load } from "./load";
 import {
@@ -113,57 +113,98 @@ const skipped = (reason: string): JudgedValue => ({ status: "skipped", reason })
 
 const text = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 
-const judged = (verdict: Verdict): JudgedValue =>
-  verdict.kind === "quiet"
-    ? skipped(verdict.why)
-    : {
-        status: "used",
-        profile: verdict.profile,
-        ...(verdict.confidence === undefined ? {} : { confidence: verdict.confidence }),
-        ...(verdict.alternatives === undefined || verdict.alternatives.length === 0
-          ? {}
-          : { alternatives: [...verdict.alternatives] }),
-      };
-
 const criteria = (profiles: Tables["profiles"]): Record<string, string> =>
   Object.fromEntries(
     surface(profiles)
-      .filter((one) => profiles[one.profile]?.enabled !== false)
+      .filter((one) => profiles[one.profile]?.enabled !== false && one.text !== "")
       .map((one) => [one.profile, one.text]),
   );
 
-const judgeFor = (ctx: Plugin.Context, tables: Tables): Judge | undefined => {
+const NO_MATCH_PROBLEM =
+  'profiles: no enabled profile states a "match" line, so the judge has no profile to choose. Add a "match" line to at least one enabled profile.';
+
+const needsMatchProblem = (
+  input: { readonly profile?: string | undefined; readonly task?: string | undefined },
+  profiles: Tables["profiles"],
+): boolean =>
+  input.profile === undefined &&
+  input.task !== undefined &&
+  Object.keys(criteria(profiles)).length === 0;
+
+const sessionShown = (
+  profiles: Readonly<Record<string, SettledProfile>>,
+  candidate: Candidate,
+): ReadonlyArray<typeof ProfileRow.Type> =>
+  Object.entries(profiles).flatMap(([name, entry]) => {
+    const one = resolve(
+      name,
+      { ...entry, effort: entry.effort ?? "none" },
+      [candidate],
+      DEFAULT_AGENT,
+      [],
+    );
+    return one.resolution === undefined
+      ? []
+      : [toProfileRow(name, entry.match, entry.effort, one.resolution)];
+  });
+
+const fallbackWarning = (
+  found: { readonly sources: ReadonlyArray<string> },
+  ordered: { readonly ranked: ReadonlyArray<unknown> },
+): string => {
+  const sourceLabel = found.sources.at(-1) ?? FILE_NAME;
+  return ordered.ranked.length === 0
+    ? `No models configured in ${sourceLabel} — using defaults from current session model.`
+    : `No configured models in ${sourceLabel} are available in this session — using defaults from current session model.`;
+};
+
+const judgeFor = (ctx: Plugin.Context, tables: Tables, call: ToolCall): Judge => {
   const settings = tables.judge;
-  if (settings === undefined) return undefined;
-  return jevJudge(
-    { model: settings.model, timeout: settings.timeout },
-    criteria(tables.profiles),
-    ctx.experimental.generate.decisions,
+  const choices = criteria(tables.profiles);
+  if (settings?.model !== undefined && settings.model !== "")
+    return jevJudge(
+      { model: settings.model, timeout: settings.timeout },
+      choices,
+      ctx.experimental.generate.decisions,
+    );
+  return sessionJudge({ timeout: settings?.timeout }, choices, (prompt) =>
+    ctx.session.generate({ sessionID: call.sessionID, prompt }),
   );
 };
 
-const ask = (
-  judge: Judge | undefined,
-  task: string | undefined,
-  profile: string | undefined,
-): Effect.Effect<JudgedValue> =>
+const ask = (judge: Judge, task: string): Effect.Effect<JudgedValue, Tool.Error> =>
   Effect.gen(function* () {
-    if (judge === undefined)
-      return skipped("The config names no judge, so the profile choice is yours.");
-    if (task === undefined) return skipped("The call names no task, so the judge was not asked.");
-    if (profile !== undefined)
-      return skipped("The call names a profile, so the choice is already made.");
-
     const verdict = yield* judge.judge(task).pipe(
       Effect.catchDefect(
         (cause): Effect.Effect<Verdict> =>
           Effect.succeed({
             kind: "quiet",
             why: `The judge stopped with an error: ${text(cause)}`,
+            failure: true,
           }),
       ),
     );
-    return judged(verdict);
+    if (verdict.kind === "quiet") {
+      if (verdict.failure === true)
+        return yield* Effect.fail(
+          new Tool.Error({
+            message: `The judge failed: ${verdict.why}`,
+          }),
+        );
+      return yield* Effect.fail(
+        new Tool.Error({
+          message: `Unroutable task: ${verdict.why} Restate the task so it names a kind of work, or pass profile with a configured profile name.`,
+        }),
+      );
+    }
+    return {
+      status: "used",
+      profile: verdict.profile,
+      ...(verdict.confidence === undefined ? {} : { confidence: verdict.confidence }),
+      ...(verdict.alternatives === undefined || verdict.alternatives.length === 0
+        ? {}
+        : { alternatives: [...verdict.alternatives] }),
+    };
   });
 
 const failed = (
@@ -233,10 +274,15 @@ const toProfileRow = (
 
 type JudgePassInput = {
   readonly ctx: Plugin.Context;
+  readonly call: ToolCall;
   readonly tables: Tables;
   readonly shown: ReadonlyArray<typeof ProfileRow.Type>;
   readonly kept: ReadonlyArray<Candidate>;
-  readonly input: { readonly task?: string | undefined; readonly profile?: string | undefined };
+  readonly input: {
+    readonly task?: string | undefined;
+    readonly profile?: string | undefined;
+    readonly setup?: "accepted" | "declined" | undefined;
+  };
   readonly clamp?: ((effort: string | undefined) => string | undefined) | undefined;
 };
 
@@ -276,11 +322,39 @@ const judgeAndEscalate = (
   args: JudgePassInput,
 ): Effect.Effect<
   { readonly table: ReadonlyArray<typeof ProfileRow.Type>; readonly judgement: JudgedValue },
-  never,
+  Tool.Error,
   never
 > =>
   Effect.gen(function* () {
-    const raw = yield* ask(judgeFor(args.ctx, args.tables), args.input.task, args.input.profile);
+    const { profile, task } = args.input;
+    if (profile !== undefined) {
+      if (args.tables.profiles[profile] === undefined)
+        return yield* Effect.fail(
+          new Tool.Error({
+            message: `profiles.${profile}: the config defines no profile with that name. Pass profile with a configured profile name, or pass task to let the judge choose.`,
+          }),
+        );
+      return {
+        table: [...args.shown],
+        judgement: skipped("The call names a profile, so the choice is already made."),
+      };
+    }
+    if (task === undefined) {
+      if (args.input.setup === "accepted")
+        return {
+          table: [...args.shown],
+          judgement: skipped(
+            "The setup answer resolved the starter set, so no profile was judged.",
+          ),
+        };
+      return yield* Effect.fail(
+        new Tool.Error({
+          message:
+            "No task or profile was given. Pass task with the prompt being delegated, or pass profile naming a configured profile. Every prompt to an agent is a task.",
+        }),
+      );
+    }
+    const raw = yield* ask(judgeFor(args.ctx, args.tables, args.call), task);
     if (raw.status !== "used") return { table: [...args.shown], judgement: raw };
     const escalated = escalateChoice(args, raw);
     const base = escalated?.judgement ?? raw;
@@ -350,14 +424,19 @@ const isProfileStructurallyValid = (
 
 const resolveSessionDefaults = (args: {
   readonly ctx: Plugin.Context;
+  readonly call: ToolCall;
   readonly listedModels?: ReadonlyArray<Model.Info> | undefined;
   readonly modelRef: string | undefined;
   readonly tables: Tables;
   readonly baseProfiles?: Readonly<Record<string, SettledProfile>> | undefined;
   readonly sources: ReadonlyArray<string>;
   readonly warning: string;
-  readonly input: { readonly task?: string | undefined; readonly profile?: string | undefined };
-}): Effect.Effect<{ readonly output: Page } | undefined, never, never> =>
+  readonly input: {
+    readonly setup?: "accepted" | "declined" | undefined;
+    readonly task?: string | undefined;
+    readonly profile?: string | undefined;
+  };
+}): Effect.Effect<{ readonly output: Page } | undefined, Tool.Error, never> =>
   Effect.gen(function* () {
     if (args.modelRef === undefined) return undefined;
     const models = args.listedModels ?? (yield* hostCatalogue(args.ctx)).models;
@@ -371,20 +450,12 @@ const resolveSessionDefaults = (args: {
         { ...entry, model: undefined, crosscheck: undefined, effort: clamp(entry.effort) },
       ]),
     );
-    const defaultShown = Object.entries(profiles).flatMap(([name, entry]) => {
-      const one = resolve(
-        name,
-        { ...entry, effort: entry.effort ?? "none" },
-        [candidate],
-        DEFAULT_AGENT,
-        [],
-      );
-      return one.resolution === undefined
-        ? []
-        : [toProfileRow(name, entry.match, entry.effort, one.resolution)];
-    });
+    const defaultShown = sessionShown(profiles, candidate);
+    if (needsMatchProblem(args.input, profiles))
+      return failed([NO_MATCH_PROBLEM], [asRow(candidate, 1)], []);
     const { table, judgement } = yield* judgeAndEscalate({
       ctx: args.ctx,
+      call: args.call,
       tables: { ...args.tables, crosscheck: [], profiles },
       shown: defaultShown,
       kept: [candidate],
@@ -411,6 +482,7 @@ const resolveSessionDefaults = (args: {
 
 const resolveConfiguredFallback = (args: {
   readonly ctx: Plugin.Context;
+  readonly call: ToolCall;
   readonly modelRef: string | undefined;
   readonly input: {
     readonly setup?: "accepted" | "declined" | undefined;
@@ -434,7 +506,7 @@ const resolveConfiguredFallback = (args: {
   readonly crosscheckProblems: ReadonlyArray<string>;
   readonly normalizedCatalogue: ReadonlyArray<Known>;
   readonly keptCount: number;
-}): Effect.Effect<{ readonly output: Page } | undefined, never, never> => {
+}): Effect.Effect<{ readonly output: Page } | undefined, Tool.Error, never> => {
   const { found, listed, ordered } = args;
   const profileEntries = found.configuredProfiles ? Object.values(found.tables.profiles) : [];
   const eligible =
@@ -451,20 +523,16 @@ const resolveConfiguredFallback = (args: {
       isProfileStructurallyValid(entry, found.tables.models, listed.models, agentIds),
     );
   if (!eligible) return Effect.succeed(undefined);
-  const sourceLabel = found.sources.at(-1) ?? FILE_NAME;
-  const warning =
-    ordered.ranked.length === 0
-      ? `No models configured in ${sourceLabel} — using defaults from current session model.`
-      : `No configured models in ${sourceLabel} are available in this session — using defaults from current session model.`;
   return resolveSessionDefaults({
     ctx: args.ctx,
+    call: args.call,
     listedModels: listed.models,
     modelRef: args.modelRef,
     tables: found.tables,
     baseProfiles:
       Object.keys(found.tables.profiles).length > 0 ? found.tables.profiles : DEFAULT_PROFILES,
     sources: found.sources,
-    warning,
+    warning: fallbackWarning(found, ordered),
     input: args.input,
   });
 };
@@ -533,6 +601,7 @@ const runSetup = (args: {
     if (unconfigured && args.input.setup === undefined) {
       const fallback = yield* resolveSessionDefaults({
         ctx: args.ctx,
+        call: args.call,
         modelRef: state.modelRef,
         tables: found.tables,
         sources: [],
@@ -579,6 +648,7 @@ type ValidatedOutcome =
 
 const validatedTables = (args: {
   readonly ctx: Plugin.Context;
+  readonly call: ToolCall;
   readonly input: SetupInput;
   readonly found: Loaded;
   readonly modelRef: string | undefined;
@@ -612,6 +682,7 @@ const validatedTables = (args: {
 
     const configuredFallback = yield* resolveConfiguredFallback({
       ctx: args.ctx,
+      call: args.call,
       modelRef: args.modelRef,
       input: args.input,
       found: args.found,
@@ -705,19 +776,31 @@ const validatedTables = (args: {
 
 const runResolve = (ctx: Plugin.Context) =>
   Effect.fn("spectre.routing.resolve")(function* (input: RoutingInput, call: ToolCall) {
+    if (input.profile === undefined && input.task === undefined && input.setup === undefined)
+      return yield* Effect.fail(
+        new Tool.Error({
+          message:
+            "No task or profile was given. Pass task with the prompt being delegated, or pass profile naming a configured profile. Every prompt to an agent is a task.",
+        }),
+      );
     const setup = yield* runSetup({ ctx, input, call });
     if (setup.kind === "done") return setup.result.output;
 
     const validated = yield* validatedTables({
       ctx,
+      call,
       input,
       found: setup.found,
       modelRef: setup.modelRef,
     });
     if (validated.kind === "done") return validated.result.output;
 
+    if (needsMatchProblem(input, validated.found.tables.profiles))
+      return failed([NO_MATCH_PROBLEM], validated.modelRows, validated.crosscheckRows).output;
+
     const { table, judgement } = yield* judgeAndEscalate({
       ctx,
+      call,
       tables: validated.found.tables,
       shown: validated.shown,
       kept: validated.kept,

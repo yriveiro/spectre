@@ -336,18 +336,24 @@ describe("routing history fold", () => {
 });
 
 describe("judge view reconstruction", () => {
-  test("a jev config names the model, the instructions, and the way out", () => {
+  test("a jev config without an explicit model uses the session LLM path", () => {
     const view = judgeView(profiles(["explorer", "designer"]), { kind: "jev" });
+    expect(view.kind).toBe("off");
+    expect(view.model).toBe("Session LLM");
+    expect(view.instructions).toBeUndefined();
+    expect(view.choices.map((one) => one.profile)).toEqual(["explorer", "designer"]);
+  });
+
+  test("an explicit judge model names the model, the instructions, and the way out", () => {
+    const view = judgeView(profiles(["explorer", "designer"]), {
+      kind: "jev",
+      model: "acme/judge-1",
+    });
     expect(view.kind).toBe("jev");
-    expect(view.model).toBe("opencode/jev-1.13-free");
+    expect(view.model).toBe("acme/judge-1");
     expect(view.instructions).toBeDefined();
     expect(view.choices.map((one) => one.profile)).toEqual(["explorer", "designer", "none"]);
     expect(view.choices.at(-1)?.description).toContain("not work of any kind");
-  });
-
-  test("a named judge model keeps its provider prefix", () => {
-    const view = judgeView(profiles(["explorer"]), { kind: "jev", model: "acme/judge-1" });
-    expect(view.model).toBe("acme/judge-1");
   });
 
   test("no judge config says the session chooses, and a blank surface asks nothing", () => {

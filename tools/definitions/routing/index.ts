@@ -6,7 +6,7 @@ import { Input, Output } from "./contract";
 import { appLayer, Routing } from "./service";
 
 const DESCRIPTION = `Resolve subagent model selection from spectre.json profiles, effort rungs, allowlist priority, and task judging.
-Returns each profile's resolved provider/model#rung ref, agent, cost, and crosscheck model, or runs the configured task judge when task is given. Also handles initial routing setup ("accepted" or "declined") and reports config validation problems before spawning subagents.`;
+Pass task to route a prompt through the session LLM judge, or profile to skip the judge with one configured profile. Returns each profile's resolved provider/model#rung ref, agent, cost, and crosscheck model. Also handles initial routing setup ("accepted" or "declined") and reports config validation problems before spawning subagents.`;
 
 export const routing = (
   ctx: Plugin.Context,
@@ -61,15 +61,17 @@ export {
 export { clampEffort, effortOf, fit, KNOWN_ORDER, ladderOf, rungs } from "./effort";
 export { attachRoutingGuard, SUBAGENT_MODEL_DESCRIPTION } from "./guard";
 export { configFacts, hostCatalogue, sessionState } from "./host";
-export type { Decide, JevSettings } from "./jev";
+export type { Decide, JevSettings, SessionGenerate } from "./jev";
 export {
   DEFAULT_TIMEOUT_MS,
-  JEV_MODEL,
   jevJudge,
   judgeRef,
   NONE_CRITERION,
   NONE_LABEL,
   QUESTION_INSTRUCTIONS,
+  SESSION_INSTRUCTIONS,
+  sessionJudge,
+  sessionPrompt,
 } from "./jev";
 export type { Description, Judge, Verdict } from "./judge";
 export { surface } from "./judge";

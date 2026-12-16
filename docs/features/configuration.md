@@ -24,7 +24,7 @@ issues: 227
 | | |
 | --- | --- |
 | Status | built |
-| OpenCode surface | `ctx.location.directory`, `ctx.location.project.canonical`, `ctx.vcs.status`, `ctx.session.get`, `ctx.model.list`, `ctx.model.default`, `ctx.session.hook`, `ctx.tool.hook`, `ctx.tool.transform` |
+| OpenCode surface | `ctx.location.directory`, `ctx.location.project.canonical`, `ctx.vcs.status`, `ctx.session.get`, `ctx.session.generate`, `ctx.model.list`, `ctx.model.default`, `ctx.session.hook`, `ctx.tool.hook`, `ctx.tool.transform` |
 | Entry points | `tools.spectre.routing`, and the `spectre.json` file a user writes |
 | Configuration | `spectre.json` or `spectre.jsonc` with `$schema`, `setup`, `provider`, `models`, `priority`, `crosscheck`, `profiles`, `judge`, `dictionary` |
 | Tests | `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts` |
@@ -86,10 +86,10 @@ Registration does not read the config. `tools.update` passes a loader to the pro
 
 ### Answer the setup question
 
-Call the tool before you write a file. The first call in a repository with no config returns the starter set and asks for an answer.
+Call the tool with a task before you write a file. The first call in a repository with no config returns the starter set and asks for an answer.
 
 ```text
-tools.spectre.routing({})
+tools.spectre.routing({ task: "make the first routed call" })
 # status: "setup", source: <the path a write would target>
 ```
 
@@ -139,8 +139,8 @@ Schema.Struct({
 
 | Parameter | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `profile` | `string` | no | absent | One profile name, to return that row alone. |
-| `task` | `string` | no | absent | The task statement, for the judge to choose the profile. |
+| `profile` | `string` | no | absent | One profile name, to return that row alone. It skips the judge; a missing name fails closed. |
+| `task` | `string` | no | absent | The task statement, for the judge to choose the profile. Required unless `profile` or `setup` is given. |
 | `setup` | `"accepted" \| "declined"` | no | absent | The answer to the setup question. It writes the file and resolves. |
 
 **Returns.** A union of four shapes ([index.ts](tools/definitions/routing/contract.ts:150)).
@@ -152,7 +152,7 @@ Schema.Struct({
 | `declined` | `source` | A file stores `setup: "declined"`. |
 | `problems` | `problems`, optional `models` and `crosscheck` | A read or a check found at least one problem. |
 
-**Errors.** A config problem never reaches the error channel. It arrives as `status: "problems"` with one line per problem. A decode refusal is a typed problem string, and a write the filesystem refuses is a `Tool.Error` naming the target path ([write.ts](tools/definitions/routing/write.ts:72)). The setup arm asserts `edit` permission for that path before it writes, and a plain read asserts nothing ([index.ts](tools/definitions/routing/service.ts:507)).
+**Errors.** A config problem never reaches the error channel. It arrives as `status: "problems"` with one line per problem. A decode refusal is a typed problem string, and a write the filesystem refuses is a `Tool.Error` naming the target path ([write.ts](tools/definitions/routing/write.ts:72)). A call with no task and no profile, a missing named profile, an unroutable task, and a judge failure fail closed with a `Tool.Error`. A config whose enabled profiles carry no `match` text is a `problems` answer. The setup arm asserts `edit` permission for that path before it writes, and a plain read asserts nothing ([index.ts](tools/definitions/routing/service.ts:575)).
 
 ### `spectre.json`
 
@@ -168,12 +168,12 @@ Schema.Struct({
 | `priority` | `string[]` | absent | The allowlist in spend order, highest first. |
 | `crosscheck` | `string[]` | absent | The models that may serve a second opinion, in fallback order. |
 | `profiles` | `Record<string, Profile \| null>` | the 7 defaults, when a file decoded, states no `profiles`, and stores no `setup` | One requirement per kind of task. |
-| `judge` | `Judge \| null` | absent | The model that classifies a task. `null` removes a judge an earlier file set. |
+| `judge` | `Judge \| null` | absent | The task classifier. Absent or no explicit `model` uses the session LLM; an explicit `model` pins the JEV decision transport. `null` removes a judge an earlier file set. |
 | `dictionary` | `string \| null` | absent | A path to a local ASD-STE100 dictionary, resolved against the file that named it. |
 
 A profile holds six optional keys, and the table of them is in [configuration.references.md](./configuration.references.md). `effort` and `model` are the requirement and its pin. `crosscheck` states the second opinion, `match` and `why` are for the human, and `agent` must name a Spectre agent ([types.ts](tools/definitions/routing/types.ts:24)).
 
-A judge holds four optional keys. `kind` accepts only `"jev"`. `timeout` is a non-negative integer in milliseconds. `threshold` is the confidence below which the profile is spent one rung higher, and it is a probability in 0..1 ([types.ts](tools/definitions/routing/types.ts:47)).
+A judge holds four optional keys. `kind` accepts only `"jev"`. `model` pins the judge model. Absent uses the active session LLM without a default model. `timeout` is a non-negative integer in milliseconds. `threshold` is the confidence below which the profile is spent one rung higher, and it is a probability in 0..1 ([types.ts](tools/definitions/routing/types.ts:47)).
 
 **Default profiles.** Seven ship in `DEFAULT_PROFILES` ([types.ts](tools/definitions/routing/types.ts:224)). The table of all seven, with each effort and each agent, is in [configuration.references.md](./configuration.references.md). `defaultAgentFor` sends `mechanical`, `search`, and `worker` to `operator`, and every other profile to `spectre` ([types.ts](tools/definitions/routing/types.ts:221)).
 
@@ -223,9 +223,9 @@ sequenceDiagram
   Tool-->>OC: resolved, setup, declined, or problems
 ```
 
-The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/service.ts:514), [index.ts](tools/definitions/routing/service.ts:526)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:185)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:350)). Every read site calls `load` again, so an edit lands on the next call.
+The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/service.ts:582), [index.ts](tools/definitions/routing/service.ts:594)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:185)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:350)). Every read site calls `load` again, so an edit lands on the next call.
 
-The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:193)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:456)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:322)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:25)). A config problem surfaces on the routing call that reads it, and never stops registration.
+The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:193)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:456)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:325)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:25)). A config problem surfaces on the routing call that reads it, and never stops registration.
 
 ## 7. Failure modes
 
@@ -235,10 +235,11 @@ The only durable state is the file. `writePath` keeps a linked worktree on the m
 | A file that is not valid JSONC | `problems` page with the parser message and the file, and no line or column | Repair the file by hand. `Bun.JSONC.parse` gives no usable position, so `decode` reports the message alone. |
 | `priority` disagrees with `models` | One line per missing, unknown, or repeated alias ([order.ts](tools/definitions/routing/order.ts:34)) | Rewrite `priority` so it names every alias once. |
 | No project file, and the session names no model | `status: "setup"` with the starter set | Call again with `setup`. |
+| A call names no task or profile, or a named profile is not defined | `Tool.Error` naming the missing task or `profiles.<name>` | Pass `task`, or fix the profile name. |
 | The session row cannot be read | `problems` page naming the session id | Retry from a live session. |
 | The target file does not decode | `writeConfig` refuses with the decode problem, and the file stands ([write.ts](tools/definitions/routing/write.ts:72)) | Repair the file, then answer the question again. |
 | The target directory is not writable | The call fails with a `Tool.Error` naming the path, and no page | Fix the permission, then call again. |
-| `setup` arrives when a source exists | `problems` page asking the user to remove the file first ([index.ts](tools/definitions/routing/service.ts:514)) | Remove the file, then answer. |
+| `setup` arrives when a source exists | `problems` page asking the user to remove the file first ([index.ts](tools/definitions/routing/service.ts:582)) | Remove the file, then answer. |
 
 ## 8. Evidence
 
@@ -381,7 +382,7 @@ for (const part of page.split(fence).filter((one) => one.startsWith("mermaid")))
 # 12353
 ```
 
-Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:350)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/service.ts:514) and the test `the setup answer is refused when routing is already configured`.
+Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:350)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/service.ts:582) and the test `the setup answer is refused when routing is already configured`.
 
 ## 9. Gaps and friction
 

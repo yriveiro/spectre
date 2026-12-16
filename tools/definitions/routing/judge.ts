@@ -10,15 +10,16 @@ import type { SettledProfile } from "./types";
  * order still decides which one. A judge that named a model would be a second
  * resolver, and two resolvers disagree.
  *
- * A judge that cannot answer says why. It does not guess, because the caller
- * then falls back to the agent's own reading of the `match` lines, and a guess
- * hides that fallback.
+ * A judge that cannot answer says why. A task no profile fits is unroutable,
+ * and a judge that fails is an error the caller can see. Neither falls back
+ * to the agent's own reading of the `match` lines.
  *
- * @see features/routing.md
+ * @see features/model-routing.md
  */
 
 /**
- * The answer: a profile and its confidence, or the reason there is no profile.
+ * The answer: a profile and its confidence, a no-match verdict, or a judge
+ * failure.
  *
  * The confidence is `undefined` when the arm has none to give. A score dressed
  * up as a probability is a number the policy would threshold on wrongly.
@@ -39,12 +40,12 @@ export type Verdict =
         readonly probability: number;
       }>;
     }
-  | { readonly kind: "quiet"; readonly why: string };
+  | { readonly kind: "quiet"; readonly why: string; readonly failure?: true };
 
 /**
- * A judge as the tool holds it. The tool holds `undefined` when the config asks
- * for no judge, and that is the whole of the "no judge" case: the tool does not
- * ask, and the agent picks the profile itself.
+ * A judge as the tool holds it. The config names no judge model, or names no
+ * judge at all, and the session LLM answers. An explicit `judge.model` uses
+ * the decision transport.
  */
 export type Judge = {
   readonly judge: (task: string) => Effect.Effect<Verdict>;
