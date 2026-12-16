@@ -24,12 +24,12 @@ const esc = (value: string): string => Bun.escapeHTML(value);
 
 const prose = (value: string): string => linkRfcsInText(value);
 
-const slugOf = (heading: string, index: number): string => {
+const slugOf = (heading: string): string => {
   const base = heading
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return base === "" ? `section-${index + 1}` : base;
+  return base === "" ? "section" : base;
 };
 
 type RenderedSection = {
@@ -350,7 +350,7 @@ const renderSection = Effect.fn("spectre.canvas.board.section")(function* (
   section: NormalizedBoardSection,
   index: number,
 ) {
-  const id = `${section.key ?? slugOf(section.heading, index)}-${index + 1}`;
+  const id = section.key ?? `${slugOf(section.heading)}-${index + 1}`;
   switch (section.kind) {
     case "kpi":
       return renderKpiSection(section, id);

@@ -161,8 +161,5 @@ export const fail = (failure: Problem | Diagnostic): Outcome<never> => ({
   failure: "diagnostics" in failure ? failure : problem(failure),
 });
 
-export const failureOf = (diagnosticOrProblem: Diagnostic | Problem): Outcome<never> =>
-  fail(diagnosticOrProblem);
-
 /** The wire `problem` string: the first diagnostic's message. */
 export const primaryMessage = (failure: Problem): string => failure.diagnostics[0].message;

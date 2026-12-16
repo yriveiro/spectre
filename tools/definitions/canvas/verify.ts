@@ -50,6 +50,28 @@ export type RuleName =
   | "dead-anchor"
   | "outbound-link";
 
+const DESIGNED_CHECKS: ReadonlyArray<RuleName> = [
+  "entry",
+  "design-system",
+  "unsafe-link",
+  "asset-missing",
+  "asset-remote",
+  "dead-anchor",
+  "outbound-link",
+];
+
+const RAW_CHECKS: ReadonlyArray<RuleName> = [
+  "entry",
+  "doctype",
+  "title",
+  "design-system",
+  "unsafe-link",
+  "asset-missing",
+  "asset-remote",
+  "dead-anchor",
+  "outbound-link",
+];
+
 export type AttachedAsset = string;
 
 export type Receipt = {
@@ -150,19 +172,8 @@ const verifyDesigned = (
     ),
   ];
 
-  const checked: ReadonlyArray<RuleName> = [
-    "entry",
-    "doctype",
-    "title",
-    "design-system",
-    "unsafe-link",
-    "asset-missing",
-    "asset-remote",
-    "dead-anchor",
-    "outbound-link",
-  ];
   const receipt: Receipt = {
-    checked,
+    checked: DESIGNED_CHECKS,
     attached: [],
     warnings,
     bytes: bytesOf(files),
@@ -174,7 +185,7 @@ const verifyDesigned = (
     warnings,
     receipt,
     [verified]: true,
-  } as VerifiedArtifact;
+  };
   return succeed(artifact);
 };
 
@@ -238,19 +249,8 @@ const verifyRaw = (
   const refused = failure(errors);
   if (refused !== undefined) return refused;
 
-  const checked: ReadonlyArray<RuleName> = [
-    "entry",
-    "doctype",
-    "title",
-    "design-system",
-    "unsafe-link",
-    "asset-missing",
-    "asset-remote",
-    "dead-anchor",
-    "outbound-link",
-  ];
   const receipt: Receipt = {
-    checked,
+    checked: RAW_CHECKS,
     attached: [],
     warnings,
     bytes: bytesOf(files),
@@ -262,7 +262,7 @@ const verifyRaw = (
     warnings,
     receipt,
     [verified]: true,
-  } as VerifiedArtifact;
+  };
   return succeed(artifact);
 };
 

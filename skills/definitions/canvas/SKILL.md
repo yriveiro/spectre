@@ -84,7 +84,8 @@ decode. Legal ops:
 | `page`, `layout` | `set-title` |
 
 State lives in `.spectre-canvas.json` (versioned envelope). Legacy bare state
-still decodes). Prefer `patch` for a single section, point, group, title, or
+still decodes into the current schema, and a legacy board section `id` does not
+carry over as `key`. Prefer `patch` for a single section, point, group, title, or
 summary. Use `update` for full replacement.
 
 ### Refusals
