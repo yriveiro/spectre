@@ -3,9 +3,16 @@ import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
+import { DEFAULT_PROFILES } from "../../tools/definitions/routing/types.ts";
 import { subagentLine } from "../../tui/routing/controller-composer.tsx";
 import { subagentsSidebar } from "../../tui/subagents/sidebar.tsx";
-import { formatCost, type ProfileUsage, type SessionUsage } from "../../tui/subagents/usage.ts";
+import {
+  formatCost,
+  PROFILE_GLYPHS,
+  type ProfileUsage,
+  type SessionUsage,
+  sidebarLabel,
+} from "../../tui/subagents/usage.ts";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
 
@@ -93,9 +100,11 @@ describe("subagents sidebar", () => {
     expect(frame).toContain("+15 ↺1K $0.01");
     expect(frame).toContain("+60 ↺100K $0.05");
     expect(frame).toContain("main · spectre");
-    expect(frame).toContain("→ search · operator");
-    expect(frame).toContain("⇄ deep · spectre");
+    expect(frame).toContain("→ ⌕ operator");
+    expect(frame).toContain("⇄ ◈ spectre");
     expect(frame).toContain("⚠ no profile · operator");
+    expect(frame).not.toContain("→ search · operator");
+    expect(frame).not.toContain("⇄ deep · spectre");
     expect(frame).not.toContain("? operator");
     expect(frame).not.toContain("unrouted");
 
@@ -109,10 +118,73 @@ describe("subagents sidebar", () => {
 
     const frame = setup.captureCharFrame();
     expect(frame).toContain("▶ Spectre Profile (4 · +1.4K ↺21.4M $0.31)");
-    expect(frame).not.toContain("→ search · operator");
+    expect(frame).not.toContain("→ ⌕ operator");
     expect(frame).not.toContain("⚠ no profile");
 
     await setup.dispose();
+  });
+
+  test("profile rows fit the 37-column sidebar width without clipping", async () => {
+    const [open] = createSignal(true);
+    const setup = await testRender(
+      () =>
+        subagentsSidebar({
+          theme,
+          report: () => report,
+          open,
+          onToggle: () => undefined,
+          onOpenPanel: () => undefined,
+        }),
+      { width: 37, height: 16 },
+    );
+    await setup.renderOnce();
+
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("→ ⌕ operator");
+    expect(frame).toContain("⇄ ◈ spectre");
+    expect(frame).toContain("+200 ↺406K $0.25");
+    expect(frame).not.toContain("→ search");
+
+    await setup.dispose();
+  });
+
+  test("the glyph map covers every built-in profile with unique one-cell glyphs", () => {
+    expect(Object.keys(PROFILE_GLYPHS).toSorted()).toEqual(
+      Object.keys(DEFAULT_PROFILES).toSorted(),
+    );
+    const glyphs = Object.values(PROFILE_GLYPHS);
+    expect(new Set(glyphs).size).toBe(glyphs.length);
+    for (const glyph of glyphs) {
+      expect(glyph).toBeDefined();
+      expect(Bun.stringWidth(glyph!)).toBe(1);
+    }
+  });
+
+  test("sidebar labels use a glyph without the separator for built-in profiles", () => {
+    expect(sidebarLabel(buildRow({ kind: "profile", name: "mechanical", agent: "operator" }))).toBe(
+      "→ ⚙ operator",
+    );
+    expect(
+      sidebarLabel(
+        buildRow({ kind: "profile", name: "thinking", agent: "spectre", crosscheck: true }),
+      ),
+    ).toBe("⇄ ∴ spectre");
+    expect(sidebarLabel(buildRow({ kind: "profile", name: "docs", agent: "operator" }))).toBe(
+      "→ docs operator",
+    );
+    expect(
+      sidebarLabel(buildRow({ kind: "profile", name: "constructor", agent: "operator" })),
+    ).toBe("→ constructor operator");
+    expect(sidebarLabel(buildRow({ kind: "profile", name: "toString", agent: "operator" }))).toBe(
+      "→ toString operator",
+    );
+    expect(sidebarLabel(buildRow({ kind: "main", agent: "spectre" }))).toBe("main · spectre");
+    expect(sidebarLabel(buildRow({ kind: "compaction", agent: "spectre" }))).toBe("compaction");
+    expect(
+      sidebarLabel(
+        buildRow({ kind: "profile", agent: "operator", forbidden: true, name: undefined }),
+      ),
+    ).toBe("⚠ no profile · operator");
   });
 
   test("cost rounds to two decimals", () => {

@@ -412,6 +412,8 @@ export const formatCost = (usd: number): string => {
 
 /** The row label: `main · agent`, a glyph-prefixed `profile · agent`, or the
  * forbidden `⚠ no profile · agent` invariant error. */
+const profileMark = (row: ProfileUsage): string => (row.crosscheck ? "⇄" : "→");
+
 export const profileLabel = (row: ProfileUsage): string => {
   switch (row.kind) {
     case "main":
@@ -420,6 +422,22 @@ export const profileLabel = (row: ProfileUsage): string => {
       return "compaction";
     case "profile":
       if (row.forbidden || row.name === undefined) return `⚠ no profile · ${row.agent}`;
-      return row.crosscheck ? `⇄ ${row.name} · ${row.agent}` : `→ ${row.name} · ${row.agent}`;
+      return `${profileMark(row)} ${row.name} · ${row.agent}`;
   }
+};
+
+export const PROFILE_GLYPHS: Readonly<Record<string, string | undefined>> = {
+  mechanical: "⚙",
+  search: "⌕",
+  worker: "⚒",
+  judgment: "⚖",
+  thinking: "∴",
+  deep: "◈",
+  refactor: "♻",
+};
+
+export const sidebarLabel = (row: ProfileUsage): string => {
+  if (row.kind !== "profile" || row.forbidden || row.name === undefined) return profileLabel(row);
+  const glyph = Object.hasOwn(PROFILE_GLYPHS, row.name) ? PROFILE_GLYPHS[row.name] : undefined;
+  return `${profileMark(row)} ${glyph ?? row.name} ${row.agent}`;
 };
