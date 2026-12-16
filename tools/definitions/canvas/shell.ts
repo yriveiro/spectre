@@ -44,10 +44,12 @@ a:hover { text-decoration-color: var(--accent); }
 a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .skip-link { position: absolute; left: -9999px; top: 0; background: var(--surface); color: var(--fg); padding: var(--space) calc(var(--space) * 1.5); }
 .skip-link:focus { left: var(--space); top: var(--space); z-index: 10; }
-.page-header { border-bottom: 1px solid var(--border); margin-bottom: calc(var(--space) * 4); padding-bottom: calc(var(--space) * 2); }
-.page-header h1 { margin: 0; font-size: var(--text-xl); line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
-.kicker { margin: 0 0 var(--space); color: var(--muted); font-size: var(--text-sm); letter-spacing: 0.08em; text-transform: uppercase; }
-.page-footer { max-width: 1100px; margin: 0 auto; padding: 0 calc(var(--space) * 2.5) calc(var(--space) * 6); color: var(--muted); font-size: var(--text-sm); }
+.page-header { border-bottom: 1px solid var(--border); background: linear-gradient(180deg, var(--surface), var(--bg)); }
+.page-header .header-inner { max-width: 1100px; margin: 0 auto; padding: calc(var(--space) * 4) calc(var(--space) * 2.5) calc(var(--space) * 3); }
+.page-header h1 { margin: 0; font-size: clamp(1.6rem, 1.25rem + 1.2vw, 2.2rem); line-height: 1.15; letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
+.kicker { display: flex; align-items: center; gap: var(--space); margin: 0 0 calc(var(--space) * 1.5); color: var(--accent); font: 600 var(--text-sm)/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.kicker-mark { width: 0.55rem; height: 0.55rem; border-radius: 999px; background: var(--accent); flex: none; }
+.page-footer { max-width: 1100px; margin: 0 auto; padding: 0 calc(var(--space) * 2.5) calc(var(--space) * 6); color: var(--muted); font-size: var(--text-sm); text-align: center; }
 h2 { font-size: var(--text-lg); line-height: 1.3; margin: calc(var(--space) * 5) 0 calc(var(--space) * 2); }
 h3 { font-size: var(--text-base); line-height: 1.4; margin: calc(var(--space) * 3) 0 var(--space); }
 p, ul, ol { margin: 0 0 calc(var(--space) * 2); }
@@ -64,6 +66,9 @@ const STYLE_COMPONENTS = `.toc { background: var(--surface); border: 1px solid v
 .toc ol { margin: 0; padding-left: calc(var(--space) * 2.5); }
 .toc-3 { margin-left: calc(var(--space) * 2); }
 .summary { max-width: 72ch; }
+.summary-takeaway { max-width: 1100px; margin: 0 auto calc(var(--space) * 4); }
+.summary-label { display: flex; align-items: center; gap: var(--space); margin: 0 0 calc(var(--space) * 1.5); color: var(--accent); font: 700 var(--text-sm)/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.summary-text { margin: 0; font-size: 1.35rem; line-height: 1.5; }
 .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: calc(var(--space) * 2) calc(var(--space) * 3); margin: 0 0 calc(var(--space) * 4); }
 .meta div { display: flex; flex-direction: column; gap: 0.15rem; }
 .meta dt { color: var(--muted); font-size: var(--text-sm); letter-spacing: 0.04em; text-transform: uppercase; }
@@ -100,16 +105,33 @@ td.added { background: var(--add-bg); color: var(--add-fg); }
 tr.hunk td { background: var(--surface-alt); color: var(--muted); padding: calc(var(--space) * 0.5) var(--space); }
 tr.annotation td { background: var(--surface); border-left: 3px solid var(--accent); padding: var(--space) calc(var(--space) * 2); font-family: var(--font); font-size: var(--text-base); color: var(--fg); }`;
 
+const BLOCK_TOKENS = [
+  "--lesson",
+  "--cortex",
+  "--feature",
+  "--decision",
+  "--relates",
+  "--constraint",
+] as const;
+
+const BLOCK_STYLE = BLOCK_TOKENS.map((token, index) => {
+  const nth = index + 1;
+  return `figure.diagram .pele-cluster:nth-of-type(6n+${nth}) > rect { fill: color-mix(in srgb, var(${token}) 12%, var(--surface)); fill-opacity: 1; stroke: color-mix(in srgb, var(${token}) 55%, var(--border)); stroke-width: 1.5; }
+figure.diagram .pele-cluster:nth-of-type(6n+${nth}) .pele-cluster-label { fill: var(${token}); font-weight: 700; }`;
+}).join("\n");
+
 const STYLE_INTERACTIVE = `figure.diagram { position: relative; margin: calc(var(--space) * 3) 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: calc(var(--space) * 2); }
 figure.diagram .pele-stage, figure.diagram .diagram-frame { position: relative; overflow: hidden; border-radius: 4px; background: var(--bg); min-height: 6rem; display: flex; align-items: center; justify-content: center; }
 figure.diagram svg { max-width: 100%; height: auto; display: block; }
-.pele-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; margin-bottom: var(--space); }
+figure.diagram .pele-cluster-titles { display: none; }
+${BLOCK_STYLE}
+.pele-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; margin-bottom: var(--space); }
 .pele-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--fg); border-radius: 4px; padding: 0.15rem 0.5rem; font: 500 var(--text-sm)/1.3 var(--font); cursor: pointer; }
 .pele-btn:hover { border-color: var(--accent); color: var(--accent); }
 figure.diagram[data-fullscreen="true"] { position: fixed; inset: 0; z-index: 9999; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; padding: calc(var(--space) * 2.5); background: var(--bg); }
 figure.diagram[data-fullscreen="true"] .pele-stage, figure.diagram[data-fullscreen="true"] .diagram-frame { flex: 1; min-height: 0; border: 1px solid var(--border); }
 figure.diagram[data-fullscreen="true"] svg { max-height: 100%; }
-figcaption { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space); }
+figcaption { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space); text-align: center; }
 .board-section { margin: calc(var(--space) * 4) 0; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: calc(var(--space) * 2); margin: calc(var(--space) * 2) 0; }
 .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: calc(var(--space) * 2) calc(var(--space) * 2.5); display: flex; flex-direction: column; gap: 0.25rem; }
@@ -136,7 +158,8 @@ table.data-table tbody tr:hover td { background: var(--surface); }
 }
 @media (max-width: 720px) {
   main { padding: calc(var(--space) * 2) calc(var(--space) * 1.5) calc(var(--space) * 6); }
-  .page-header h1 { font-size: var(--text-lg); }
+  .page-header .header-inner { padding: calc(var(--space) * 3) calc(var(--space) * 1.5) calc(var(--space) * 2); }
+  .page-header h1 { font-size: 1.6rem; }
   .group ul, .file-nav ol { columns: 1; }
   table.diff td.code { min-width: 12rem; }
 }
@@ -264,8 +287,10 @@ export const document = ({ title, body, toc = [] }: DocumentInput): string => {
     styles: STYLE,
     body: `<a class="skip-link" href="#main">Skip to content</a>
 <header class="page-header">
-<p class="kicker">Spectre canvas</p>
+<div class="header-inner">
+<p class="kicker"><span class="kicker-mark" aria-hidden="true"></span>Spectre canvas</p>
 <h1>${linkRfcsInText(title)}</h1>
+</div>
 </header>
 <main id="main">
 ${tocHtml(toc)}

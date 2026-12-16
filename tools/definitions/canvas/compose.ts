@@ -86,10 +86,11 @@ export const diagram = (content: DiagramContent): Composed => {
     };
   }
 
-  const body = `<section class="summary">
-<p>${linkRfcsInText(content.takeaway)}</p>
-${built.value}
-</section>`;
+  const body = `<section class="summary summary-takeaway">
+<h2 class="summary-label"><span class="kicker-mark" aria-hidden="true"></span>Takeaway</h2>
+<p class="summary-text">${linkRfcsInText(content.takeaway)}</p>
+</section>
+${built.value}`;
   const html = pageDocument({ title: content.title, body });
   const files: Readonly<Record<string, string>> = { "index.html": html };
   const guarded = generatedDocument(html, files);

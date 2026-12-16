@@ -64,4 +64,12 @@ describe("the document shell", () => {
     expect(html).toContain('<html lang="en" data-design-system="spectre-canvas">');
     expect(html).toContain("</html>");
   });
+
+  test("wraps the header in a padded inner container with the shared kicker glyph", () => {
+    const html = document({ title: "T", body: "<p>x</p>" });
+    expect(html).toContain('<div class="header-inner">');
+    expect(html).toContain('<span class="kicker-mark" aria-hidden="true"></span>Spectre canvas');
+    expect(html).toContain(".page-header .header-inner {");
+    expect(html).not.toContain("box-shadow");
+  });
 });

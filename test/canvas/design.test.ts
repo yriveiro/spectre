@@ -177,4 +177,12 @@ describe("the consistency check", () => {
     const control = document({ title: "T", body: '<button type="button"></button>' });
     expect(rulesOf(control)).toContain("design-system/control-label");
   });
+
+  test("does not treat data-id attributes or style text as duplicate ids", () => {
+    const html = document({
+      title: "T",
+      body: '<div data-id="App"></div><div data-id="App"></div>',
+    });
+    expect(rulesOf(html)).not.toContain("design-system/duplicate-id");
+  });
 });

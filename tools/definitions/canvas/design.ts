@@ -392,7 +392,7 @@ const VAR_REFERENCE = /var\(\s*(--[a-zA-Z0-9-]+)/gi;
 const CUSTOM_DECLARATION = /(--[a-zA-Z0-9-]+)\s*:/g;
 const FONT_DECLARATION = /(?:^|[;{\s])(font-family|font-size|font)\s*:\s*([^;{}]+)/gi;
 const SVG_FONT_SIZE = /<[^>]*\bfont-size\s*=\s*["']?(\d+(?:\.\d+)?)(?:px)?["'\s>]/gi;
-const ID_ATTR = /\bid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+const ID_ATTR = /(?<![\w-])id\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
 const CONTROL = /<(button|a)\b((?:"[^"]*"|'[^']*'|[^>"'])*)>([\s\S]*?)<\/\1>/gi;
 const HTML_TAG = /<html\b[^>]*>/i;
 const TITLE = /<title[^>]*>([\s\S]*?)<\/title>/i;
@@ -605,8 +605,11 @@ const fontRuleProblems = (css: string, html: string, problems: Array<DesignViola
 
 const duplicateIdProblems = (html: string, problems: Array<DesignViolation>): void => {
   const markup = stripBlocks(
-    stripBlocks(html, /<script\b[^>]*>[\s\S]*?<\/script>/gi),
-    /<svg\b[\s\S]*?<\/svg>/gi,
+    stripBlocks(
+      stripBlocks(html, /<script\b[^>]*>[\s\S]*?<\/script>/gi),
+      /<svg\b[\s\S]*?<\/svg>/gi,
+    ),
+    /<style\b[^>]*>[\s\S]*?<\/style>/gi,
   );
   const seen = new Map<string, number>();
   for (const match of markup.matchAll(ID_ATTR)) {

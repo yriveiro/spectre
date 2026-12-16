@@ -27,7 +27,7 @@ issues: 196
 | OpenCode surface | `ctx.tool.transform` for the tool, `ctx.tool.list` plus the host `artifact_create`/`artifact_update`/`artifact_read` tools, `ctx.tool.call` for every artifact call, `ctx.permission.assert` for Nocturna, `ctx.session.get` for the brain directory, `ctx.location` |
 | Entry points | `tools.spectre.canvas`, skills `canvas`, `diagram`, `pr-canvas`, commands `/brain`, `/session-dag` |
 | Configuration | host flag `experimental.artifacts` or `OPENCODE_FLAGS=artifacts`, no `spectre.json` key |
-| Tests | `test/canvas/`: 19 files, 272 tests |
+| Tests | `test/canvas/`: 19 files, 275 tests |
 
 ## 1. Problem
 
@@ -197,7 +197,7 @@ The content kinds and their write behaviour:
 
 | Kind | Fields | State file | Composer |
 | --- | --- | --- | --- |
-| `page` | `title`, `html` | yes | `tools/definitions/canvas/compose.ts:120` |
+| `page` | `title`, `html` | yes | `tools/definitions/canvas/compose.ts:121` |
 | `report` | `title`, `markdown` | yes | `tools/definitions/canvas/compose.ts:55` |
 | `diagram` | `title`, `takeaway`, `mermaid`, optional `caption` | yes | `tools/definitions/canvas/compose.ts:79` |
 | `pr` | `token`, `review` | yes | `tools/definitions/canvas/pr.ts:583` |
@@ -284,10 +284,10 @@ The tool is durable (`tools/definitions/canvas/index.ts:29`). `start` completes 
 | `pr` token missing or expired | `refused` naming the token and asking for `diff` again (`tools/definitions/canvas/service.ts:119`) | run `diff` again |
 | id without the `art_` prefix | `refused` before any host call (`tools/definitions/canvas/service.ts:325`) | pass the id `publish` returned |
 | d3 missing or unresolvable | `refused` with an install hint (`tools/definitions/canvas/d3.ts:101`) | run `bun install` or `bun update d3` |
-| Mermaid invalid | `refused` with Pele's message and the report line (`tools/definitions/canvas/markdown.ts:194`) | fix the fence |
-| page loads an absent artifact file | `refused` naming the path (`tools/definitions/canvas/compose.ts:165`) | add the file to the page or drop the load |
-| design system drift in a composed page | `refused` with the rule name and the drift (`tools/definitions/canvas/design.ts:688`) | use a design token for the value, or fix the font, id, or contrast |
-| unlinked RFC reference in a composed page | `refused` naming the RFC and its RFC Editor URL (`tools/definitions/canvas/design.ts:649`) | write the RFC in prose or a text field so the composer links it, or add the link yourself |
+| Mermaid invalid | `refused` with Pele's message and the report line (`tools/definitions/canvas/markdown.ts:208`) | fix the fence |
+| page loads an absent artifact file | `refused` naming the path (`tools/definitions/canvas/compose.ts:166`) | add the file to the page or drop the load |
+| design system drift in a composed page | `refused` with the rule name and the drift (`tools/definitions/canvas/design.ts:691`) | use a design token for the value, or fix the font, id, or contrast |
+| unlinked RFC reference in a composed page | `refused` naming the RFC and its RFC Editor URL (`tools/definitions/canvas/design.ts:652`) | write the RFC in prose or a text field so the composer links it, or add the link yourself |
 | risk verdict in review text | `refused` naming the verdict (`tools/definitions/canvas/pr.ts:78`) | replace the verdict with evidence, a change, or a question |
 | Nocturna read denied | the permission decision fails the call, without a refusal value (`tools/definitions/canvas/service.ts:247`) | grant read, or publish another kind |
 | Nocturna collection fails | `refused` with a stable problem and a logged cause (`tools/definitions/canvas/service.ts:282-293`) | retry, or inspect the log |
@@ -296,8 +296,8 @@ The tool is durable (`tools/definitions/canvas/index.ts:29`). `start` completes 
 
 ```sh
 bun test test/canvas/
-# 272 pass, 0 fail, 911 expect() calls
-# Ran 272 tests across 19 files.
+# 275 pass, 0 fail, 924 expect() calls
+# Ran 275 tests across 19 files.
 ```
 
 ```sh
@@ -357,7 +357,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tools/definitions/canvas/index.ts:20`, `tools/definitions/canvas/service.ts:158`, `tools/definitions/canvas/service.ts:262`, `tools/definitions/canvas/service.ts:322`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:26`, `commands/definitions/session-dag/index.ts:4`
-- **Internals:** `tools/definitions/canvas/content.ts:308`, `tools/definitions/canvas/publish.ts:33`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:120`, `tools/definitions/canvas/design.ts:659`, `tools/definitions/canvas/markdown.ts:89`, `tools/definitions/canvas/d3.ts:118`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:357`
+- **Internals:** `tools/definitions/canvas/content.ts:308`, `tools/definitions/canvas/publish.ts:33`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:121`, `tools/definitions/canvas/design.ts:662`, `tools/definitions/canvas/markdown.ts:103`, `tools/definitions/canvas/d3.ts:118`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:357`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:13`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

@@ -98,6 +98,14 @@ describe("diagram", () => {
     expect(html).toContain("Nothing &lt;reaches&gt; the reader until publish returns an id.");
     expect(html).not.toContain("<reaches>");
     expect(html).toContain("<figcaption>Spectre&#x27;s side of the path.</figcaption>");
+    expect(html).toContain('<section class="summary summary-takeaway">');
+    expect(html).toContain(
+      '<h2 class="summary-label"><span class="kicker-mark" aria-hidden="true"></span>Takeaway</h2>',
+    );
+    expect(html).toContain('<p class="summary-text">');
+    expect(html).toContain(".pele-cluster:nth-of-type(6n+1) > rect");
+    expect(html).toContain(".pele-cluster-titles { display: none; }");
+    expect(html).toContain("justify-content: center");
   });
 
   test("refuses a Mermaid error with Pele's message", () => {
