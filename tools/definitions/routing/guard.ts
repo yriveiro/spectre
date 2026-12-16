@@ -15,9 +15,9 @@ import {
   type TurnDriftState,
 } from "./delegation";
 import { configFacts } from "./host";
+import * as shellMetrics from "./metrics";
 import { appLayer, Routing, type RoutingInterface } from "./service";
-import type { Known } from "./types";
-
+import type { Known, Tables } from "./types";
 export const SUBAGENT_MODEL_DESCRIPTION =
   "Pass the exact model.ref returned by tools.spectre.routing in execute on new spawns. Omit model when resuming an existing sessionID unless switching models deliberately.";
 
@@ -188,11 +188,11 @@ const checkSubagentModel = (
     const facts = yield* configFacts(ctx, directory);
     const configured = yield* routingSvc.tables(directory, facts);
     const allowedModels = Object.values(configured.tables.models);
-    if (
-      configured.tables.setup !== undefined ||
-      configured.problems.length > 0 ||
-      allowedModels.length === 0
-    ) {
+    const unavailable = routingUnavailable({
+      configured,
+      allowedModels,
+    });
+    if (unavailable) {
       return;
     }
 
@@ -394,6 +394,7 @@ export const attachRoutingGuard = (
     const built = context ?? (yield* Layer.build(appLayer(ctx)));
     const driftStates = new Map<string, TurnDriftState>();
     const sessionCache = new Map<string, CachedSession>();
+    const shellRefusals = new Map<string, Set<string>>();
 
     if (typeof ctx.session?.hook === "function") {
       yield* ctx.session.hook("context", (event) => {
@@ -408,7 +409,13 @@ export const attachRoutingGuard = (
 
     if (typeof ctx.tool?.hook === "function") {
       yield* ctx.tool.hook("execute.before", (event) =>
-        checkSubagentModel(ctx, event).pipe(Effect.provideContext(built)),
+        Effect.gen(function* () {
+          if (event.tool === "subagent") {
+            yield* checkSubagentModel(ctx, event);
+            return;
+          }
+          yield* checkMechanicalShell(ctx, shellRefusals, sessionCache, event);
+        }).pipe(Effect.provideContext(built)),
       );
       yield* ctx.tool.hook("execute.after", (event) =>
         syncDriftAfterTool(ctx, driftStates, sessionCache, event).pipe(
@@ -416,4 +423,67 @@ export const attachRoutingGuard = (
         ),
       );
     }
+  });
+
+export const MECHANICAL_SHELL_REFUSAL =
+  '[spectre:mechanical-shell] Mechanical shell commands belong to operator. Delegate with tools.spectre.routing({ profile: "mechanical" }) and a subagent brief (Scope/Invariants/Verification/Stop), resuming the same child sessionID for more detail; or repeat this exact command to run inline now.';
+
+const MAX_SHELL_COMMANDS = 64;
+
+const routingUnavailable = (args: {
+  readonly configured: { readonly tables: Tables; readonly problems: ReadonlyArray<string> };
+  readonly allowedModels: ReadonlyArray<string>;
+}): boolean =>
+  args.configured.tables.setup !== undefined ||
+  args.configured.problems.length > 0 ||
+  args.allowedModels.length === 0;
+
+const rememberShellRefusal = (
+  refusals: Map<string, Set<string>>,
+  sessionID: string,
+  command: string,
+): void => {
+  const next = new Set(refusals.get(sessionID) ?? []);
+  if (next.size >= MAX_SHELL_COMMANDS) {
+    const oldest = next.values().next().value;
+    if (oldest !== undefined) next.delete(oldest);
+  }
+  next.add(command);
+  setBounded(refusals, sessionID, next);
+};
+
+const checkMechanicalShell = (
+  ctx: Plugin.Context,
+  shellRefusals: Map<string, Set<string>>,
+  sessionCache: Map<string, CachedSession>,
+  event: {
+    readonly tool: string;
+    readonly agent: string;
+    readonly sessionID: Parameters<Plugin.Context["session"]["get"]>[0]["sessionID"];
+    readonly input: unknown;
+  },
+): Effect.Effect<void, Tool.Error, Routing | Process> =>
+  Effect.gen(function* () {
+    if (event.tool !== "shell") return;
+    if (event.agent !== "spectre") return;
+    const command = readStringField(event.input, ["command"]);
+    if (command === undefined || !classifyShellMechanical(command)) return;
+    const cached = yield* resolveSessionScope(ctx, sessionCache, event.sessionID);
+    if (cached === undefined || !cached.isRoot) return;
+    const routingSvc = yield* Routing;
+    const facts = yield* configFacts(ctx, cached.directory);
+    const configured = yield* routingSvc.tables(cached.directory, facts);
+    const allowedModels = Object.values(configured.tables.models);
+    if (routingUnavailable({ configured, allowedModels })) {
+      return;
+    }
+    const seen = shellRefusals.get(event.sessionID);
+    const bucket = shellMetrics.mechanicalShellBucketOf(command);
+    if (seen?.has(command) === true) {
+      shellMetrics.recordMechanicalShellAllowedAfterRefusal(bucket);
+      return;
+    }
+    rememberShellRefusal(shellRefusals, event.sessionID, command);
+    shellMetrics.recordMechanicalShellRefusal(bucket);
+    yield* Effect.fail(new Tool.Error({ message: MECHANICAL_SHELL_REFUSAL }));
   });

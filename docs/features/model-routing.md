@@ -245,10 +245,10 @@ export const decide = (
 
 | Hook | Job | Source |
 | --- | --- | --- |
-| `execute.before` | refuse a `subagent` agent outside `agentIds`, a model outside `models`, and a same-family review | `tools/definitions/routing/guard.ts:410` |
-| `execute.after` | count drift and write or clear the delegation entry | `tools/definitions/routing/guard.ts:413` |
-| `session.hook("context")` | rewrite the `subagent.model` description, shape escalation notes | `tools/definitions/routing/guard.ts:399` |
-| `session.hook("prompt")` | drop an accidental YubiKey OTP, reset drift | `tools/definitions/routing/guard.ts:403` |
+| `execute.before` | refuse a `subagent` agent outside `agentIds`, a model outside `models`, and a same-family review | `tools/definitions/routing/guard.ts:411` |
+| `execute.after` | count drift and write or clear the delegation entry | `tools/definitions/routing/guard.ts:420` |
+| `session.hook("context")` | rewrite the `subagent.model` description, shape escalation notes | `tools/definitions/routing/guard.ts:400` |
+| `session.hook("prompt")` | drop an accidental YubiKey OTP, reset drift | `tools/definitions/routing/guard.ts:404` |
 
 - **Returns / effects:** four scoped hooks and two in-memory maps, both capped at 256 sessions (`tools/definitions/routing/guard.ts:221`).
 

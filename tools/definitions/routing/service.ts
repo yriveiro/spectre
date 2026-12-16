@@ -27,6 +27,7 @@ import {
   readText,
   writePath,
 } from "./locate";
+import { mechanicalShellMetrics } from "./metrics";
 import { crosscheckOf, priorityOf } from "./order";
 import { decide } from "./policy";
 import { resolve } from "./resolve";
@@ -45,7 +46,6 @@ import {
   type Tables,
 } from "./types";
 import { proposeAlias, writeConfig } from "./write";
-
 export type ToolCall = Pick<Tool.Context, "sessionID" | "agent" | "messageID" | "id">;
 
 export interface RoutingInterface {
@@ -365,9 +365,8 @@ const resolveSessionDefaults = (args: {
     if (candidate === undefined) return undefined;
     const modelLadder = ladder(candidate.model);
     const clamp = (effort: string | undefined) => clampEffort(modelLadder, effort);
-    const sourceProfiles = args.baseProfiles ?? DEFAULT_PROFILES;
     const profiles: Readonly<Record<string, SettledProfile>> = Object.fromEntries(
-      Object.entries(sourceProfiles).map(([name, entry]) => [
+      Object.entries(args.baseProfiles ?? DEFAULT_PROFILES).map(([name, entry]) => [
         name,
         { ...entry, model: undefined, crosscheck: undefined, effort: clamp(entry.effort) },
       ]),
@@ -404,6 +403,7 @@ const resolveSessionDefaults = (args: {
         sources: [...args.sources],
         asked: args.input.profile === undefined ? [] : [args.input.profile],
         judge: judgement,
+        metrics: mechanicalShellMetrics(),
         warnings: [args.warning],
       },
     };
@@ -735,6 +735,7 @@ const runResolve = (ctx: Plugin.Context) =>
       sources: [...validated.found.sources],
       asked: input.profile === undefined ? [] : [input.profile],
       judge: judgement,
+      metrics: mechanicalShellMetrics(),
       ...(warnings.length === 0 ? {} : { warnings }),
     } satisfies Page;
   });

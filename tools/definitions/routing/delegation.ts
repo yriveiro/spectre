@@ -123,16 +123,16 @@ const MECHANICAL_PATTERNS: ReadonlyArray<RegExp> = [
   /^uv\s+run\s+(?:pytest|ruff|mypy|ty)\b/i,
 ];
 
-export const classifyShellMechanical = (command: string): boolean => {
-  const segments = command.split(/(?:&&|\|\||[;\n|])/);
-  for (const rawSegment of segments) {
-    const stripped = rawSegment.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+/, "");
-    if (stripped === "") continue;
-    if (MECHANICAL_PATTERNS.some((pattern) => pattern.test(stripped))) return true;
+export const firstMechanicalSegment = (command: string): string | undefined => {
+  for (const rawSegment of command.split(/(?:&&|\|\||[;\n|])/)) {
+    const segment = rawSegment.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+/, "");
+    if (segment === "") continue;
+    if (MECHANICAL_PATTERNS.some((pattern) => pattern.test(segment))) return segment;
   }
-  return false;
+  return undefined;
 };
-
+export const classifyShellMechanical = (command: string): boolean =>
+  firstMechanicalSegment(command) !== undefined;
 const KNOWN_KEYS = new Set([
   "STATUS",
   "REASON",
