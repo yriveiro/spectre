@@ -3,7 +3,7 @@ feature: canvas
 title: Canvas artifacts
 description: Publish, update, and patch HTML pages, reports, diagrams, dashboards, brain graphs, and PR reviews as OpenCode artifacts
 status: built
-owner: tools/definitions/canvas/index.ts, tools/definitions/canvas/content.ts, tools/definitions/canvas/publish.ts, tools/definitions/canvas/patch.ts, tools/definitions/canvas/compose.ts, tools/definitions/canvas/design.ts, tools/definitions/canvas/map-kit.ts, tools/definitions/canvas/explainer-kit.ts, tools/definitions/canvas/comparison-kit.ts, tools/definitions/canvas/pr-story-kit.ts, tools/definitions/canvas/rfc.ts, tools/definitions/canvas/markdown.ts, tools/definitions/canvas/evidence.ts, tools/definitions/canvas/board.ts, tools/definitions/canvas/pr.ts, tools/definitions/canvas/brain.ts, tools/definitions/canvas/session.ts, tools/definitions/canvas/nocturna.ts, tools/definitions/canvas/d3.ts, skills/definitions/canvas/, skills/definitions/diagram/, skills/definitions/pr-canvas/, commands/definitions/brain/, commands/definitions/session-dag/
+owner: tools/definitions/canvas/index.ts, tools/definitions/canvas/content.ts, tools/definitions/canvas/publish.ts, tools/definitions/canvas/patch.ts, tools/definitions/canvas/compose.ts, tools/definitions/canvas/design.ts, tools/definitions/canvas/map-kit.ts, tools/definitions/canvas/explainer-kit.ts, tools/definitions/canvas/comparison-kit.ts, tools/definitions/canvas/pr-story-kit.ts, tools/definitions/canvas/plan-kit.ts,tools/definitions/canvas/rfc.ts, tools/definitions/canvas/markdown.ts, tools/definitions/canvas/evidence.ts, tools/definitions/canvas/board.ts, tools/definitions/canvas/pr.ts, tools/definitions/canvas/brain.ts, tools/definitions/canvas/session.ts, tools/definitions/canvas/nocturna.ts, tools/definitions/canvas/d3.ts, skills/definitions/canvas/, skills/definitions/diagram/, skills/definitions/pr-canvas/, commands/definitions/brain/, commands/definitions/session-dag/
 opencode: 2.5.1
 verified: 2026-12-16
 issues: 196
@@ -27,7 +27,7 @@ issues: 196
 | OpenCode surface | `ctx.tool.transform` for the tool, `ctx.tool.list` plus the host `artifact_create`/`artifact_update`/`artifact_read` tools, `ctx.tool.call` for every artifact call, `ctx.permission.assert` for Nocturna, `ctx.session.get` for the brain directory, `ctx.location` |
 | Entry points | `tools.spectre.canvas`, skills `canvas`, `diagram`, `pr-canvas`, commands `/brain`, `/session-dag` |
 | Configuration | host flag `experimental.artifacts` or `OPENCODE_FLAGS=artifacts`, no `spectre.json` key |
-| Tests | `test/canvas/`: 19 files, 283 tests |
+| Tests | `test/canvas/`: 19 files, 285 tests |
 
 ## 1. Problem
 
@@ -123,6 +123,13 @@ with the overview block, story step timeline, evidence cards, 12-column panel
 grid, check facts, inline diff notes, numbered timeline, and citation chips.
 Read the layout contract in
 `skills/definitions/canvas/references/pr-story-layout.md`.
+
+For a plan or phased roadmap, publish a `page` with a link to
+`vendor/spectre-plan.css`. The tool attaches the plan kit stylesheet with the
+goal and decision meta block, 12-column panel grid, roadmap gantt, phase cards,
+metrics and measurement table, numbered timeline, check list, gate ticket, and
+source timeline. Read the layout contract in
+`skills/definitions/canvas/references/plan-layout.md`.
 
 ### Publish a report
 
@@ -321,8 +328,8 @@ The tool is durable (`tools/definitions/canvas/index.ts:29`). `start` completes 
 
 ```sh
 bun test test/canvas/
-# 283 pass, 0 fail, 946 expect() calls
-# Ran 283 tests across 19 files.
+# 285 pass, 0 fail, 953 expect() calls
+# Ran 285 tests across 19 files.
 ```
 
 ```sh

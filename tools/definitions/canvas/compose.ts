@@ -14,6 +14,7 @@ import { designAdvisories, designProblem } from "./design";
 import { EXPLAINER_KIT_CSS, EXPLAINER_KIT_PATH } from "./explainer-kit";
 import { MAP_KIT_CSS, MAP_KIT_PATH } from "./map-kit";
 import { figure, headings, render as renderMarkdown } from "./markdown";
+import { PLAN_KIT_CSS, PLAN_KIT_PATH } from "./plan-kit";
 import { PR_STORY_KIT_CSS, PR_STORY_KIT_PATH } from "./pr-story-kit";
 import { linkRfcsInText } from "./rfc";
 import { document as pageDocument } from "./shell";
@@ -177,6 +178,10 @@ export const page = Effect.fn("spectre.canvas.compose.page")(function* (
   if (referencesAsset(html, PR_STORY_KIT_PATH)) {
     files[PR_STORY_KIT_PATH] = PR_STORY_KIT_CSS;
     warnings.push(`attached the Spectre PR story kit at ${PR_STORY_KIT_PATH}`);
+  }
+  if (referencesAsset(html, PLAN_KIT_PATH)) {
+    files[PLAN_KIT_PATH] = PLAN_KIT_CSS;
+    warnings.push(`attached the Spectre plan kit at ${PLAN_KIT_PATH}`);
   }
 
   const loads = externalLoads(html, files);

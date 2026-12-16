@@ -284,4 +284,20 @@ describe("page", () => {
       "attached the Spectre PR story kit at vendor/spectre-pr-story.css",
     );
   });
+
+  test("attaches the plan kit when the page links its stylesheet", async () => {
+    const source = complete(
+      '<link rel="stylesheet" href="vendor/spectre-plan.css">',
+      '<article class="spectre-plan"></article>',
+    );
+    const result = await page({ kind: "page", title: "Plan", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    const kit = composed.files["vendor/spectre-plan.css"] ?? "";
+    expect(kit).toContain(".spectre-plan {");
+    expect(kit).toContain(".gantt-bar");
+    expect(kit).toContain(".measure-table");
+    expect(kit).toContain(".gate-ticket");
+    expect(kit).toContain(".phase-card");
+    expect(composed.warnings).toContain("attached the Spectre plan kit at vendor/spectre-plan.css");
+  });
 });

@@ -16,6 +16,7 @@ import {
 import type { Evidence } from "../../tools/definitions/canvas/evidence";
 import { EXPLAINER_KIT_CSS } from "../../tools/definitions/canvas/explainer-kit";
 import { MAP_KIT_CSS } from "../../tools/definitions/canvas/map-kit";
+import { PLAN_KIT_CSS } from "../../tools/definitions/canvas/plan-kit";
 import { pr } from "../../tools/definitions/canvas/pr";
 import { PR_STORY_KIT_CSS } from "../../tools/definitions/canvas/pr-story-kit";
 import { document } from "../../tools/definitions/canvas/shell";
@@ -79,6 +80,15 @@ describe("the consistency check", () => {
       title: "PR story",
       styles: PR_STORY_KIT_CSS,
       body: '<article class="spectre-pr-story"></article>',
+    });
+    expect(designViolations(html)).toEqual([]);
+  });
+
+  test("passes a document styled with the plan kit", () => {
+    const html = documentShell({
+      title: "Plan",
+      styles: PLAN_KIT_CSS,
+      body: '<article class="spectre-plan"></article>',
     });
     expect(designViolations(html)).toEqual([]);
   });

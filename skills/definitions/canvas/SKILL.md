@@ -107,6 +107,12 @@ evidence cards, 12-column panel grid, check facts, inline diff notes, numbered
 timeline, and citation chips. Read `references/pr-story-layout.md` before you
 write the page.
 
+For a plan or phased roadmap, link `vendor/spectre-plan.css` in the page head.
+The tool attaches the plan kit with the goal and decision meta block, 12-column
+panel grid, roadmap gantt, phase cards, metrics and measurement table, numbered
+timeline, check list, gate ticket, and source timeline. Read
+`references/plan-layout.md` before you write the page.
+
 Call `tools.spectre.canvas` with `{ action: "publish", content: { kind: "page",
 title, html } }`. Report the artifact id and the relative URL.
 
