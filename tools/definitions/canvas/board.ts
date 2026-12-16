@@ -15,6 +15,7 @@ import type {
   KpiSection,
   TableSection,
 } from "./content";
+import { designProblem } from "./design";
 import { highlightBlock, languageForPath } from "./highlight";
 import { figure, headings, render as renderMarkdown } from "./markdown";
 import { firstLine } from "./read";
@@ -578,6 +579,10 @@ export const board = Effect.fn("spectre.canvas.board")(function* (
   const html = pageDocument({ title: content.title, body, toc: headings(body) });
   const files: Readonly<Record<string, string>> = { "index.html": html };
 
+  const design = designProblem(html);
+  if (design !== undefined) {
+    return { ok: false as const, problem: design.replace("the page", "the board page") };
+  }
   const external = externalLoads(html, files);
   if (external.length > 0) {
     return {

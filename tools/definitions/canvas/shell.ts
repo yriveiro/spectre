@@ -1,11 +1,13 @@
+import { documentShell, TOKEN_CSS } from "./design";
 import type { Heading } from "./markdown";
 
 /**
- * The one document shell every generated page is wrapped in. It owns the type
- * scale, the light/dark palette, the diff table, the navigator and the print
- * rules; a composer fills slots and never writes a stylesheet. Every value that
- * reaches an attribute or a text node passes `Bun.escapeHTML`, and the CSS names
- * no external asset, so a generated page is one self-contained file.
+ * The one document shell every generated page is wrapped in. It owns the page
+ * components, the diff table, the navigator and the print rules; tokens come
+ * from the design system and a composer fills slots and never writes a
+ * stylesheet. Every value that reaches an attribute or a text node passes
+ * `Bun.escapeHTML`, and the CSS names no external asset, so a generated page
+ * is one self-contained file.
  */
 
 export type TocEntry = Heading;
@@ -31,26 +33,6 @@ ${items}
 </ol>
 </nav>`;
 };
-
-const STYLE_PALETTE = `:root {
-  color-scheme: light dark;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --text-sm: 0.8125rem; --text-base: 1rem; --text-lg: 1.25rem; --text-xl: 1.75rem; --space: 0.5rem;
-  --bg: #fbfbf9; --surface: #f3f3ef; --surface-alt: #e8e8e2; --fg: #191917; --muted: #55554f;
-  --border: #c9c9c1; --accent: #7a4b00; --add-bg: #e6f4ea; --add-fg: #14532d; --del-bg: #fbe9e7; --del-fg: #7a1f1f;
-  --hl-k: #8b3400; --hl-s: #14532d; --hl-c: #6b6b63; --hl-n: #0f4c81; --hl-t: #6b21a8; --hl-f: #0b5394; --hl-p: #7a4b00;
-  --pele-bg: var(--bg); --pele-fg: var(--fg); --pele-muted: var(--muted); --pele-line: var(--border);
-  --pele-surface: var(--surface); --pele-surface-alt: var(--surface-alt); --pele-border: var(--border);
-  --pele-accent: var(--accent); --pele-radius: 4px; --pele-font: var(--font); --pele-font-mono: var(--mono);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161615; --surface: #1f1f1d; --surface-alt: #292927; --fg: #ecece7; --muted: #a8a8a0;
-    --border: #44443f; --accent: #f0b45e; --add-bg: #14301d; --add-fg: #b9f0c8; --del-bg: #3a1919; --del-fg: #ffc9c4;
-    --hl-k: #f0b45e; --hl-s: #98e2b1; --hl-c: #8e8e86; --hl-n: #86c5ff; --hl-t: #d4a5ff; --hl-f: #7cc4ff; --hl-p: #f2c97d;
-  }
-}`;
 
 const STYLE_BASE = `*, *::before, *::after { box-sizing: border-box; }
 html { background: var(--bg); }
@@ -148,6 +130,9 @@ table.data-table tbody tr:hover td { background: var(--surface); }
 .citation-badge { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--mono); font-size: var(--text-sm); color: var(--muted); background: var(--surface-alt); border: 1px solid var(--border); border-radius: 4px; padding: 0.1rem 0.45rem; }
 .callout[data-tone="risk"] { border-left-color: var(--del-fg); }
 .callout[data-tone="decision"] { border-left-color: var(--add-fg); }
+@media (pointer: coarse), (max-width: 720px) {
+  .pele-btn, .code-copy { min-height: var(--tap); }
+}
 @media (max-width: 720px) {
   main { padding: calc(var(--space) * 2) calc(var(--space) * 1.5) calc(var(--space) * 6); }
   .page-header h1 { font-size: var(--text-lg); }
@@ -155,11 +140,6 @@ table.data-table tbody tr:hover td { background: var(--surface); }
   table.diff td.code { min-width: 12rem; }
 }
 @media print {
-  :root {
-    color-scheme: light; --bg: #ffffff; --surface: #f6f6f4; --surface-alt: #ebebe7; --fg: #000000;
-    --muted: #3a3a36; --border: #9a9a94; --accent: #5a3700; --add-bg: #f0f8f2; --add-fg: #0f3d21; --del-bg: #fbf0ef; --del-fg: #5e1717;
-    --hl-k: #5a3700; --hl-s: #0f3d21; --hl-c: #55554f; --hl-n: #0a355c; --hl-t: #4c1778; --hl-f: #083b6a; --hl-p: #5a3700;
-  }
   .toc, .file-nav, .skip-link, .page-footer, .pele-controls, .diagram-fullscreen, .code-copy { display: none; }
   main { max-width: none; padding: 0; }
   a { color: inherit; text-decoration: underline; }
@@ -168,7 +148,7 @@ table.data-table tbody tr:hover td { background: var(--surface); }
   table.diff { font-size: 9pt; }
 }`;
 
-const STYLE = `\n${STYLE_PALETTE}\n${STYLE_BASE}\n${STYLE_COMPONENTS}\n${STYLE_INTERACTIVE}\n`;
+const STYLE = `\n${TOKEN_CSS}\n${STYLE_BASE}\n${STYLE_COMPONENTS}\n${STYLE_INTERACTIVE}\n`;
 
 const PELE_STAGE_INIT = `const clamp=(v,lo,hi)=>Math.min(Math.max(v,lo),hi);
 for(const fig of document.querySelectorAll("figure.diagram")){
@@ -277,17 +257,11 @@ export const document = ({ title, body, toc = [] }: DocumentInput): string => {
     body.includes('class="diagram"') ||
     body.includes("data-code-copy") ||
     body.includes("data-table");
-  const runtime = needsRuntime ? `\n${PELE_RUNTIME}` : "";
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${Bun.escapeHTML(title)}</title>
-<style>${STYLE}</style>
-</head>
-<body>
-<a class="skip-link" href="#main">Skip to content</a>
+  const runtime = needsRuntime ? PELE_RUNTIME : "";
+  return documentShell({
+    title,
+    styles: STYLE,
+    body: `<a class="skip-link" href="#main">Skip to content</a>
 <header class="page-header">
 <p class="kicker">Spectre canvas</p>
 <h1>${Bun.escapeHTML(title)}</h1>
@@ -296,8 +270,7 @@ export const document = ({ title, body, toc = [] }: DocumentInput): string => {
 ${tocHtml(toc)}
 ${body}
 </main>
-<footer class="page-footer"><p>Built by Spectre. This page loads no external asset.</p></footer>${runtime}
-</body>
-</html>
-`;
+<footer class="page-footer"><p>Built by Spectre. This page loads no external asset.</p></footer>`,
+    scripts: runtime,
+  });
 };

@@ -133,6 +133,14 @@ const htmlOf = (result: ReturnType<typeof pr>): string => {
 };
 
 describe("validation", () => {
+  test("a risk verdict in the review text refuses instead of publishing", () => {
+    const result = pr(evidence(), review({ summary: "This change is SAFE to merge." }));
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("expected a refusal");
+    expect(result.problem).toContain("SAFE");
+    expect(result.problem).toContain("not verdicts");
+  });
+
   test("an unknown group path refuses and names a basename match", () => {
     const result = pr(
       evidence(),

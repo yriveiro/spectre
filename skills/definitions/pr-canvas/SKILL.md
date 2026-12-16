@@ -93,6 +93,11 @@ position, the review path, the change map, the side-by-side Base/Head diff, and
 the limits section. Do not restate it, and do not name a filename, a path, a
 launcher, or an HTML tag.
 
+The composer refuses review text that contains a risk verdict (`SAFE`,
+`LOW RISK`, `MERGEABLE`, `NO IMPACT`, `VERIFIED PR`). Report evidence, changes,
+and questions instead. The page renders through the shared canvas design
+system and a consistency failure refuses the publish.
+
 Update with `{ action: "update", id, content }`. The id and URL stay.
 
 ## Outputs

@@ -9,6 +9,7 @@ import {
 } from "./check";
 import type { Composed, DiagramContent, PageContent, ReportContent } from "./content";
 import type { D3Resolver } from "./d3";
+import { designAdvisories, designProblem } from "./design";
 import { figure, headings, render as renderMarkdown } from "./markdown";
 import { document as pageDocument } from "./shell";
 
@@ -41,6 +42,15 @@ export const generated = (html: string, files: Readonly<Record<string, string>>)
   };
 };
 
+export const generatedDocument = (
+  html: string,
+  files: Readonly<Record<string, string>>,
+): Guarded => {
+  const problem = designProblem(html);
+  if (problem !== undefined) return { ok: false as const, problem };
+  return generated(html, files);
+};
+
 export const report = (content: ReportContent): Composed => {
   const rendered = renderMarkdown(content.markdown);
   if (!rendered.ok) return rendered;
@@ -54,7 +64,7 @@ export const report = (content: ReportContent): Composed => {
 
   const html = pageDocument({ title: content.title, body, toc: headings(body) });
   const files: Readonly<Record<string, string>> = { "index.html": html };
-  const guarded = generated(html, files);
+  const guarded = generatedDocument(html, files);
   if (!guarded.ok) return guarded;
 
   return {
@@ -81,7 +91,7 @@ ${built.value}
 </section>`;
   const html = pageDocument({ title: content.title, body });
   const files: Readonly<Record<string, string>> = { "index.html": html };
-  const guarded = generated(html, files);
+  const guarded = generatedDocument(html, files);
   if (!guarded.ok) return guarded;
 
   return { ok: true as const, title: content.title, files, warnings: guarded.warnings };
@@ -128,6 +138,7 @@ export const page = Effect.fn("spectre.canvas.compose.page")(function* (
     warnings.push(
       "the page has no <title>; the artifact title is separate, but the document itself has no title",
     );
+  warnings.push(...designAdvisories(content.html));
 
   const unsafe = unsafeLinks(content.html);
   if (unsafe.length > 0)

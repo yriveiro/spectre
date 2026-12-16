@@ -1,8 +1,9 @@
 import { Effect } from "effect";
 import type { BrainSnapshot, NeuronNode } from "../brain";
-import { generated } from "./compose";
+import { generated, generatedDocument } from "./compose";
 import type { BrainContent } from "./content";
 import type { D3Resolver } from "./d3";
+import { documentShell, TOKEN_CSS } from "./design";
 import { safeJson } from "./json";
 import { render as renderMarkdown } from "./markdown";
 
@@ -60,29 +61,6 @@ const renderBodyHtml = (neuron: NeuronNode, warnings: Array<string>): string | n
   warnings.push(...built.value.warnings, ...checked.warnings);
   return built.value.html;
 };
-
-const PALETTE_CSS = `
-:root {
-  color-scheme: light dark;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --bg: #fbfbf9; --surface: #f3f3ef; --surface-alt: #e8e8e2;
-  --fg: #191917; --muted: #5d5d56; --border: #cecec5; --accent: #8a5600;
-  --decision: #2563eb; --gotcha: #d97706; --constraint: #dc2626;
-  --feature: #059669; --lesson: #7c3aed; --relates: #0891b2;
-  --supersedes: #78716c; --contradicts: #dc2626; --derived: #7c3aed;
-  --latent: #9ca3af; --alert: #dc2626; --cortex: #ca8a04;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141413; --surface: #1d1d1b; --surface-alt: #272724;
-    --fg: #ecece6; --muted: #9e9e95; --border: #3a3a35; --accent: #f2b45a;
-    --decision: #60a5fa; --gotcha: #fbbf24; --constraint: #f87171;
-    --feature: #34d399; --lesson: #c084fc; --relates: #22d3ee;
-    --supersedes: #9ca3af; --contradicts: #fb7185; --derived: #c084fc;
-    --latent: #6b7280; --alert: #fb7185; --cortex: #facc15;
-  }
-}`;
 
 const SHELL_CSS = `
 *, *::before, *::after { box-sizing: border-box; }
@@ -151,7 +129,7 @@ aside.dossier { border-left: 1px solid var(--border); background: var(--surface)
 .chip { display: inline-block; font: 11px/1.3 var(--mono); padding: 2px 6px; border-radius: 4px; background: var(--surface-alt); border: 1px solid var(--border); cursor: pointer; margin: 2px 3px 2px 0; color: var(--fg); }
 .chip:hover { border-color: var(--accent); }
 .alert-banner { padding: 8px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--alert) 55%, var(--border)); background: color-mix(in srgb, var(--alert) 11%, var(--bg)); font-size: 12px; }
-.tooltip { position: absolute; pointer-events: none; opacity: 0; background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11.5px; max-width: 310px; box-shadow: 0 4px 14px rgba(0,0,0,0.22); z-index: 20; transition: opacity 0.1s; }`;
+.tooltip { position: absolute; pointer-events: none; opacity: 0; background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11.5px; max-width: 310px; box-shadow: 0 4px 14px color-mix(in srgb, var(--fg) 22%, transparent); z-index: 20; transition: opacity 0.1s; }`;
 
 const BOOT_JS = `
 const KIND_ORDER = ["constraint", "gotcha", "decision", "feature", "lesson"];
@@ -469,7 +447,7 @@ const BODY_SHELL_HTML = `
   </div>`;
 
 const buildBrainDocument = (title: string, version: string, payload: ClientPayload): string => {
-  const styles = [PALETTE_CSS, SHELL_CSS, PANELS_CSS, DOSSIER_CSS].join("\n");
+  const styles = [TOKEN_CSS, SHELL_CSS, PANELS_CSS, DOSSIER_CSS].join("\n");
   const script = [
     `const SNAP = ${safeJson(payload)};`,
     BOOT_JS,
@@ -480,26 +458,18 @@ const buildBrainDocument = (title: string, version: string, payload: ClientPaylo
     CORTEX_MAP_JS,
     LINEAGE_CONTROLS_JS,
   ].join("\n");
-  return [
-    "<!doctype html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    `<meta name="d3-version" content="${Bun.escapeHTML(version)}">`,
-    `<title>${Bun.escapeHTML(title)}</title>`,
-    '<script src="vendor/d3.min.js"></script>',
-    `<style>${styles}</style>`,
-    "</head>",
-    "<body>",
-    '<div class="app">',
-    `<header><div class="brand"><h1>${Bun.escapeHTML(title)}</h1><p>Canonical Spectre Brain inspector over <code>.spectre/brain/</code></p></div><div class="vitals" id="vitalsBar"></div></header>`,
-    BODY_SHELL_HTML,
-    "</div>",
-    `<script>${script}</script>`,
-    "</body>",
-    "</html>",
-  ].join("\n");
+  return documentShell({
+    title,
+    styles,
+    head: `<meta name="d3-version" content="${Bun.escapeHTML(version)}">\n<script src="vendor/d3.min.js"></script>`,
+    body: [
+      '<div class="app">',
+      `<header><div class="brand"><h1>${Bun.escapeHTML(title)}</h1><p>Canonical Spectre Brain inspector over <code>.spectre/brain/</code></p></div><div class="vitals" id="vitalsBar"></div></header>`,
+      BODY_SHELL_HTML,
+      "</div>",
+    ].join("\n"),
+    scripts: `<script>${script}</script>`,
+  });
 };
 
 export const composeBrain = Effect.fn("spectre.canvas.composeBrain")(function* (
@@ -538,7 +508,7 @@ export const composeBrain = Effect.fn("spectre.canvas.composeBrain")(function* (
     "vendor/d3.min.js": resolvedD3.value.content,
   };
 
-  const guarded = generated(html, files);
+  const guarded = generatedDocument(html, files);
   if (!guarded.ok) return guarded;
 
   return {

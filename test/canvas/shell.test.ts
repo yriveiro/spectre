@@ -61,7 +61,7 @@ describe("the document shell", () => {
   test("is one complete document", () => {
     const html = document({ title: "T", body: "" });
     expect(html.startsWith("<!doctype html>")).toBe(true);
-    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<html lang="en" data-design-system="spectre-canvas">');
     expect(html).toContain("</html>");
   });
 });

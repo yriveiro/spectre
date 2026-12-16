@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import { deadAnchors, externalLoads, outboundLinks, unsafeLinks } from "./check";
 import type { Composed, Group, Point, Review } from "./content";
+import { designProblem } from "./design";
 import type { Evidence } from "./evidence";
 import { highlightLine, languageForPath } from "./highlight";
 import { render as renderMarkdown } from "./markdown";
@@ -63,6 +64,33 @@ type Line =
 const esc = (text: string): string => Bun.escapeHTML(text);
 
 const quote = (value: string): string => `"${value}"`;
+
+const RISK_VERDICTS = ["SAFE", "LOW RISK", "MERGEABLE", "NO IMPACT", "VERIFIED PR"];
+
+export const findRiskVerdict = (text: string): string | undefined => {
+  for (const verdict of RISK_VERDICTS) {
+    const pattern = new RegExp(`(?<![A-Za-z])${verdict.replace(" ", "[\\s_-]+")}(?![A-Za-z])`, "i");
+    if (pattern.test(text)) return verdict;
+  }
+  return undefined;
+};
+
+const reviewVerdict = (review: Review): string | undefined => {
+  const texts: Array<string> = [review.summary];
+  for (const group of review.groups) {
+    texts.push(group.heading, group.note ?? "");
+  }
+  for (const point of review.points) {
+    texts.push(point.text, point.note ?? "");
+    if (point.kind === "requirement") texts.push(point.source);
+  }
+  for (const unknown of review.unknowns ?? []) texts.push(unknown);
+  for (const text of texts) {
+    const verdict = findRiskVerdict(text);
+    if (verdict !== undefined) return verdict;
+  }
+  return undefined;
+};
 
 const basenameHint = (path: string, paths: ReadonlyArray<string>): string => {
   const near = paths.filter((one) => basename(one) === basename(path)).slice(0, 3);
@@ -552,6 +580,12 @@ const titleOfSubject = (evidence: Evidence): string => {
 export const pr = (evidence: Evidence, review: Review): Composed => {
   const validated = validate(evidence, review);
   if (!validated.ok) return validated;
+  const verdict = reviewVerdict(review);
+  if (verdict !== undefined)
+    return {
+      ok: false,
+      problem: `the review contains the risk verdict "${verdict}"; report evidence, changes, and questions, not verdicts`,
+    };
 
   const summary = renderMarkdown(review.summary);
   if (!summary.ok)
@@ -592,6 +626,8 @@ ${sections.join("\n")}
     };
 
   const files: Readonly<Record<string, string>> = { "index.html": html };
+  const design = designProblem(html);
+  if (design !== undefined) return { ok: false, problem: design };
   const external = externalLoads(html, files);
   if (external.length > 0)
     return {

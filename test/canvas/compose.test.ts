@@ -203,4 +203,11 @@ describe("page", () => {
     if (result.ok) throw new Error("expected a refusal");
     expect(result.problem).toContain("javascript:alert(1)");
   });
+
+  test("warns about raw colors in a freeform page without refusing it", async () => {
+    const source = complete("<style>body { color: #123456; }</style>", "<p>x</p>");
+    const result = await page({ kind: "page", title: "T", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    expect(composed.warnings.some((one) => one.includes("design-system/raw-color"))).toBe(true);
+  });
 });

@@ -32,6 +32,15 @@ is a drawing rather than a report or a designed UI.
   rolling window and renders a `board`.
 - A pull request is `pr-canvas`, not any of the above.
 
+## Design system
+
+Code renders `report`, `diagram`, `board`, `brain`, `session`, and `pr` through
+one shared design system with light, dark, and print tokens and one document
+shell. A consistency check runs at compose time. A raw color, a non-token
+font, a label below 10px, a duplicate id, an undefined token, a missing theme
+token, or a contrast failure refuses the publish. A `page` stays freeform and
+the same checks return as warnings on its publish result.
+
 ## Report
 
 Write Markdown. Code blocks are syntax-highlighted on the host automatically. A

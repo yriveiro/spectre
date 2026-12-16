@@ -1,29 +1,14 @@
 import { Effect } from "effect";
-import { generated } from "./compose";
+import { generatedDocument } from "./compose";
 import type { D3Resolver } from "./d3";
+import { documentShell, TOKEN_CSS } from "./design";
 import { safeJson } from "./json";
 import type { SessionDagPayload } from "./session-graph";
 
 const STYLES = `
-:root {
-  color-scheme: light dark;
-  --bg: #fbfbf9; --surface: #f3f3ef; --surface-alt: #e8e8e2;
-  --fg: #191917; --muted: #5d5d56; --border: #cecec5; --accent: #8a5600;
-  --prompt: #059669; --step: #2563eb; --tool: #0891b2; --subagent: #7c3aed;
-  --compaction: #d97706; --idle: #78716c; --shell: #586082; --error: #dc2626;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141413; --surface: #1d1d1b; --surface-alt: #272724;
-    --fg: #ecece6; --muted: #9e9e95; --border: #3a3a35; --accent: #f2b45a;
-    --prompt: #34d399; --step: #60a5fa; --tool: #22d3ee; --subagent: #c084fc;
-    --compaction: #fbbf24; --idle: #9ca3af; --shell: #a5b4fc; --error: #fb7185;
-  }
-}
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr);
-  background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, sans-serif; }
+  background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font); }
 header { display: flex; flex-wrap: wrap; gap: .8rem 2rem; align-items: center; justify-content: space-between;
   padding: .8rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface); }
 h1, h2, h3, p { margin: 0; }
@@ -438,18 +423,11 @@ export const composeSession = Effect.fn("spectre.canvas.composeSession")(functio
 
   const { version, content } = bundle.value;
   const title = `${payload.title} · Session DAG`;
-  const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="d3-version" content="${Bun.escapeHTML(version)}">
-<title>${Bun.escapeHTML(title)}</title>
-<script src="vendor/d3.min.js"></script>
-<style>${STYLES}</style>
-</head>
-<body>
-<header>
+  const html = documentShell({
+    title,
+    styles: `${TOKEN_CSS}\n${STYLES}`,
+    head: `<meta name="d3-version" content="${Bun.escapeHTML(version)}">\n<script src="vendor/d3.min.js"></script>`,
+    body: `<header>
   <div><h1>${Bun.escapeHTML(payload.title)}</h1><small id="session-id">${Bun.escapeHTML(payload.sessionID)}</small><p id="resume"></p>${partialBanner(payload.warnings)}</div>
   <div class="controls">
     <button id="fit" type="button" title="Fit to view (f)">Fit to view</button>
@@ -463,13 +441,11 @@ export const composeSession = Effect.fn("spectre.canvas.composeSession")(functio
 <main>
   <figure aria-label="Layered session graph"><svg id="graph" aria-label="Session DAG"></svg><p id="empty" hidden>No active-context messages in view.</p><output id="search-status" aria-live="polite"></output></figure>
   <aside id="inspector" aria-label="Inspector"></aside>
-</main>
-<script id="session-dag-data" type="application/json">${safeJson(payload)}</script>
-<script>${CLIENT}</script>
-</body>
-</html>`;
+</main>`,
+    scripts: `<script id="session-dag-data" type="application/json">${safeJson(payload)}</script>\n<script>${CLIENT}</script>`,
+  });
   const files = { "index.html": html, "vendor/d3.min.js": content };
-  const guarded = generated(html, files);
+  const guarded = generatedDocument(html, files);
   if (!guarded.ok) return guarded;
 
   return {
