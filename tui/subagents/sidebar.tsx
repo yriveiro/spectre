@@ -6,8 +6,8 @@ import {
   formatCost,
   formatTokens,
   newTokens,
-  profileLabel,
   type SessionUsage,
+  sidebarLabel,
   type TokenTotals,
   totalTokens,
 } from "./usage.ts";
@@ -38,7 +38,7 @@ export const subagentsSidebar = (input: {
     },
     rows: () =>
       usedRows(input.report()).map((row) => ({
-        label: profileLabel(row),
+        label: sidebarLabel(row),
         value: `${tokenSplit(row.tokens)} ${formatCost(row.cost)}`,
         marker: {
           text: row.running ? "●" : "○",
