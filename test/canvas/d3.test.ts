@@ -5,7 +5,7 @@ import {
   bundle as bundleEffect,
   readBundle as readBundleEffect,
   version as versionEffect,
-} from "../../tools/definitions/canvas/d3";
+} from "../../tools/definitions/canvas/assets";
 
 const readBundle = (root: string) => Effect.runPromise(readBundleEffect(root));
 const bundle = () => Effect.runPromise(bundleEffect());

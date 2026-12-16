@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseDiff } from "../../tools/definitions/canvas/parse";
+import { parseDiff } from "../../tools/definitions/canvas/diff/parse";
 
 const TWO_HUNK = `diff --git a/src/app.ts b/src/app.ts
 index 1111111..2222222 100644

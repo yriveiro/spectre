@@ -1,5 +1,5 @@
-import type { CollectedOutput } from "../nocturna";
-import type { BoardContent, BoardSection, ChartDatum, KpiSection } from "./content";
+import type { CollectedOutput } from "../../nocturna";
+import type { BoardContent, BoardSection, ChartDatum, KpiSection } from "../contract";
 
 type Collection = typeof CollectedOutput.Type;
 type Tokens = Collection["totals"]["tokens"];
@@ -16,7 +16,7 @@ const percent = new Intl.NumberFormat("en-US", {
 }).format;
 
 const overview = ({ sessions, totals }: Collection): KpiSection => ({
-  id: "overview",
+  key: "overview",
   kind: "kpi",
   heading: "Batch totals",
   items: [
@@ -46,7 +46,7 @@ const barChart = (
   const positive = data.filter(({ value }) => value > 0);
   return positive.length === 0
     ? []
-    : [{ id, kind: "chart", heading, chart: "horizontal-bar", unit, data: positive }];
+    : [{ key: id, kind: "chart", heading, chart: "horizontal-bar", unit, data: positive }];
 };
 
 const toolSections = (tools: Collection["topTools"]): BoardSection[] => [
@@ -57,7 +57,7 @@ const toolSections = (tools: Collection["topTools"]): BoardSection[] => [
     tools.map(({ name, calls }) => ({ label: name, value: calls })),
   ),
   {
-    id: "top-tools",
+    key: "top-tools",
     kind: "table",
     heading: "Top tools",
     columns: ["Tool", "Calls", "Errors"],
@@ -77,7 +77,7 @@ const skillSections = (skills: Collection["topSkills"]): BoardSection[] => [
     skills.map(({ skill, sessions }) => ({ label: skill, value: sessions })),
   ),
   {
-    id: "top-skills",
+    key: "top-skills",
     kind: "table",
     heading: "Top skills",
     columns: [
@@ -109,7 +109,7 @@ const skillSections = (skills: Collection["topSkills"]): BoardSection[] => [
 
 const coverageSections = ({ skillCoverage, skillCoUse }: Collection): BoardSection[] => [
   {
-    id: "skill-coverage",
+    key: "skill-coverage",
     kind: "kpi",
     heading: "Skill telemetry coverage",
     items: [
@@ -121,7 +121,7 @@ const coverageSections = ({ skillCoverage, skillCoUse }: Collection): BoardSecti
     ],
   },
   {
-    id: "skill-co-use",
+    key: "skill-co-use",
     kind: "table",
     heading: "Skill co-use",
     columns: ["Skill", "Paired skill", "Shared sessions", "Shared turns", "Jaccard overlap"],
@@ -141,7 +141,7 @@ const coverageSections = ({ skillCoverage, skillCoUse }: Collection): BoardSecti
 
 const sessionSections = (sessions: Collection["sessions"]): BoardSection[] => [
   {
-    id: "sessions",
+    key: "sessions",
     kind: "table",
     heading: "Sessions by anomaly score",
     columns: ["Session ID", "Title", "Agent", "Outcome", "Anomaly score", "Cost", "Active tokens"],
@@ -160,7 +160,7 @@ const sessionSections = (sessions: Collection["sessions"]): BoardSection[] => [
         : "Active tokens are input, output, and reasoning tokens.",
   },
   {
-    id: "session-activity",
+    key: "session-activity",
     kind: "table",
     heading: "Session activity",
     columns: [
@@ -193,7 +193,7 @@ const decodePapercutDisplay = (value: string): string =>
 const collectionCallouts = ({ unreadable, truncated, papercuts }: Collection): BoardSection[] => {
   const sections: BoardSection[] = [
     {
-      id: "papercuts",
+      key: "papercuts",
       kind: "callout",
       heading: "Papercuts",
       tone: papercuts.scanTruncated ? "risk" : "info",
@@ -205,7 +205,7 @@ const collectionCallouts = ({ unreadable, truncated, papercuts }: Collection): B
   ];
   if (papercuts.status === "ok" && papercuts.topGroups.length > 0) {
     sections.push({
-      id: "top-papercuts",
+      key: "top-papercuts",
       kind: "table",
       heading: "Top open papercut groups",
       columns: ["Group ID", "Target type", "Target", "Occurrences", "Projects", "Reopened"],
@@ -221,7 +221,7 @@ const collectionCallouts = ({ unreadable, truncated, papercuts }: Collection): B
   }
   if (unreadable.length > 0) {
     sections.push({
-      id: "unreadable-sessions",
+      key: "unreadable-sessions",
       kind: "callout",
       heading: "Unreadable sessions",
       tone: "risk",
@@ -230,7 +230,7 @@ const collectionCallouts = ({ unreadable, truncated, papercuts }: Collection): B
   }
   if (truncated) {
     sections.push({
-      id: "truncated-scan",
+      key: "truncated-scan",
       kind: "callout",
       heading: "Truncated session scan",
       tone: "risk",

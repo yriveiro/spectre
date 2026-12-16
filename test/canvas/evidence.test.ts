@@ -7,13 +7,13 @@ import {
   EvidenceIoError,
   load as loadEffect,
   write as writeEffect,
-} from "../../tools/definitions/canvas/evidence";
+} from "../../tools/definitions/canvas/diff/evidence";
 
 const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
 const load = (...args: Parameters<typeof loadEffect>) => Effect.runPromise(loadEffect(...args));
 
-import type { ParsedFile } from "../../tools/definitions/canvas/parse";
-import type { CrossCheck, Read } from "../../tools/definitions/canvas/read";
+import type { ParsedFile } from "../../tools/definitions/canvas/diff/parse";
+import type { CrossCheck, Read } from "../../tools/definitions/canvas/diff/read";
 
 const TMP = Bun.env.TMPDIR ?? "/tmp";
 
@@ -105,6 +105,15 @@ describe("evidence", () => {
     expect(el.token.startsWith("local-")).toBe(true);
     // cleanup
     await rm(join(CACHE_ROOT, digestOf(projectA)), { recursive: true, force: true });
+  });
+
+  test("writes through a staging directory and leaves no staging residue", async () => {
+    const written = await write(projectA, makeRead("pr"));
+    const base = join(CACHE_ROOT, digestOf(projectA));
+    const staging = [...new Bun.Glob("*.tmp-*").scanSync({ cwd: base })];
+    expect(staging).toEqual([]);
+    expect(await load(projectA, written.token)).toBeDefined();
+    await rm(base, { recursive: true, force: true });
   });
 
   test("token pattern rejects ../, absolute path, empty", async () => {

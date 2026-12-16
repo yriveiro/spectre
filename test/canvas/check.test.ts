@@ -7,7 +7,7 @@ import {
   outboundLinks,
   titleOf,
   unsafeLinks,
-} from "../../tools/definitions/canvas/check";
+} from "../../tools/definitions/canvas/render/html";
 
 describe("externalLoads", () => {
   test("a CDN script is external", () => {

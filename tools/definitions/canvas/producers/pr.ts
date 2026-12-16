@@ -1,11 +1,12 @@
 import { basename } from "node:path";
-import { deadAnchors, externalLoads, outboundLinks, unsafeLinks } from "./check";
-import type { Composed, Group, Point, Review } from "./content";
-import type { Evidence } from "./evidence";
-import { highlightLine, languageForPath } from "./highlight";
-import { render as renderMarkdown } from "./markdown";
-import type { DiffRow, ParsedFile, ReadFile, RemovedRow } from "./parse";
-import { document as pageDocument } from "./shell";
+import type { Group, Point, Review } from "../contract";
+import type { Evidence } from "../diff/evidence";
+import type { DiffRow, ParsedFile, ReadFile, RemovedRow } from "../diff/parse";
+import { type CanvasPlan, canvasPlan } from "../document";
+import { type Diagnostic, diagnostic, fail, type Outcome, succeed } from "../problem";
+import { highlightLine, languageForPath } from "../render/highlight";
+import { render as renderMarkdown } from "../render/markdown";
+import { linkRfcsInText } from "../render/rfc";
 
 /**
  * The PR composer. It validates every path and line in the review against the
@@ -41,10 +42,6 @@ type Validated = {
   readonly warnings: ReadonlyArray<string>;
 };
 
-type Validation =
-  | { readonly ok: true; readonly value: Validated }
-  | { readonly ok: false; readonly problem: string };
-
 type Cell = {
   readonly line: number;
   readonly text: string;
@@ -63,6 +60,33 @@ type Line =
 const esc = (text: string): string => Bun.escapeHTML(text);
 
 const quote = (value: string): string => `"${value}"`;
+
+const RISK_VERDICTS = ["SAFE", "LOW RISK", "MERGEABLE", "NO IMPACT", "VERIFIED PR"];
+
+export const findRiskVerdict = (text: string): string | undefined => {
+  for (const verdict of RISK_VERDICTS) {
+    const pattern = new RegExp(`(?<![A-Za-z])${verdict.replace(" ", "[\\s_-]+")}(?![A-Za-z])`, "i");
+    if (pattern.test(text)) return verdict;
+  }
+  return undefined;
+};
+
+const reviewVerdict = (review: Review): string | undefined => {
+  const texts: Array<string> = [review.summary];
+  for (const group of review.groups) {
+    texts.push(group.heading, group.note ?? "");
+  }
+  for (const point of review.points) {
+    texts.push(point.text, point.note ?? "");
+    if (point.kind === "requirement") texts.push(point.source);
+  }
+  for (const unknown of review.unknowns ?? []) texts.push(unknown);
+  for (const text of texts) {
+    const verdict = findRiskVerdict(text);
+    if (verdict !== undefined) return verdict;
+  }
+  return undefined;
+};
 
 const basenameHint = (path: string, paths: ReadonlyArray<string>): string => {
   const near = paths.filter((one) => basename(one) === basename(path)).slice(0, 3);
@@ -127,7 +151,7 @@ const rangeOf = (file: ReadFile, side: "base" | "head"): string => {
   return `that file's ${side} side covers lines ${lines.ranges}`;
 };
 
-const validate = (evidence: Evidence, review: Review): Validation => {
+const validate = (evidence: Evidence, review: Review): Outcome<Validated> => {
   const byPath = new Map<string, ParsedFile>();
   for (const file of evidence.files) if (!byPath.has(file.path)) byPath.set(file.path, file);
   const paths = [...byPath.keys()];
@@ -138,7 +162,11 @@ const validate = (evidence: Evidence, review: Review): Validation => {
     for (const path of group.paths) {
       const file = byPath.get(path);
       if (file === undefined)
-        return { ok: false, problem: unknownPath(`group ${quote(group.heading)}`, path, paths) };
+        return fail(
+          diagnostic("pr/unknown-path", unknownPath(`group ${quote(group.heading)}`, path, paths), {
+            repair: `use one of the changed paths in the diff; same basename: ${basenameHint(path, paths).replace(/^; inventory paths with the same basename: /, "") || "none"}`,
+          }),
+        );
       entries.push({ path, file });
     }
     groups.push({ group, paths: entries });
@@ -149,13 +177,15 @@ const validate = (evidence: Evidence, review: Review): Validation => {
     for (const entry of group.paths) {
       const first = owner.get(entry.path);
       if (first !== undefined)
-        return {
-          ok: false,
-          problem:
+        return fail(
+          diagnostic(
+            "pr/duplicate-path",
             first === group.group.heading
               ? `${quote(entry.path)} is listed twice in group ${quote(first)}`
               : `${quote(entry.path)} is listed in two groups: ${quote(first)} and ${quote(group.group.heading)}`,
-        };
+            { repair: "list each changed path in at most one group" },
+          ),
+        );
       owner.set(entry.path, group.group.heading);
     }
   }
@@ -165,28 +195,48 @@ const validate = (evidence: Evidence, review: Review): Validation => {
     const ordinal = index + 1;
     const file = byPath.get(point.at.path);
     if (file === undefined)
-      return { ok: false, problem: unknownPath(`point ${ordinal}`, point.at.path, paths) };
+      return fail(
+        diagnostic("pr/unknown-path", unknownPath(`point ${ordinal}`, point.at.path, paths), {
+          repair: `use one of the changed paths in the diff${
+            basenameHint(point.at.path, paths) === ""
+              ? ""
+              : `; same basename: ${basenameHint(point.at.path, paths).replace(/^; inventory paths with the same basename: /, "")}`
+          }`,
+        }),
+      );
     if (file.status === "unreadable")
-      return {
-        ok: false,
-        problem: `point ${ordinal} cites ${quote(point.at.path)}, which could not be read: ${file.reason}`,
-      };
+      return fail(
+        diagnostic(
+          "pr/unreadable-path",
+          `point ${ordinal} cites ${quote(point.at.path)}, which could not be read: ${file.reason}`,
+          { repair: `cite a readable changed path, not ${quote(point.at.path)}` },
+        ),
+      );
     if (!Number.isInteger(point.at.line))
-      return {
-        ok: false,
-        problem: `point ${ordinal} cites ${point.at.line}, which is not a line number`,
-      };
+      return fail(
+        diagnostic(
+          "pr/line-range",
+          `point ${ordinal} cites ${point.at.line}, which is not a line number`,
+          { repair: "use a positive integer line number from the cited side" },
+        ),
+      );
     const lines = sideLines(file, point.at.side);
     if (!lines.numbers.has(point.at.line))
-      return {
-        ok: false,
-        problem: `point ${ordinal} cites line ${point.at.line} on the ${point.at.side} side of ${quote(point.at.path)}, but ${rangeOf(file, point.at.side)}`,
-      };
+      return fail(
+        diagnostic(
+          "pr/line-range",
+          `point ${ordinal} cites line ${point.at.line} on the ${point.at.side} side of ${quote(point.at.path)}, but ${rangeOf(file, point.at.side)}`,
+          { repair: `use a line from the ${point.at.side} side of ${quote(point.at.path)}` },
+        ),
+      );
     if (point.kind === "requirement" && point.source.trim() === "")
-      return {
-        ok: false,
-        problem: `requirement ${ordinal} has a blank source; a requirement must name where it came from`,
-      };
+      return fail(
+        diagnostic(
+          "pr/blank-source",
+          `requirement ${ordinal} has a blank source; a requirement must name where it came from`,
+          { repair: "set source to the requirement, spec, or issue the point satisfies" },
+        ),
+      );
     points.push({ point, ordinal, file });
   }
 
@@ -208,7 +258,7 @@ const validate = (evidence: Evidence, review: Review): Validation => {
     );
   warnings.push(...evidence.problems);
 
-  return { ok: true, value: { groups, ungrouped, points, warnings } };
+  return succeed({ groups, ungrouped, points, warnings });
 };
 
 const cellsOf = (rows: ReadonlyArray<DiffRow>): ReadonlyArray<Line> => {
@@ -275,15 +325,17 @@ const KIND_LABEL: Record<Point["kind"], string> = {
   question: "Question",
 };
 
+const prose = (value: string): string => linkRfcsInText(value);
+
 const annotationHtml = ({ ordinal, point }: Placement): string => {
   const label = KIND_LABEL[point.kind];
   const source =
-    point.kind === "requirement" ? `<p class="source">Source: ${esc(point.source)}</p>` : "";
+    point.kind === "requirement" ? `<p class="source">Source: ${prose(point.source)}</p>` : "";
   const note =
     point.note === undefined || point.note.trim() === ""
       ? ""
-      : `<p class="note">${esc(point.note)}</p>`;
-  return `<tr class="annotation" id="p-${ordinal}"><td colspan="4"><p class="point point-${point.kind}"><span class="badge">${label}</span> ${esc(point.text)}</p>${source}${note}</td></tr>`;
+      : `<p class="note">${prose(point.note)}</p>`;
+  return `<tr class="annotation" id="p-${ordinal}"><td colspan="4"><p class="point point-${point.kind}"><span class="badge">${label}</span> ${prose(point.text)}</p>${source}${note}</td></tr>`;
 };
 
 const placementsFor = (
@@ -377,14 +429,14 @@ const reviewPath = (points: ReadonlyArray<ResolvedPoint>): string => {
         .map(({ point, ordinal }) => {
           const source =
             point.kind === "requirement"
-              ? `<p class="source">Source: ${esc(point.source)}</p>`
+              ? `<p class="source">Source: ${prose(point.source)}</p>`
               : "";
           const note =
             point.note === undefined || point.note.trim() === ""
               ? ""
-              : `<p class="note">${esc(point.note)}</p>`;
+              : `<p class="note">${prose(point.note)}</p>`;
           return `<li class="point point-${point.kind}">
-<p>${esc(point.text)}</p>
+<p>${prose(point.text)}</p>
 ${source}${note}
 <p class="at"><a href="#p-${ordinal}">${esc(point.at.path)}:${point.at.line} (${point.at.side})</a></p>
 </li>`;
@@ -413,9 +465,9 @@ const changeMap = (validated: Validated): string => {
     const note =
       group.note === undefined || group.note.trim() === ""
         ? ""
-        : `<p class="note">${esc(group.note)}</p>`;
+        : `<p class="note">${prose(group.note)}</p>`;
     return `<div class="group">
-<h3>${esc(group.heading)}</h3>
+<h3>${prose(group.heading)}</h3>
 ${note}
 <ul>
 ${items}
@@ -509,7 +561,7 @@ const limits = (evidence: Evidence, validated: Validated, review: Review): strin
   ];
 
   for (const unknown of review.unknowns ?? [])
-    items.push(`<strong>Unknown.</strong> ${esc(unknown)}`);
+    items.push(`<strong>Unknown.</strong> ${prose(unknown)}`);
 
   if (evidence.cross.kind === "mismatched") {
     const cross = evidence.cross;
@@ -549,15 +601,32 @@ const titleOfSubject = (evidence: Evidence): string => {
   }
 };
 
-export const pr = (evidence: Evidence, review: Review): Composed => {
+export const prPlan = (evidence: Evidence, review: Review): Outcome<CanvasPlan> => {
   const validated = validate(evidence, review);
-  if (!validated.ok) return validated;
+  if (validated._tag === "Failure") return validated;
+  const verdict = reviewVerdict(review);
+  if (verdict !== undefined)
+    return fail(
+      diagnostic(
+        "pr/risk-verdict",
+        `the review contains the risk verdict "${verdict}"; report evidence, changes, and questions, not verdicts`,
+        {
+          repair: "report the concrete facts and questions; leave the merge verdict to the reader",
+        },
+      ),
+    );
 
   const summary = renderMarkdown(review.summary);
   if (!summary.ok)
-    return { ok: false, problem: `the review summary could not be rendered: ${summary.problem}` };
+    return fail(
+      diagnostic(
+        "canvas/pr-review",
+        `the review summary could not be rendered: ${summary.problem}`,
+        { repair: "fix the Markdown or Mermaid block in review.summary, then publish again" },
+      ),
+    );
 
-  const placements = placementsFor(validated.value.points);
+  const placements = placementsFor(validated.success.points);
   const sections: Array<string> = [];
   for (const file of evidence.files) {
     sections.push(file.status === "read" ? fileSection(file, placements) : unreadableSection(file));
@@ -569,53 +638,31 @@ export const pr = (evidence: Evidence, review: Review): Composed => {
 <h2 id="summary">Summary</h2>
 ${summary.value.html}
 </section>`,
-    reviewPath(validated.value.points),
-    changeMap(validated.value),
+    reviewPath(validated.success.points),
+    changeMap(validated.success),
     navigator(evidence.files),
     `<section class="diff">
 <h2 id="diff">Diff</h2>
 ${sections.join("\n")}
 </section>`,
-    limits(evidence, validated.value, review),
+    limits(evidence, validated.success, review),
   ]
     .filter((one) => one !== "")
     .join("\n");
 
   const title = titleOfSubject(evidence);
-  const html = pageDocument({ title, body });
+  const missing = validated.success.points.find((one) => !body.includes(`id="p-${one.ordinal}"`));
+  if (missing !== undefined)
+    return fail(
+      diagnostic(
+        "canvas/pr-review",
+        `the page did not render point ${missing.ordinal}; this is a composer bug, not a review problem`,
+      ),
+    );
 
-  const missing = validated.value.points.filter((one) => !html.includes(`id="p-${one.ordinal}"`));
-  if (missing.length > 0)
-    return {
-      ok: false,
-      problem: `the page did not render point ${missing[0]?.ordinal ?? "?"}; this is a composer bug, not a review problem`,
-    };
-
-  const files: Readonly<Record<string, string>> = { "index.html": html };
-  const external = externalLoads(html, files);
-  if (external.length > 0)
-    return {
-      ok: false,
-      problem: `the generated PR page loads an external asset: ${external.map((one) => one.target).join(", ")}`,
-    };
-  const unsafe = unsafeLinks(html);
-  if (unsafe.length > 0)
-    return { ok: false, problem: `the generated PR page has an unsafe link: ${unsafe.join(", ")}` };
-  const dead = deadAnchors(html);
-  if (dead.length > 0)
-    return {
-      ok: false,
-      problem: `the generated PR page has a dead in-page anchor: ${dead.map((one) => `#${one}`).join(", ")}`,
-    };
-
-  return {
-    ok: true,
-    title,
-    files,
-    warnings: [
-      ...validated.value.warnings,
-      ...summary.value.warnings,
-      ...outboundLinks(html).map((link) => `outbound link stays a dependency: ${link}`),
-    ],
-  };
+  const warnings: Array<Diagnostic> = [
+    ...validated.success.warnings.map((message) => diagnostic("canvas/pr-review", message)),
+    ...summary.value.warnings.map((message) => diagnostic("canvas/markdown", message)),
+  ];
+  return succeed(canvasPlan({ title, body, warnings }));
 };

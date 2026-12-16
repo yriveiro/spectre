@@ -1,4 +1,4 @@
-import { version } from "../tools/definitions/canvas/d3";
+import { version } from "../tools/definitions/canvas/assets";
 
 /**
  * A maintenance check, not a build gate. Compares the installed d3 against the

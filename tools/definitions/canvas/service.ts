@@ -5,53 +5,53 @@ import type { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
 import { type BrainService, brainAppLayer, snapshot } from "../brain";
 import { NocturnaService, nocturnaAppLayer } from "../nocturna";
-import { board } from "./board";
-import { composeBrain } from "./brain";
-import { bytesOf } from "./check";
-import { diagram, page, report } from "./compose";
 import {
-  type Composed,
-  type DiffInput,
-  emptyContentProblem,
+  type ArtifactError,
+  ArtifactUnavailable,
+  create as artifactCreate,
+  update as artifactUpdate,
+  preflight,
+  readArtifact,
+} from "./artifact";
+import { type AssetAttachment, Assets, type AssetsShape, assetsLayer } from "./assets";
+import {
+  commandFromInput,
+  type DiffTarget,
   type Input as InputType,
-  type NocturnaContent,
+  type NormalizedContent,
+  normalizeContent,
   type Output,
-  type RenderableContent,
+  type PatchPlan,
   refused,
-  type SessionContent,
-} from "./content";
-import { type BundleResult, bundle, type D3Resolver } from "./d3";
-import { load, write } from "./evidence";
-import { nocturnaBoard } from "./nocturna";
-import { applyPatchOps, CANVAS_STATE_FILE, decodeCanvasState, encodeCanvasState } from "./patch";
-import { pr as composePr } from "./pr";
-import { create, preflight, readArtifact, update } from "./publish";
-import type { Read, Input as ReadInput } from "./read";
-import { read as readDiff, totalsOf } from "./read";
-import { composeSession } from "./session";
-import { buildSessionDag, readSessionTree } from "./session-graph";
+  type StoredDocument,
+} from "./contract";
+import { load as loadEvidence, write as writeEvidence } from "./diff/evidence";
+import { type Read, type Input as ReadInput, read as readDiff, totalsOf } from "./diff/read";
+import { type Plan, renderPlan } from "./document";
+import { applyPatch, CANVAS_STATE_FILE, decodeCanvasState, encodeCanvasState } from "./patch";
+import { diagnostic, fail, type Outcome, type Problem, problem, succeed } from "./problem";
+import { boardPlan } from "./producers/board";
+import { brainPlan } from "./producers/brain";
+import { nocturnaBoard } from "./producers/nocturna";
+import { prPlan } from "./producers/pr";
+import { sessionPlan } from "./producers/session";
+import { buildSessionDag, readSessionTree } from "./producers/session-graph";
+import { authoredPlan } from "./render/documents";
+import { bytesOf } from "./render/html";
+import { layoutPlan } from "./render/layout";
+import { verifyPlan } from "./verify";
 
-type CanvasResult = { readonly output: typeof Output.Type };
+type CanvasResult = { readonly output: Output };
 
-const subjectOf = (
-  input: DiffInput,
-):
-  | { readonly ok: true; readonly input: ReadInput }
-  | { readonly ok: false; readonly problem: string } => {
-  if (input.pr !== undefined) return { ok: true, input: { pr: input.pr } };
-  if (input.url !== undefined) return { ok: true, input: { url: input.url } };
-  if (input.base === undefined && input.head === undefined)
-    return {
-      ok: false,
-      problem:
-        "a diff needs one of `pr`, `url`, or `base` with `head`; none is inferred from the branch",
-    };
-  if (input.base === undefined || input.head === undefined)
-    return { ok: false, problem: "a local diff needs both `base` and `head`; neither is inferred" };
-  return { ok: true, input: { base: input.base, head: input.head } };
-};
+const artifactDiagnostic = (error: ArtifactError) =>
+  diagnostic(
+    error instanceof ArtifactUnavailable ? "canvas/artifact-unavailable" : "canvas/artifact-failed",
+    error.message,
+  );
 
-const problemOf = (error: unknown): string => {
+const problemOutput = (failure: Problem): CanvasResult => ({ output: refused(failure) });
+
+const errorMessage = (error: unknown): string => {
   if (error instanceof Error) return error.message;
   if (typeof error === "object" && error !== null && "message" in error) {
     const message = error.message;
@@ -59,13 +59,6 @@ const problemOf = (error: unknown): string => {
   }
   return String(error);
 };
-
-const attempt = <A, E, R>(program: Effect.Effect<A, E, R>) =>
-  Effect.map(Effect.result(program), (one) =>
-    one._tag === "Success"
-      ? { ok: true as const, value: one.success }
-      : { ok: false as const, problem: problemOf(one.failure) },
-  );
 
 const resolveBrainDirectory = (
   ctx: Plugin.Context,
@@ -79,102 +72,52 @@ const resolveBrainDirectory = (
     return found.success?.location?.directory ?? fallback;
   });
 
-const buildSessionContent = (
-  ctx: Plugin.Context,
-  sessionID: Tool.Context["sessionID"],
-  content: SessionContent,
-  now: number,
-  d3: D3Resolver,
-): Effect.Effect<Composed> =>
-  Effect.gen(function* () {
-    const tree = yield* readSessionTree(
-      ctx,
-      content.sessionID ?? sessionID,
-      content.includeChildren ?? true,
-    );
-    if (!tree.ok) return tree;
-    const built = yield* attempt(
-      composeSession(
-        buildSessionDag(tree.value, () => now),
-        d3,
-      ),
-    );
-    return built.ok ? built.value : built;
-  });
-
-const buildContent = (
-  ctx: Plugin.Context,
-  sessionID: Tool.Context["sessionID"],
-  content: RenderableContent,
-  now: number,
-  d3: D3Resolver,
-): Effect.Effect<Composed, never, Process | BrainService> =>
-  Effect.gen(function* () {
-    const project = ctx.location.project.directory;
-    switch (content.kind) {
-      case "pr": {
-        const evidence = yield* load(project, content.token);
-        if (evidence === undefined)
-          return {
-            ok: false as const,
-            problem: `no evidence for token ${content.token}; run \`diff\` again and use the token it returns`,
-          };
-        return composePr(evidence, content.review);
-      }
-      case "page": {
-        const built = yield* attempt(page(content, d3));
-        return built.ok ? built.value : { ok: false as const, problem: built.problem };
-      }
-      case "report":
-        return report(content);
-      case "diagram":
-        return diagram(content);
-      case "board": {
-        const built = yield* attempt(board(project, content));
-        return built.ok ? built.value : { ok: false as const, problem: built.problem };
-      }
-      case "brain": {
-        const brainDirectory = yield* resolveBrainDirectory(ctx, sessionID);
-        const snap = yield* attempt(snapshot(brainDirectory));
-        if (!snap.ok) return { ok: false as const, problem: snap.problem };
-        const built = yield* attempt(composeBrain(snap.value, content, d3));
-        return built.ok ? built.value : { ok: false as const, problem: built.problem };
-      }
-      case "session":
-        return yield* buildSessionContent(ctx, sessionID, content, now, d3);
-      default: {
-        const _exhaustive: never = content;
-        return _exhaustive;
-      }
-    }
-  });
-
 const executeDiff = (
   ctx: Plugin.Context,
-  input: DiffInput,
-): Effect.Effect<{ output: Output }, never, Process> =>
+  target: DiffTarget,
+): Effect.Effect<{ readonly output: Output }, never, Process> =>
   Effect.gen(function* () {
     const project = ctx.location.project.directory;
     const cwd = ctx.location.directory;
-    const subject = subjectOf(input);
-    if (!subject.ok) return { output: refused(subject.problem) };
+    const readInput: ReadInput =
+      target.kind === "pull-request"
+        ? { pr: target.number }
+        : target.kind === "url"
+          ? { url: target.url }
+          : { base: target.base, head: target.head };
 
-    const read: Read = yield* readDiff(cwd, subject.input);
-    if (read.status === "refused") return { output: refused(read.problem) };
+    const read: Read = yield* readDiff(cwd, readInput);
+    if (read.status === "refused")
+      return problemOutput(
+        problem(
+          diagnostic("diff/refused", read.problem, {
+            repair:
+              "pass one explicit target: a pull request number, a GitHub PR URL, or local base and head refs",
+          }),
+        ),
+      );
 
-    const wrote = yield* attempt(write(project, read));
-    if (!wrote.ok) return { output: refused(wrote.problem) };
+    const wrote = yield* Effect.result(writeEvidence(project, read));
+    if (wrote._tag === "Failure")
+      return problemOutput(
+        problem(
+          diagnostic("canvas/evidence-invalid", wrote.failure.message, {
+            repair: "remove the unreadable cache entry and run diff again",
+          }),
+        ),
+      );
 
+    const evidence = wrote.success;
     return {
       output: {
         status: "read" as const,
-        token: wrote.value.token,
+        token: evidence.token,
         subject: read.subject,
         totals: totalsOf(read.files),
         cross: read.cross,
-        files: wrote.value.rows,
+        files: evidence.rows,
         warnings: read.problems,
-      },
+      } satisfies Output,
     };
   });
 
@@ -215,21 +158,17 @@ const inspectPermissionError = (
   return { kind: "refused", problem: "Nocturna telemetry requires read permission." };
 };
 
-const assertNocturnaReadPermission = (
+const assertReadPermissionWithCause = (
   ctx: Plugin.Context,
   context: Tool.Context,
-): Effect.Effect<
-  { readonly ok: true } | { readonly ok: false; readonly problem: string },
-  Tool.Error
-> => {
-  const assertPermission = ctx.permission?.assert;
-  if (typeof assertPermission !== "function") {
-    return Effect.succeed({
-      ok: false as const,
-      problem: "Nocturna telemetry requires read permission.",
-    });
+): Effect.Effect<Outcome<true>, Tool.Error> => {
+  const assert = ctx.permission?.assert;
+  if (typeof assert !== "function") {
+    return Effect.succeed(
+      fail(diagnostic("canvas/nocturna", "Nocturna telemetry requires read permission.")),
+    );
   }
-  return assertPermission({
+  return assert({
     sessionID: context.sessionID,
     ...(context.agent === undefined ? {} : { agent: context.agent }),
     action: "read",
@@ -240,137 +179,365 @@ const assertNocturnaReadPermission = (
   }).pipe(
     Effect.matchCauseEffect({
       onFailure: (cause) => {
-        if (Cause.hasDies(cause) || Cause.hasInterrupts(cause)) {
-          return Effect.failCause(cause);
-        }
+        if (Cause.hasDies(cause) || Cause.hasInterrupts(cause)) return Effect.failCause(cause);
         const failure = Option.getOrUndefined(Cause.findErrorOption(cause));
         if (!(failure instanceof Tool.Error)) return Effect.failCause(cause);
         const inspected = inspectPermissionError(failure);
         if (inspected.kind === "declined") return Effect.failCause(cause);
-        return Effect.succeed({ ok: false as const, problem: inspected.problem });
+        return Effect.succeed(fail(diagnostic("canvas/nocturna", inspected.problem)));
       },
-      onSuccess: () => Effect.succeed({ ok: true as const }),
+      onSuccess: () => Effect.succeed(succeed(true as const)),
     }),
   );
 };
 
-const nocturnaOptions = (content: NocturnaContent) => ({
+const nocturnaOptions = (content: {
+  readonly days?: number;
+  readonly limit?: number;
+  readonly includeAnalyzed?: boolean;
+}) => ({
   ...(content.days === undefined ? {} : { days: content.days }),
   ...(content.limit === undefined ? {} : { limit: content.limit }),
   ...(content.includeAnalyzed === undefined ? {} : { includeAnalyzed: content.includeAnalyzed }),
 });
 
-const resolveTargetContent = (
+const resolveContent = (
   ctx: Plugin.Context,
   context: Tool.Context,
-  input: Exclude<InputType, DiffInput>,
+  content: NormalizedContent,
   now: number,
-): Effect.Effect<
-  | { readonly ok: true; readonly content: RenderableContent }
-  | { readonly ok: false; readonly problem: string },
-  Tool.Error,
-  NocturnaService
-> =>
+): Effect.Effect<Outcome<NormalizedContent>, Tool.Error, NocturnaService> =>
   Effect.gen(function* () {
-    if (input.action !== "patch") {
-      const { content } = input;
-      if (content.kind !== "nocturna") return { ok: true as const, content };
-      const permitted = yield* assertNocturnaReadPermission(ctx, context);
-      if (!permitted.ok) return permitted;
-      const nocturna = yield* NocturnaService;
-      return yield* nocturna.collect(nocturnaOptions(content), context, now).pipe(
-        Effect.matchCauseEffect({
-          onFailure: (cause) =>
-            Cause.hasInterrupts(cause) || isPermissionSignal(cause)
-              ? Effect.failCause(cause)
-              : Effect.logWarning("Nocturna telemetry collection failed", {
-                  cause: Cause.pretty(cause),
-                }).pipe(
-                  Effect.as({
-                    ok: false as const,
-                    problem: "Nocturna telemetry could not be collected.",
-                  }),
+    if (content.kind !== "nocturna") return succeed(content);
+    const permitted = yield* assertReadPermissionWithCause(ctx, context);
+    if (permitted._tag === "Failure") return permitted;
+    const nocturna = yield* NocturnaService;
+    return yield* nocturna.collect(nocturnaOptions(content), context, now).pipe(
+      Effect.matchCauseEffect({
+        onFailure: (cause) =>
+          Cause.hasInterrupts(cause) || isPermissionSignal(cause)
+            ? Effect.failCause(cause)
+            : Effect.logWarning("Nocturna telemetry collection failed", {
+                cause: Cause.pretty(cause),
+              }).pipe(
+                Effect.as(
+                  fail(diagnostic("canvas/nocturna", "Nocturna telemetry could not be collected.")),
                 ),
-          onSuccess: ({ output }) =>
-            Effect.succeed({ ok: true as const, content: nocturnaBoard(output) }),
-        }),
-      );
-    }
-    const existing = yield* readArtifact({ ctx, context, id: input.id });
-    if (existing.status !== "read") return { ok: false as const, problem: existing.problem };
-    const decoded = decodeCanvasState(existing.files);
-    if (!decoded.ok) return decoded;
-    return applyPatchOps(decoded.content, input.ops);
+              ),
+        onSuccess: ({ output }) => {
+          const board = nocturnaBoard(output);
+          return Effect.succeed(normalizeContent(board as never));
+        },
+      }),
+    );
+  });
+
+type Delivery = { readonly action: "publish" } | { readonly action: "update"; readonly id: string };
+
+const deliver = (
+  ctx: Plugin.Context,
+  context: Tool.Context,
+  delivery: Delivery,
+  plan: Plan,
+  stored: StoredDocument | undefined,
+  assets: AssetsShape,
+): Effect.Effect<CanvasResult, Tool.Error> =>
+  Effect.gen(function* () {
+    const html = renderPlan(plan);
+    const files: Readonly<Record<string, string>> = { "index.html": html };
+    const attached: Outcome<AssetAttachment> = yield* assets.attach(plan, files);
+    if (attached._tag === "Failure") return problemOutput(attached.failure);
+
+    const verified = verifyPlan(plan, attached.success.files, {
+      notices: attached.success.notices,
+      attached: attached.success.attached,
+    });
+    if (verified._tag === "Failure") return problemOutput(verified.failure);
+
+    const filesWithState: Readonly<Record<string, string>> =
+      stored === undefined
+        ? verified.success.files
+        : { ...verified.success.files, [CANVAS_STATE_FILE]: encodeCanvasState(stored) };
+
+    const publication =
+      delivery.action === "publish"
+        ? yield* Effect.result(
+            artifactCreate({
+              ctx,
+              context,
+              title: String(verified.success.title),
+              files: filesWithState,
+            }),
+          )
+        : yield* Effect.result(
+            artifactUpdate({
+              ctx,
+              context,
+              id: delivery.id,
+              title: String(verified.success.title),
+              files: filesWithState,
+            }),
+          );
+
+    if (publication._tag === "Failure")
+      return problemOutput(problem(artifactDiagnostic(publication.failure)));
+
+    return {
+      output: {
+        status: "published" as const,
+        id: publication.success.id,
+        url: publication.success.url,
+        provider: publication.success.provider,
+        title: publication.success.title,
+        bytes: bytesOf(filesWithState),
+        warnings: verified.success.warnings.map((one) => one.message),
+      } satisfies Output,
+    };
   });
 
 const prepareTarget = (
   ctx: Plugin.Context,
   context: Tool.Context,
-  input: Extract<InputType, { action: "publish" | "update" }>,
-) =>
+  action: "publish" | "update",
+  content: NormalizedContent,
+  id: string | undefined,
+): Effect.Effect<Outcome<true>, Tool.Error> =>
   Effect.gen(function* () {
-    const ready = yield* preflight(ctx, input.action);
-    if (!ready.ok || input.action !== "update" || input.content.kind !== "session") return ready;
-
-    const existing = yield* readArtifact({ ctx, context, id: input.id });
-    if (existing.status !== "read") return { ok: false as const, problem: existing.problem };
-    if (existing.provider !== "local") {
-      return { ok: false as const, problem: "Session DAGs can only update local artifacts." };
+    const checked = yield* Effect.result(preflight(ctx, action));
+    if (checked._tag === "Failure")
+      return fail(diagnostic("canvas/artifact-unavailable", checked.failure.message));
+    if (action === "update" && content.kind === "session") {
+      if (id === undefined)
+        return fail(
+          diagnostic("canvas/id", "update id must be an artifact id that starts with `art_`"),
+        );
+      const existing = yield* Effect.result(readArtifact({ ctx, context, id }));
+      if (existing._tag === "Failure") return fail(artifactDiagnostic(existing.failure));
+      if (existing.success.provider !== "local")
+        return fail(
+          diagnostic(
+            "canvas/session-update-provider",
+            "Session DAGs can only update local artifacts.",
+          ),
+        );
     }
-    return ready;
+    return succeed(true as const);
   });
 
-const executeCanvas = (ctx: Plugin.Context, clock: () => number, d3: D3Resolver) =>
-  Effect.fn("spectre.canvas.execute")(function* (input: InputType, context: Tool.Context) {
-    if (input.action === "diff") return yield* executeDiff(ctx, input);
-    if (input.action !== "publish" && !input.id.startsWith("art_"))
-      return {
-        output: refused(`${input.action} id must be an artifact id that starts with \`art_\``),
-      };
-
-    if (input.action === "publish" || input.action === "update") {
-      const ready = yield* prepareTarget(ctx, context, input);
-      if (!ready.ok) return { output: refused(ready.problem) };
+const planForStored = (
+  ctx: Plugin.Context,
+  _context: Tool.Context,
+  doc: StoredDocument,
+  _now: number,
+): Effect.Effect<Outcome<Plan>, never, Process | BrainService> =>
+  Effect.gen(function* () {
+    const project = ctx.location.project.directory;
+    switch (doc.kind) {
+      case "page":
+      case "report":
+      case "diagram": {
+        const planned = authoredPlan(doc);
+        if (planned._tag === "Failure") return planned;
+        return succeed(planned.success);
+      }
+      case "board": {
+        const planned = yield* boardPlan(project, doc);
+        return planned;
+      }
+      case "layout":
+        return layoutPlan(doc);
+      case "pr": {
+        const evidence = yield* loadEvidence(project, String(doc.token));
+        if (evidence === undefined)
+          return fail(
+            diagnostic(
+              "canvas/evidence-missing",
+              `no evidence for token ${String(doc.token)}; run \`diff\` again and use the token it returns`,
+              { repair: "call diff, then publish with the token it returns" },
+            ),
+          );
+        const planned = prPlan(evidence, doc.review);
+        if (planned._tag === "Failure") return planned;
+        return succeed(planned.success);
+      }
+      default: {
+        const _exhaustive: never = doc;
+        return _exhaustive;
+      }
     }
+  });
+
+const executePublishOrUpdate = (
+  ctx: Plugin.Context,
+  context: Tool.Context,
+  command:
+    | { readonly action: "publish"; readonly content: NormalizedContent }
+    | {
+        readonly action: "update";
+        readonly id: string;
+        readonly content: NormalizedContent;
+      },
+  now: number,
+  assets: AssetsShape,
+): Effect.Effect<CanvasResult, Tool.Error, Process | BrainService | NocturnaService> =>
+  Effect.gen(function* () {
+    const id = command.action === "update" ? command.id : undefined;
+    const ready = yield* prepareTarget(ctx, context, command.action, command.content, id);
+    if (ready._tag === "Failure") return problemOutput(ready.failure);
 
     yield* assertPermission(ctx, context, "canvas", [ctx.location.project.directory]);
 
+    const resolved = yield* resolveContent(ctx, context, command.content, now);
+    if (resolved._tag === "Failure") return problemOutput(resolved.failure);
+    const content = resolved.success;
+    const project = ctx.location.project.directory;
+
+    let planned: Outcome<Plan>;
+    let stored: StoredDocument | undefined;
+
+    switch (content.kind) {
+      case "page":
+      case "report":
+      case "diagram":
+        stored = content;
+        planned = authoredPlan(content);
+        break;
+      case "board":
+        stored = content;
+        planned = yield* boardPlan(project, content);
+        break;
+      case "layout":
+        stored = content;
+        planned = layoutPlan(content);
+        break;
+      case "pr": {
+        stored = content;
+        const evidence = yield* loadEvidence(project, String(content.token));
+        if (evidence === undefined)
+          planned = fail(
+            diagnostic(
+              "canvas/evidence-missing",
+              `no evidence for token ${String(content.token)}; run \`diff\` again and use the token it returns`,
+            ),
+          );
+        else {
+          const result = prPlan(evidence, content.review);
+          planned = result._tag === "Failure" ? result : succeed(result.success);
+        }
+        break;
+      }
+      case "brain": {
+        const brainDirectory = yield* resolveBrainDirectory(ctx, context.sessionID);
+        const snap = yield* Effect.result(snapshot(brainDirectory));
+        if (snap._tag === "Failure") {
+          planned = fail(diagnostic("canvas/brain-unavailable", errorMessage(snap.failure)));
+        } else {
+          const result = brainPlan(snap.success, content);
+          planned = result;
+        }
+        break;
+      }
+      case "session": {
+        const tree = yield* readSessionTree(
+          ctx,
+          content.sessionID ?? context.sessionID,
+          content.includeChildren ?? true,
+        );
+        if (tree._tag === "Failure") planned = tree;
+        else {
+          const payload = buildSessionDag(tree.success, () => now);
+          planned = succeed(sessionPlan(payload));
+        }
+        break;
+      }
+      case "nocturna":
+        planned = fail(
+          diagnostic("canvas/nocturna", "Nocturna content was not resolved to a board"),
+        );
+        break;
+      default: {
+        const _exhaustive: never = content;
+        planned = _exhaustive;
+      }
+    }
+
+    if (planned._tag === "Failure") return problemOutput(planned.failure);
+    return yield* deliver(
+      ctx,
+      context,
+      command.action === "publish" ? { action: "publish" } : { action: "update", id: command.id },
+      planned.success,
+      stored,
+      assets,
+    );
+  });
+
+const executePatch = (
+  ctx: Plugin.Context,
+  context: Tool.Context,
+  id: string,
+  patch: PatchPlan,
+  now: number,
+  assets: AssetsShape,
+): Effect.Effect<CanvasResult, Tool.Error, Process | BrainService> =>
+  Effect.gen(function* () {
+    yield* assertPermission(ctx, context, "canvas", [ctx.location.project.directory]);
+
+    const read = yield* Effect.result(readArtifact({ ctx, context, id }));
+    if (read._tag === "Failure") return problemOutput(problem(artifactDiagnostic(read.failure)));
+
+    const decoded = decodeCanvasState(read.success.files);
+    if (decoded._tag === "Failure") return problemOutput(decoded.failure);
+
+    const patched = applyPatch(decoded.success, patch);
+    if (patched._tag === "Failure") return problemOutput(patched.failure);
+
+    const doc = patched.success;
+    const planned = yield* planForStored(ctx, context, doc, now);
+    if (planned._tag === "Failure") return problemOutput(planned.failure);
+
+    return yield* deliver(ctx, context, { action: "update", id }, planned.success, doc, assets);
+  });
+
+const executeCanvas = (ctx: Plugin.Context, clock: () => number, assets: AssetsShape) =>
+  Effect.fn("spectre.canvas.execute")(function* (input: InputType, context: Tool.Context) {
+    const command = commandFromInput(input);
+    if (command._tag === "Failure") return problemOutput(command.failure);
+
     const now = clock();
-    const resolved = yield* resolveTargetContent(ctx, context, input, now);
-    if (!resolved.ok) return { output: refused(resolved.problem) };
-
-    const empty = emptyContentProblem(resolved.content);
-    if (empty !== undefined) return { output: refused(empty) };
-
-    const built: Composed = yield* buildContent(ctx, context.sessionID, resolved.content, now, d3);
-    if (!built.ok) return { output: refused(built.problem) };
-
-    const filesWithState: Readonly<Record<string, string>> =
-      resolved.content.kind === "brain" || resolved.content.kind === "session"
-        ? built.files
-        : {
-            ...built.files,
-            [CANVAS_STATE_FILE]: encodeCanvasState(resolved.content),
-          };
-
-    const publication =
-      input.action === "publish"
-        ? yield* create({ ctx, context, title: built.title, files: filesWithState })
-        : yield* update({ ctx, context, id: input.id, title: built.title, files: filesWithState });
-
-    if (publication.status !== "published") return { output: refused(publication.problem) };
-
-    return {
-      output: {
-        status: "published" as const,
-        id: publication.id,
-        url: publication.url,
-        provider: publication.provider,
-        title: publication.title,
-        bytes: bytesOf(filesWithState),
-        warnings: [...built.warnings],
-      },
-    } satisfies CanvasResult;
+    switch (command.success.action) {
+      case "diff":
+        return yield* executeDiff(ctx, command.success.target);
+      case "publish":
+        return yield* executePublishOrUpdate(
+          ctx,
+          context,
+          { action: "publish", content: command.success.content },
+          now,
+          assets,
+        );
+      case "update":
+        return yield* executePublishOrUpdate(
+          ctx,
+          context,
+          { action: "update", id: String(command.success.id), content: command.success.content },
+          now,
+          assets,
+        );
+      case "patch":
+        return yield* executePatch(
+          ctx,
+          context,
+          String(command.success.id),
+          command.success.patch,
+          now,
+          assets,
+        );
+      default: {
+        const _exhaustive: never = command.success;
+        return _exhaustive;
+      }
+    }
   });
 
 interface CanvasInterface {
@@ -386,19 +553,13 @@ const layerFor = (ctx: Plugin.Context, clock: () => number) =>
   Layer.effect(
     Canvas,
     Effect.gen(function* () {
-      let memo: BundleResult | undefined;
-      const d3: D3Resolver = Effect.fn("spectre.canvas.d3.memo")(function* () {
-        if (memo !== undefined) return memo;
-        const resolved = yield* bundle();
-        if (resolved.ok) memo = resolved;
-        return resolved;
-      });
+      const assets = yield* Assets;
       return {
         execute: (input: InputType, context: Tool.Context) =>
-          executeCanvas(ctx, clock, d3)(input, context),
+          executeCanvas(ctx, clock, assets)(input, context),
       };
     }),
-  );
+  ).pipe(Layer.provide(assetsLayer));
 
 const fallbackLayer = (ctx: Plugin.Context) =>
   Layer.mergeAll(layerFor(ctx, Date.now), brainAppLayer(ctx), nocturnaAppLayer(ctx));

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { headings, placeFigures, render } from "../../tools/definitions/canvas/markdown";
+import {
+  figure,
+  headings,
+  placeFigures,
+  render,
+} from "../../tools/definitions/canvas/render/markdown";
 
 const fence = (source: string, info = "mermaid"): string => `\`\`\`${info}\n${source}\n\`\`\``;
 
@@ -33,6 +38,15 @@ describe("a Mermaid fence", () => {
     const html = htmlOf(render("```js\n```mermaid\n```"));
     expect(html).not.toContain("<svg");
     expect(html).toContain("language-js");
+  });
+
+  test("left-aligns bullet lines in a node label", () => {
+    const result = figure(
+      'flowchart TB\n  A["Binary frames<br/>• HEADERS<br/>• DATA"] --> B["next"]',
+    );
+    if (!result.ok) throw new Error(result.problem);
+    expect(result.value).toContain('class="pele-label" text-anchor="start"');
+    expect(result.value).toMatch(/<tspan x="-[\d.]+" y="[^"]*">• HEADERS<\/tspan>/);
   });
 });
 

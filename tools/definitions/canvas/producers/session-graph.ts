@@ -1,5 +1,6 @@
 import type { Plugin } from "@opencode/plugin/effect";
 import { Cause, DateTime, Effect } from "effect";
+import { diagnostic, fail, type Outcome, succeed } from "../problem";
 
 type SessionDomain = Plugin.Context["session"];
 type SessionID = Parameters<SessionDomain["get"]>[0]["sessionID"];
@@ -15,10 +16,6 @@ export type SessionTree = {
   readonly children: ReadonlyArray<SessionTree>;
   readonly warnings?: ReadonlyArray<string>;
 };
-
-type SessionTreeResult =
-  | { readonly ok: true; readonly value: SessionTree }
-  | { readonly ok: false; readonly problem: string };
 
 const MAX_DEPTH = 4;
 const MAX_SESSIONS = 40;
@@ -101,17 +98,25 @@ export const readSessionTree = (
   ctx: Pick<Plugin.Context, "session">,
   sessionID: string,
   includeChildren: boolean,
-): Effect.Effect<SessionTreeResult> =>
+): Effect.Effect<Outcome<SessionTree>> =>
   Effect.gen(function* () {
     const session = ctx.session;
     if (typeof session?.get !== "function" || typeof session?.context !== "function") {
-      return { ok: false, problem: "This OpenCode host cannot read session info and context." };
+      return fail(
+        diagnostic(
+          "canvas/session-unavailable",
+          "This OpenCode host cannot read session info and context.",
+        ),
+      );
     }
     if (!sessionID.startsWith("ses_")) {
-      return { ok: false, problem: "The session ID must start with `ses_`." };
+      return fail(
+        diagnostic("canvas/session-unavailable", "The session ID must start with `ses_`."),
+      );
     }
     const root = yield* optionalRead(() => session.get({ sessionID: sessionID as SessionID }));
-    if (root === undefined) return { ok: false, problem: `Could not read session ${sessionID}.` };
+    if (root === undefined)
+      return fail(diagnostic("canvas/session-unavailable", `Could not read session ${sessionID}.`));
 
     const warnings = new Set<string>();
     const tree = yield* loadSession(
@@ -120,8 +125,13 @@ export const readSessionTree = (
       0,
     );
     return tree === undefined
-      ? { ok: false, problem: `Could not read context for session ${sessionID}.` }
-      : { ok: true, value: { ...tree, warnings: [...warnings] } };
+      ? fail(
+          diagnostic(
+            "canvas/session-unavailable",
+            `Could not read context for session ${sessionID}.`,
+          ),
+        )
+      : succeed({ ...tree, warnings: [...warnings] });
   });
 
 type TokenCounts = {

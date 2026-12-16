@@ -3,7 +3,7 @@ import { type Context, Effect, Schema } from "effect";
 import type { Process } from "#tools/process";
 import type { BrainService } from "../brain";
 import type { NocturnaService } from "../nocturna";
-import { Input, Output } from "./content";
+import { Input, Output } from "./contract";
 import { Canvas, provideCanvas } from "./service";
 
 export { canvasLayer } from "./service";

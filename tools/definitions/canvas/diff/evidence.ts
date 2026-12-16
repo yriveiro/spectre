@@ -1,12 +1,12 @@
-import { rm } from "node:fs/promises";
+import { rename, rm } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { Effect, Schema } from "effect";
-import type { FileRow as FileRowType } from "./content";
+import type { FileRow as FileRowType } from "../contract";
 import {
   Cross as CrossSchema,
   FileRow as FileRowSchema,
   Subject as SubjectSchema,
-} from "./content";
+} from "../contract";
 import type { ParsedFile } from "./parse";
 import type { CrossCheck, Read, Subject as SubjectType } from "./read";
 
@@ -123,45 +123,57 @@ export const write = Effect.fn("spectre.canvas.evidence.write")(function* (
   if (existing !== undefined) return existing;
 
   const filesDir = join(directory, "files");
+  const staging = `${directory}.tmp-${process.pid}-${Bun.randomUUIDv7().slice(0, 8)}`;
+  const stagingFiles = join(staging, "files");
   const rows: Array<FileRowType> = [];
-  for (const file of read.files) {
-    const filePath = join(filesDir, `${String(file.index).padStart(4, "0")}.json`);
-    yield* Effect.tryPromise({
-      try: () => Bun.write(filePath, `${JSON.stringify(file, null, 2)}\n`),
+  const written = yield* Effect.result(
+    Effect.tryPromise({
+      try: async () => {
+        for (const file of read.files) {
+          const name = `${String(file.index).padStart(4, "0")}.json`;
+          const finalPath = join(filesDir, name);
+          await Bun.write(join(stagingFiles, name), `${JSON.stringify(file, null, 2)}\n`);
+          if (file.status === "read") {
+            rows.push({
+              status: "read",
+              index: file.index,
+              path: file.path,
+              additions: file.additions,
+              deletions: file.deletions,
+              rows: finalPath,
+            });
+          } else {
+            rows.push({
+              status: "unreadable",
+              index: file.index,
+              path: file.path,
+              reason: file.reason,
+              rows: finalPath,
+            });
+          }
+        }
+        const manifest = {
+          token,
+          subject: read.subject,
+          cross: read.cross,
+          problems: read.problems,
+          rows,
+        };
+        await Bun.write(join(staging, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+        await rename(staging, directory);
+      },
       catch: ioFailure,
-    });
-    if (file.status === "read") {
-      rows.push({
-        status: "read",
-        index: file.index,
-        path: file.path,
-        additions: file.additions,
-        deletions: file.deletions,
-        rows: filePath,
-      });
-    } else {
-      rows.push({
-        status: "unreadable",
-        index: file.index,
-        path: file.path,
-        reason: file.reason,
-        rows: filePath,
-      });
-    }
+    }),
+  );
+  if (written._tag === "Failure") {
+    yield* Effect.result(
+      Effect.tryPromise({
+        try: () => rm(staging, { recursive: true, force: true }),
+        catch: () => undefined,
+      }),
+    );
+    return yield* Effect.fail(written.failure);
   }
-
-  const manifest = {
-    token,
-    subject: read.subject,
-    cross: read.cross,
-    problems: read.problems,
-    rows,
-  };
-  yield* Effect.tryPromise({
-    try: () =>
-      Bun.write(join(directory, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`),
-    catch: ioFailure,
-  });
 
   const projectDir = join(CACHE_ROOT, digest);
   yield* Effect.result(

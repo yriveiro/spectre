@@ -1,11 +1,15 @@
+import { scriptText } from "../assets";
+import { documentShell, TOKEN_CSS } from "./design";
 import type { Heading } from "./markdown";
+import { linkRfcsInText } from "./rfc";
 
 /**
- * The one document shell every generated page is wrapped in. It owns the type
- * scale, the light/dark palette, the diff table, the navigator and the print
- * rules; a composer fills slots and never writes a stylesheet. Every value that
- * reaches an attribute or a text node passes `Bun.escapeHTML`, and the CSS names
- * no external asset, so a generated page is one self-contained file.
+ * The one document shell every generated page is wrapped in. It owns the page
+ * components, the diff table, the navigator and the print rules; tokens come
+ * from the design system and a composer fills slots and never writes a
+ * stylesheet. Every value that reaches an attribute or a text node passes
+ * `Bun.escapeHTML`, and the CSS names no external asset, so a generated page
+ * is one self-contained file.
  */
 
 export type TocEntry = Heading;
@@ -14,6 +18,7 @@ export type DocumentInput = {
   readonly title: string;
   readonly body: string;
   readonly toc?: ReadonlyArray<TocEntry>;
+  readonly styles?: ReadonlyArray<string>;
 };
 
 const tocHtml = (toc: ReadonlyArray<TocEntry>): string => {
@@ -32,26 +37,6 @@ ${items}
 </nav>`;
 };
 
-const STYLE_PALETTE = `:root {
-  color-scheme: light dark;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --text-sm: 0.8125rem; --text-base: 1rem; --text-lg: 1.25rem; --text-xl: 1.75rem; --space: 0.5rem;
-  --bg: #fbfbf9; --surface: #f3f3ef; --surface-alt: #e8e8e2; --fg: #191917; --muted: #55554f;
-  --border: #c9c9c1; --accent: #7a4b00; --add-bg: #e6f4ea; --add-fg: #14532d; --del-bg: #fbe9e7; --del-fg: #7a1f1f;
-  --hl-k: #8b3400; --hl-s: #14532d; --hl-c: #6b6b63; --hl-n: #0f4c81; --hl-t: #6b21a8; --hl-f: #0b5394; --hl-p: #7a4b00;
-  --pele-bg: var(--bg); --pele-fg: var(--fg); --pele-muted: var(--muted); --pele-line: var(--border);
-  --pele-surface: var(--surface); --pele-surface-alt: var(--surface-alt); --pele-border: var(--border);
-  --pele-accent: var(--accent); --pele-radius: 4px; --pele-font: var(--font); --pele-font-mono: var(--mono);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161615; --surface: #1f1f1d; --surface-alt: #292927; --fg: #ecece7; --muted: #a8a8a0;
-    --border: #44443f; --accent: #f0b45e; --add-bg: #14301d; --add-fg: #b9f0c8; --del-bg: #3a1919; --del-fg: #ffc9c4;
-    --hl-k: #f0b45e; --hl-s: #98e2b1; --hl-c: #8e8e86; --hl-n: #86c5ff; --hl-t: #d4a5ff; --hl-f: #7cc4ff; --hl-p: #f2c97d;
-  }
-}`;
-
 const STYLE_BASE = `*, *::before, *::after { box-sizing: border-box; }
 html { background: var(--bg); }
 body { margin: 0; background: var(--bg); color: var(--fg); font: var(--text-base)/1.6 var(--font); text-rendering: optimizeLegibility; }
@@ -61,10 +46,12 @@ a:hover { text-decoration-color: var(--accent); }
 a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .skip-link { position: absolute; left: -9999px; top: 0; background: var(--surface); color: var(--fg); padding: var(--space) calc(var(--space) * 1.5); }
 .skip-link:focus { left: var(--space); top: var(--space); z-index: 10; }
-.page-header { border-bottom: 1px solid var(--border); margin-bottom: calc(var(--space) * 4); padding-bottom: calc(var(--space) * 2); }
-.page-header h1 { margin: 0; font-size: var(--text-xl); line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
-.kicker { margin: 0 0 var(--space); color: var(--muted); font-size: var(--text-sm); letter-spacing: 0.08em; text-transform: uppercase; }
-.page-footer { max-width: 1100px; margin: 0 auto; padding: 0 calc(var(--space) * 2.5) calc(var(--space) * 6); color: var(--muted); font-size: var(--text-sm); }
+.page-header { border-bottom: 1px solid var(--border); background: linear-gradient(180deg, var(--surface), var(--bg)); }
+.page-header .header-inner { max-width: 1100px; margin: 0 auto; padding: calc(var(--space) * 4) calc(var(--space) * 2.5) calc(var(--space) * 3); }
+.page-header h1 { margin: 0; font-size: clamp(1.6rem, 1.25rem + 1.2vw, 2.2rem); line-height: 1.15; letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
+.kicker { display: flex; align-items: center; gap: var(--space); margin: 0 0 calc(var(--space) * 1.5); color: var(--accent); font: 600 var(--text-sm)/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.kicker-mark { width: 0.55rem; height: 0.55rem; border-radius: 999px; background: var(--accent); flex: none; }
+.page-footer { max-width: 1100px; margin: 0 auto; padding: 0 calc(var(--space) * 2.5) calc(var(--space) * 6); color: var(--muted); font-size: var(--text-sm); text-align: center; }
 h2 { font-size: var(--text-lg); line-height: 1.3; margin: calc(var(--space) * 5) 0 calc(var(--space) * 2); }
 h3 { font-size: var(--text-base); line-height: 1.4; margin: calc(var(--space) * 3) 0 var(--space); }
 p, ul, ol { margin: 0 0 calc(var(--space) * 2); }
@@ -81,6 +68,9 @@ const STYLE_COMPONENTS = `.toc { background: var(--surface); border: 1px solid v
 .toc ol { margin: 0; padding-left: calc(var(--space) * 2.5); }
 .toc-3 { margin-left: calc(var(--space) * 2); }
 .summary { max-width: 72ch; }
+.summary-takeaway { max-width: 1100px; margin: 0 auto calc(var(--space) * 4); }
+.summary-label { display: flex; align-items: center; gap: var(--space); margin: 0 0 calc(var(--space) * 1.5); color: var(--accent); font: 700 var(--text-sm)/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.summary-text { margin: 0; font-size: 1.35rem; line-height: 1.5; }
 .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: calc(var(--space) * 2) calc(var(--space) * 3); margin: 0 0 calc(var(--space) * 4); }
 .meta div { display: flex; flex-direction: column; gap: 0.15rem; }
 .meta dt { color: var(--muted); font-size: var(--text-sm); letter-spacing: 0.04em; text-transform: uppercase; }
@@ -117,16 +107,33 @@ td.added { background: var(--add-bg); color: var(--add-fg); }
 tr.hunk td { background: var(--surface-alt); color: var(--muted); padding: calc(var(--space) * 0.5) var(--space); }
 tr.annotation td { background: var(--surface); border-left: 3px solid var(--accent); padding: var(--space) calc(var(--space) * 2); font-family: var(--font); font-size: var(--text-base); color: var(--fg); }`;
 
+const BLOCK_TOKENS = [
+  "--lesson",
+  "--cortex",
+  "--feature",
+  "--decision",
+  "--relates",
+  "--constraint",
+] as const;
+
+const BLOCK_STYLE = BLOCK_TOKENS.map((token, index) => {
+  const nth = index + 1;
+  return `figure.diagram .pele-cluster:nth-of-type(6n+${nth}) > rect { fill: color-mix(in srgb, var(${token}) 12%, var(--surface)); fill-opacity: 1; stroke: color-mix(in srgb, var(${token}) 55%, var(--border)); stroke-width: 1.5; }
+figure.diagram .pele-cluster:nth-of-type(6n+${nth}) .pele-cluster-label, figure.diagram .pele-cluster-title:nth-of-type(6n+${nth}) .pele-cluster-label { fill: var(${token}); font-weight: 700; }`;
+}).join("\n");
+
 const STYLE_INTERACTIVE = `figure.diagram { position: relative; margin: calc(var(--space) * 3) 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: calc(var(--space) * 2); }
 figure.diagram .pele-stage, figure.diagram .diagram-frame { position: relative; overflow: hidden; border-radius: 4px; background: var(--bg); min-height: 6rem; display: flex; align-items: center; justify-content: center; }
 figure.diagram svg { max-width: 100%; height: auto; display: block; }
-.pele-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; margin-bottom: var(--space); }
+figure.diagram .pele-cluster-title > text:first-child { display: none; }
+${BLOCK_STYLE}
+.pele-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; margin-bottom: var(--space); }
 .pele-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--fg); border-radius: 4px; padding: 0.15rem 0.5rem; font: 500 var(--text-sm)/1.3 var(--font); cursor: pointer; }
 .pele-btn:hover { border-color: var(--accent); color: var(--accent); }
 figure.diagram[data-fullscreen="true"] { position: fixed; inset: 0; z-index: 9999; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; padding: calc(var(--space) * 2.5); background: var(--bg); }
 figure.diagram[data-fullscreen="true"] .pele-stage, figure.diagram[data-fullscreen="true"] .diagram-frame { flex: 1; min-height: 0; border: 1px solid var(--border); }
 figure.diagram[data-fullscreen="true"] svg { max-height: 100%; }
-figcaption { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space); }
+figcaption { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space); text-align: center; }
 .board-section { margin: calc(var(--space) * 4) 0; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: calc(var(--space) * 2); margin: calc(var(--space) * 2) 0; }
 .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: calc(var(--space) * 2) calc(var(--space) * 2.5); display: flex; flex-direction: column; gap: 0.25rem; }
@@ -148,18 +155,17 @@ table.data-table tbody tr:hover td { background: var(--surface); }
 .citation-badge { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--mono); font-size: var(--text-sm); color: var(--muted); background: var(--surface-alt); border: 1px solid var(--border); border-radius: 4px; padding: 0.1rem 0.45rem; }
 .callout[data-tone="risk"] { border-left-color: var(--del-fg); }
 .callout[data-tone="decision"] { border-left-color: var(--add-fg); }
+@media (pointer: coarse), (max-width: 720px) {
+  .pele-btn, .code-copy { min-height: var(--tap); }
+}
 @media (max-width: 720px) {
   main { padding: calc(var(--space) * 2) calc(var(--space) * 1.5) calc(var(--space) * 6); }
-  .page-header h1 { font-size: var(--text-lg); }
+  .page-header .header-inner { padding: calc(var(--space) * 3) calc(var(--space) * 1.5) calc(var(--space) * 2); }
+  .page-header h1 { font-size: 1.6rem; }
   .group ul, .file-nav ol { columns: 1; }
   table.diff td.code { min-width: 12rem; }
 }
 @media print {
-  :root {
-    color-scheme: light; --bg: #ffffff; --surface: #f6f6f4; --surface-alt: #ebebe7; --fg: #000000;
-    --muted: #3a3a36; --border: #9a9a94; --accent: #5a3700; --add-bg: #f0f8f2; --add-fg: #0f3d21; --del-bg: #fbf0ef; --del-fg: #5e1717;
-    --hl-k: #5a3700; --hl-s: #0f3d21; --hl-c: #55554f; --hl-n: #0a355c; --hl-t: #4c1778; --hl-f: #083b6a; --hl-p: #5a3700;
-  }
   .toc, .file-nav, .skip-link, .page-footer, .pele-controls, .diagram-fullscreen, .code-copy { display: none; }
   main { max-width: none; padding: 0; }
   a { color: inherit; text-decoration: underline; }
@@ -168,136 +174,33 @@ table.data-table tbody tr:hover td { background: var(--surface); }
   table.diff { font-size: 9pt; }
 }`;
 
-const STYLE = `\n${STYLE_PALETTE}\n${STYLE_BASE}\n${STYLE_COMPONENTS}\n${STYLE_INTERACTIVE}\n`;
+const STYLE = `\n${TOKEN_CSS}\n${STYLE_BASE}\n${STYLE_COMPONENTS}\n${STYLE_INTERACTIVE}\n`;
 
-const PELE_STAGE_INIT = `const clamp=(v,lo,hi)=>Math.min(Math.max(v,lo),hi);
-for(const fig of document.querySelectorAll("figure.diagram")){
-  const stage=fig.querySelector(".pele-stage,.diagram-frame"),svg=stage&&stage.querySelector("svg");
-  if(!stage||!svg)continue;
-  const vb=(svg.getAttribute("viewBox")||"").trim().split(/[\\s,]+/).map(Number);
-  const natW=vb[2]||Number(svg.getAttribute("width"))||800,natH=vb[3]||Number(svg.getAttribute("height"))||600;
-  const origX=vb[0]||0,origY=vb[1]||0;
-  let scale=1,vx=origX,vy=origY,drag=null;
-  const apply=()=>{
-    if(scale<=1.001){scale=1;vx=origX;vy=origY;svg.setAttribute("viewBox",origX+" "+origY+" "+natW+" "+natH);stage.style.cursor="";return;}
-    const w=natW/scale,h=natH/scale;
-    vx=clamp(vx,origX,origX+natW-w);vy=clamp(vy,origY,origY+natH-h);
-    svg.setAttribute("viewBox",vx+" "+vy+" "+w+" "+h);stage.style.cursor=drag?"grabbing":"grab";
-  };
-  const zoomTo=(next,cx,cy)=>{
-    const target=clamp(next,1,6),rect=svg.getBoundingClientRect();
-    const rx=rect.width>0&&cx!==undefined?clamp((cx-rect.left)/rect.width,0,1):0.5;
-    const ry=rect.height>0&&cy!==undefined?clamp((cy-rect.top)/rect.height,0,1):0.5;
-    vx+=(natW/scale-natW/target)*rx;vy+=(natH/scale-natH/target)*ry;scale=target;apply();
-  };
-  const toggleFs=()=>{
-    const next=fig.getAttribute("data-fullscreen")!=="true";
-    if(next)fig.setAttribute("data-fullscreen","true");else fig.removeAttribute("data-fullscreen");
-    const btn=fig.querySelector('[data-pele-action="fullscreen"],.diagram-fullscreen');
-    if(btn){
-      const label=next?"Exit fullscreen":"Enter fullscreen";
-      btn.setAttribute("aria-pressed",next?"true":"false");
-      btn.setAttribute("aria-label",label);
-      btn.setAttribute("title",label);
-      if(btn.hasAttribute("data-pele-action"))btn.textContent=next?"Exit fullscreen":"Fullscreen";
-    }
-  };`;
+const PELE_RUNTIME = `<script>${scriptText("shell")}</script>`;
 
-const PELE_STAGE_EVENTS = `  fig.addEventListener("click",(e)=>{
-    const btn=e.target.closest("[data-pele-action],.diagram-fullscreen");if(!btn)return;
-    const act=btn.getAttribute("data-pele-action")||(btn.classList.contains("diagram-fullscreen")?"fullscreen":"");
-    if(act==="zoom-in")zoomTo(scale*1.25);
-    else if(act==="zoom-out")zoomTo(scale/1.25);
-    else if(act==="reset")zoomTo(1);
-    else if(act==="fullscreen")toggleFs();
-    else if(act==="copy-source"){
-      const src=fig.getAttribute("data-mermaid-source")||"";
-      if(navigator.clipboard)navigator.clipboard.writeText(src).then(()=>{const p=btn.textContent;btn.textContent="Copied";setTimeout(()=>{btn.textContent=p;},900);});
-    }else if(act==="download-svg"){
-      const clone=svg.cloneNode(true);clone.setAttribute("viewBox",origX+" "+origY+" "+natW+" "+natH);
-      const url=URL.createObjectURL(new Blob([clone.outerHTML],{type:"image/svg+xml;charset=utf-8"}));
-      const a=document.createElement("a");a.href=url;a.download=(document.title||"diagram").replace(/[^a-z0-9_-]+/gi,"-").toLowerCase()+".svg";
-      a.click();URL.revokeObjectURL(url);
-    }
-  });
-  stage.addEventListener("wheel",(e)=>{if(!(e.ctrlKey||e.metaKey||fig.getAttribute("data-fullscreen")==="true"))return;e.preventDefault();zoomTo(scale*(e.deltaY<0?1.15:1/1.15),e.clientX,e.clientY);},{passive:false});
-  stage.addEventListener("dblclick",(e)=>{e.preventDefault();zoomTo(scale>1.01?1:2,e.clientX,e.clientY);});
-  stage.addEventListener("pointerdown",(e)=>{if(scale<=1.001||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};stage.setPointerCapture?.(e.pointerId);stage.style.cursor="grabbing";});
-  stage.addEventListener("pointermove",(e)=>{
-    if(!drag||drag.id!==e.pointerId)return;
-    const r=svg.getBoundingClientRect();
-    if(r.width>0&&r.height>0){vx-=((e.clientX-drag.x)/r.width)*(natW/scale);vy-=((e.clientY-drag.y)/r.height)*(natH/scale);drag={id:e.pointerId,x:e.clientX,y:e.clientY};apply();}
-  });
-  const endDrag=(e)=>{if(drag&&drag.id===e.pointerId){drag=null;apply();}};
-  stage.addEventListener("pointerup",endDrag);stage.addEventListener("pointercancel",endDrag);
-  stage.addEventListener("keydown",(e)=>{
-    if(e.key==="+"||e.key==="="){e.preventDefault();zoomTo(scale*1.25);}
-    else if(e.key==="-"){e.preventDefault();zoomTo(scale/1.25);}
-    else if(e.key==="0"){e.preventDefault();zoomTo(1);}
-    else if(e.key==="f"&&!e.metaKey&&!e.ctrlKey){e.preventDefault();toggleFs();}
-    else if(e.key==="Escape"&&fig.getAttribute("data-fullscreen")==="true"){e.preventDefault();toggleFs();}
-  });
-}`;
-
-const PAGE_GLOBAL_EVENTS = `document.addEventListener("click",(e)=>{
-  const copy=e.target.closest("[data-code-copy]");
-  if(copy){
-    const code=copy.parentElement&&copy.parentElement.querySelector("code");
-    if(code&&navigator.clipboard)navigator.clipboard.writeText(code.textContent||"").then(()=>{const p=copy.textContent;copy.textContent="Copied";setTimeout(()=>{copy.textContent=p;},900);});
-    return;
-  }
-  const th=e.target.closest("table.data-table th[data-col]");
-  if(th){
-    const table=th.closest("table.data-table"),tbody=table&&table.querySelector("tbody");
-    if(!tbody)return;
-    const col=Number(th.getAttribute("data-col")||0),asc=th.getAttribute("data-sort")!=="asc";
-    for(const other of table.querySelectorAll("th[data-col]"))other.removeAttribute("data-sort");
-    th.setAttribute("data-sort",asc?"asc":"desc");
-    const rows=[...tbody.querySelectorAll("tr")];
-    rows.sort((a,b)=>{
-      const av=(a.children[col]?.textContent||"").trim(),bv=(b.children[col]?.textContent||"").trim();
-      const an=Number(av.replace(/[^0-9.+-]/g,"")),bn=Number(bv.replace(/[^0-9.+-]/g,""));
-      const cmp=av!==""&&bv!==""&&!Number.isNaN(an)&&!Number.isNaN(bn)?an-bn:av.localeCompare(bv);
-      return asc?cmp:-cmp;
-    });
-    tbody.replaceChildren(...rows);
-  }
-});
-document.addEventListener("keydown",(e)=>{
-  if(e.key!=="Escape")return;
-  const open=document.querySelector('figure.diagram[data-fullscreen="true"]');
-  if(open){open.removeAttribute("data-fullscreen");const btn=open.querySelector('[data-pele-action="fullscreen"],.diagram-fullscreen');if(btn&&btn.hasAttribute("data-pele-action"))btn.textContent="Fullscreen";}
-});`;
-
-const PELE_RUNTIME = `<script>(() => {\n${PELE_STAGE_INIT}\n${PELE_STAGE_EVENTS}\n${PAGE_GLOBAL_EVENTS}\n})();</script>`;
-
-export const document = ({ title, body, toc = [] }: DocumentInput): string => {
+export const document = ({ title, body, toc = [], styles = [] }: DocumentInput): string => {
   const needsRuntime =
     body.includes("data-pele-diagram") ||
     body.includes('class="diagram"') ||
     body.includes("data-code-copy") ||
     body.includes("data-table");
-  const runtime = needsRuntime ? `\n${PELE_RUNTIME}` : "";
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${Bun.escapeHTML(title)}</title>
-<style>${STYLE}</style>
-</head>
-<body>
-<a class="skip-link" href="#main">Skip to content</a>
+  const runtime = needsRuntime ? PELE_RUNTIME : "";
+  const styleText = styles.length === 0 ? STYLE : `${STYLE}\n${styles.join("\n")}`;
+  return documentShell({
+    title,
+    styles: styleText,
+    body: `<a class="skip-link" href="#main">Skip to content</a>
 <header class="page-header">
-<p class="kicker">Spectre canvas</p>
-<h1>${Bun.escapeHTML(title)}</h1>
+<div class="header-inner">
+<p class="kicker"><span class="kicker-mark" aria-hidden="true"></span>Spectre canvas</p>
+<h1>${linkRfcsInText(title)}</h1>
+</div>
 </header>
 <main id="main">
 ${tocHtml(toc)}
 ${body}
 </main>
-<footer class="page-footer"><p>Built by Spectre. This page loads no external asset.</p></footer>${runtime}
-</body>
-</html>
-`;
+<footer class="page-footer"><p>Built by Spectre. This page loads no external asset.</p></footer>`,
+    scripts: runtime,
+  });
 };

@@ -1,6 +1,7 @@
 import { PeleError, render as renderPele } from "pele";
-import { decodeEntities } from "./entities";
 import { highlightBlock } from "./highlight";
+import { decodeEntities } from "./html";
+import { linkRfcsInMarkdown, linkRfcsInText } from "./rfc";
 
 /**
  * Markdown in, escaped prose plus static SVG out. The one path a model-authored
@@ -59,7 +60,7 @@ const figureHtml = (svg: string, source: string, caption: string | undefined): s
   const cap =
     caption === undefined || caption.trim() === ""
       ? ""
-      : `<figcaption>${Bun.escapeHTML(caption.trim())}</figcaption>`;
+      : `<figcaption>${linkRfcsInText(caption.trim())}</figcaption>`;
   const toolbar = `<div class="pele-controls" role="toolbar" aria-label="Diagram controls">
 <button type="button" class="pele-btn" data-pele-action="zoom-in" title="Zoom in (+)" aria-label="Zoom in">+</button>
 <button type="button" class="pele-btn" data-pele-action="zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
@@ -81,6 +82,20 @@ const peleProblem = (cause: unknown): { readonly problem: string; readonly line?
   return { problem: cause instanceof Error ? cause.message : String(cause) };
 };
 
+const leftAlignListLabels = (svg: string): string =>
+  svg.replace(/<g class="pele-node[^"]*"[^>]*>[\s\S]*?<\/g>/g, (block) => {
+    if (!block.includes("• ")) return block;
+    const rect = /<rect x="(-?[\d.]+)"[^>]*width="[\d.]+"/.exec(block);
+    if (rect === null) return block;
+    const left = Number(rect[1]) + 14;
+    return block
+      .replace(
+        '<text class="pele-label" text-anchor="middle"',
+        '<text class="pele-label" text-anchor="start"',
+      )
+      .replace(/<tspan x="[^"]*"/g, `<tspan x="${left}"`);
+  });
+
 /**
  * One Mermaid source to a figure. Exported because `diagram` is the same render
  * with one block and no surrounding prose, and because a refusal this module
@@ -89,7 +104,7 @@ const peleProblem = (cause: unknown): { readonly problem: string; readonly line?
 export const figure = (source: string, caption?: string): FigureResult => {
   try {
     const rendered = renderPele(source);
-    return { ok: true, value: figureHtml(rendered.svg, source, caption) };
+    return { ok: true, value: figureHtml(leftAlignListLabels(rendered.svg), source, caption) };
   } catch (cause) {
     return { ok: false, ...peleProblem(cause) };
   }
@@ -201,7 +216,7 @@ export const render = (source: string): RenderResult => {
 
   let html: string;
   try {
-    html = Bun.markdown.html(prose.join("\n"), {
+    html = Bun.markdown.html(linkRfcsInMarkdown(prose.join("\n")), {
       headings: { ids: true },
       noHtmlBlocks: true,
       noHtmlSpans: true,

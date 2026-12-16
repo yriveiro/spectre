@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { deadAnchors, externalLoads } from "../../tools/definitions/canvas/check";
-import { headings, render } from "../../tools/definitions/canvas/markdown";
-import { document } from "../../tools/definitions/canvas/shell";
+import { deadAnchors, externalLoads } from "../../tools/definitions/canvas/render/html";
+import { headings, render } from "../../tools/definitions/canvas/render/markdown";
+import { document } from "../../tools/definitions/canvas/render/shell";
 
 describe("the document shell", () => {
   test("escapes the title against quotes and angle brackets", () => {
@@ -61,7 +61,15 @@ describe("the document shell", () => {
   test("is one complete document", () => {
     const html = document({ title: "T", body: "" });
     expect(html.startsWith("<!doctype html>")).toBe(true);
-    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<html lang="en" data-design-system="spectre-canvas">');
     expect(html).toContain("</html>");
+  });
+
+  test("wraps the header in a padded inner container with the shared kicker glyph", () => {
+    const html = document({ title: "T", body: "<p>x</p>" });
+    expect(html).toContain('<div class="header-inner">');
+    expect(html).toContain('<span class="kicker-mark" aria-hidden="true"></span>Spectre canvas');
+    expect(html).toContain(".page-header .header-inner {");
+    expect(html).not.toContain("box-shadow");
   });
 });

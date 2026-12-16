@@ -5,8 +5,8 @@ import {
   highlightLines,
   languageForPath,
   resolveLanguage,
-} from "../../tools/definitions/canvas/highlight";
-import { render } from "../../tools/definitions/canvas/markdown";
+} from "../../tools/definitions/canvas/render/highlight";
+import { render } from "../../tools/definitions/canvas/render/markdown";
 
 describe("language detection with @pierre/highlights", () => {
   test("maps file paths and language tags to @pierre/highlights languages", () => {

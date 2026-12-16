@@ -6,7 +6,12 @@ import { Effect, Layer } from "effect";
 import { Process, SpawnError } from "#tools/process";
 import { brainAppLayer } from "../../tools/definitions/brain";
 import { ledger as brainLedger } from "../../tools/definitions/brain/ledger";
-import { board as boardEffect } from "../../tools/definitions/canvas/board";
+import { type Content, normalizeContent } from "../../tools/definitions/canvas/contract";
+import { renderPlan } from "../../tools/definitions/canvas/document";
+import { primaryMessage } from "../../tools/definitions/canvas/problem";
+import { boardPlan } from "../../tools/definitions/canvas/producers/board";
+import { nocturnaBoard } from "../../tools/definitions/canvas/producers/nocturna";
+import { verifyPlan } from "../../tools/definitions/canvas/verify";
 
 const stubProcess = Layer.succeed(Process)({
   run: () => Effect.fail(new SpawnError({ message: "ripwire not stubbed in this test" })),
@@ -19,16 +24,35 @@ const xmlProcess = (out: string, code = 0, err = "") =>
   });
 const board = (
   project: string,
-  content: Parameters<typeof boardEffect>[1],
+  content: Content,
   processLayer: Layer.Layer<Process> = stubProcess,
 ) =>
   Effect.runPromise(
-    boardEffect(project, content).pipe(
-      Effect.provide(Layer.mergeAll(brainAppLayer({} as never), processLayer)),
-    ),
+    Effect.gen(function* () {
+      const normalized = normalizeContent(content);
+      if (normalized._tag === "Failure")
+        return { ok: false as const, problem: primaryMessage(normalized.failure) };
+      if (normalized.success.kind !== "board")
+        return { ok: false as const, problem: "expected board content" };
+      const planned = yield* boardPlan(project, normalized.success).pipe(
+        Effect.provide(Layer.mergeAll(brainAppLayer({} as never), processLayer)),
+      );
+      if (planned._tag === "Failure")
+        return { ok: false as const, problem: primaryMessage(planned.failure) };
+      const files: Readonly<Record<string, string>> = {
+        "index.html": renderPlan(planned.success),
+      };
+      const verified = verifyPlan(planned.success, files);
+      if (verified._tag === "Failure")
+        return { ok: false as const, problem: primaryMessage(verified.failure) };
+      return {
+        ok: true as const,
+        title: verified.success.title,
+        files: verified.success.files,
+        warnings: verified.success.warnings.map((diagnostic) => diagnostic.message),
+      };
+    }),
   );
-
-import { nocturnaBoard } from "../../tools/definitions/canvas/nocturna";
 
 const PROJECT = join(Bun.env.TMPDIR ?? "/tmp", `canvas-board-${process.pid}`);
 
@@ -61,7 +85,7 @@ describe("board composer", () => {
       summary: "Structured board rendered on the local host.",
       sections: [
         {
-          id: "metrics",
+          key: "metrics",
           kind: "kpi",
           heading: "Token Cost",
           items: [
@@ -70,7 +94,7 @@ describe("board composer", () => {
           ],
         },
         {
-          id: "chart-bars",
+          key: "chart-bars",
           kind: "chart",
           heading: "Tokens by Mode",
           chart: "bar",
@@ -82,7 +106,7 @@ describe("board composer", () => {
           ],
         },
         {
-          id: "chart-horiz",
+          key: "chart-horiz",
           kind: "chart",
           heading: "Horizontal Comparison",
           chart: "horizontal-bar",
@@ -92,7 +116,7 @@ describe("board composer", () => {
           ],
         },
         {
-          id: "chart-line",
+          key: "chart-line",
           kind: "chart",
           heading: "Latency Trend",
           chart: "line",
@@ -104,7 +128,7 @@ describe("board composer", () => {
           ],
         },
         {
-          id: "matrix",
+          key: "matrix",
           kind: "table",
           heading: "Feature Matrix",
           columns: ["Surface", "Status"],
@@ -114,21 +138,21 @@ describe("board composer", () => {
           ],
         },
         {
-          id: "flow",
+          key: "flow",
           kind: "diagram",
           heading: "Execution Flow",
           mermaid: "flowchart LR\n  Host --> Artifact",
           caption: "Zero LLM layout tokens",
         },
         {
-          id: "snippet",
+          key: "snippet",
           kind: "code",
           heading: "Verified Implementation",
           code: "export const computeScore = (x: number): number => x * 2;",
           at: { path: "src/sample.ts", line: 1, symbol: "computeScore" },
         },
         {
-          id: "adr",
+          key: "adr",
           kind: "callout",
           heading: "ADR-1: Host Rendering",
           tone: "decision",
@@ -136,16 +160,16 @@ describe("board composer", () => {
           at: { path: "src/sample.ts", line: 2, symbol: "BASE" },
         },
         {
-          id: "brain-view",
+          key: "brain-view",
           kind: "evidence",
           heading: "Project Brain Claims",
-          source: "brain",
+          source: { kind: "brain" },
         },
         {
-          id: "goal-view",
+          key: "goal-view",
           kind: "evidence",
           heading: "Goal Ledger",
-          source: "goal",
+          source: { kind: "goal" },
         },
       ],
     });
@@ -291,6 +315,69 @@ describe("board composer", () => {
     expect(html).not.toContain("&amp;lt;");
     expect(html).not.toContain("&amp;amp;");
   });
+
+  test("empty sections are refused by normalization with the contract messages", async () => {
+    const noKpi = await board(PROJECT, {
+      kind: "board",
+      title: "Empty KPI",
+      sections: [{ kind: "kpi", heading: "Totals", items: [] }],
+    });
+    expect(noKpi.ok).toBe(false);
+    if (noKpi.ok) throw new Error("expected refusal");
+    expect(noKpi.problem).toBe('KPI section "Totals" has no items');
+
+    const noChart = await board(PROJECT, {
+      kind: "board",
+      title: "Empty chart",
+      sections: [{ kind: "chart", heading: "Trend", chart: "line", data: [] }],
+    });
+    expect(noChart.ok).toBe(false);
+    if (noChart.ok) throw new Error("expected refusal");
+    expect(noChart.problem).toBe('Chart section "Trend" has no data points');
+
+    const noColumns = await board(PROJECT, {
+      kind: "board",
+      title: "Empty table",
+      sections: [{ kind: "table", heading: "Rows", columns: [], rows: [] }],
+    });
+    expect(noColumns.ok).toBe(false);
+    if (noColumns.ok) throw new Error("expected refusal");
+    expect(noColumns.problem).toBe('Table section "Rows" has no columns');
+  });
+
+  test("board plan receipts verify and design system passes", async () => {
+    const normalized = normalizeContent({
+      kind: "board",
+      title: "Receipt Board",
+      sections: [
+        {
+          key: "metrics",
+          kind: "kpi",
+          heading: "Metrics",
+          items: [{ label: "Score", value: "1" }],
+        },
+      ],
+    });
+    expect(normalized._tag).toBe("Success");
+    if (normalized._tag === "Failure" || normalized.success.kind !== "board") return;
+    const planned = await Effect.runPromise(
+      boardPlan(PROJECT, normalized.success).pipe(
+        Effect.provide(Layer.mergeAll(brainAppLayer({} as never), stubProcess)),
+      ),
+    );
+    expect(planned._tag).toBe("Success");
+    if (planned._tag === "Failure") return;
+    expect(planned.success.frame).toBe("canvas");
+    expect(planned.success.mode).toBe("designed");
+    const html = renderPlan(planned.success);
+    const verified = verifyPlan(planned.success, { "index.html": html });
+    expect(verified._tag).toBe("Success");
+    if (verified._tag === "Failure") return;
+    expect(verified.success.receipt.checked).toContain("design-system");
+    expect(verified.success.receipt.checked).toContain("entry");
+    expect(verified.success.receipt.checked).toContain("dead-anchor");
+    expect(verified.success.files["index.html"]).toBe(html);
+  });
 });
 
 describe("board evidence failures", () => {
@@ -300,7 +387,7 @@ describe("board evidence failures", () => {
       const result = await board(PROJECT, {
         kind: "board",
         title: "Goal board",
-        sections: [{ kind: "evidence", source: "goal", heading: "Goal" }],
+        sections: [{ kind: "evidence", source: { kind: "goal" }, heading: "Goal" }],
       });
       expect(result.ok).toBe(false);
       if (result.ok) return;
@@ -328,7 +415,13 @@ describe("board evidence failures", () => {
         {
           kind: "board",
           title: "Hot board",
-          sections: [{ kind: "evidence", source: "ripwire-hotspots", heading: "Hotspots" }],
+          sections: [
+            {
+              kind: "evidence",
+              source: { kind: "ripwire", report: "hotspots" },
+              heading: "Hotspots",
+            },
+          ],
         },
         xmlProcess(`<f p="src/a.ts" churn="3" ccx="9" score="27" top="run"/>`),
       );
@@ -343,7 +436,13 @@ describe("board evidence failures", () => {
       const result = await board(PROJECT, {
         kind: "board",
         title: "Hot board",
-        sections: [{ kind: "evidence", source: "ripwire-hotspots", heading: "Hotspots" }],
+        sections: [
+          {
+            kind: "evidence",
+            source: { kind: "ripwire", report: "hotspots" },
+            heading: "Hotspots",
+          },
+        ],
       });
       expect(result.ok).toBe(false);
       if (result.ok) return;
@@ -359,7 +458,13 @@ describe("board evidence failures", () => {
         {
           kind: "board",
           title: "Hot board",
-          sections: [{ kind: "evidence", source: "ripwire-hotspots", heading: "Hotspots" }],
+          sections: [
+            {
+              kind: "evidence",
+              source: { kind: "ripwire", report: "hotspots" },
+              heading: "Hotspots",
+            },
+          ],
         },
         xmlProcess("", 1, "boom\n"),
       );

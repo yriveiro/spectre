@@ -20,19 +20,40 @@ const canvasContext = (ctx: Plugin.Context, clock?: () => number) =>
     ),
   );
 
-import { composeSession as composeSessionEffect } from "#tools/definitions/canvas/session";
-
-const composeSession = (
-  payload: Parameters<typeof composeSessionEffect>[0],
-  d3: Parameters<typeof composeSessionEffect>[1],
-) => Effect.runPromise(composeSessionEffect(payload, d3));
-
+import { attachAssets } from "#tools/definitions/canvas/assets";
+import { renderPlan } from "#tools/definitions/canvas/document";
+import { sessionPlan } from "#tools/definitions/canvas/producers/session";
 import {
   buildSessionDag,
   readSessionTree,
   type SessionDagPayload,
   type SessionTree,
-} from "#tools/definitions/canvas/session-graph";
+} from "#tools/definitions/canvas/producers/session-graph";
+import { verifyPlan } from "#tools/definitions/canvas/verify";
+
+const composeSession = (payload: SessionDagPayload, d3: Parameters<typeof attachAssets>[2]) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const plan = sessionPlan(payload);
+      const files = { "index.html": renderPlan(plan) };
+      const attached = yield* attachAssets(plan, files, d3);
+      if (attached._tag === "Failure")
+        return { ok: false as const, problem: attached.failure.diagnostics[0].message };
+      const verified = verifyPlan(plan, attached.success.files, {
+        notices: attached.success.notices,
+        attached: attached.success.attached,
+      });
+      if (verified._tag === "Failure")
+        return { ok: false as const, problem: verified.failure.diagnostics[0].message };
+      return {
+        ok: true as const,
+        title: verified.success.title,
+        files: verified.success.files,
+        warnings: verified.success.warnings.map((one) => one.message),
+      };
+    }),
+  );
+
 import { allowPermission } from "../permission";
 import { hostContext } from "../tool-context";
 
@@ -380,12 +401,12 @@ describe("readSessionTree", () => {
       },
     } as unknown as Plugin.Context;
     const read = await Effect.runPromise(readSessionTree(ctx, rootId, true));
-    if (!read.ok) throw new Error(read.problem);
-    const childIds: string[] = read.value.children.map((child) => child.info.id);
+    if (read._tag !== "Success") throw new Error(read.failure.diagnostics[0].message);
+    const childIds: string[] = read.success.children.map((child) => child.info.id);
     expect(childIds).toEqual(["ses_first", "ses_second"]);
     expect(contextualized).toEqual([rootId, "ses_first", "ses_missing", "ses_second"]);
     expect(listed[0]).toEqual({ parentID: rootId, order: "asc", limit: 100 });
-    expect(buildSessionDag(read.value, clock).warnings).toEqual([
+    expect(buildSessionDag(read.success, clock).warnings).toEqual([
       `More than one page of children exists for ${rootId}; only the first page was checked.`,
       "Could not read child session ses_missing.",
       "Could not list children of ses_second.",
@@ -393,8 +414,8 @@ describe("readSessionTree", () => {
 
     listed.length = 0;
     expect(await Effect.runPromise(readSessionTree(ctx, rootId, false))).toMatchObject({
-      ok: true,
-      value: { children: [], warnings: [] },
+      _tag: "Success",
+      success: { children: [], warnings: [] },
     });
     expect(listed).toEqual([]);
   });
@@ -418,16 +439,16 @@ describe("readSessionTree", () => {
       },
     } as unknown as Plugin.Context;
     const deep = await Effect.runPromise(readSessionTree(ctx, rootId, true));
-    if (!deep.ok) throw new Error(deep.problem);
-    expect(buildSessionDag(deep.value, clock).lanes).toHaveLength(5);
-    expect(deep.value.warnings).toContain("Descendants beyond depth 4 were not checked.");
+    if (deep._tag !== "Success") throw new Error(deep.failure.diagnostics[0].message);
+    expect(buildSessionDag(deep.success, clock).lanes).toHaveLength(5);
+    expect(deep.success.warnings).toContain("Descendants beyond depth 4 were not checked.");
     expect(reads).toBe(5);
     fanOut = true;
     reads = 0;
     const wide = await Effect.runPromise(readSessionTree(ctx, rootId, true));
-    if (!wide.ok) throw new Error(wide.problem);
-    expect(buildSessionDag(wide.value, clock).lanes).toHaveLength(40);
-    expect(wide.value.warnings).toContain(
+    if (wide._tag !== "Success") throw new Error(wide.failure.diagnostics[0].message);
+    expect(buildSessionDag(wide.success, clock).lanes).toHaveLength(40);
+    expect(wide.success.warnings).toContain(
       "The 40-session read limit was reached; more descendants may exist.",
     );
     expect(reads).toBe(40);
@@ -442,11 +463,26 @@ describe("readSessionTree", () => {
       },
     } as unknown as Plugin.Context;
     expect(await Effect.runPromise(readSessionTree(noSession, rootId, true))).toMatchObject({
-      ok: false,
+      _tag: "Failure",
+      failure: {
+        diagnostics: [
+          {
+            code: "canvas/session-unavailable",
+            message: "This OpenCode host cannot read session info and context.",
+          },
+        ],
+      },
     });
-    expect(await Effect.runPromise(readSessionTree(failingRoot, rootId, true))).toEqual({
-      ok: false,
-      problem: `Could not read context for session ${rootId}.`,
+    expect(await Effect.runPromise(readSessionTree(failingRoot, rootId, true))).toMatchObject({
+      _tag: "Failure",
+      failure: {
+        diagnostics: [
+          {
+            code: "canvas/session-unavailable",
+            message: `Could not read context for session ${rootId}.`,
+          },
+        ],
+      },
     });
   });
 });
@@ -475,11 +511,16 @@ describe("composeSession", () => {
     expect(html).toContain('src="vendor/d3.min.js"');
     for (const id of ["color-by", "search", "inspector", "subagents", "fit", "zoom-in", "zoom-out"])
       expect(html).toContain(`id="${id}"`);
+    expect(composed.warnings).toContain("attached the installed d3 7.9.0 at vendor/d3.min.js");
+    expect(html).not.toContain("String.raw");
+    expect(html).not.toContain("/* pending extraction */");
     const client = html.match(/<script>([\s\S]+?)<\/script>/)?.[1];
     if (client === undefined) throw new Error("Missing client");
     expect(() => new Function(client)).not.toThrow();
-    expect(client).toContain("d3.zoom()");
+    expect(client).toMatch(/d3\s*\.zoom\(\)/);
     expect(client).not.toContain("forceSimulation");
+    expect(client).not.toContain("data:text/javascript");
+    expect(client).not.toContain("`");
   });
 
   test("refuses if the local D3 bundle is unavailable", async () => {
@@ -630,7 +671,7 @@ describe("canvas session dispatch", () => {
         hostContext(ctx, rootId),
       ),
     );
-    expect(result.output).toEqual({
+    expect(result.output).toMatchObject({
       status: "refused",
       problem: "Session DAGs can only update local artifacts.",
     });

@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Process } from "#tools/process";
-import type { Cross, LocalDiffSubject, PullRequestSubject, Subject, Totals } from "./content";
+import type { Cross, LocalDiffSubject, PullRequestSubject, Subject, Totals } from "../contract";
 import { type ParsedFile, parseDiff } from "./parse";
 
 export type { LocalDiffSubject, PullRequestSubject, Subject, Totals };

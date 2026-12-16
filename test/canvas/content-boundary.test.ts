@@ -9,20 +9,22 @@ import {
   CodeSection,
   DiagramContent,
   DiagramSection,
-  DiffInput,
   EvidenceSection,
   Group,
   Input,
   KpiCard,
   KpiSection,
   NocturnaContent,
+  normalizeContent,
   PatchInput,
-  PatchOp,
+  PatchPlan,
   Point,
   Review,
   SessionContent,
+  SetDiagramOp,
   TableSection,
-} from "../../tools/definitions/canvas/content";
+  UpsertPointOp,
+} from "../../tools/definitions/canvas/contract";
 import { decodeCanvasState, encodeCanvasState } from "../../tools/definitions/canvas/patch";
 
 const at = { path: "src/a.ts", side: "base", line: 1 } as const;
@@ -48,7 +50,7 @@ const pin = (
   });
 };
 
-describe("canvas content optionalKey wire boundary", () => {
+describe("canvas contract optionalKey wire boundary", () => {
   pin("Group.note", Group, { heading: "h", paths: [] }, ["note"]);
   pin("Point.requirement.note", Point, { kind: "requirement", text: "t", source: "s", at }, [
     "note",
@@ -64,25 +66,25 @@ describe("canvas content optionalKey wire boundary", () => {
   );
   pin("Citation optionals", Citation, { path: "p" }, ["line", "symbol"]);
   pin("KpiCard optionals", KpiCard, { label: "l", value: "v" }, ["delta", "tone"]);
-  pin("KpiSection.id", KpiSection, { kind: "kpi", heading: "h", items: [] }, ["id"]);
+  pin("KpiSection.key", KpiSection, { kind: "kpi", heading: "h", items: [] }, ["key"]);
   pin(
     "ChartSection optionals",
     ChartSection,
     { kind: "chart", heading: "h", chart: "bar", data: [] },
-    ["id", "unit", "note"],
+    ["key", "unit", "note"],
   );
   pin(
     "TableSection optionals",
     TableSection,
     { kind: "table", heading: "h", columns: [], rows: [] },
-    ["id", "note"],
+    ["key", "note"],
   );
   pin("DiagramSection optionals", DiagramSection, { kind: "diagram", heading: "h", mermaid: "m" }, [
-    "id",
+    "key",
     "caption",
   ]);
   pin("CodeSection optionals", CodeSection, { kind: "code", heading: "h", code: "c" }, [
-    "id",
+    "key",
     "language",
     "at",
   ]);
@@ -90,13 +92,13 @@ describe("canvas content optionalKey wire boundary", () => {
     "CalloutSection optionals",
     CalloutSection,
     { kind: "callout", heading: "h", markdown: "m" },
-    ["id", "tone", "at"],
+    ["key", "tone", "at"],
   );
   pin(
     "EvidenceSection optionals",
     EvidenceSection,
-    { kind: "evidence", heading: "h", source: "brain" },
-    ["id", "target", "limit", "note"],
+    { kind: "evidence", heading: "h", source: { kind: "brain" } },
+    ["key", "note"],
   );
   pin("BoardContent.summary", BoardContent, { kind: "board", title: "t", sections: [] }, [
     "summary",
@@ -111,14 +113,13 @@ describe("canvas content optionalKey wire boundary", () => {
     "limit",
     "includeAnalyzed",
   ]);
-  pin("DiffInput optionals", DiffInput, { action: "diff" }, ["pr", "url", "base", "head"]);
-  pin("PatchOp.set-diagram optionals", PatchOp, { op: "set-diagram", mermaid: "m" }, [
+  pin("SetDiagramOp optionals", SetDiagramOp, { op: "set-diagram", mermaid: "m" }, [
     "takeaway",
     "caption",
   ]);
   pin(
-    "PatchOp.upsert-point.index",
-    PatchOp,
+    "UpsertPointOp.index",
+    UpsertPointOp,
     { op: "upsert-point", point: { kind: "question", text: "t", at } },
     ["index"],
   );
@@ -142,34 +143,43 @@ describe("canvas content optionalKey wire boundary", () => {
     const encoded = Schema.encodeSync(BoardContent)(decoded) as unknown as {
       sections: Array<Record<string, unknown>>;
     };
-    expect(encoded.sections[0]).not.toHaveProperty("id");
+    expect(encoded.sections[0]).not.toHaveProperty("key");
     expect(encoded.sections[0]).not.toHaveProperty("unit");
     expect(encoded.sections[0]).toHaveProperty("note", "n");
-    expect(encoded.sections[1]).not.toHaveProperty("id");
+    expect(encoded.sections[1]).not.toHaveProperty("key");
     expect(encoded.sections[1]).not.toHaveProperty("at");
     expect(Schema.decodeUnknownOption(BoardContent)(encoded)._tag).toBe("Some");
   });
 });
 
 describe("union-level decode surfaces", () => {
-  test("Input union refuses explicit undefined in diff and publish content", () => {
-    expect(Schema.decodeUnknownOption(Input)({ action: "diff", pr: undefined })._tag).toBe("None");
-    expect(Schema.decodeUnknownOption(Input)({ action: "diff" })._tag).toBe("Some");
+  test("Input refuses explicit undefined in diff targets and publish content", () => {
+    expect(
+      Schema.decodeUnknownOption(Input)({
+        action: "diff",
+        target: { kind: "local", base: "main", head: undefined },
+      })._tag,
+    ).toBe("None");
+    expect(
+      Schema.decodeUnknownOption(Input)({
+        action: "diff",
+        target: { kind: "local", base: "main", head: "feature" },
+      })._tag,
+    ).toBe("Some");
     const publish = {
       action: "publish",
       content: {
         kind: "board",
         title: "t",
-        sections: [{ kind: "evidence", heading: "h", source: "brain", id: undefined }],
+        sections: [{ kind: "evidence", heading: "h", source: { kind: "brain" }, key: undefined }],
       },
     };
     expect(Schema.decodeUnknownOption(Input)(publish)._tag).toBe("None");
     const absent = {
-      action: "publish",
+      ...publish,
       content: {
-        kind: "board",
-        title: "t",
-        sections: [{ kind: "evidence", heading: "h", source: "brain" }],
+        ...publish.content,
+        sections: [{ kind: "evidence", heading: "h", source: { kind: "brain" } }],
       },
     };
     expect(Schema.decodeUnknownOption(Input)(absent)._tag).toBe("Some");
@@ -178,33 +188,60 @@ describe("union-level decode surfaces", () => {
   test("PatchInput union refuses explicit undefined upsert index", () => {
     const base = {
       action: "patch",
-      id: "x",
-      ops: [
-        {
-          op: "upsert-point",
-          point: { kind: "question", text: "t", at: { path: "p", side: "base", line: 1 } },
-        },
-      ],
+      id: "art_x",
+      patch: {
+        kind: "pr",
+        ops: [
+          {
+            op: "upsert-point",
+            point: { kind: "question", text: "t", at: { path: "p", side: "base", line: 1 } },
+          },
+        ],
+      },
     };
     expect(Schema.decodeUnknownOption(PatchInput)(base)._tag).toBe("Some");
     const withIndex = {
       ...base,
-      ops: base.ops.map((op) => ({ ...op, index: undefined })),
+      patch: {
+        kind: "pr",
+        ops: base.patch.ops.map((op) => ({ ...op, index: undefined })),
+      },
     };
     expect(Schema.decodeUnknownOption(PatchInput)(withIndex)._tag).toBe("None");
   });
 
   test("a stored artifact with absent optionals decodes, a null optional is refused", () => {
-    const state = encodeCanvasState({
+    const normalized = normalizeContent({
       kind: "board",
       title: "t",
       sections: [{ kind: "kpi", heading: "h", items: [{ label: "l", value: "v" }] }],
-    } as never);
+    });
+    expect(normalized._tag).toBe("Success");
+    if (normalized._tag === "Failure") return;
+    if (
+      normalized.success.kind === "brain" ||
+      normalized.success.kind === "session" ||
+      normalized.success.kind === "nocturna"
+    )
+      return;
+    const state = encodeCanvasState(normalized.success);
     const decoded = decodeCanvasState({ ".spectre-canvas.json": state });
-    expect(decoded.ok).toBe(true);
-    const withNull = JSON.parse(state) as Record<string, unknown>;
-    withNull.summary = null;
-    const refused = decodeCanvasState({ ".spectre-canvas.json": JSON.stringify(withNull) });
-    expect(refused.ok).toBe(false);
+    expect(decoded._tag).toBe("Success");
+    const envelope = JSON.parse(state) as { version: number; document: Record<string, unknown> };
+    envelope.document.summary = null;
+    const refused = decodeCanvasState({
+      ".spectre-canvas.json": JSON.stringify(envelope),
+    });
+    expect(refused._tag).toBe("Failure");
+  });
+
+  test("every PatchPlan arm carries only its legal ops", () => {
+    expect(Schema.decodeUnknownOption(PatchPlan)({ kind: "report", ops: [] })._tag).toBe("Some");
+    expect(
+      Schema.decodeUnknownOption(PatchPlan)({
+        kind: "board",
+        ops: [{ op: "remove-point", index: 1 }],
+      })._tag,
+    ).toBe("None");
   });
 });

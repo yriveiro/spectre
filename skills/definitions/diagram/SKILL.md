@@ -45,9 +45,11 @@ data, and that is a diagram of stages rather than a plot.
   publish time, and the shell wraps every Pele diagram with a fullscreen
   toggle. No Mermaid and no CDN ever reaches the reader.
 - A statistical chart — line, bar, scatter, histogram, box, stacked bar — is
-  d3 in a `page`. Reference `vendor/d3.min.js`. The tool attaches the
+  d3 in a custom `page`. Reference `vendor/d3.min.js`. The tool attaches the
   installed bundle, so the page never vendors one itself and never loads one
-  from the network.
+  from the network. For a structured page, prefer a typed `layout` (`chart` or
+  `line-chart` blocks, `dashboard` for live panels) or a `board` chart section:
+  code renders those marks without hand-written SVG or d3.
 
 A `page` is published as an artifact, with an id and a relative URL, and a
 later change updates that same artifact. Every Pele diagram rendered inside a
@@ -103,6 +105,13 @@ grid as the text around it.
    decimal point, and hold to it.
 5. **The caption sits under the chart** and says what the reader is looking at,
    not what they should feel about it.
+
+## Cite an RFC with a link
+
+Every RFC mention links to its RFC Editor page,
+`https://www.rfc-editor.org/rfc/rfc<number>.html`. The takeaway and caption
+link a bare `RFC NNNN` mention automatically. In a Mermaid label, put the link
+in the caption or takeaway instead.
 
 ## The words obey the standard too
 
