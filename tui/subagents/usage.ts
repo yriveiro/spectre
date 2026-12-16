@@ -22,10 +22,13 @@ export { formatTokens, totalTokens };
  * and a transcript marks every execution boundary with an `idle` message
  * (`Session.Message.Idle` at v2.5.1, with the outcome of that execution).
  *
- * A run is therefore the span from one admitted prompt to the next `idle`:
- * the `subagent` tool prompts a child once per invocation, and a follow-up
- * that arrives while the child is busy steers the execution in progress, so
- * it carries no `idle` of its own and stays inside the run it joined.
+ * A run is therefore the span from one admitted prompt or wake message to
+ * the next `idle`: the `subagent` tool prompts a child once per invocation,
+ * and a follow-up that arrives while the child is busy steers the execution
+ * in progress, so it carries no `idle` of its own and stays inside the run
+ * it joined. A synthetic, shell, or compaction message that arrives while no
+ * run is open names the opener of the next run when the host wakes a session
+ * without a user prompt.
  *
  * The rows partition the session: the main agent's own runs are rows, the
  * children's runs are matched to the attachment in the child session's
@@ -37,11 +40,15 @@ export { formatTokens, totalTokens };
  * column sums to the footer total. Child rows are keyed by profile and agent.
  */
 
+export type RunOpener = "user" | "synthetic" | "shell" | "compaction" | "none";
+
 export type SubagentRun = {
   readonly index: number;
-  /** First line of the prompt that started the run, without the subagent preamble. */
+  /** The recorded message that opened the run, or `none` when only assistant messages precede it. */
+  readonly opener: RunOpener;
+  /** Short label for what started the run. */
   readonly prompt: string;
-  /** The whole prompt text, preamble stripped; the label is its clipped first line. */
+  /** The opening prompt or wake text; the label is its clipped form. */
   readonly promptText: string;
   /** The agent that produced the run's last model call. */
   readonly agent: string;
@@ -93,6 +100,12 @@ export type SessionUsage = {
 
 const PREAMBLE = "You are a subagent spawned by another session.";
 
+const NO_PROMPT_TEXT = "(prompt had no text)";
+const NO_OPENER_LABEL = "(no opener in transcript)";
+const NO_OPENER_TEXT =
+  "No user, synthetic, shell, or compaction message precedes this run in the transcript.";
+const NO_SUMMARY = "(no summary)";
+
 const zero = (): TokenTotals => ({
   input: 0,
   output: 0,
@@ -135,11 +148,25 @@ const runBody = (text: string): string => {
   return body === text ? text : body.trimStart();
 };
 
-const runLabel = (body: string): string => (body.split("\n")[0] ?? "").trim().slice(0, 60);
+const runLabel = (body: string): string =>
+  (body.trimStart().split("\n")[0] ?? "").trim().slice(0, 60);
+
+const cleanLine = (value: string): string => value.replace(/\s+/g, " ").trim();
+
+const firstLine = (value: string): string =>
+  (value.split("\n").find((line) => line.trim() !== "") ?? "").trim();
+
+type WakeOpener = {
+  readonly kind: Exclude<RunOpener, "user" | "none">;
+  readonly label: string;
+  readonly body: string;
+};
 
 type RunBuilder = {
-  /** The prompt's whole body; the run's label is its clipped first line. */
+  /** The prompt or wake text; the run's label is its clipped first line unless `label` overrides it. */
   body: string;
+  opener: RunOpener;
+  label?: string;
   agent: string;
   models: string[];
   tokens: TokenTotals;
@@ -147,6 +174,72 @@ type RunBuilder = {
   started?: number;
   ended?: number;
   outcome?: "succeeded" | "failed" | "interrupted";
+};
+
+const wakeOpener = (message: SessionMessageInfo): WakeOpener | undefined => {
+  switch (message.type) {
+    case "synthetic": {
+      const source = message.metadata?.source === "subagent" ? "subagent report" : "synthetic";
+      const detail = message.description?.trim() || firstLine(message.text);
+      const label = detail === "" ? `↯ ${source}` : `↯ ${source} · ${cleanLine(detail)}`;
+      return {
+        kind: "synthetic",
+        label: runLabel(label),
+        body: message.text.trim() === "" ? label : message.text,
+      };
+    }
+    case "shell": {
+      const body = message.command.trim() === "" ? "$" : `$ ${message.command}`;
+      return { kind: "shell", label: runLabel(`$ ${cleanLine(message.command)}`), body };
+    }
+    case "compaction": {
+      const summary =
+        "summary" in message && typeof message.summary === "string" ? message.summary.trim() : "";
+      return {
+        kind: "compaction",
+        label: "↯ compaction",
+        body: summary === "" ? NO_SUMMARY : summary,
+      };
+    }
+    default:
+      return undefined;
+  }
+};
+
+const appendAssistant = (
+  run: RunBuilder,
+  message: Extract<SessionMessageInfo, { readonly type: "assistant" }>,
+): void => {
+  run.agent = message.agent;
+  run.models.push(modelRef(message.model));
+  if (message.tokens !== undefined) run.tokens = addTokens(run.tokens, message.tokens);
+  run.cost += message.cost ?? 0;
+  if (message.time.completed !== undefined) run.ended = message.time.completed;
+};
+
+const toRun = (
+  run: RunBuilder,
+  index: number,
+  running: boolean,
+  fallbackAgent: string,
+): SubagentRun => {
+  const emptyUser = run.opener === "user" && run.body.trim() === "";
+  const noOpener = run.opener === "none";
+  const label = run.label ?? runLabel(run.body);
+  return {
+    index,
+    opener: run.opener,
+    prompt: emptyUser ? NO_PROMPT_TEXT : noOpener ? NO_OPENER_LABEL : label,
+    promptText: emptyUser ? NO_PROMPT_TEXT : noOpener ? NO_OPENER_TEXT : run.body,
+    agent: run.agent === "" ? fallbackAgent : run.agent,
+    models: [...new Set(run.models)],
+    tokens: run.tokens,
+    cost: run.cost,
+    started: run.started,
+    ended: run.ended,
+    outcome: run.outcome,
+    running: running && run.outcome === undefined,
+  };
 };
 
 const runsOf = (
@@ -157,56 +250,65 @@ const runsOf = (
   fallbackAgent: string,
 ): ReadonlyArray<SubagentRun> => {
   const runs: RunBuilder[] = [];
+  let current: RunBuilder | undefined;
+  let pendingWake: WakeOpener | undefined;
 
-  const open = (body: string, started?: number): RunBuilder => {
-    const run: RunBuilder = { body, agent: "", models: [], tokens: zero(), cost: 0, started };
+  const open = (opener: RunOpener, body: string, started?: number, label?: string): RunBuilder => {
+    const run: RunBuilder = {
+      body,
+      opener,
+      label,
+      agent: "",
+      models: [],
+      tokens: zero(),
+      cost: 0,
+      started,
+    };
     runs.push(run);
+    current = run;
     return run;
   };
 
   for (const message of messages) {
     if (message.type === "user") {
-      if (runs.length === 0 || runs.at(-1)?.outcome !== undefined)
-        open(runBody(message.text), message.time.created);
+      if (current === undefined) {
+        pendingWake = undefined;
+        open("user", runBody(message.text), message.time.created);
+      }
+      continue;
+    }
+    if (message.type === "synthetic" || message.type === "shell" || message.type === "compaction") {
+      if (current === undefined) pendingWake = wakeOpener(message) ?? pendingWake;
       continue;
     }
     if (message.type === "assistant") {
       // An assistant message before any admitted prompt still counts, and so
       // does one that arrives after the previous run closed without a new
       // prompt: the tokens were spent, and a run that owns them is the
-      // honest row. A closed run never absorbs new spend.
-      const last = runs.at(-1);
-      const run =
-        last === undefined || last.outcome !== undefined ? open("", message.time.created) : last;
-      run.agent = message.agent;
-      run.models.push(modelRef(message.model));
-      if (message.tokens !== undefined) run.tokens = addTokens(run.tokens, message.tokens);
-      run.cost += message.cost ?? 0;
-      if (message.time.completed !== undefined) run.ended = message.time.completed;
+      // honest row. A closed run never absorbs new spend. The last wake
+      // message since the close names the opener when one exists.
+      let run = current;
+      if (run === undefined) {
+        const wake = pendingWake;
+        pendingWake = undefined;
+        run =
+          wake === undefined
+            ? open("none", "", message.time.created)
+            : open(wake.kind, wake.body, message.time.created, wake.label);
+      }
+      appendAssistant(run, message);
       continue;
     }
-    if (message.type === "idle") {
-      const run = runs.at(-1);
-      if (run !== undefined && run.outcome === undefined) {
-        run.outcome = message.outcome;
-        run.ended = message.time.created;
-      }
+    if (message.type === "idle" && current !== undefined) {
+      current.outcome = message.outcome;
+      current.ended = message.time.created;
+      current = undefined;
     }
   }
 
-  return runs.map((run, index) => ({
-    index,
-    prompt: runLabel(run.body),
-    promptText: run.body,
-    agent: run.agent === "" ? fallbackAgent : run.agent,
-    models: [...new Set(run.models)],
-    tokens: run.tokens,
-    cost: run.cost,
-    started: run.started,
-    ended: run.ended,
-    outcome: run.outcome,
-    running: running && index === runs.length - 1 && run.outcome === undefined,
-  }));
+  return runs.map((run, index, all) =>
+    toRun(run, index, running && index === all.length - 1, fallbackAgent),
+  );
 };
 
 type CompactionSpend = { tokens: TokenTotals; cost: number };
@@ -390,7 +492,7 @@ export const sessionUsage = (input: {
     (a, b) =>
       totalTokens(b.tokens) - totalTokens(a.tokens) ||
       a.kind.localeCompare(b.kind) ||
-      profileLabel(a).localeCompare(profileLabel(b)),
+      profileLegend(a).localeCompare(profileLegend(b)),
   );
 
   const totals = built.reduce(
@@ -436,8 +538,19 @@ export const PROFILE_GLYPHS: Readonly<Record<string, string | undefined>> = {
   refactor: "♻",
 };
 
-export const sidebarLabel = (row: ProfileUsage): string => {
+const glyphOf = (name: string): string | undefined =>
+  Object.hasOwn(PROFILE_GLYPHS, name) ? PROFILE_GLYPHS[name] : undefined;
+
+/** The compact row label shared by the sidebar block and the expanded panel. */
+export const profileRowLabel = (row: ProfileUsage): string => {
   if (row.kind !== "profile" || row.forbidden || row.name === undefined) return profileLabel(row);
-  const glyph = Object.hasOwn(PROFILE_GLYPHS, row.name) ? PROFILE_GLYPHS[row.name] : undefined;
-  return `${profileMark(row)} ${glyph ?? row.name} ${row.agent}`;
+  return `${profileMark(row)} ${glyphOf(row.name) ?? row.name} ${row.agent}`;
+};
+
+/** The expanded band legend: a built-in profile carries its glyph beside its full name. */
+export const profileLegend = (row: ProfileUsage): string => {
+  if (row.kind !== "profile" || row.forbidden || row.name === undefined) return profileLabel(row);
+  const glyph = glyphOf(row.name);
+  if (glyph === undefined) return profileLabel(row);
+  return `${profileMark(row)} ${glyph} ${row.name} · ${row.agent}`;
 };
