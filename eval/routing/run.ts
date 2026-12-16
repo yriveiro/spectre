@@ -260,7 +260,7 @@ try {
     { name: "lex:match", report: score(corpus, lexical(described, prompts), priceList) },
   ];
 
-  if (judgeSettings !== undefined) {
+  if (judgeSettings?.model !== undefined && judgeSettings.model !== "") {
     say(`\n  jev arm: ${judgeRef(judgeSettings.model)}`);
     const decide: Decide = (await client.effect()).experimental.generate.decisions;
     const judge = jevJudge(

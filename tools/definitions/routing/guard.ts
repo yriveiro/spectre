@@ -2,7 +2,15 @@ import { type Model, type Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Effect, Layer } from "effect";
 import type { Process } from "#tools/process";
 import { orUndefined } from "#tools/result";
+import { memoIn } from "#tools/scoped";
 import { agentIds } from "../../../agents";
+import {
+  type ClaimChoiceResult,
+  claimChoice,
+  PROFILE_ATTACHMENT_KEY,
+  type ProfileAttachment,
+  profileAttachmentsOf,
+} from "./attachment";
 import { known } from "./catalogue";
 import {
   advanceDrift,
@@ -19,7 +27,7 @@ import * as shellMetrics from "./metrics";
 import { appLayer, Routing, type RoutingInterface } from "./service";
 import type { Known, Tables } from "./types";
 export const SUBAGENT_MODEL_DESCRIPTION =
-  "Pass the exact model.ref returned by tools.spectre.routing in execute on new spawns. Omit model when resuming an existing sessionID unless switching models deliberately.";
+  "Pass the exact model.ref returned by tools.spectre.routing in execute on new spawns; each new spawn must claim an attached routed profile matching agent and model exactly. Omit model when resuming an existing sessionID to keep the child's profile attachment, or pass a newly routed model.ref when switching deliberately.";
 
 const isResumeInput = (sessionID: unknown): boolean =>
   typeof sessionID === "string"
@@ -150,6 +158,8 @@ const checkSubagentAgent = (agent: unknown): Effect.Effect<void, Tool.Error> =>
     ? Effect.void
     : Effect.fail(foreignAgentError(agent));
 
+type SessionID = Parameters<Plugin.Context["session"]["get"]>[0]["sessionID"];
+
 type SubagentInput = {
   readonly agent?: unknown;
   readonly sessionID?: unknown;
@@ -157,29 +167,96 @@ type SubagentInput = {
   readonly description?: unknown;
 };
 
-const checkSubagentModel = (
-  ctx: Plugin.Context,
-  event: {
-    readonly tool: string;
-    readonly agent: string;
-    readonly sessionID: Parameters<Plugin.Context["session"]["get"]>[0]["sessionID"];
-    readonly input: unknown;
-  },
-): Effect.Effect<void, Tool.Error, Routing | Process> =>
-  Effect.gen(function* () {
-    const routingSvc = yield* Routing;
-    if (event.tool !== "subagent") return;
-    if (!agentIds.some((id) => id === event.agent)) return;
-    if (typeof event.input !== "object" || event.input === null || Array.isArray(event.input)) {
-      return;
-    }
-    const input = event.input as SubagentInput;
-    yield* checkSubagentAgent(input.agent);
-    if (isResumeInput(input.sessionID)) return;
-    if (typeof input.model !== "string") return;
-    const rawModel = input.model.trim();
-    if (rawModel === "") return;
+type SubagentCallEvent = {
+  readonly tool: string;
+  readonly id: string;
+  readonly agent: string;
+  readonly sessionID: SessionID;
+  readonly input: unknown;
+};
 
+type StagedAttachment = {
+  readonly mode: "new" | "resume";
+  readonly attachment: ProfileAttachment;
+};
+
+const stagedByContext = new WeakMap<Plugin.Context, Map<string, StagedAttachment>>();
+
+const ATTACHMENT_REQUIREMENT =
+  "Every subagent spawn must carry an attached routed profile: call tools.spectre.routing in execute and pass agent: profile.agent with model: profile.model.ref or profile.crosscheck.ref exactly.";
+
+const attachmentError = (state: string): Tool.Error =>
+  new Tool.Error({ message: `Forbidden profile attachment: ${state}. ${ATTACHMENT_REQUIREMENT}` });
+
+const claimError = (
+  sessionID: string,
+  agent: string,
+  modelRef: string,
+  claim: Exclude<ClaimChoiceResult, { readonly status: "claimed" }>,
+): Tool.Error =>
+  attachmentError(
+    claim.status === "missing"
+      ? `no pending routed choice exists for session "${sessionID}" matching agent "${agent}" and model "${modelRef}"`
+      : claim.detail,
+  );
+
+const modelText = (input: SubagentInput): string =>
+  typeof input.model === "string" ? input.model.trim() : "";
+
+const claimAttachment = (
+  sessionID: string,
+  agent: string,
+  rawModel: string,
+): Effect.Effect<ProfileAttachment, Tool.Error> =>
+  Effect.gen(function* () {
+    const claim = claimChoice(sessionID, agent, rawModel);
+    if (claim.status === "claimed") return claim.attachment;
+    return yield* Effect.fail(claimError(sessionID, agent, rawModel, claim));
+  });
+
+const checkResumeAttachment = (
+  ctx: Plugin.Context,
+  staged: Map<string, StagedAttachment>,
+  event: SubagentCallEvent,
+  input: SubagentInput,
+  agent: string,
+): Effect.Effect<void, Tool.Error> =>
+  Effect.gen(function* () {
+    const childID = typeof input.sessionID === "string" ? input.sessionID : String(input.sessionID);
+    const child =
+      typeof ctx.session?.get === "function"
+        ? yield* orUndefined(ctx.session.get({ sessionID: childID as SessionID }))
+        : undefined;
+    const current = profileAttachmentsOf(child?.metadata)[0];
+    if (current === undefined) {
+      return yield* Effect.fail(
+        attachmentError(
+          `resume of child session "${childID}" has no valid attached routed profile`,
+        ),
+      );
+    }
+    const rawModel = modelText(input);
+    const switched = agent !== current.agent;
+    if (switched && rawModel === "") {
+      return yield* Effect.fail(
+        attachmentError(
+          `resume of child session "${childID}" switches agent from "${current.agent}" to "${agent}" without a model ref`,
+        ),
+      );
+    }
+    if (!switched && (rawModel === "" || rawModel === current.ref)) return;
+    const attachment = yield* claimAttachment(event.sessionID, agent, rawModel);
+    setBounded(staged, event.id, { mode: "resume", attachment });
+  });
+
+const checkSpawnModel = (
+  ctx: Plugin.Context,
+  routingSvc: RoutingInterface,
+  event: SubagentCallEvent,
+  input: SubagentInput,
+  rawModel: string,
+): Effect.Effect<void, Tool.Error, Process> =>
+  Effect.gen(function* () {
     const session =
       typeof ctx.session?.get === "function"
         ? yield* orUndefined(ctx.session.get({ sessionID: event.sessionID }))
@@ -188,14 +265,7 @@ const checkSubagentModel = (
     const facts = yield* configFacts(ctx, directory);
     const configured = yield* routingSvc.tables(directory, facts);
     const allowedModels = Object.values(configured.tables.models);
-    const unavailable = routingUnavailable({
-      configured,
-      allowedModels,
-    });
-    if (unavailable) {
-      return;
-    }
-
+    if (routingUnavailable({ configured, allowedModels })) return;
     if (allowedModels.some((entry) => matchesAllowedEntry(rawModel, entry))) {
       yield* checkCrossFamilyReview(routingSvc, {
         agent: event.agent,
@@ -207,15 +277,43 @@ const checkSubagentModel = (
       });
       return;
     }
-
     const hasSpendable = yield* listSpendableCheck(routingSvc, allowedModels);
     if (!hasSpendable) return;
-
-    yield* Effect.fail(
+    return yield* Effect.fail(
       new Tool.Error({
         message: `Model "${rawModel}" is not in spectre.json models allowlist (${allowedModels.join(", ")}). Call tools.spectre.routing in execute and pass profile.model.ref.`,
       }),
     );
+  });
+
+const checkSubagentCall = (
+  ctx: Plugin.Context,
+  event: SubagentCallEvent,
+): Effect.Effect<void, Tool.Error, Routing | Process> =>
+  Effect.gen(function* () {
+    const routingSvc = yield* Routing;
+    if (event.tool !== "subagent") return;
+    if (!agentIds.some((id) => id === event.agent)) return;
+    const input: SubagentInput =
+      typeof event.input === "object" && event.input !== null && !Array.isArray(event.input)
+        ? (event.input as SubagentInput)
+        : {};
+    yield* checkSubagentAgent(input.agent);
+    const agent = typeof input.agent === "string" ? input.agent : "";
+    const staged = memoIn(stagedByContext, ctx, () => new Map<string, StagedAttachment>());
+    if (isResumeInput(input.sessionID)) {
+      yield* checkResumeAttachment(ctx, staged, event, input, agent);
+      return;
+    }
+    const rawModel = modelText(input);
+    if (typeof input.model !== "string" || rawModel === "") {
+      return yield* Effect.fail(
+        attachmentError(`new subagent spawn for agent "${agent}" has no model ref`),
+      );
+    }
+    yield* checkSpawnModel(ctx, routingSvc, event, input, rawModel);
+    const attachment = yield* claimAttachment(event.sessionID, agent, rawModel);
+    setBounded(staged, event.id, { mode: "new", attachment });
   });
 
 const MAX_SESSION_CACHE = 256;
@@ -325,11 +423,14 @@ const syncDriftAfterTool = (
     readonly tool: string;
     readonly agent: string;
     readonly status: "completed" | "error";
+    readonly id: string;
     readonly sessionID: Parameters<Plugin.Context["session"]["get"]>[0]["sessionID"];
     readonly input: unknown;
+    readonly result?: unknown;
   },
 ): Effect.Effect<void, never, Routing | Process> =>
   Effect.gen(function* () {
+    yield* applyStagedAttachment(ctx, event);
     if (event.agent !== "spectre" || event.status !== "completed") return;
     const entry = ctx.session?.instructions?.entry;
     if (typeof entry?.put !== "function") return;
@@ -386,6 +487,74 @@ const filterYubiKeyOtpPrompt = (event: PromptFilterEvent): boolean => {
   return true;
 };
 
+const metadataOf = (session: unknown): Record<string, unknown> => {
+  if (typeof session !== "object" || session === null) return {};
+  const metadata = (session as { readonly metadata?: unknown }).metadata;
+  if (typeof metadata !== "object" || metadata === null || Array.isArray(metadata)) return {};
+  return { ...(metadata as Record<string, unknown>) };
+};
+
+const childSessionIDOf = (result: unknown): string | undefined => {
+  if (typeof result !== "object" || result === null || Array.isArray(result)) return undefined;
+  const record = result as { readonly output?: unknown; readonly metadata?: unknown };
+  if (
+    typeof record.output === "object" &&
+    record.output !== null &&
+    !Array.isArray(record.output)
+  ) {
+    const sessionID = (record.output as Record<string, unknown>).sessionID;
+    if (typeof sessionID === "string" && sessionID.trim() !== "") return sessionID;
+  }
+  if (
+    typeof record.metadata === "object" &&
+    record.metadata !== null &&
+    !Array.isArray(record.metadata)
+  ) {
+    const sessionID = (record.metadata as Record<string, unknown>).sessionID;
+    if (typeof sessionID === "string" && sessionID.trim() !== "") return sessionID;
+  }
+  return undefined;
+};
+
+const applyStagedAttachment = (
+  ctx: Plugin.Context,
+  event: {
+    readonly tool: string;
+    readonly status: "completed" | "error";
+    readonly id: string;
+    readonly result?: unknown;
+  },
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const staged = memoIn(stagedByContext, ctx, () => new Map<string, StagedAttachment>());
+    const entry = staged.get(event.id);
+    if (entry === undefined) return;
+    staged.delete(event.id);
+    if (event.tool !== "subagent" || event.status !== "completed") return;
+    const childID = childSessionIDOf(event.result);
+    if (childID === undefined) return;
+    if (typeof ctx.session?.get !== "function" || typeof ctx.session?.update !== "function") return;
+    const child = yield* orUndefined(
+      ctx.session.get({
+        sessionID: childID as Parameters<Plugin.Context["session"]["get"]>[0]["sessionID"],
+      }),
+    );
+    if (child === undefined) return;
+    const existing = metadataOf(child);
+    const prior = profileAttachmentsOf(existing);
+    const history: ReadonlyArray<ProfileAttachment> = entry.mode === "resume" ? prior : [];
+    const metadata = {
+      ...existing,
+      [PROFILE_ATTACHMENT_KEY]: { current: entry.attachment, history },
+    } as unknown as Parameters<Plugin.Context["session"]["update"]>[0]["metadata"];
+    yield* orUndefined(
+      ctx.session.update({
+        sessionID: childID as Parameters<Plugin.Context["session"]["update"]>[0]["sessionID"],
+        metadata,
+      }),
+    );
+  }).pipe(Effect.catchDefect(() => Effect.void));
+
 export const attachRoutingGuard = (
   ctx: Plugin.Context,
   context?: Context.Context<Routing | Process>,
@@ -411,7 +580,7 @@ export const attachRoutingGuard = (
       yield* ctx.tool.hook("execute.before", (event) =>
         Effect.gen(function* () {
           if (event.tool === "subagent") {
-            yield* checkSubagentModel(ctx, event);
+            yield* checkSubagentCall(ctx, event);
             return;
           }
           yield* checkMechanicalShell(ctx, shellRefusals, sessionCache, event);

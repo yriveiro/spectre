@@ -1,17 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
 import type { SessionInfo, SessionMessageInfo } from "@opencode/client";
 import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
+import type { ProfileAttachment } from "../../tools/definitions/routing/index.ts";
 import { subagentsBlade } from "../../tui/subagents/blade.tsx";
-import { catalogueKey, configSignature, profileRouting } from "../../tui/subagents/routing.ts";
-import {
-  type ProfileRouting,
-  profileLabel,
-  sessionUsage,
-  tokenBar,
-} from "../../tui/subagents/usage.ts";
+import { profileLabel, sessionUsage, tokenBar } from "../../tui/subagents/usage.ts";
 import { tokenUsage as usage } from "./fixture.ts";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
@@ -59,6 +53,20 @@ const idle = (): SessionMessageInfo => ({
   outcome: "succeeded" as const,
 });
 
+const attachment = (
+  profile: string,
+  agent: string,
+  ref: string,
+  crosscheck = false,
+): ProfileAttachment => ({ profile, agent, ref, crosscheck });
+
+const metadataOf = (
+  current: ProfileAttachment,
+  history: ReadonlyArray<ProfileAttachment> = [],
+) => ({
+  spectreProfile: { current, history },
+});
+
 /** One run for the main agent and one routed child run, so both bands, the
  * run table and the totals carry real numbers. The child's prompt carries
  * the subagent preamble the usage walk strips. */
@@ -89,13 +97,12 @@ const sessions = new Map<string, SessionInfo>([
       parentID: "ses_root",
       title: "explore the layout",
       agent: "explore",
+      metadata: metadataOf(
+        attachment("explore", "explore", "opencode-go/muse-spark-1.3-contributor"),
+      ),
     } as unknown as SessionInfo,
   ],
 ]);
-
-const profiles = [
-  { name: "explore", agent: "explore", ref: "opencode-go/muse-spark-1.3-contributor" },
-];
 
 const context = {
   theme,
@@ -128,7 +135,6 @@ const renderBlade = async (width: number, height: number) => {
       subagentsBlade({
         context,
         panel: { ...panel, width },
-        profiles: () => profiles,
       }),
     { width, height },
   );
@@ -143,17 +149,18 @@ describe("subagents blade layout", () => {
   test("a wide panel spends its width on every column and keeps numbers under their headers", async () => {
     const { setup, lines } = await renderBlade(96, 31);
 
-    expect(lines[0]).toContain("Session breakdown");
+    expect(lines[0]).toContain("Spectre Profile");
     expect(lines[0]).toContain("draft session");
     expect(lines[0]).toContain("×");
     expect(isRule(lines[1])).toBe(true);
 
     const agentHead = lines.findIndex((line) => line.includes("runs") && line.includes("tokens"));
     expect(agentHead).toBeGreaterThanOrEqual(0);
+    expect(lines[agentHead]).toContain("profile · agent");
 
     // The model column is wide enough to carry the whole ref, so the row
     // names what it spent instead of clipping it away.
-    const mainRow = lines.findIndex((line) => line.trimStart().startsWith("▌ build"));
+    const mainRow = lines.findIndex((line) => line.trimStart().startsWith("▌ main · build"));
     expect(mainRow).toBeGreaterThan(agentHead);
     expect(lines[mainRow]).toContain("opencode-go/glm-5.3");
     expect(lines[mainRow]).toContain("█");
@@ -164,7 +171,9 @@ describe("subagents blade layout", () => {
     expect((lines[mainRow] ?? "").indexOf("1.3K") + "1.3K".length).toBe(tokensEnd);
     expect((lines[mainRow] ?? "").indexOf("$0.02") + "$0.02".length).toBe(costEnd);
 
-    const profileRow = lines.findIndex((line) => line.trimStart().startsWith("→ explore"));
+    const profileRow = lines.findIndex((line) =>
+      line.trimStart().startsWith("→ explore · explore"),
+    );
     expect(profileRow).toBeGreaterThan(mainRow);
     // The model column is sized to the longest ref the rows carry, so at
     // this width even the 38-character ref shows whole.
@@ -175,7 +184,7 @@ describe("subagents blade layout", () => {
     const totals = lines.findIndex((line) => line.includes("Σ 2 runs"));
     expect(totals).toBeGreaterThan(profileRow);
     expect(lines[totals]).toContain("2.3K tokens");
-    const band = lines.findIndex((line) => line.includes("▼ build · 1 run"));
+    const band = lines.findIndex((line) => line.includes("▼ main · build · 1 run"));
     expect(band).toBeGreaterThan(totals);
     expect(lines[band + 1]).toContain("cache(R/W)");
     expect(lines[band + 1]).toContain("rsn");
@@ -205,7 +214,7 @@ describe("subagents blade layout", () => {
     expect(lines[agentHead]).not.toContain("model");
     expect(lines[agentHead]).not.toContain("runs");
 
-    const mainRow = lines.findIndex((line) => line.trimStart().startsWith("▌ build"));
+    const mainRow = lines.findIndex((line) => line.trimStart().startsWith("▌ main · build"));
     expect(mainRow).toBeGreaterThan(agentHead);
     // The cost cell is the row's last content, flush against the padding:
     // nothing is pushed past it into a neighbour.
@@ -217,7 +226,7 @@ describe("subagents blade layout", () => {
     expect((lines[mainRow] ?? "").trimEnd().length).toBe(costEnd);
 
     // The run table keeps in, out and cost, and drops cache and reasoning.
-    const band = lines.findIndex((line) => line.includes("▼ build · 1 run"));
+    const band = lines.findIndex((line) => line.includes("▼ main · build"));
     expect(band).toBeGreaterThan(mainRow);
     expect(lines[band + 1]).toContain("in");
     expect(lines[band + 1]).not.toContain("cache(R/W)");
@@ -241,7 +250,7 @@ describe("subagents blade layout", () => {
     // At this width the model column shrinks below the longest ref on
     // purpose: the cell clips with an ellipsis instead of pushing the row
     // into its neighbour, and the label keeps its floor.
-    const profileRow = lines.findIndex((line) => line.trimStart().startsWith("→ explore"));
+    const profileRow = lines.findIndex((line) => line.includes("→") && line.includes("960"));
     expect(profileRow).toBeGreaterThanOrEqual(0);
     const row = lines[profileRow] ?? "";
     expect(row).toContain("opencode-go/…");
@@ -272,7 +281,6 @@ describe("subagents blade layout", () => {
       get: (id) => sessions.get(id),
       status: () => "idle" as const,
       messages: (id) => messages[id] ?? [],
-      profiles,
     });
     const main = report.rows.find((row) => row.kind === "main");
     const run = main?.runs[0]?.run;
@@ -287,82 +295,7 @@ describe("subagents blade layout", () => {
     expect(child?.promptText).toBe("Explore the layout.");
   });
 
-  test("profileRouting emits crosscheck profiles and sessionUsage attributes them with a glyph", async () => {
-    const dir = join(
-      Bun.env.TMPDIR ?? "/tmp",
-      `spectre-subagents-crosscheck-${crypto.randomUUID()}`,
-    );
-    await Bun.write(
-      join(dir, "spectre.json"),
-      JSON.stringify({
-        models: {
-          fast: "opencode-go/muse-spark-1.3-contributor",
-          review: "opencode-go/glm-5.3",
-        },
-        priority: ["fast", "review"],
-        crosscheck: ["review", "fast"],
-        profiles: {
-          deep: {
-            effort: "high",
-            model: "fast",
-            crosscheck: { effort: "high", model: "review" },
-            match: "Deep work.",
-            why: "Test.",
-          },
-        },
-      }),
-    );
-    const models = [
-      {
-        providerID: "opencode-go",
-        id: "muse-spark-1.3-contributor",
-        modelID: "muse-spark-1.3-contributor",
-        name: "Muse",
-        family: "muse",
-        variants: [{ id: "high" }],
-        cost: [{ input: 1, output: 2, cache: { read: 0, write: 0 } }],
-        enabled: true,
-        status: "active",
-        capabilities: { tools: true, input: [], output: [] },
-        time: { released: 0 },
-        limit: { context: 200_000, output: 32_000 },
-      },
-      {
-        providerID: "opencode-go",
-        id: "glm-5.3",
-        modelID: "glm-5.3",
-        name: "GLM",
-        family: "glm",
-        variants: [{ id: "high" }],
-        cost: [{ input: 2, output: 4, cache: { read: 0, write: 0 } }],
-        enabled: true,
-        status: "active",
-        capabilities: { tools: true, input: [], output: [] },
-        time: { released: 0 },
-        limit: { context: 200_000, output: 32_000 },
-      },
-    ];
-    const prevConfigDir = Bun.env.OPENCODE_CONFIG_DIR;
-    Bun.env.OPENCODE_CONFIG_DIR = dir;
-    let resolved: Awaited<ReturnType<typeof profileRouting>>;
-    try {
-      resolved = await profileRouting(dir, models);
-    } finally {
-      if (prevConfigDir === undefined) delete Bun.env.OPENCODE_CONFIG_DIR;
-      else Bun.env.OPENCODE_CONFIG_DIR = prevConfigDir;
-    }
-    expect(
-      resolved.profiles.map((one) => ({
-        name: one.name,
-        ref: one.ref,
-        crosscheck: one.crosscheck ?? false,
-      })),
-    ).toEqual([
-      { name: "deep", ref: "opencode-go/muse-spark-1.3-contributor#high", crosscheck: false },
-      { name: "deep", ref: "opencode-go/glm-5.3#high", crosscheck: true },
-    ]);
-    expect(resolved.watchPaths).toContain(join(dir, "spectre.json"));
-
+  test("attached primary and crosscheck runs book separate rows with their glyph labels", () => {
     const crossSessions = new Map<string, SessionInfo>([
       ["ses_root", { id: "ses_root", title: "root", agent: "spectre" } as unknown as SessionInfo],
       [
@@ -372,6 +305,9 @@ describe("subagents blade layout", () => {
           parentID: "ses_root",
           title: "primary",
           agent: "spectre",
+          metadata: metadataOf(
+            attachment("deep", "spectre", "opencode-go/muse-spark-1.3-contributor#high"),
+          ),
         } as unknown as SessionInfo,
       ],
       [
@@ -381,6 +317,7 @@ describe("subagents blade layout", () => {
           parentID: "ses_root",
           title: "cross",
           agent: "spectre",
+          metadata: metadataOf(attachment("deep", "spectre", "opencode-go/glm-5.3#high", true)),
         } as unknown as SessionInfo,
       ],
     ]);
@@ -408,21 +345,20 @@ describe("subagents blade layout", () => {
       get: (id) => crossSessions.get(id),
       status: () => "idle" as const,
       messages: (id) => crossMessages[id] ?? [],
-      profiles: resolved.profiles,
     });
 
-    const unrouted = report.rows.filter((row) => row.unrouted);
-    expect(unrouted).toEqual([]);
+    const forbidden = report.rows.filter((row) => row.forbidden);
+    expect(forbidden).toEqual([]);
 
     const primaryRow = report.rows.find((row) => row.kind === "profile" && !row.crosscheck);
     const crossRow = report.rows.find((row) => row.kind === "profile" && row.crosscheck);
     expect(primaryRow?.name).toBe("deep");
     expect(crossRow?.name).toBe("deep");
-    expect(profileLabel(primaryRow!)).toBe("→ deep");
-    expect(profileLabel(crossRow!)).toBe("⇄ deep");
+    expect(profileLabel(primaryRow!)).toBe("→ deep · spectre");
+    expect(profileLabel(crossRow!)).toBe("⇄ deep · spectre");
 
     const mainRow = report.rows.find((row) => row.kind === "main");
-    expect(profileLabel(mainRow!)).toBe("spectre");
+    expect(profileLabel(mainRow!)).toBe("main · spectre");
 
     expect(
       tokenBar(
@@ -439,17 +375,18 @@ describe("subagents blade layout", () => {
 
 /** One child run on a root with no spend of its own, so the profile row is
  * the only row the assertions can confuse. */
-const childReport = (
-  agent: string,
-  id: string,
-  variant: string | undefined,
-  profiles: ReadonlyArray<ProfileRouting>,
-) => {
+const childReport = (agent: string, id: string, variant: string | undefined, metadata: unknown) => {
   const childSessions = new Map<string, SessionInfo>([
     ["ses_root", { id: "ses_root", title: "root", agent: "spectre" } as unknown as SessionInfo],
     [
       "ses_child",
-      { id: "ses_child", parentID: "ses_root", title: "child", agent } as unknown as SessionInfo,
+      {
+        id: "ses_child",
+        parentID: "ses_root",
+        title: "child",
+        agent,
+        metadata,
+      } as unknown as SessionInfo,
     ],
   ]);
   const childMessages: Record<string, ReadonlyArray<SessionMessageInfo>> = {
@@ -466,117 +403,170 @@ const childReport = (
     get: (sessionID) => childSessions.get(sessionID),
     status: () => "idle" as const,
     messages: (sessionID) => childMessages[sessionID] ?? [],
-    profiles,
   });
 };
 
-describe("subagent attribution", () => {
-  const search: ReadonlyArray<ProfileRouting> = [
-    {
-      name: "search",
-      agent: "operator",
-      ref: "opencode-go/muse-spark-1.3-contributor#high",
-    },
-  ];
+describe("subagent attribution from child metadata", () => {
+  const search = attachment("search", "operator", "opencode-go/muse-spark-1.3-contributor#high");
 
-  test("a persona spawned on a profile's ref is booked to that profile, not unrouted", () => {
-    const report = childReport("sicko", "muse-spark-1.3-contributor", "high", search);
+  test("a child run attached to a profile is booked to that profile with profile and agent", () => {
+    const report = childReport(
+      "operator",
+      "muse-spark-1.3-contributor",
+      "high",
+      metadataOf(search),
+    );
     const row = report.rows.find((one) => one.kind === "profile");
 
-    expect(row?.unrouted).toBe(false);
-    expect(profileLabel(row!)).toBe("→ search");
+    expect(row?.forbidden).toBe(false);
+    expect(profileLabel(row!)).toBe("→ search · operator");
     expect(row?.ref).toBe("opencode-go/muse-spark-1.3-contributor#high");
   });
 
-  test("the run's own agent wins when two profiles share the spent ref", () => {
-    const report = childReport("sicko", "muse-spark-1.3-contributor", "high", [
-      ...search,
-      {
-        name: "comments",
-        agent: "sicko",
-        ref: "opencode-go/muse-spark-1.3-contributor#high",
-      },
+  test("child rows key by profile and agent", () => {
+    const twoSessions = new Map<string, SessionInfo>([
+      ["ses_root", { id: "ses_root", title: "root", agent: "spectre" } as unknown as SessionInfo],
+      [
+        "ses_a",
+        {
+          id: "ses_a",
+          parentID: "ses_root",
+          title: "a",
+          agent: "operator",
+          metadata: metadataOf(search),
+        } as unknown as SessionInfo,
+      ],
+      [
+        "ses_b",
+        {
+          id: "ses_b",
+          parentID: "ses_root",
+          title: "b",
+          agent: "sicko",
+          metadata: metadataOf(
+            attachment("search", "sicko", "opencode-go/muse-spark-1.3-contributor#high"),
+          ),
+        } as unknown as SessionInfo,
+      ],
     ]);
-    const row = report.rows.find((one) => one.kind === "profile");
+    const twoMessages: Record<string, ReadonlyArray<SessionMessageInfo>> = {
+      ses_root: [user("go"), idle()],
+      ses_a: [
+        user("You are a subagent spawned by another session. A."),
+        assistant("operator", "muse-spark-1.3-contributor", usage(100, 10, 0, 0, 0), 0.01, "high"),
+        idle(),
+      ],
+      ses_b: [
+        user("You are a subagent spawned by another session. B."),
+        assistant("sicko", "muse-spark-1.3-contributor", usage(200, 20, 0, 0, 0), 0.02, "high"),
+        idle(),
+      ],
+    };
+    const report = sessionUsage({
+      rootID: "ses_root",
+      family: () => ["ses_root", "ses_a", "ses_b"],
+      get: (id) => twoSessions.get(id),
+      status: () => "idle" as const,
+      messages: (id) => twoMessages[id] ?? [],
+    });
+    const labels = report.rows
+      .filter((one) => one.kind === "profile")
+      .map((one) => profileLabel(one))
+      .sort();
 
-    expect(profileLabel(row!)).toBe("→ comments");
+    expect(labels).toEqual(["→ search · operator", "→ search · sicko"]);
   });
 
-  test("a run whose model no profile resolved stays unrouted", () => {
-    const report = childReport("mnemonic", "glm-5.3", "high", search);
-    const row = report.rows.find((one) => one.kind === "profile");
-
-    expect(row?.unrouted).toBe(true);
-    expect(profileLabel(row!)).toBe("mnemonic (unrouted)");
-  });
-
-  test("a run whose host dropped the rung still matches its profile", () => {
-    const report = childReport("operator", "muse-spark-1.3-contributor", undefined, search);
-    const row = report.rows.find((one) => one.kind === "profile");
-
-    expect(profileLabel(row!)).toBe("→ search");
-  });
-
-  test("a persona on the base ref without a rung matches across agents", () => {
-    const report = childReport("sicko", "muse-spark-1.3-contributor", undefined, search);
-    const row = report.rows.find((one) => one.kind === "profile");
-
-    expect(profileLabel(row!)).toBe("→ search");
-  });
-
-  test("a run that explicitly spent another rung stays unrouted", () => {
-    const report = childReport("operator", "muse-spark-1.3-contributor", "low", search);
-    const row = report.rows.find((one) => one.kind === "profile");
-
-    expect(row?.unrouted).toBe(true);
-    expect(profileLabel(row!)).toBe("operator (unrouted)");
-  });
-
-  test("a primary profile beats its crosscheck when both share the spent ref", () => {
-    const report = childReport("operator", "muse-spark-1.3-contributor", "high", [
-      ...search,
-      { ...search[0]!, crosscheck: true },
+  test("a resumed child run matches its history attachment when no current attachment fits", () => {
+    const resumedSessions = new Map<string, SessionInfo>([
+      ["ses_root", { id: "ses_root", title: "root", agent: "spectre" } as unknown as SessionInfo],
+      [
+        "ses_child",
+        {
+          id: "ses_child",
+          parentID: "ses_root",
+          title: "child",
+          agent: "sicko",
+          metadata: metadataOf(attachment("comments", "sicko", "opencode-go/glm-5.3#high"), [
+            search,
+          ]),
+        } as unknown as SessionInfo,
+      ],
     ]);
+    const resumedMessages: Record<string, ReadonlyArray<SessionMessageInfo>> = {
+      ses_root: [user("go"), idle()],
+      ses_child: [
+        user("You are a subagent spawned by another session. First."),
+        assistant("operator", "muse-spark-1.3-contributor", usage(100, 10, 0, 0, 0), 0.01, "high"),
+        idle(),
+        user("You are a subagent spawned by another session. Second."),
+        assistant("sicko", "glm-5.3", usage(200, 20, 0, 0, 0), 0.02, "high"),
+        idle(),
+      ],
+    };
+    const report = sessionUsage({
+      rootID: "ses_root",
+      family: () => ["ses_root", "ses_child"],
+      get: (id) => resumedSessions.get(id),
+      status: () => "idle" as const,
+      messages: (id) => resumedMessages[id] ?? [],
+    });
+    const labels = report.rows
+      .filter((one) => one.kind === "profile")
+      .map((one) => profileLabel(one))
+      .sort();
+
+    expect(labels).toEqual(["→ comments · sicko", "→ search · operator"]);
+    expect(report.rows.filter((one) => one.forbidden)).toEqual([]);
+  });
+
+  test("the current attachment wins when current and history both match a run", () => {
+    const report = childReport(
+      "operator",
+      "muse-spark-1.3-contributor",
+      "high",
+      metadataOf(search, [
+        attachment("comments", "operator", "opencode-go/muse-spark-1.3-contributor#high"),
+      ]),
+    );
     const row = report.rows.find((one) => one.kind === "profile");
 
-    expect(row?.crosscheck).toBe(false);
-    expect(profileLabel(row!)).toBe("→ search");
-  });
-});
-
-describe("profile cache invalidation", () => {
-  test("the signature moves when a config file is created and when it is edited", async () => {
-    const dir = join(Bun.env.TMPDIR ?? "/tmp", `spectre-signature-${crypto.randomUUID()}`);
-    const path = join(dir, "spectre.json");
-
-    const missing = configSignature([path]);
-    await Bun.write(path, '{"models":{}}');
-    const created = configSignature([path]);
-    await Bun.write(path, '{"models":{"fast":"opencode-go/glm-5.3"}}');
-    const edited = configSignature([path]);
-
-    expect(created).not.toBe(missing);
-    expect(edited).not.toBe(created);
+    expect(profileLabel(row!)).toBe("→ search · operator");
+    expect(report.rows.filter((one) => one.kind === "profile")).toHaveLength(1);
   });
 
-  test("a same-size rewrite after one tick moves the signature", async () => {
-    const dir = join(Bun.env.TMPDIR ?? "/tmp", `spectre-tick-${crypto.randomUUID()}`);
-    const path = join(dir, "spectre.json");
+  test("a child with no metadata lands in a forbidden row and keeps its tokens", () => {
+    const report = childReport("mnemonic", "glm-5.3", "high", undefined);
+    const row = report.rows.find((one) => one.kind === "profile");
 
-    await Bun.write(path, '{"a":1}');
-    const first = configSignature([path]);
-    await Bun.sleep(2);
-    await Bun.write(path, '{"b":2}');
-    const second = configSignature([path]);
-
-    expect(second).not.toBe(first);
+    expect(row?.forbidden).toBe(true);
+    expect(profileLabel(row!)).toBe("⚠ no profile · mnemonic");
+    expect(row?.tokens.input).toBe(100);
+    expect(row?.tokens.output).toBe(10);
+    expect(row?.cost).toBe(0.01);
+    expect(report.totals.tokens.input).toBe(100);
+    expect(report.totals.tokens.output).toBe(10);
   });
 
-  test("the catalogue key moves when a model is replaced at the same count", () => {
-    const first = catalogueKey([{ providerID: "acme", id: "falcon" }]);
-    const second = catalogueKey([{ providerID: "acme", id: "heron" }]);
+  test("an attachment whose agent or ref does not match the run is forbidden", () => {
+    const wrongAgent = childReport(
+      "operator",
+      "muse-spark-1.3-contributor",
+      "high",
+      metadataOf(attachment("search", "sicko", "opencode-go/muse-spark-1.3-contributor#high")),
+    );
+    expect(profileLabel(wrongAgent.rows.find((one) => one.kind === "profile")!)).toBe(
+      "⚠ no profile · operator",
+    );
 
-    expect(second).not.toBe(first);
-    expect(catalogueKey([{ providerID: "acme", id: "falcon" }])).toBe(first);
+    const wrongRef = childReport(
+      "operator",
+      "muse-spark-1.3-contributor",
+      "low",
+      metadataOf(search),
+    );
+    expect(profileLabel(wrongRef.rows.find((one) => one.kind === "profile")!)).toBe(
+      "⚠ no profile · operator",
+    );
   });
 });

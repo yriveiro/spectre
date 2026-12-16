@@ -6,7 +6,6 @@ import type { Column } from "../blade-layout.ts";
 import {
   formatCost,
   formatTokens,
-  type ProfileRouting,
   type ProfileRun,
   type ProfileUsage,
   profileLabel,
@@ -35,14 +34,10 @@ const outcomeMark = (run: ProfileRun["run"]): string => {
   }
 };
 
-/** The row label: the profile's name, `main` for the root's agent, or the agent when unrouted. */
-const rowText = (row: ProfileUsage): string =>
-  row.kind === "main" ? row.agent : profileLabel(row);
-
 /**
  * The session panel: two sections over one partition — the main agent's own
- * spend, then the routing profiles, whatever stayed unrouted, and compaction
- * — then the selected row's run table, and the prompt band below it, reading
+ * spend, then the attached routing profiles, forbidden rows, and compaction —
+ * then the selected row's run table, and the prompt band below it, reading
  * the run selected in the table the same way the table reads the row
  * selected above it. The rows partition the session, so the tokens column
  * sums to the footer total across both sections.
@@ -56,15 +51,14 @@ export const subagentsBlade = (input: {
     readonly focused: boolean;
     readonly close: () => void;
   };
-  readonly profiles: () => ReadonlyArray<ProfileRouting>;
 }): JSX.Element => {
   const context = input.context;
 
   // One walk of the family per change, rooted at the family root: a panel
   // opened on a child still books the root's spend under the main agent and
-  // the children under their profiles. Every column, the run table and the
-  // footer read this memo, so a redraw never re-folds the family, and a
-  // message landing mid-render cannot give two rows different totals.
+  // the children under their attached profiles. Every column, the run table
+  // and the footer read this memo, so a redraw never re-folds the family, and
+  // a message landing mid-render cannot give two rows different totals.
   const report = createMemo(() =>
     sessionUsage({
       rootID: context.data.session.root(input.panel.sessionID),
@@ -72,14 +66,13 @@ export const subagentsBlade = (input: {
       get: (id) => context.data.session.get(id),
       status: (id) => context.data.session.status(id),
       messages: (id) => context.data.session.message.list(id),
-      profiles: input.profiles(),
     }),
   );
 
   const peak = (): number => Math.max(0, ...report().rows.map((one) => totalTokens(one.tokens)));
 
-  /** The panel's two sections: the main agent's own spend, then the profiles
-   * (plus unrouted and compaction), in the report's own order. */
+  /** The panel's two sections: the main agent's own spend, then the attached
+   * profiles (plus forbidden and compaction), in the report's own order. */
   const sections = (): ReadonlyArray<{
     readonly header: string;
     readonly rows: ProfileUsage[];
@@ -87,8 +80,8 @@ export const subagentsBlade = (input: {
     const main = report().rows.filter((row) => row.kind === "main");
     const rest = report().rows.filter((row) => row.kind !== "main");
     return [
-      { header: "agent", rows: main },
-      ...(rest.length > 0 ? [{ header: "profile", rows: rest }] : []),
+      { header: "profile · agent", rows: main },
+      ...(rest.length > 0 ? [{ header: "profile · agent", rows: rest }] : []),
     ];
   };
 
@@ -130,7 +123,7 @@ export const subagentsBlade = (input: {
     context,
     panel: input.panel,
     id: "spectre.subagents",
-    title: "Session breakdown",
+    title: "Spectre Profile",
     subtitle: () => {
       const rootID = context.data.session.root(input.panel.sessionID);
       return context.data.session.get(rootID)?.title ?? rootID;
@@ -138,7 +131,7 @@ export const subagentsBlade = (input: {
     empty: () => "No usage in this session yet.",
     sections,
     columns: [
-      { header: "agent", cell: rowText },
+      { header: "profile · agent", cell: profileLabel },
       {
         header: "model",
         // Measured from the refs the rows carry, so a wide panel shows the
@@ -201,7 +194,7 @@ export const subagentsBlade = (input: {
       table: {
         rows: (row) => row.runs,
         bandTitle: (row) =>
-          `▼ ${rowText(row)} · ${row.runs.length} ${row.runs.length === 1 ? "run" : "runs"}${
+          `▼ ${profileLabel(row)} · ${row.runs.length} ${row.runs.length === 1 ? "run" : "runs"}${
             row.ref === undefined ? "" : ` · ${row.ref}`
           }`,
         marker: (one) => ({

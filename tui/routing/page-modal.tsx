@@ -108,14 +108,13 @@ const radioSpan = (fg: RGBA, bold: boolean, text: string): JSX.Element =>
 const selectionSpans = (input: {
   readonly colors: Palette;
   readonly sessionModel: string | undefined;
-  readonly jevModel: string;
+  readonly jevModel: string | undefined;
   readonly enabled: boolean;
   readonly available: boolean;
 }): ReadonlyArray<JSX.Element | string> => {
   const { colors, available, enabled } = input;
   const shortSession = shortModelId(input.sessionModel);
   const sessionLabel = shortSession ? `Session LLM (${shortSession})` : "Session LLM";
-  const shortJev = trimPrefix(input.jevModel, "opencode/");
   const sessionActive = !available || !enabled;
   const jevActive = available && enabled;
   const sessionSpan = radioSpan(
@@ -123,6 +122,13 @@ const selectionSpans = (input: {
     sessionActive,
     `${sessionActive ? "(●)" : "( )"} ${sessionLabel}`,
   );
+  if (input.jevModel === undefined)
+    return [
+      sessionSpan,
+      "   ",
+      radioSpan(colors.disabled, false, "(○) JEV unavailable (no model)"),
+    ];
+  const shortJev = trimPrefix(input.jevModel, "opencode/");
   const jevSpan = radioSpan(
     !available ? colors.disabled : jevActive ? colors.green : colors.muted,
     jevActive,
@@ -136,7 +142,7 @@ const selectionSpans = (input: {
 export const selectionBar = (input: {
   readonly colors: Palette;
   readonly sessionModel: string | undefined;
-  readonly jevModel: string;
+  readonly jevModel: string | undefined;
   readonly enabled: boolean;
   readonly available: boolean;
   readonly onToggle: () => void;

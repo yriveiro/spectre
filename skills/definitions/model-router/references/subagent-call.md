@@ -9,20 +9,43 @@ Read this page when you are about to spawn a routed subagent, or when you need t
 | `agent` | yes | The spectre agent to spawn. |
 | `description` | yes | A 3-5 word label for the task. |
 | `prompt` | yes | The task itself. |
-| `model` | no | `providerID/modelID` or `providerID/modelID#variant`. |
-| `sessionID` | no | Continue a child this session spawned. A follow-up keeps the child's context. |
+| `model` | new spawns: yes | `providerID/modelID` or `providerID/modelID#variant`, copied from the attached routed profile. |
+| `sessionID` | no | Continue a child this session spawned. A follow-up keeps the child's context and attached profile. |
 | `background` | no | Run without blocking the caller. |
 
 `agent` must name an agent the session can run as a subagent. The routing config accepts only a spectre agent, and the permission ruleset refuses every id outside the seven at spawn time, so take `agent` from the profile. A profile that names none uses `spectre`.
+
+## Profile attachment
+
+Every new subagent spawn must have an attached routed profile. A `resolved`
+routing call from a task the judge chose (`judge.status === "used"`) or from a
+named profile (`routing({ profile: "..." })`, `judge.status === "skipped"`)
+records one pending choice for the caller session. That choice holds the
+selected row's primary `model.ref` and its optional `crosscheck.ref`. Each side
+can be claimed once by a new spawn whose `agent` and exact `model` match. A
+primary spawn and its crosscheck reviewer can both attach from one routing
+answer. A missing model, missing pending choice, agent or ref mismatch, or
+reuse of an already consumed side fails closed at the `subagent` guard. Each
+new routing call replaces or clears the pending choice for that session, so
+spawn the row before routing again. A `skipped` judge without a named profile,
+such as the setup answer, attaches no choice. Call `routing` again with a
+profile or task first.
+
+The guard writes the claimed attachment onto the child's session metadata and
+replaces it on a deliberate switch, appending the prior attachment to history.
 
 ## A follow-up
 
 Only the direct parent can continue a child. A sibling, a grandparent, or a new
 top-level session cannot.
 
-Omit `model` and the child keeps its model. Pass `model` to switch it. Pass a
-different `agent` to switch the agent, and its model applies unless `model`
-overrides it.
+Omit `model` and the child keeps its model and its attached routed
+profile. This is a plain resume and needs no new routing call. Pass a `model`
+that differs from the attached `ref`, or a different `agent`, to switch. That
+switch requires a newly claimed pending choice from the caller session matching
+that exact `agent` and `model` ref, so call `tools.spectre.routing` first. An
+agent switch without a model or route fails closed. A resume of a child with no
+valid attached profile also fails closed.
 
 Send the prompt as-is. Do not repeat the original brief. Name the defect, the
 gap, or the evidence.
@@ -34,7 +57,7 @@ in the directory it is in. Resume consumes no depth.
 
 For a new child, an explicit `model` wins over the agent's own model, and the agent's model wins over the model of the parent session. The host applies the choice before the run starts. One agent therefore serves every profile.
 
-The host checks the ref against the models the session can see. It rejects an unknown provider or model, a variant the model does not declare, and an image or decision model. It does not check the routing allowlist, so a ref outside that list can still run. That is why the skill treats the routing answer as the only vocabulary.
+The host checks the ref against the models the session can see. It rejects an unknown provider or model, a variant the model does not declare, and an image or decision model. On a new spawn the Spectre guard also checks the routing allowlist. It requires the exact agent and model ref from a pending routed profile attachment. On a resume switch the guard requires a newly claimed pending choice matching the new agent and model ref. That is why the skill treats the routing answer as the only vocabulary.
 
 ## The spectre agents
 
@@ -63,8 +86,8 @@ Write four short lines in `prompt` when spawning `operator` on `mechanical`, `se
 
 When an `operator` child returns `STATUS: ESCALATE`, resume the same `sessionID`:
 
-- On `AMBIGUITY` or `SCOPE`, decide the contract or adjust scope, then call `subagent` with `sessionID` and omit `model`.
-- On `FAILURE_CAP`, inspect `OPTIONS_OR_ATTEMPTS`. If the model is the defect, call `tools.spectre.routing` for a higher profile and pass its `model.ref` on the same `sessionID`.
+- On `AMBIGUITY` or `SCOPE`, decide the contract or adjust scope, then call `subagent` with `sessionID` and omit `model`; the child keeps its attached routed profile.
+- On `FAILURE_CAP`, inspect `OPTIONS_OR_ATTEMPTS`. If the model is the defect, call `tools.spectre.routing` for a higher profile and pass its `agent` and `model.ref` on the same `sessionID`.
 
 ## The call
 
@@ -77,8 +100,9 @@ subagent({
 })
 ```
 
-`model` is optional. For a new child, an absent `model` uses the agent's model,
-then the parent's. On a follow-up, an absent `model` keeps the model the child
-already has.
+`model` is required on a new child: an absent model or a ref without a matching
+pending routed choice fails closed. On a follow-up, an absent `model` keeps the
+model and attached routed profile the child already has. A provided model equal
+to the attached ref does the same. A switch needs a newly routed choice.
 
 A `sessionID` continues a child. A `background` call returns at once, and the host notifies you when it finishes. Do not poll a background child.

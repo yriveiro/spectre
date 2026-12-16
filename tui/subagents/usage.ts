@@ -1,4 +1,5 @@
 import type { ModelRef, SessionInfo, SessionMessageInfo, TokenUsageInfo } from "@opencode/client";
+import { profileAttachmentsOf } from "../../tools/definitions/routing/index.ts";
 import {
   activeMessages,
   formatTokens,
@@ -11,9 +12,9 @@ export type { TokenTotals };
 export { formatTokens, totalTokens };
 
 /**
- * Session usage grouped by routing profile, main agent, and whatever else
- * spent tokens, derived from the host data domain and the project's routing
- * config.
+ * Session usage grouped by attached routing profile, main agent, and
+ * whatever else spent tokens, derived from the host data domain and each
+ * child session's attached profile metadata.
  *
  * The host records what this report needs at three levels: `Session.Info`
  * carries the session's own token and cost totals, each assistant message
@@ -27,13 +28,13 @@ export { formatTokens, totalTokens };
  * it carries no `idle` of its own and stays inside the run it joined.
  *
  * The rows partition the session: the main agent's own runs are rows, the
- * children's runs are matched to the profile whose model they spent, a run
- * that matches no profile lands in an unrouted row named after its agent, and
- * compaction spend lands in its own row — completed and failed compactions
- * both, since the host bills the failed ones too. Every assistant message and
- * every billed compaction lands in exactly one row, so the tokens column sums
- * to the footer total. Profiles that share a routing signature stay separate
- * rows; a run matching both is booked on the profile whose agent ran it.
+ * children's runs are matched to the attachment in the child session's
+ * metadata whose agent and ref the run spent, a run with no matching
+ * attachment lands in a forbidden row named after its agent as an invariant
+ * error, and compaction spend lands in its own row — completed and failed
+ * compactions both, since the host bills the failed ones too. Every assistant
+ * message and every billed compaction lands in exactly one row, so the tokens
+ * column sums to the footer total. Child rows are keyed by profile and agent.
  */
 
 export type SubagentRun = {
@@ -53,16 +54,6 @@ export type SubagentRun = {
   readonly running: boolean;
 };
 
-/** A profile as the routing config resolves it: name, agent, spent ref. */
-export type ProfileRouting = {
-  readonly name: string;
-  readonly agent: string;
-  /** `provider/model#rung`, or undefined when the profile failed to resolve. */
-  readonly ref: string | undefined;
-  /** True when this entry represents the profile's crosscheck model rather than its primary. */
-  readonly crosscheck?: boolean;
-};
-
 export type ProfileRun = {
   /** The child session's description, or `main` for the root's own runs. */
   readonly child: string;
@@ -73,12 +64,12 @@ export type UsageRowKind = "profile" | "main" | "compaction";
 
 export type ProfileUsage = {
   readonly kind: UsageRowKind;
-  /** The profile's name. Profile rows only; unrouted rows carry none. */
+  /** The profile's name. Profile rows only; forbidden rows carry none. */
   readonly name: string | undefined;
   readonly agent: string;
   readonly ref: string | undefined;
-  /** Profile rows only: no routing signature claimed these runs. */
-  readonly unrouted: boolean;
+  /** Profile rows only: a child run with no matching attached profile. */
+  readonly forbidden: boolean;
   /** True when this row tracks a profile's crosscheck model. */
   readonly crosscheck: boolean;
   readonly tokens: TokenTotals;
@@ -135,8 +126,6 @@ export const cachedTokens = (tokens: TokenTotals): number => tokens.cacheRead;
 
 export const modelRef = (ref: ModelRef): string =>
   `${ref.providerID}/${ref.id}${ref.variant === undefined ? "" : `#${ref.variant}`}`;
-
-const baseRef = (ref: string): string => ref.split("#")[0] ?? ref;
 
 /** The prompt message's whole body, with the subagent preamble stripped.
  * The run's row label is its first line clipped; the expanded section
@@ -243,7 +232,7 @@ type RowBuilder = {
   name: string | undefined;
   agent: string;
   ref: string | undefined;
-  unrouted: boolean;
+  forbidden: boolean;
   crosscheck: boolean;
   tokens: TokenTotals;
   cost: number;
@@ -252,9 +241,9 @@ type RowBuilder = {
 };
 
 /** One stable key per row, so the report folds each run into the row that
- * already owns its routing signature. The unrouted key carries its own
- * prefix: a configured profile may share a name with an agent, and the two
- * must never claim the same row. */
+ * already owns its routing signature. Child rows key by profile and agent;
+ * the forbidden key carries its own prefix and never shares a row with a
+ * configured profile that has the same agent name. */
 export const rowKey = (row: {
   readonly kind: UsageRowKind;
   readonly name: string | undefined;
@@ -265,40 +254,13 @@ export const rowKey = (row: {
   switch (row.kind) {
     case "profile":
       return row.name === undefined
-        ? `profile:unrouted:${row.agent}`
-        : `profile:routed:${row.crosscheck ? "crosscheck" : "primary"}:${row.name}`;
+        ? `profile:forbidden:${row.agent}`
+        : `profile:routed:${row.crosscheck ? "crosscheck" : "primary"}:${row.name}:${row.agent}`;
     case "main":
       return `main:${row.agent}:${row.ref}`;
     case "compaction":
       return "compaction";
   }
-};
-
-const preferPrimary = (
-  matches: ReadonlyArray<ProfileRouting>,
-): (ProfileRouting & { readonly ref: string }) | undefined =>
-  (matches.find((one) => !one.crosscheck) ?? matches[0]) as
-    | (ProfileRouting & { readonly ref: string })
-    | undefined;
-
-const attribution = (
-  routing: ReadonlyArray<ProfileRouting>,
-  childAgent: string,
-  runModels: ReadonlyArray<string>,
-): (ProfileRouting & { readonly ref: string }) | undefined => {
-  const resolved = routing.filter(
-    (one): one is ProfileRouting & { readonly ref: string } => one.ref !== undefined,
-  );
-  const claim = (
-    matches: ReadonlyArray<ProfileRouting & { readonly ref: string }>,
-  ): (ProfileRouting & { readonly ref: string }) | undefined => {
-    const sameAgent = matches.filter((one) => one.agent === childAgent);
-    return preferPrimary(sameAgent.length > 0 ? sameAgent : matches);
-  };
-  const exact = resolved.filter((one) => runModels.includes(one.ref));
-  if (exact.length > 0) return claim(exact);
-  const unvaried = new Set(runModels.filter((one) => !one.includes("#")));
-  return claim(resolved.filter((one) => unvaried.has(baseRef(one.ref))));
 };
 
 export const sessionUsage = (input: {
@@ -307,7 +269,6 @@ export const sessionUsage = (input: {
   readonly get: (sessionID: string) => SessionInfo | undefined;
   readonly status: (sessionID: string) => "idle" | "running";
   readonly messages: (sessionID: string) => ReadonlyArray<SessionMessageInfo>;
-  readonly profiles: ReadonlyArray<ProfileRouting>;
 }): SessionUsage => {
   const cut = (sessionID: string): ReadonlyArray<SessionMessageInfo> =>
     activeMessages(input.messages(sessionID), input.get(sessionID)?.revert?.messageID);
@@ -330,7 +291,7 @@ export const sessionUsage = (input: {
       name,
       agent,
       ref,
-      unrouted: kind === "profile" && ref === undefined,
+      forbidden: kind === "profile" && name === undefined,
       crosscheck,
       tokens: zero(),
       cost: 0,
@@ -371,13 +332,15 @@ export const sessionUsage = (input: {
     cost: compaction.cost + rootSpend.cost,
   };
 
-  // The children: runs attributed to routing signatures, or unrouted.
+  // The children: runs matched to the attached profile in the child session's
+  // metadata, or landing in a forbidden row when no attachment matches.
   for (const id of input.family(input.rootID)) {
     const info = input.get(id);
     if (info === undefined) continue;
     if (id === input.rootID || info.parentID === undefined) continue;
     const messages = cut(id);
     const runs = runsOf(messages, input.status(id) === "running", info.agent ?? "subagent");
+    const attachments = profileAttachmentsOf(info.metadata);
     const spend = compactionSpend(messages);
     compaction = {
       tokens: addTotals(compaction.tokens, spend.tokens),
@@ -387,11 +350,13 @@ export const sessionUsage = (input: {
       // The run's own agent, not the session's current one: a resumed child
       // can switch agents, and `SessionInfo.agent` then mislabels every
       // historical run under the new agent.
-      const matched = attribution(input.profiles, run.agent, run.models);
+      const matched = attachments.find(
+        (one) => one.agent === run.agent && run.models.includes(one.ref),
+      );
       const row =
         matched === undefined
           ? rowOf("profile", run.agent, undefined, undefined, false)
-          : rowOf("profile", run.agent, matched.ref, matched.name, matched.crosscheck ?? false);
+          : rowOf("profile", run.agent, matched.ref, matched.profile, matched.crosscheck);
       row.tokens = addTotals(row.tokens, run.tokens);
       row.cost += run.cost;
       row.runs.push({ child: info.title ?? info.id, run });
@@ -412,7 +377,7 @@ export const sessionUsage = (input: {
     name: row.name,
     agent: row.agent,
     ref: row.ref,
-    unrouted: row.unrouted,
+    forbidden: row.forbidden,
     crosscheck: row.crosscheck,
     tokens: row.tokens,
     cost: row.cost,
@@ -445,15 +410,16 @@ export const formatCost = (usd: number): string => {
   return `$${usd.toFixed(2)}`;
 };
 
-/** The row label: the root's agent, a glyph-prefixed profile, or the agent when unrouted. */
+/** The row label: `main · agent`, a glyph-prefixed `profile · agent`, or the
+ * forbidden `⚠ no profile · agent` invariant error. */
 export const profileLabel = (row: ProfileUsage): string => {
   switch (row.kind) {
     case "main":
-      return row.agent;
+      return `main · ${row.agent}`;
     case "compaction":
       return "compaction";
     case "profile":
-      if (row.name === undefined) return `${row.agent} (unrouted)`;
-      return row.crosscheck ? `⇄ ${row.name}` : `→ ${row.name}`;
+      if (row.forbidden || row.name === undefined) return `⚠ no profile · ${row.agent}`;
+      return row.crosscheck ? `⇄ ${row.name} · ${row.agent}` : `→ ${row.name} · ${row.agent}`;
   }
 };
