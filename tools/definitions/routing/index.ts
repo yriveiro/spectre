@@ -112,7 +112,6 @@ export type { Description, Judge, Verdict } from "./judge";
 export { surface } from "./judge";
 export { load, loadProject } from "./load";
 export {
-  configWatchPaths,
   FILE_NAME,
   type HostFacts,
   inheritedConfigPath,

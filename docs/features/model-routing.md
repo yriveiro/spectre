@@ -203,7 +203,7 @@ A profile row carries `name`, `agent`, a `Spent` model, and an `excluded` array.
 
 ### `resolve`
 
-- **Kind:** module function, exported as `resolveProfile` ([index.ts, line 126](tools/definitions/routing/index.ts:126))
+- **Kind:** module function, exported as `resolveProfile` ([index.ts, line 125](tools/definitions/routing/index.ts:125))
 - **Signature:** ([resolve.ts, line 302](tools/definitions/routing/resolve.ts:303))
 
 ```ts

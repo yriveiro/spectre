@@ -1559,12 +1559,34 @@ describe("the sidebar section shows the routing status and collapses like MCP", 
       session: {
         parentID: "ses_root",
         agent: "spectre",
+        metadata: {
+          spectreProfile: {
+            current: {
+              profile: "worker",
+              agent: "spectre",
+              ref: "acme/muse-spark-1.3#high",
+              crosscheck: false,
+            },
+            history: [],
+          },
+        },
         model: { providerID: "acme", id: "muse-spark-1.3", variant: "high" },
       },
       profiles: draft.profiles,
       resolutions: sidebarRows,
     });
     expect(childLine).toBe("worker muse ●●●○, $0.1/$0.2");
+
+    const unattachedLine = subagentLine({
+      session: {
+        parentID: "ses_root",
+        agent: "spectre",
+        model: { providerID: "acme", id: "muse-spark-1.3", variant: "high" },
+      },
+      profiles: draft.profiles,
+      resolutions: sidebarRows,
+    });
+    expect(unattachedLine).toBe("⚠ no profile · spectre");
 
     const failedRow = sidebarRows[1];
     const failedProfile = draft.profiles[1];
@@ -1574,6 +1596,17 @@ describe("the sidebar section shows the routing status and collapses like MCP", 
       session: {
         parentID: "ses_root",
         agent: "spectre",
+        metadata: {
+          spectreProfile: {
+            current: {
+              profile: "pinned",
+              agent: "spectre",
+              ref: "acme/muse-spark-1.3#max",
+              crosscheck: false,
+            },
+            history: [],
+          },
+        },
         model: { providerID: "acme", id: "muse-spark-1.3", variant: "high" },
       },
       profiles: [failedProfile],

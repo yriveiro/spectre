@@ -18,9 +18,6 @@ const usedRows = (report: SessionUsage) => report.rows.filter((one) => totalToke
 const tokenSplit = (tokens: TokenTotals): string =>
   `+${formatTokens(newTokens(tokens))} ↺${formatTokens(cachedTokens(tokens))}`;
 
-/** The sidebar's unrouted label: `?` stands in for the blade's "(unrouted)". */
-const unroutedLabel = (agent: string): string => `? ${agent}`;
-
 export const subagentsSidebar = (input: {
   readonly theme: Plugin.Context["theme"];
   readonly report: () => SessionUsage;
@@ -30,7 +27,7 @@ export const subagentsSidebar = (input: {
 }): JSX.Element =>
   compactSidebar({
     theme: input.theme,
-    title: "Session",
+    title: "Spectre Profile",
     actionLabel: "see session statistics",
     visible: () => totalTokens(input.report().totals.tokens) > 0,
     collapsedSummary: () => {
@@ -41,10 +38,7 @@ export const subagentsSidebar = (input: {
     },
     rows: () =>
       usedRows(input.report()).map((row) => ({
-        label:
-          row.kind === "profile" && row.name === undefined
-            ? unroutedLabel(row.agent)
-            : profileLabel(row),
+        label: profileLabel(row),
         value: `${tokenSplit(row.tokens)} ${formatCost(row.cost)}`,
         marker: {
           text: row.running ? "●" : "○",
