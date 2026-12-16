@@ -117,13 +117,13 @@ const BLOCK_TOKENS = [
 const BLOCK_STYLE = BLOCK_TOKENS.map((token, index) => {
   const nth = index + 1;
   return `figure.diagram .pele-cluster:nth-of-type(6n+${nth}) > rect { fill: color-mix(in srgb, var(${token}) 12%, var(--surface)); fill-opacity: 1; stroke: color-mix(in srgb, var(${token}) 55%, var(--border)); stroke-width: 1.5; }
-figure.diagram .pele-cluster:nth-of-type(6n+${nth}) .pele-cluster-label { fill: var(${token}); font-weight: 700; }`;
+figure.diagram .pele-cluster:nth-of-type(6n+${nth}) .pele-cluster-label, figure.diagram .pele-cluster-title:nth-of-type(6n+${nth}) .pele-cluster-label { fill: var(${token}); font-weight: 700; }`;
 }).join("\n");
 
 const STYLE_INTERACTIVE = `figure.diagram { position: relative; margin: calc(var(--space) * 3) 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: calc(var(--space) * 2); }
 figure.diagram .pele-stage, figure.diagram .diagram-frame { position: relative; overflow: hidden; border-radius: 4px; background: var(--bg); min-height: 6rem; display: flex; align-items: center; justify-content: center; }
 figure.diagram svg { max-width: 100%; height: auto; display: block; }
-figure.diagram .pele-cluster-titles { display: none; }
+figure.diagram .pele-cluster-title > text:first-child { display: none; }
 ${BLOCK_STYLE}
 .pele-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; margin-bottom: var(--space); }
 .pele-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--fg); border-radius: 4px; padding: 0.15rem 0.5rem; font: 500 var(--text-sm)/1.3 var(--font); cursor: pointer; }

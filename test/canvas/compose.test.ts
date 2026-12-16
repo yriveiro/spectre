@@ -104,7 +104,8 @@ describe("diagram", () => {
     );
     expect(html).toContain('<p class="summary-text">');
     expect(html).toContain(".pele-cluster:nth-of-type(6n+1) > rect");
-    expect(html).toContain(".pele-cluster-titles { display: none; }");
+    expect(html).toContain(".pele-cluster-title > text:first-child { display: none; }");
+    expect(html).toContain(".pele-cluster-title:nth-of-type(6n+1) .pele-cluster-label");
     expect(html).toContain("justify-content: center");
   });
 

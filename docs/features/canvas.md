@@ -296,7 +296,7 @@ The tool is durable (`tools/definitions/canvas/index.ts:29`). `start` completes 
 
 ```sh
 bun test test/canvas/
-# 275 pass, 0 fail, 924 expect() calls
+# 275 pass, 0 fail, 925 expect() calls
 # Ran 275 tests across 19 files.
 ```
 
