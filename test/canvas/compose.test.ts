@@ -267,4 +267,21 @@ describe("page", () => {
       "attached the Spectre comparison kit at vendor/spectre-comparison.css",
     );
   });
+
+  test("attaches the PR story kit when the page links its stylesheet", async () => {
+    const source = complete(
+      '<link rel="stylesheet" href="vendor/spectre-pr-story.css">',
+      '<article class="spectre-pr-story"></article>',
+    );
+    const result = await page({ kind: "page", title: "PR story", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    const kit = composed.files["vendor/spectre-pr-story.css"] ?? "";
+    expect(kit).toContain(".spectre-pr-story {");
+    expect(kit).toContain(".story-step");
+    expect(kit).toContain(".annot-note");
+    expect(kit).toContain(".trace-bar");
+    expect(composed.warnings).toContain(
+      "attached the Spectre PR story kit at vendor/spectre-pr-story.css",
+    );
+  });
 });

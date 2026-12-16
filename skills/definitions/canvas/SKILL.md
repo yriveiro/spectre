@@ -101,6 +101,12 @@ comparison kit with the recommendation block, decision meta grid, option cards,
 effort bars, matrix table, 7/5 panel grid, numbered timeline, checks, and
 citation chips. Read `references/comparison-layout.md` before you write the page.
 
+For a PR story walkthrough, link `vendor/spectre-pr-story.css` in the page head.
+The tool attaches the PR story kit with the overview block, story step timeline,
+evidence cards, 12-column panel grid, check facts, inline diff notes, numbered
+timeline, and citation chips. Read `references/pr-story-layout.md` before you
+write the page.
+
 Call `tools.spectre.canvas` with `{ action: "publish", content: { kind: "page",
 title, html } }`. Report the artifact id and the relative URL.
 
