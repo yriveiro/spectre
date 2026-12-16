@@ -26,7 +26,7 @@ const picked = t.judge.status === "used" ? t.judge.profile : "mechanical"
 const mechanical = t.profiles.find((one) => one.name === picked)
 ```
 
-The judge chose `mechanical` at 0.93 confidence. Take that row. Do not pick a model yourself.
+The judge chose `mechanical` at 0.93 confidence. The routing answer attached that selected row as the pending choice. Take that row. Do not pick a model yourself.
 
 ## Spawn
 
@@ -57,13 +57,18 @@ subagent({
 })
 ```
 
-`model` is absent, so the child keeps the routed one. Do not call `routing`
-again: the profile was chosen for the task, not for this turn.
+`model` is absent, so the child keeps the routed model and its attached
+profile. Do not call `routing` again: the profile was chosen for the task, not
+for this turn.
 
 ## A skipped judge
 
-When `judge.status` is `skipped`, read `reason`, then pick the profile from the `match` lines yourself. The rest of the run is the same:
+When `judge.status` is `skipped`, the call named a profile (or it is the setup
+answer, which attaches no choice). A named-profile call attaches its selected
+row, so take it and spawn with its `agent` and exact `model.ref`. If the skipped
+answer named no profile, call `routing` again with a named profile or a task
+before spawning. The rest of the run is the same:
 
-> Routed to `mechanical` on `<provider>/<model>#<rung>`. The judge was skipped, so I picked it from the `match` lines. One command and one log.
+> Routed to `mechanical` on `<provider>/<model>#<rung>`. The call named the profile, so I used that row. One command and one log.
 
 One line, because a model choice nobody hears about looks like a mistake once it turns out to be one.

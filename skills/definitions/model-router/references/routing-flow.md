@@ -59,28 +59,28 @@ flowchart TD
 
 `Needs setup?` is true only when the project has no config file and the merged config states no models, no profiles, and no `setup` marker. At the top rung, or on an effort name the order cannot rank, the raise changes nothing. When the raise does apply, the named row is resolved again, so its model and its crosscheck can change. The judge is not asked twice.
 
-The router ends at `resolved`. It does not spawn a subagent, run a review, or revise a result. The session that reads the answer does those steps.
+The router ends at `resolved`. It does not spawn a subagent, run a review, or revise a result. The session that reads the answer does those steps. A `resolved` answer from `judge: used` or a named profile attaches one pending choice for the caller session. The choice holds the selected row's primary `model.ref` and optional `crosscheck.ref`. Each side can be claimed once by a new spawn matching that exact agent and ref. A skipped judge without a named profile attaches no choice. Every new spawn requires a non-empty `model` and a matching claim. Each new routing call replaces or clears the session's pending choice. A plain resume with the same agent and `model` omitted or equal keeps the child's attachment. Switching agent or model requires a newly claimed choice matching the new agent and ref.
 
 ## The scenarios
 
 | Scenario | The path | What the session does |
 | --- | --- | --- |
-| No project config | `setup` → the user accepts | Writes the starter set, resolves it, and spawns the primary. |
-| No project config, the user says no | `setup` → `declined` | Spawns without a model. |
+| No project config | `setup` → the user accepts | Writes the starter set, resolves it with a skipped judge that attaches no choice, then calls routing again with a profile or task before spawning. |
+| No project config, the user says no | `setup` → `declined` | No routed profile is attached, so the guard refuses a subagent spawn until the setup key is removed. |
 | A config problem | `problems` | Quotes the lines, says routing is misconfigured, and asks whether to continue. |
-| The caller names a profile | `judge: skipped` | Takes that profile row. |
-| There is no task and no judge | `judge: skipped` | Picks the profile from the `match` lines. |
-| The judge fails | `judge: skipped` | Picks the profile from the `match` lines. |
-| The judge chooses | `judge: used` | Takes the row named by `judge.profile`. |
+| The caller names a profile | `judge: skipped` | Takes that named profile row, which the answer attached. |
+| There is no task and no judge | No judge asked | Fails closed naming the missing task. |
+| The judge fails | Tool.Error | Fails closed naming the judge failure. |
+| The judge chooses | `judge: used` | Takes the row named by `judge.profile`, which the answer attached. |
 | The judge is unsure | Raise the effort, then `judge: used` | Takes the escalated row. |
-| The profile finds a crosscheck | Primary → review → judge | Accepts or rejects each challenge, then revises once when it accepts one. |
-| A challenge is unclear | Resume the reviewer once | Asks for the source and line, then rejects it when none arrives. |
+| The profile finds a crosscheck | Primary → review → judge | Spawns the primary on the claimed primary ref and the reviewer on the claimed crosscheck ref, accepts or rejects each challenge, then revises once when it accepts one. |
+| A challenge is unclear | Resume the reviewer once | Asks for the source and line, omitting `model` to keep its attachment, then rejects it when none arrives. |
 | The profile asks and finds no crosscheck | `crosscheckProblem` | Says the problem and spawns the primary without a review. |
-| Worker emits `STATUS: ESCALATE` | Resume same `sessionID` | Omit `model` on `AMBIGUITY` or `SCOPE`; pass a higher profile's `model.ref` on `FAILURE_CAP`. |
+| Worker emits `STATUS: ESCALATE` | Resume same `sessionID` | Omit `model` on `AMBIGUITY` or `SCOPE` to keep the attachment; route a higher profile and pass its agent and `model.ref` on `FAILURE_CAP`. |
 
 ## Escalation handling
 
-An `operator` child reports `STATUS: DONE` when verification passes, or `STATUS: ESCALATE` when it hits `AMBIGUITY`, `SCOPE`, or `FAILURE_CAP`. Resume the child's `sessionID` directly and omit `model` when the parent resolves `AMBIGUITY` or `SCOPE`. Pass a higher profile's `model.ref` on the same `sessionID` when `FAILURE_CAP` shows the model is the defect.
+An `operator` child reports `STATUS: DONE` when verification passes, or `STATUS: ESCALATE` when it hits `AMBIGUITY`, `SCOPE`, or `FAILURE_CAP`. Resume the child's `sessionID` directly and omit `model` when the parent resolves `AMBIGUITY` or `SCOPE`. The child keeps its attached routed profile. Pass a higher profile's `agent` and `model.ref` on the same `sessionID` when `FAILURE_CAP` shows the model is the defect. That routing call attaches a new choice the switch claims, and the prior attachment lands in history.
 
 ## The crosscheck review
 

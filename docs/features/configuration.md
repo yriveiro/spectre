@@ -27,7 +27,7 @@ issues: 227
 | OpenCode surface | `ctx.location.directory`, `ctx.location.project.canonical`, `ctx.vcs.status`, `ctx.session.get`, `ctx.session.generate`, `ctx.model.list`, `ctx.model.default`, `ctx.session.hook`, `ctx.tool.hook`, `ctx.tool.transform` |
 | Entry points | `tools.spectre.routing`, and the `spectre.json` file a user writes |
 | Configuration | `spectre.json` or `spectre.jsonc` with `$schema`, `setup`, `provider`, `models`, `priority`, `crosscheck`, `profiles`, `judge`, `dictionary` |
-| Tests | `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts` |
+| Tests | `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/routing/attachment.test.ts` |
 
 ## 1. Problem
 
@@ -75,7 +75,7 @@ The tool starts from the invoking session, not from the plugin instance. `sessio
 | `ctx.model.list` | the catalogue an alias is resolved against | `@opencode/plugin` `v2.5.1` `packages/client/src/effect/api/api.ts:1534` |
 | `ctx.model.default` | the model used when neither the session nor its parents name one | `@opencode/plugin` `v2.5.1` `packages/client/src/effect/api/api.ts:1538` |
 | `ctx.session.hook("context")` and `("prompt")` | the subagent model description, escalation shaping, and the session drift reset | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:209` |
-| `ctx.tool.hook("execute.before")` and `("execute.after")` | a config read and subagent model gate, and a config read after the tool call | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:25-36` |
+| `ctx.tool.hook("execute.before")` and `("execute.after")` | a config read, subagent attachment/model gate, and a config read plus child attachment metadata write after the tool call | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:25-36` |
 | `ctx.tool.transform` | the `routing` tool registration | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64` |
 
 OpenCode supplies the directory, the session, and the model catalogue. Spectre supplies the file format, the merge, the checks, and the write. OpenCode keeps the global config directory to itself. The plugin `Context` carries `location` and `options`, and `options` is an open record (`packages/plugin/src/effect/plugin.ts:28` at `v2.5.1`). The host computes that directory from `OPENCODE_CONFIG_DIR` and falls back to `XDG_CONFIG_HOME`, then `HOME/.config` (`packages/util/src/global.ts:79` at `v2.5.1`). Spectre repeats that precedence in the exported `globalConfigDirFrom`, because no `ctx` domain publishes it ([locate.ts](tools/definitions/routing/locate.ts:29)). #227 tracks the upstream context gap.
@@ -127,7 +127,7 @@ tools.spectre.routing({ profile: "worker" })
 ### `tools.spectre.routing`
 
 - **Kind:** tool
-- **Signature:** `Tool.Info<typeof Input, typeof Output>`, with the input below ([index.ts](tools/definitions/routing/index.ts:11))
+- **Signature:** `Tool.Info<typeof Input, typeof Output>`, with the input below ([index.ts](tools/definitions/routing/index.ts:30))
 
 ```ts
 Schema.Struct({
@@ -147,7 +147,7 @@ Schema.Struct({
 
 | `status` | Shape | When |
 | --- | --- | --- |
-| `resolved` | `profiles`, `models`, `crosscheck`, `sources`, `asked`, `judge`, optional `warnings` | Every check passes, or the session model supplied the defaults. |
+| `resolved` | `profiles`, `models`, `crosscheck`, `sources`, `asked`, `judge`, optional `warnings` | Every check passes, or the session model supplied the defaults. A `judge: used` or named-profile answer attaches the selected row as the caller's pending choice; other answers clear it. |
 | `setup` | `provider?`, `models`, `profiles`, `source` | No project file, no stored answer, and no session model. |
 | `declined` | `source` | A file stores `setup: "declined"`. |
 | `problems` | `problems`, optional `models` and `crosscheck` | A read or a check found at least one problem. |
@@ -223,7 +223,7 @@ sequenceDiagram
   Tool-->>OC: resolved, setup, declined, or problems
 ```
 
-The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/service.ts:582), [index.ts](tools/definitions/routing/service.ts:594)). The guard adds two read sites. One gates a `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:185)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:350)). Every read site calls `load` again, so an edit lands on the next call.
+The read is per call, not per plugin instance. Each `routing` call runs `load` twice at most. The first run refuses a setup answer over an existing file, and the second produces the answer ([index.ts](tools/definitions/routing/service.ts:582), [index.ts](tools/definitions/routing/service.ts:594)). Each call replaces or clears the caller session's pending profile choice. A named profile or judge-used answer attaches one. The guard adds two read sites. One gates a new `subagent` call ([guard.ts](tools/definitions/routing/guard.ts:266)), and one runs after a tool call that moved the drift state ([guard.ts](tools/definitions/routing/guard.ts:418)). Every read site calls `load` again, so an edit lands on the next call.
 
 The only durable state is the file. `writePath` keeps a linked worktree on the main worktree's file, unless the worktree has uncommitted changes to it ([locate.ts](tools/definitions/routing/locate.ts:193)). The tool reads those two facts from `ctx.location.project.canonical` and `ctx.vcs.status`. A test calls `load` with a fake facts object in a directory that is not a git repository ([load.test.ts](test/routing/load.test.ts:456)). The TUI keeps the git fallback, because `tui/routing/data.ts` has no plugin context ([data.ts](tui/routing/data.ts:325)). No config read happens at registration: the prose tool reads the dictionary on its own call ([tools/index.ts](tools/index.ts:25)). A config problem surfaces on the routing call that reads it, and never stops registration.
 
@@ -382,7 +382,7 @@ for (const part of page.split(fence).filter((one) => one.startsWith("mermaid")))
 # 12353
 ```
 
-Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:350)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/service.ts:582) and the test `the setup answer is refused when routing is already configured`.
+Three statements have no runtime probe. The claim that the guard reads config after a tool call rests on the `execute.after` registration and `syncDriftAfterTool` ([guard.ts](tools/definitions/routing/guard.ts:418)). The claim that a canonical file hides the legacy file rests on `oneFile` and one test. The claim that `setup` is refused over an existing source rests on [index.ts](tools/definitions/routing/service.ts:582) and the test `the setup answer is refused when routing is already configured`.
 
 ## 9. Gaps and friction
 
@@ -392,8 +392,8 @@ Three statements have no runtime probe. The claim that the guard reads config af
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/routing/index.ts:11` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
-- **Internals:** `tools/definitions/routing/locate.ts:29` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:64` (`oneFile`), `tools/definitions/routing/locate.ts:152` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:193` (`writePath`), `tools/definitions/routing/locate.ts:211` (`configPaths`), `tools/definitions/routing/load.ts:32` (`decode`), `tools/definitions/routing/load.ts:120` (`loadProject`), `tools/definitions/routing/load.ts:161` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:224` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:72` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/host.ts:50` (`configFacts`), `tools/definitions/routing/guard.ts:400` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
+- **Entry points:** `tools/definitions/routing/index.ts:30` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
+- **Internals:** `tools/definitions/routing/locate.ts:29` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:64` (`oneFile`), `tools/definitions/routing/locate.ts:152` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:193` (`writePath`), `tools/definitions/routing/locate.ts:211` (`configPaths`), `tools/definitions/routing/load.ts:32` (`decode`), `tools/definitions/routing/load.ts:120` (`loadProject`), `tools/definitions/routing/load.ts:161` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:224` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:72` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/host.ts:50` (`configFacts`), `tools/definitions/routing/attachment.ts:41` (`rememberChoice`), `tools/definitions/routing/guard.ts:569` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
 - **Tests:** `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25-36`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:174`, `packages/client/src/effect/api/api.ts:1534`, `packages/client/src/effect/api/api.ts:1538`, `packages/client/src/effect/api/api.ts:3147`, `packages/schema/src/location.ts:25`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:636`
 - **Tables:** [configuration.references.md](./configuration.references.md) holds the profile keys and the seven default profiles

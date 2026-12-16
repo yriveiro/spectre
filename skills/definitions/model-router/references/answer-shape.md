@@ -4,7 +4,7 @@ This page lists every field a routing answer can carry. Read it when the skill b
 
 ## `resolved`
 
-`status` is `"resolved"`. The answer carries these fields:
+`status` is `"resolved"`. A `used` judge or a named profile attaches one pending choice for the caller session: the selected row's primary ref and optional crosscheck ref, each claimable once by a matching spawn. The answer carries these fields:
 
 | Field | What it is |
 | --- | --- |
@@ -106,7 +106,11 @@ A model that the resolver spent never appears in `excluded`.
 | --- | --- |
 | `reason` | Why the judge gave no profile. |
 
-A judge that is absent, that gets no task, that gets a named profile, or that fails all produce `skipped`. The table is complete in every one of those cases.
+A judge that gets a named profile, or a setup-accepted call with no task,
+produces `skipped`. A named-profile call attaches its selected row as the
+pending profile choice. A skipped judge without a named profile attaches none.
+An absent judge uses the session LLM, a missing task fails closed unless a
+profile named the choice, and a judge failure fails closed.
 
 ## `problems`
 
@@ -120,4 +124,4 @@ The answer carries `models` when the allowlist holds at least one spendable mode
 
 ## `declined`
 
-`status` is `"declined"`. `source` is the config file that holds the `setup` marker.
+`status` is `"declined"`. `source` is the config file that holds the `setup` marker. No routed profile is attached, so the guard refuses a new subagent spawn until the `setup` key is removed.
