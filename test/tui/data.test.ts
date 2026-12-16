@@ -307,7 +307,9 @@ describe("the page reads the repository's own file", () => {
     const draft = await read(at);
     const agents = Object.fromEntries(
       draft.profiles
-        .filter((one) => ["mechanical", "search", "worker", "judgment", "pinned"].includes(one.name))
+        .filter((one) =>
+          ["mechanical", "search", "worker", "judgment", "pinned"].includes(one.name),
+        )
         .map((one) => [one.name, one.agent]),
     );
     expect(agents).toEqual({
