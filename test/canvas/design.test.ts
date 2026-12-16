@@ -8,10 +8,12 @@ import {
   DESIGN_SYSTEM_ID,
   designProblem,
   designViolations,
+  documentShell,
   LIGHT_COLORS,
   PRINT_COLORS,
 } from "../../tools/definitions/canvas/design";
 import type { Evidence } from "../../tools/definitions/canvas/evidence";
+import { MAP_KIT_CSS } from "../../tools/definitions/canvas/map-kit";
 import { pr } from "../../tools/definitions/canvas/pr";
 import { document } from "../../tools/definitions/canvas/shell";
 
@@ -40,6 +42,15 @@ describe("the consistency check", () => {
     expect(html).toContain(`data-design-system="${DESIGN_SYSTEM_ID}"`);
     expect(designViolations(html)).toEqual([]);
     expect(designProblem(html)).toBeUndefined();
+  });
+
+  test("passes a document styled with the workflow map kit", () => {
+    const html = documentShell({
+      title: "Map",
+      styles: MAP_KIT_CSS,
+      body: '<div class="spectre-map"></div>',
+    });
+    expect(designViolations(html)).toEqual([]);
   });
 
   test("passes canvas report and diagram renders", () => {

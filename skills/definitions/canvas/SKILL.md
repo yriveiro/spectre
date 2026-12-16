@@ -84,6 +84,11 @@ the network. Every Pele diagram on the page must include a fullscreen toggle
 that expands the diagram across the viewport and closes on button click or
 `Escape`.
 
+For a workflow or architecture map, link `vendor/spectre-map.css` in the page
+head. The tool attaches the map kit with the shared tokens, tone classes, layer
+order, and spacing contract. Read `references/workflow-map-layout.md` before you
+place blocks, nodes, wires, and edge chips.
+
 Call `tools.spectre.canvas` with `{ action: "publish", content: { kind: "page",
 title, html } }`. Report the artifact id and the relative URL.
 

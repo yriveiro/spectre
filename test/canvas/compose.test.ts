@@ -219,4 +219,20 @@ describe("page", () => {
     const composed = mustCompose(result);
     expect(composed.warnings.some((one) => one.includes("design-system/raw-color"))).toBe(true);
   });
+
+  test("attaches the workflow map kit when the page links its stylesheet", async () => {
+    const source = complete(
+      '<link rel="stylesheet" href="vendor/spectre-map.css">',
+      '<div class="spectre-map"></div>',
+    );
+    const result = await page({ kind: "page", title: "Map", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    const kit = composed.files["vendor/spectre-map.css"] ?? "";
+    expect(kit).toContain(".spectre-map {");
+    expect(kit).toContain("--map-block-gap: 40px;");
+    expect(kit).toContain("--map-chip-pad-inline: 9px;");
+    expect(composed.warnings).toContain(
+      "attached the Spectre workflow map kit at vendor/spectre-map.css",
+    );
+  });
 });

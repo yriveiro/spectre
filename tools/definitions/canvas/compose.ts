@@ -10,6 +10,7 @@ import {
 import type { Composed, DiagramContent, PageContent, ReportContent } from "./content";
 import type { D3Resolver } from "./d3";
 import { designAdvisories, designProblem } from "./design";
+import { MAP_KIT_CSS, MAP_KIT_PATH } from "./map-kit";
 import { figure, headings, render as renderMarkdown } from "./markdown";
 import { linkRfcsInText } from "./rfc";
 import { document as pageDocument } from "./shell";
@@ -99,15 +100,16 @@ ${built.value}`;
   return { ok: true as const, title: content.title, files, warnings: guarded.warnings };
 };
 
-const D3_SRC = /<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi;
+const ASSET_REF =
+  /<(?:script|link)\b[^>]*\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi;
 
-const referencesD3 = (html: string): boolean => {
-  for (const match of html.matchAll(D3_SRC)) {
-    const src = (match[1] ?? match[2] ?? match[3] ?? "")
+const referencesAsset = (html: string, target: string): boolean => {
+  for (const match of html.matchAll(ASSET_REF)) {
+    const value = (match[1] ?? match[2] ?? match[3] ?? "")
       .trim()
       .replace(/^\.\//, "")
       .split(/[?#]/)[0];
-    if (src === "vendor/d3.min.js") return true;
+    if (value === target) return true;
   }
   return false;
 };
@@ -149,13 +151,17 @@ export const page = Effect.fn("spectre.canvas.compose.page")(function* (
   let html = content.html;
   const files: Record<string, string> = { "index.html": html };
 
-  if (referencesD3(html)) {
+  if (referencesAsset(html, "vendor/d3.min.js")) {
     const resolved = yield* d3();
     if (!resolved.ok) return { ok: false as const, problem: resolved.problem };
     files["vendor/d3.min.js"] = resolved.value.content;
     html = withD3Version(html, resolved.value.version);
     files["index.html"] = html;
     warnings.push(`attached the installed d3 ${resolved.value.version} at vendor/d3.min.js`);
+  }
+  if (referencesAsset(html, MAP_KIT_PATH)) {
+    files[MAP_KIT_PATH] = MAP_KIT_CSS;
+    warnings.push(`attached the Spectre workflow map kit at ${MAP_KIT_PATH}`);
   }
 
   const loads = externalLoads(html, files);
