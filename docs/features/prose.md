@@ -192,7 +192,7 @@ The rule set is `semicolon`, `phrasal-verb`, `nominalization`, `marketing-adject
 | --- | --- | --- | --- | --- |
 | `dictionary` | string or null | no | none | Path to a JSON export, or `null` to remove one an earlier config file set. |
 
-- **Returns / effects:** the merged config carries `{ path, from }`, resolved against the file that wrote the key (`tools/definitions/routing/load.ts:195`, `tools/definitions/routing/load.ts:217`). With no key, the tool skips the lexical half and still runs the seven rules.
+- **Returns / effects:** the merged config carries `{ path, from }`, resolved against the file that wrote the key (`tools/definitions/routing/load.ts:219`, `tools/definitions/routing/load.ts:241`). With no key, the tool skips the lexical half and still runs the seven rules.
 - **Errors:** a missing file, a file that is not JSON, and JSON without an `entries` array each become a `problem` string on `dictionary`. None of them throws (`tools/definitions/prose/dictionary.ts:145`).
 
 ### `grammar`
@@ -332,8 +332,8 @@ The other checks pass. The tool reaches the host only through `ctx.tool.transfor
 - **Entry points:** `tools/definitions/prose/index.ts:5`, `tools/index.ts:25`, `skills/definitions/grammar/index.ts:4`
 - **Rules:** `tools/definitions/prose/rules.ts:12`, `tools/definitions/prose/rules.ts:26`, `tools/definitions/prose/rules.ts:81`, `tools/definitions/prose/rules.ts:207`
 - **Dictionary:** `tools/definitions/prose/dictionary.ts:91`, `tools/definitions/prose/dictionary.ts:123`, `tools/definitions/prose/dictionary.ts:177`, `tools/definitions/prose/DICTIONARY.md:7`
-- **Config:** `tools/definitions/routing/load.ts:195`, `spectre.json:75`
-- **Consumers:** `tools/definitions/pr/lint.ts:1`, `tools/definitions/pr/lint.ts:145`, `scripts/check-docs.ts`
+- **Config:** `tools/definitions/routing/load.ts:219`, `spectre.json:75`
+- **Consumers:** `tools/definitions/pr/lint.ts:1`, `tools/definitions/pr/lint.ts:147`, `scripts/check-docs.ts`
 - **Tests:** `test/tools/prose.test.ts`, `test/tools/dictionary.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:63`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/index.ts:18`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Tools system](./tools-system.md), [Configuration](./configuration.md)

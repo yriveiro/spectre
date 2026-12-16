@@ -668,6 +668,48 @@ describe("tools.spectre.routing", () => {
     expect(at(await hostCall(true), "resolved").sources).toEqual([`${linkedDir}/spectre.json`]);
   });
 
+  test("a host status scoped to the plugin instance never flips a moved session to the committed file", async () => {
+    const mainDir = `${scratch.projectDir()}-moved-main`;
+    const linkedDir = `${scratch.projectDir()}-moved-wt`;
+    const mainConfig = JSON.stringify({
+      ...allow({ main: "acme/falcon-mini" }),
+      profiles: { explorer: { effort: "high", match: "w" } },
+    });
+    const linkedConfig = JSON.stringify({
+      ...allow({ linked: "acme/falcon-mini" }),
+      profiles: { explorer: { effort: "high", match: "w" } },
+    });
+    await Bun.write(`${mainDir}/spectre.json`, mainConfig);
+    await Bun.write(`${linkedDir}/spectre.json`, linkedConfig);
+    await Bun.write(`${linkedDir}/.git`, "gitdir: nowhere\n");
+
+    // The plugin instance still lives at the main worktree, so the host reports
+    // the main worktree's dirty spectre.json. The session has moved into the
+    // linked worktree, whose committed file is clean. The session configuration
+    // (main) must win, and the answer must say the committed file was passed over.
+    const base = context(mainDir, undefined, { ses_project: linkedDir });
+    const ctx = {
+      ...base,
+      vcs: {
+        status: () =>
+          Effect.succeed({
+            location: {},
+            data: [{ file: "spectre.json", additions: 1, deletions: 0, status: "modified" }],
+          }),
+      },
+    };
+    const run = routing(ctx as unknown as typeof base).execute as unknown as (
+      given: Record<string, never>,
+      context: { readonly sessionID: string; readonly agent: string },
+    ) => Effect.Effect<{ output: Page }>;
+    const out = at(
+      (await Effect.runPromise(run({}, { sessionID: "ses_project", agent: "build" }))).output,
+      "resolved",
+    );
+    expect(out.sources).toEqual([`${mainDir}/spectre.json`]);
+    expect((out.warnings ?? []).join("\n")).toContain(`${linkedDir}/spectre.json`);
+  });
+
   test("a denied setup assert fails before the file is written", async () => {
     const seen: Array<AssertInput> = [];
     const failure = await call(

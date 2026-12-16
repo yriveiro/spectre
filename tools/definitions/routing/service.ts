@@ -724,6 +724,8 @@ const runResolve = (ctx: Plugin.Context) =>
       input,
     });
 
+    const warnings = [...new Set([...validated.missingLines, ...validated.found.notices])];
+
     return {
       status: "resolved",
       profiles:
@@ -734,7 +736,7 @@ const runResolve = (ctx: Plugin.Context) =>
       asked: input.profile === undefined ? [] : [input.profile],
       judge: judgement,
       metrics: mechanicalShellMetrics(),
-      ...(validated.missingLines.length === 0 ? {} : { warnings: [...validated.missingLines] }),
+      ...(warnings.length === 0 ? {} : { warnings }),
     } satisfies Page;
   });
 

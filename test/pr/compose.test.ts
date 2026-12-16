@@ -4,22 +4,7 @@ import { pr } from "../../tools/definitions/pr";
 import { DESCRIPTION, type Fields, Input, Output } from "../../tools/definitions/pr/fields";
 import { lint } from "../../tools/definitions/pr/lint";
 import { compose, composeCommit } from "../../tools/definitions/pr/render";
-
-const fields = (over: Partial<Fields> = {}): Fields => ({
-  type: "feat",
-  scope: "spectre",
-  subject: "compose the pull request title from fields",
-  summary: "Agents wrote pull requests by hand, so the shape of one was whatever the run produced.",
-  review: "Is the lint fail-closed, or does it only warn?",
-  scopeItems: ["tools/definitions/pr/render.ts"],
-  validation: [
-    { check: "bun test test/pr", result: "38 pass, 0 fail" },
-    { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
-    { check: "ripwire . --affected=tools/definitions/pr", result: "tests=30 reached=168" },
-  ],
-  risk: "Adds a tool. Reverting the folder removes it.",
-  ...over,
-});
+import { fields } from "../pr-fields";
 
 describe("the composition is the literal bytes", () => {
   test("the title is type, scope and subject with no trailing period", () => {
@@ -49,10 +34,18 @@ describe("the composition is the literal bytes", () => {
     ).toContain("## Tradeoffs");
   });
 
-  test("the merge gate is unticked, so no run can report an approval it did not read", () => {
+  test("the body holds the four required sections and no checkbox list", () => {
     const { body } = compose(fields());
-    expect(body).toContain("## Merge Gate\n\n- [ ] Explicit direct user approval is recorded.");
+    const headings = body.split("\n").filter((line) => line.startsWith("## "));
+    expect(headings).toEqual([
+      "## Summary",
+      "## How it fixes it",
+      "## Validation",
+      "## Risk and Rollback",
+    ]);
+    expect(body).not.toContain("- [ ]");
     expect(body).not.toContain("- [x]");
+    expect(body).toContain("## How it fixes it\n\nrender.ts composes the title and body");
   });
 
   test("a validation entry renders as a check and what it returned", () => {
@@ -86,20 +79,20 @@ describe("the composition is the literal bytes", () => {
     expect(compose(fields())).toEqual(compose(fields()));
   });
 
-  test("a closes field renders the keyword under its own heading before the merge gate", () => {
+  test("a closes field prefixes the closing line to the summary paragraph", () => {
     const { body } = compose(fields({ closes: [255] }));
-    expect(body).toContain("## Closes\n\nFixes #255\n\n## Merge Gate");
+    expect(body).toContain(`## Summary\n\nFixes #255. ${fields().summary}`);
   });
 
   test("several issues each carry their own keyword on one line", () => {
     expect(compose(fields({ closes: [255, 256, 257] })).body).toContain(
-      "## Closes\n\nFixes #255, fixes #256, fixes #257",
+      "Fixes #255, fixes #256, fixes #257. ",
     );
   });
 
   test("a repeated issue renders once", () => {
     const { body } = compose(fields({ closes: [255, 255] }));
-    expect(body).toContain("## Closes\n\nFixes #255\n");
+    expect(body).toContain("Fixes #255. ");
     expect(body).not.toContain("fixes #255");
   });
 
@@ -110,9 +103,11 @@ describe("the composition is the literal bytes", () => {
     expect(compose(fields({ closes: [257, 255] })).body).toContain("Fixes #255, fixes #257");
   });
 
-  test("no closes field and an empty list both leave the section out", () => {
-    expect(compose(fields()).body).not.toContain("## Closes");
-    expect(compose(fields({ closes: [] })).body).not.toContain("## Closes");
+  test("no closes field and an empty list both leave the prefix out", () => {
+    expect(compose(fields()).body).toContain(`## Summary\n\n${fields().summary}`);
+    expect(compose(fields()).body).not.toContain("Fixes #");
+    expect(compose(fields({ closes: [] })).body).toContain(`## Summary\n\n${fields().summary}`);
+    expect(compose(fields({ closes: [] })).body).not.toContain("Fixes #");
   });
 });
 
@@ -126,7 +121,9 @@ describe("the lint is fail-closed and each rule is reachable", () => {
 
   test("a title over 72 characters is refused", () => {
     expect(
-      rules({ subject: "compose the pull request title and the body and the merge gate together" }),
+      rules({
+        subject: "compose the pull request title and the body and the heading text together",
+      }),
     ).toContain("title-length");
   });
 
@@ -176,10 +173,16 @@ describe("the lint is fail-closed and each rule is reachable", () => {
     );
   });
 
+  test("a fix that brings its own heading is refused", () => {
+    expect(
+      rules({ fix: "## How it fixes it\n\nrender.ts composes the body from fields." }),
+    ).toContain("fix-carries-a-heading");
+  });
+
   test("the body writes the Summary heading, so a reader can stop at the first one", () => {
     const body = compose(fields()).body;
     expect(body.startsWith("## Summary\n\n")).toBe(true);
-    expect(body).toContain("## Review");
+    expect(body).toContain("## How it fixes it");
   });
 
   test("an optional filled with `None.` is refused, and the rule is about that word", () => {
@@ -188,8 +191,6 @@ describe("the lint is fail-closed and each rule is reachable", () => {
   });
 
   test("a body over forty lines is refused", () => {
-    // A scope list is what actually pushes a body past the limit, so it is the list that
-    // grows: one bullet per line, which is how a reviewer reads it.
     const many = Array.from({ length: 45 }, (_, at) => `tools/definitions/pr/file-${at}.ts`);
     expect(rules({ scopeItems: many })).toContain("body-length");
   });
@@ -200,7 +201,7 @@ describe("the lint is fail-closed and each rule is reachable", () => {
     expect(rules()).toEqual([]);
   });
 
-  test("a closes section fits under the line cap", () => {
+  test("a closing prefix fits under the line cap", () => {
     const body = compose(fields({ closes: [255] })).body;
     expect(body.split("\n").length).toBeLessThan(40);
     expect(rules({ closes: [255] })).toEqual([]);
@@ -214,15 +215,21 @@ describe("the lint is fail-closed and each rule is reachable", () => {
     };
     const body = compose(fields(over)).body;
     expect(body.split("\n").length).toBeLessThanOrEqual(40);
-    expect(body.indexOf("## Breaking Changes")).toBeLessThan(body.indexOf("## Closes"));
-    expect(body.indexOf("## Closes")).toBeLessThan(body.indexOf("## Merge Gate"));
+    expect(body).toContain("## Summary\n\nFixes #255.");
+    expect(body.indexOf("## Summary")).toBeLessThan(body.indexOf("## How it fixes it"));
+    expect(body.indexOf("## How it fixes it")).toBeLessThan(body.indexOf("## Tradeoffs"));
+    expect(body.indexOf("## Tradeoffs")).toBeLessThan(body.indexOf("## Validation"));
+    expect(body.indexOf("## Validation")).toBeLessThan(body.indexOf("## Risk and Rollback"));
+    expect(body.indexOf("## Risk and Rollback")).toBeLessThan(body.indexOf("## Breaking Changes"));
     expect(rules(over)).toEqual([]);
   });
 
-  test("the closing line counts against the forty-line cap", () => {
-    const items = Array.from({ length: 14 }, (_, at) => `tools/definitions/pr/file-${at}.ts`);
+  test("the closing prefix adds no line to the forty-line cap", () => {
+    const items = Array.from({ length: 22 }, (_, at) => `tools/definitions/pr/file-${at}.ts`);
     expect(rules({ scopeItems: items })).toEqual([]);
-    expect(rules({ scopeItems: items, closes: [12] })).toContain("body-length");
+    expect(rules({ scopeItems: items, closes: [12] })).toEqual([]);
+    const over = Array.from({ length: 23 }, (_, at) => `tools/definitions/pr/file-${at}.ts`);
+    expect(rules({ scopeItems: over, closes: [12] })).toContain("body-length");
   });
 
   test("more than ten issues is refused, because GitHub links at most ten to one pull request", () => {
@@ -258,7 +265,7 @@ describe("the lint is fail-closed and each rule is reachable", () => {
     expect(rules({ summary: "The agent deletes the file; then it logs the path." })).toContain(
       "prose-semicolon",
     );
-    expect(rules({ review: "Does this spin up a second worker?" })).toContain("prose-phrasal-verb");
+    expect(rules({ fix: "Does this spin up a second worker?" })).toContain("prose-phrasal-verb");
     expect(rules({ risk: "This seamless migration touches one file." })).toContain(
       "prose-marketing-adjective",
     );
@@ -415,7 +422,7 @@ describe("commit message composition and compose-only action", () => {
       title: compose(closes).title,
       body: compose(closes).body,
     });
-    expect(compose(closes).body).toContain("## Closes\n\nFixes #255");
+    expect(compose(closes).body).toContain("## Summary\n\nFixes #255.");
   });
 });
 
@@ -425,10 +432,10 @@ describe("the closes field crosses the tool boundary", () => {
     scope: "pr",
     subject: "close the linked issue on merge",
     summary: "A hand-added closing line did not survive the next run.",
-    review: "Does the composed body carry the keyword?",
+    fix: "render.ts prefixes the closing line to the summary text.",
     scopeItems: ["tools/definitions/pr/render.ts"],
     validation: [{ check: "bun test test/pr", result: "pass" }],
-    risk: "Adds one optional field. Reverting it removes the section.",
+    risk: "Adds one optional field. Reverting it removes the prefix.",
   };
   const decodes = (closes: unknown) =>
     Schema.decodeUnknownOption(Input)({ ...minimal, closes })._tag === "Some";
