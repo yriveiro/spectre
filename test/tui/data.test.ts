@@ -301,6 +301,32 @@ describe("the page reads the repository's own file", () => {
     expect(empty?.effort).toBeUndefined();
     expect(empty?.pinned).toBeUndefined();
   });
+
+  test("an omitted agent resolves through defaultAgentFor and stays omitted on save", async () => {
+    const at = await project();
+    const draft = await read(at);
+    const agents = Object.fromEntries(
+      draft.profiles
+        .filter((one) =>
+          ["mechanical", "search", "worker", "judgment", "pinned"].includes(one.name),
+        )
+        .map((one) => [one.name, one.agent]),
+    );
+    expect(agents).toEqual({
+      mechanical: "operator",
+      search: "operator",
+      worker: "sicko",
+      judgment: "spectre",
+      pinned: "spectre",
+    });
+
+    await save(draft);
+    const written = (await Bun.file(`${at}/spectre.json`).json()) as {
+      profiles: Record<string, { agent?: string }>;
+    };
+    expect(written.profiles.mechanical?.agent).toBeUndefined();
+    expect(written.profiles.pinned?.agent).toBeUndefined();
+  });
 });
 
 describe("the page reads the directory the session is in", () => {

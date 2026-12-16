@@ -221,7 +221,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `columns` | `Column<RoutingCall>[]` | yes | none | `time`, `task`, `judge`, `spent` |
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`. No `enter`, because the spec passes no `expand` |
 
-- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:321`, `tui/routing/data.ts:470`).
+- **Returns / effects:** a table of routing calls and a band that reads the selected call. The modal it belongs to reads and writes `spectre.json` through `read(directory)` and `save(draft)` (`tui/routing/data.ts:322`, `tui/routing/data.ts:471`).
 - **Errors:** a config that will not read shows the toast `The config could not be read: <message>` and leaves an empty draft (`tui/routing/controller-snapshot.ts:99-103`). A failed write shows the toast with the thrown message (`tui/routing/controller-modal.tsx:75-82`).
 
 ### `spectre.savings`
