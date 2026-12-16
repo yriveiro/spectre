@@ -35,13 +35,15 @@ Establish the target and consent before anything is created or published.
    they still want it. Never call it open.
 3. Pin the analysed head commit where possible, so a PR that moves mid-gather
    is still described by one consistent commit.
-4. Read the evidence. Call `tools.spectre.canvas` with `action: "diff"` and the
-   resolved PR number or the explicit base and head. No slug: the call returns
-   a token, the subject, the totals and the count cross-check, and the evidence
-   rows it wrote as scratch files. Read the rows you need with the `read` tool.
-   Evidence is structured output on disk, never a prompt payload: never paste a
-   diff into a prompt. Routing a large diff through two contexts doubles it
-   with nothing counting what was cut.
+4. Read the evidence. Call `tools.spectre.canvas` with `action: "diff"` and one
+   explicit `target`: `{ kind: "pull-request", number }`,
+   `{ kind: "url", url }`, or `{ kind: "local", base, head }`. Nothing is
+   inferred from the branch. A local diff needs both refs. No slug: the call
+   returns a token, the subject, the totals and the count cross-check, and the
+   evidence rows it wrote as scratch files. Read the rows you need with the
+   `read` tool. Evidence is structured output on disk, never a prompt payload:
+   never paste a diff into a prompt. Routing a large diff through two contexts
+   doubles it with nothing counting what was cut.
 
 ## Phase A: Interpret the evidence
 
@@ -98,7 +100,9 @@ The composer refuses review text that contains a risk verdict (`SAFE`,
 and questions instead. Cite an RFC with a link to its RFC Editor page. The
 composer links bare `RFC NNNN` mentions in the summary, point text, and notes.
 The page renders through the shared canvas design system and a consistency
-failure refuses the publish.
+failure refuses the publish. A refusal is `{ status: "refused", problem,
+diagnostics }`: read `problem` and follow `diagnostics[].repair` (for example
+the nearest changed path or the valid side range).
 
 Update with `{ action: "update", id, content }`. The id and URL stay.
 

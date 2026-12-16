@@ -37,7 +37,7 @@ const toolFor = (directory: string, ctx?: Plugin.Context) =>
     ),
   );
 
-const PASSIVE_VOICE_BASELINE = 312;
+const PASSIVE_VOICE_BASELINE = 310;
 
 describe("prose input schema", () => {
   const decode = (payload: unknown) => Schema.decodeUnknownOption(toolFor("/").input)(payload)._tag;

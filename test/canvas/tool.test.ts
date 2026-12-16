@@ -11,16 +11,17 @@ import {
   Input as CanvasInputSchema,
   type Output,
   type Review,
-} from "#tools/definitions/canvas/content";
-import { CACHE_ROOT, write as writeEffect } from "#tools/definitions/canvas/evidence";
+} from "#tools/definitions/canvas/contract";
+import { CACHE_ROOT, write as writeEffect } from "#tools/definitions/canvas/diff/evidence";
 import { NocturnaService, nocturnaAppLayer } from "#tools/definitions/nocturna";
 import { ledger } from "../../tools/definitions/brain/ledger";
 
 const write = (...args: Parameters<typeof writeEffect>) => Effect.runPromise(writeEffect(...args));
 
-import { parseDiff } from "#tools/definitions/canvas/parse";
+import { parseDiff } from "#tools/definitions/canvas/diff/parse";
+import type { Read } from "#tools/definitions/canvas/diff/read";
 import { decodeCanvasState } from "#tools/definitions/canvas/patch";
-import type { Read } from "#tools/definitions/canvas/read";
+import { problemMessage } from "#tools/definitions/canvas/problem";
 import { allowPermission } from "../permission";
 import { artifactTool, hostContext } from "../tool-context";
 
@@ -432,11 +433,11 @@ describe("publish and update through the host artifact tools", () => {
     expect(html).toContain("ses_feature");
 
     const decoded = decodeCanvasState(calls[0]?.input.files ?? {});
-    expect(decoded.ok).toBe(true);
-    if (!decoded.ok) throw new Error(decoded.problem);
-    expect(decoded.content.kind).toBe("board");
-    if (decoded.content.kind !== "board") throw new Error("expected board");
-    const serialized = JSON.stringify(decoded.content);
+    expect(decoded._tag).toBe("Success");
+    if (decoded._tag === "Failure") throw new Error(problemMessage(decoded.failure));
+    expect(decoded.success.kind).toBe("board");
+    if (decoded.success.kind !== "board") throw new Error("expected board");
+    const serialized = JSON.stringify(decoded.success);
     expect(serialized).toContain("playbook-feature");
     expect(serialized).toContain("edit");
     expect(serialized).toContain("ses_feature");
@@ -480,10 +481,13 @@ describe("publish and update through the host artifact tools", () => {
         {
           action: "patch",
           id: created.id,
-          ops: [
-            { op: "set-title", title: "Annotated Nocturna Board" },
-            { op: "set-summary", summary: "Reviewed telemetry snapshot." },
-          ],
+          patch: {
+            kind: "board",
+            ops: [
+              { op: "set-title", title: "Annotated Nocturna Board" },
+              { op: "set-summary", summary: "Reviewed telemetry snapshot." },
+            ],
+          },
         },
         fixture.clock,
       ),
@@ -491,14 +495,14 @@ describe("publish and update through the host artifact tools", () => {
     expect(patched.title).toBe("Annotated Nocturna Board");
     expect(fixture.listCalls).toBe(2);
     const patchedDecoded = decodeCanvasState(calls[2]?.input.files ?? {});
-    expect(patchedDecoded.ok).toBe(true);
-    if (!patchedDecoded.ok) throw new Error(patchedDecoded.problem);
-    expect(patchedDecoded.content.kind).toBe("board");
-    if (patchedDecoded.content.kind !== "board") throw new Error("expected board");
-    expect(patchedDecoded.content.title).toBe("Annotated Nocturna Board");
-    expect(patchedDecoded.content.summary).toBe("Reviewed telemetry snapshot.");
-    expect(JSON.stringify(patchedDecoded.content)).toContain("ses_followup");
-    expect(JSON.stringify(patchedDecoded.content)).toContain("playbook-feature");
+    expect(patchedDecoded._tag).toBe("Success");
+    if (patchedDecoded._tag === "Failure") throw new Error(problemMessage(patchedDecoded.failure));
+    expect(patchedDecoded.success.kind).toBe("board");
+    if (patchedDecoded.success.kind !== "board") throw new Error("expected board");
+    expect(String(patchedDecoded.success.title)).toBe("Annotated Nocturna Board");
+    expect(patchedDecoded.success.summary).toBe("Reviewed telemetry snapshot.");
+    expect(JSON.stringify(patchedDecoded.success)).toContain("ses_followup");
+    expect(JSON.stringify(patchedDecoded.success)).toContain("playbook-feature");
   });
 
   test("refuses Nocturna publish when read permission is denied", async () => {
@@ -513,7 +517,7 @@ describe("publish and update through the host artifact tools", () => {
       fixture.clock,
     );
 
-    expect(output).toEqual({
+    expect(output).toMatchObject({
       status: "refused",
       problem: "Nocturna telemetry requires read permission.",
     });
@@ -554,7 +558,7 @@ describe("publish and update through the host artifact tools", () => {
       fixture.clock,
     );
 
-    expect(output).toEqual({
+    expect(output).toMatchObject({
       status: "refused",
       problem: "Nocturna telemetry could not be collected.",
     });
@@ -574,7 +578,7 @@ describe("publish and update through the host artifact tools", () => {
       fixture.clock,
     );
 
-    expect(output).toEqual({
+    expect(output).toMatchObject({
       status: "refused",
       problem: "Nocturna telemetry could not be collected.",
     });
@@ -592,7 +596,7 @@ describe("publish and update through the host artifact tools", () => {
       { action: "publish", content: { kind: "nocturna", days: 7, limit: 25 } },
       corrected.clock,
     );
-    expect(correctedOutput).toEqual({
+    expect(correctedOutput).toMatchObject({
       status: "refused",
       problem: "Limit the dashboard to 1 day.",
     });
@@ -680,7 +684,7 @@ describe("publish and update through the host artifact tools", () => {
             title: "Board Snapshot",
             sections: [
               {
-                id: "kpi",
+                key: "kpi",
                 kind: "kpi",
                 heading: "Overview",
                 items: [{ label: "Count", value: "1" }],
@@ -698,7 +702,7 @@ describe("publish and update through the host artifact tools", () => {
         {
           action: "patch",
           id: created.id,
-          ops: [{ op: "set-title", title: "Patched Board Snapshot" }],
+          patch: { kind: "board", ops: [{ op: "set-title", title: "Patched Board Snapshot" }] },
         },
         fixture.clock,
       ),
@@ -760,14 +764,17 @@ describe("publish and update through the host artifact tools", () => {
       await run(ctx, {
         action: "patch",
         id: "art_test",
-        ops: [
-          { op: "set-title", title: "Patched Report" },
-          {
-            op: "replace-section",
-            heading: "Findings",
-            markdown: "Updated finding with `const x = 1`.",
-          },
-        ],
+        patch: {
+          kind: "report",
+          ops: [
+            { op: "set-title", title: "Patched Report" },
+            {
+              op: "replace-section",
+              heading: "Findings",
+              markdown: "Updated finding with `const x = 1`.",
+            },
+          ],
+        },
       }),
     );
 
@@ -879,7 +886,11 @@ describe("publish and update through the host artifact tools", () => {
     published(
       await run(
         ctx,
-        { action: "patch", id: "art_test", ops: [{ op: "set-title", title: "Third" }] },
+        {
+          action: "patch",
+          id: "art_test",
+          patch: { kind: "report", ops: [{ op: "set-title", title: "Third" }] },
+        },
         undefined,
         context,
       ),
@@ -892,6 +903,47 @@ describe("publish and update through the host artifact tools", () => {
       "artifact_update",
     ]);
   });
+
+  test("publishes a typed layout and patches its title in place", async () => {
+    const calls: Array<Recorded> = [];
+    const ctx = ctxFor(PROJECT, [
+      fakeTool("artifact_create", calls),
+      fakeTool("artifact_update", calls),
+      fakeReadTool(calls),
+    ]);
+    const created = published(
+      await run(ctx, {
+        action: "publish",
+        content: {
+          kind: "layout",
+          layout: "comparison",
+          title: "Compare transports",
+          lead: "Keep the queue.",
+          blocks: [
+            {
+              kind: "options",
+              heading: "Options",
+              items: [{ name: "Queue", summary: "Already running." }],
+            },
+          ],
+        },
+      }),
+    );
+    expect(created.title).toBe("Compare transports");
+    const html = calls[0]?.input.files?.["index.html"] ?? "";
+    expect(html).toContain("spectre-comparison");
+    expect(html).toContain(".spectre-comparison {");
+    expect(calls[0]?.input.files?.[".spectre-canvas.json"]).toContain('"kind": "layout"');
+    const patched = published(
+      await run(ctx, {
+        action: "patch",
+        id: created.id,
+        patch: { kind: "layout", ops: [{ op: "set-title", title: "Compared transports" }] },
+      }),
+    );
+    expect(patched.title).toBe("Compared transports");
+    expect(calls[1]?.tool).toBe("artifact_update");
+  });
 });
 
 describe("empty authored content", () => {
@@ -902,7 +954,11 @@ describe("empty authored content", () => {
       content: { kind: "report", title: "", markdown: "" },
     });
 
-    expect(output).toEqual({ status: "refused", problem: "the report title must not be empty" });
+    expect(output).toMatchObject({
+      status: "refused",
+      problem: "the report title must not be empty",
+    });
+    if (output.status === "refused") expect(output.diagnostics[0]?.code).toBe("canvas/empty");
     expect(calls).toHaveLength(0);
   });
 
@@ -913,7 +969,10 @@ describe("empty authored content", () => {
       content: { kind: "report", title: "Ledger review", markdown: " \n\t" },
     });
 
-    expect(output).toEqual({ status: "refused", problem: "the report body must not be empty" });
+    expect(output).toMatchObject({
+      status: "refused",
+      problem: "the report body must not be empty",
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -943,9 +1002,15 @@ describe("empty authored content", () => {
       },
     });
 
-    expect(page).toEqual({ status: "refused", problem: "the page title must not be empty" });
-    expect(diagram).toEqual({ status: "refused", problem: "the diagram title must not be empty" });
-    expect(board).toEqual({ status: "refused", problem: "the board title must not be empty" });
+    expect(page).toMatchObject({ status: "refused", problem: "the page title must not be empty" });
+    expect(diagram).toMatchObject({
+      status: "refused",
+      problem: "the diagram title must not be empty",
+    });
+    expect(board).toMatchObject({
+      status: "refused",
+      problem: "the board title must not be empty",
+    });
     expect(calls).toHaveLength(0);
   });
 
@@ -1119,7 +1184,7 @@ describe("register wiring", () => {
           content: {
             kind: "board",
             title: "Wiring board",
-            sections: [{ kind: "evidence", source: "brain", heading: "Brain" }],
+            sections: [{ kind: "evidence", source: { kind: "brain" }, heading: "Brain" }],
           },
         },
         toolContext(ctx),

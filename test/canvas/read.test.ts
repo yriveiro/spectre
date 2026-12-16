@@ -13,7 +13,7 @@ import {
   stateOf,
   totalsOf,
   viewArgs,
-} from "../../tools/definitions/canvas/read";
+} from "../../tools/definitions/canvas/diff/read";
 
 const ask = (cwd: string, input: Parameters<typeof read>[1]) =>
   Effect.runPromise(read(cwd, input).pipe(Effect.provide(Process.layer)));

@@ -4,16 +4,40 @@ import { Effect } from "effect";
 import { Process } from "#tools/process";
 import { snapshot } from "../../tools/definitions/brain";
 import { ledger } from "../../tools/definitions/brain/ledger";
-import { composeBrain as composeBrainEffect } from "../../tools/definitions/canvas/brain";
-
-const composeBrain = (
-  snap: Parameters<typeof composeBrainEffect>[0],
-  content: Parameters<typeof composeBrainEffect>[1],
-  d3: Parameters<typeof composeBrainEffect>[2],
-) => Effect.runPromise(composeBrainEffect(snap, content, d3));
-
-import { bundle } from "../../tools/definitions/canvas/d3";
+import { attachAssets, bundle, type D3Resolver } from "../../tools/definitions/canvas/assets";
+import type { BrainRecipe } from "../../tools/definitions/canvas/contract";
+import { renderPlan } from "../../tools/definitions/canvas/document";
+import { primaryMessage } from "../../tools/definitions/canvas/problem";
+import { brainPlan } from "../../tools/definitions/canvas/producers/brain";
+import { verifyPlan } from "../../tools/definitions/canvas/verify";
 import { useTempDirs } from "../fixture";
+
+const composeBrain = async (
+  snap: Parameters<typeof brainPlan>[0],
+  recipe: BrainRecipe,
+  d3: D3Resolver = bundle,
+) => {
+  const planned = brainPlan(snap, recipe);
+  if (planned._tag === "Failure")
+    return { ok: false as const, problem: primaryMessage(planned.failure) };
+  const plan = planned.success;
+  const html = renderPlan(plan);
+  const attached = await Effect.runPromise(attachAssets(plan, { "index.html": html }, d3));
+  if (attached._tag === "Failure")
+    return { ok: false as const, problem: primaryMessage(attached.failure) };
+  const verified = verifyPlan(plan, attached.success.files, {
+    notices: attached.success.notices,
+    attached: attached.success.attached,
+  });
+  if (verified._tag === "Failure")
+    return { ok: false as const, problem: primaryMessage(verified.failure) };
+  return {
+    ok: true as const,
+    title: verified.success.title,
+    files: verified.success.files,
+    warnings: verified.success.warnings.map((one) => one.message),
+  };
+};
 
 const temp = useTempDirs("canvas-brain");
 

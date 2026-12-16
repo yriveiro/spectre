@@ -1,9 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { deadAnchors } from "../../tools/definitions/canvas/check";
-import type { Review } from "../../tools/definitions/canvas/content";
-import type { Evidence } from "../../tools/definitions/canvas/evidence";
-import type { ParsedFile, ReadFile } from "../../tools/definitions/canvas/parse";
-import { pr } from "../../tools/definitions/canvas/pr";
+import type { Review } from "../../tools/definitions/canvas/contract";
+import type { Evidence } from "../../tools/definitions/canvas/diff/evidence";
+import type { ParsedFile, ReadFile } from "../../tools/definitions/canvas/diff/parse";
+import { primaryMessage } from "../../tools/definitions/canvas/problem";
+import { prPlan } from "../../tools/definitions/canvas/producers/pr";
+import { deadAnchors } from "../../tools/definitions/canvas/render/html";
+import { type ComposedPlan, composePlan } from "./helpers";
+
+const pr = (evidence: Evidence, review: Review): ComposedPlan => {
+  const planned = prPlan(evidence, review);
+  if (planned._tag === "Failure") return { ok: false, problem: primaryMessage(planned.failure) };
+  return composePlan(planned.success);
+};
 
 const HEAD: ReadFile = {
   status: "read",
@@ -118,14 +126,12 @@ const review = (overrides: Partial<Review> = {}): Review => ({
   ...overrides,
 });
 
-const composedOf = (
-  result: ReturnType<typeof pr>,
-): Extract<ReturnType<typeof pr>, { ok: true }> => {
+const composedOf = (result: ComposedPlan): Extract<ComposedPlan, { ok: true }> => {
   if (!result.ok) throw new Error(result.problem);
   return result;
 };
 
-const htmlOf = (result: ReturnType<typeof pr>): string => {
+const htmlOf = (result: ComposedPlan): string => {
   if (!result.ok) throw new Error(result.problem);
   const html = result.files["index.html"];
   if (html === undefined) throw new Error("index.html is missing");

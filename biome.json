@@ -88,6 +88,19 @@
           }
         }
       }
+    },
+    {
+      "includes": ["tools/definitions/canvas/static/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useTemplate": "off"
+          },
+          "complexity": {
+            "useOptionalChain": "off"
+          }
+        }
+      }
     }
   ]
 }

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { figure, headings, placeFigures, render } from "../../tools/definitions/canvas/markdown";
+import {
+  figure,
+  headings,
+  placeFigures,
+  render,
+} from "../../tools/definitions/canvas/render/markdown";
 
 const fence = (source: string, info = "mermaid"): string => `\`\`\`${info}\n${source}\n\`\`\``;
 

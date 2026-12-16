@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { deadAnchors, externalLoads } from "../../tools/definitions/canvas/check";
-import { headings, render } from "../../tools/definitions/canvas/markdown";
-import { document } from "../../tools/definitions/canvas/shell";
+import { deadAnchors, externalLoads } from "../../tools/definitions/canvas/render/html";
+import { headings, render } from "../../tools/definitions/canvas/render/markdown";
+import { document } from "../../tools/definitions/canvas/render/shell";
 
 describe("the document shell", () => {
   test("escapes the title against quotes and angle brackets", () => {

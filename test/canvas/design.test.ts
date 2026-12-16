@@ -1,27 +1,57 @@
 import { describe, expect, test } from "bun:test";
-import { COMPARISON_KIT_CSS } from "../../tools/definitions/canvas/comparison-kit";
-import { diagram, report } from "../../tools/definitions/canvas/compose";
-import type { Review } from "../../tools/definitions/canvas/content";
-import { DASHBOARD_KIT_CSS } from "../../tools/definitions/canvas/dashboard-kit";
+import type { Review } from "../../tools/definitions/canvas/contract";
+import type { Evidence } from "../../tools/definitions/canvas/diff/evidence";
+import { prPlan } from "../../tools/definitions/canvas/producers/pr";
+
+const pr = (evidence: Parameters<typeof prPlan>[0], review: Review): ComposedPlan => {
+  const planned = prPlan(evidence, review);
+  if (planned._tag === "Failure") return { ok: false, problem: primaryMessage(planned.failure) };
+  return composePlan(planned.success);
+};
+
+import type {
+  DiagramContent,
+  DiagramDocument,
+  ReportContent,
+  ReportDocument,
+} from "../../tools/definitions/canvas/contract";
+import { primaryMessage } from "../../tools/definitions/canvas/problem";
+import { diagramPlan, reportPlan } from "../../tools/definitions/canvas/render/documents";
+import { type ComposedPlan, composePlan, normalized } from "./helpers";
+
+const report = (content: ReportContent): ComposedPlan => {
+  const planned = reportPlan(normalized<ReportDocument>(content));
+  return planned._tag === "Failure"
+    ? { ok: false, problem: primaryMessage(planned.failure) }
+    : composePlan(planned.success);
+};
+
+const diagram = (content: DiagramContent): ComposedPlan => {
+  const planned = diagramPlan(normalized<DiagramDocument>(content));
+  return planned._tag === "Failure"
+    ? { ok: false, problem: primaryMessage(planned.failure) }
+    : composePlan(planned.success);
+};
+
 import {
+  COMPARISON_KIT_CSS,
   contrastRatio,
   contrastViolations,
   DARK_COLORS,
+  DASHBOARD_KIT_CSS,
   DESIGN_SYSTEM_ID,
   designProblem,
   designViolations,
   documentShell,
+  EXPLAINER_KIT_CSS,
   LIGHT_COLORS,
+  MAP_KIT_CSS,
+  PLAN_KIT_CSS,
+  PR_STORY_KIT_CSS,
   PRINT_COLORS,
-} from "../../tools/definitions/canvas/design";
-import type { Evidence } from "../../tools/definitions/canvas/evidence";
-import { EXPLAINER_KIT_CSS } from "../../tools/definitions/canvas/explainer-kit";
-import { MAP_KIT_CSS } from "../../tools/definitions/canvas/map-kit";
-import { PLAN_KIT_CSS } from "../../tools/definitions/canvas/plan-kit";
-import { pr } from "../../tools/definitions/canvas/pr";
-import { PR_STORY_KIT_CSS } from "../../tools/definitions/canvas/pr-story-kit";
-import { RUNBOOK_KIT_CSS } from "../../tools/definitions/canvas/runbook-kit";
-import { document } from "../../tools/definitions/canvas/shell";
+  RUNBOOK_KIT_CSS,
+} from "../../tools/definitions/canvas/render/design";
+import { document } from "../../tools/definitions/canvas/render/shell";
 
 const clean = (): string => document({ title: "Design fixture", body: "<p>x</p>" });
 

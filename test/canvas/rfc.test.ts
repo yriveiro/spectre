@@ -1,16 +1,74 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { diagram, page as pageEffect, report } from "../../tools/definitions/canvas/compose";
-import type { Review } from "../../tools/definitions/canvas/content";
-import { designViolations } from "../../tools/definitions/canvas/design";
-import type { Evidence } from "../../tools/definitions/canvas/evidence";
-import { pr } from "../../tools/definitions/canvas/pr";
+import type { Review } from "../../tools/definitions/canvas/contract";
+import type { Evidence } from "../../tools/definitions/canvas/diff/evidence";
+import { prPlan } from "../../tools/definitions/canvas/producers/pr";
+
+const pr = (evidence: Parameters<typeof prPlan>[0], review: Review): ComposedPlan => {
+  const planned = prPlan(evidence, review);
+  if (planned._tag === "Failure") return { ok: false, problem: primaryMessage(planned.failure) };
+  return composePlan(planned.success);
+};
+
+import { attachAssets, type D3Resolver } from "../../tools/definitions/canvas/assets";
+import type {
+  DiagramContent,
+  DiagramDocument,
+  PageContent,
+  ReportContent,
+  ReportDocument,
+} from "../../tools/definitions/canvas/contract";
+import { renderPlan } from "../../tools/definitions/canvas/document";
+import { primaryMessage } from "../../tools/definitions/canvas/problem";
+import { diagramPlan, pagePlan, reportPlan } from "../../tools/definitions/canvas/render/documents";
+import { verifyPlan } from "../../tools/definitions/canvas/verify";
+import { type ComposedPlan, composePlan, normalized } from "./helpers";
+
+const report = (content: ReportContent): ComposedPlan => {
+  const planned = reportPlan(normalized<ReportDocument>(content));
+  return planned._tag === "Failure"
+    ? { ok: false, problem: primaryMessage(planned.failure) }
+    : composePlan(planned.success);
+};
+
+const diagram = (content: DiagramContent): ComposedPlan => {
+  const planned = diagramPlan(normalized<DiagramDocument>(content));
+  return planned._tag === "Failure"
+    ? { ok: false, problem: primaryMessage(planned.failure) }
+    : composePlan(planned.success);
+};
+
+const pageEffect = (content: PageContent, d3: D3Resolver) =>
+  Effect.gen(function* () {
+    const doc = normalized<PageContent>(content);
+    const planned = pagePlan(doc as never);
+    if (planned._tag === "Failure")
+      return { ok: false as const, problem: primaryMessage(planned.failure) };
+    const html = renderPlan(planned.success);
+    const attached = yield* attachAssets(planned.success, { "index.html": html }, d3);
+    if (attached._tag === "Failure")
+      return { ok: false as const, problem: primaryMessage(attached.failure) };
+    const checked = verifyPlan(planned.success, attached.success.files, {
+      notices: attached.success.notices,
+      attached: attached.success.attached,
+    });
+    if (checked._tag === "Failure")
+      return { ok: false as const, problem: primaryMessage(checked.failure) };
+    return {
+      ok: true as const,
+      title: String(planned.success.title),
+      files: checked.success.files,
+      warnings: checked.success.warnings.map((one) => one.message),
+    };
+  });
+
+import { designViolations } from "../../tools/definitions/canvas/render/design";
 import {
   linkRfcsInMarkdown,
   linkRfcsInText,
   rfcUrl,
   unlinkedRfcReferences,
-} from "../../tools/definitions/canvas/rfc";
+} from "../../tools/definitions/canvas/render/rfc";
 
 const LINK_9113 = "https://www.rfc-editor.org/rfc/rfc9113.html";
 const LINK_7541 = "https://www.rfc-editor.org/rfc/rfc7541.html";
