@@ -113,6 +113,12 @@ panel grid, roadmap gantt, phase cards, metrics and measurement table, numbered
 timeline, check list, gate ticket, and source timeline. Read
 `references/plan-layout.md` before you write the page.
 
+For a dashboard or service health page, link `vendor/spectre-dashboard.css` in
+the page head. The tool attaches the dashboard kit with the overview block, KPI
+tiles, 12-column panel grid, chart frame, service health list, data table,
+recent changes rail, capacity meters, alert list, and source timeline. Read
+`references/dashboard-layout.md` before you write the page.
+
 Call `tools.spectre.canvas` with `{ action: "publish", content: { kind: "page",
 title, html } }`. Report the artifact id and the relative URL.
 

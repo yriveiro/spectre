@@ -300,4 +300,22 @@ describe("page", () => {
     expect(kit).toContain(".phase-card");
     expect(composed.warnings).toContain("attached the Spectre plan kit at vendor/spectre-plan.css");
   });
+
+  test("attaches the dashboard kit when the page links its stylesheet", async () => {
+    const source = complete(
+      '<link rel="stylesheet" href="vendor/spectre-dashboard.css">',
+      '<article class="spectre-dashboard"></article>',
+    );
+    const result = await page({ kind: "page", title: "Dashboard", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    const kit = composed.files["vendor/spectre-dashboard.css"] ?? "";
+    expect(kit).toContain(".spectre-dashboard {");
+    expect(kit).toContain(".kpi-grid");
+    expect(kit).toContain(".chart-line");
+    expect(kit).toContain(".recent-rail");
+    expect(kit).toContain(".dash-table");
+    expect(composed.warnings).toContain(
+      "attached the Spectre dashboard kit at vendor/spectre-dashboard.css",
+    );
+  });
 });

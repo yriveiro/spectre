@@ -10,6 +10,7 @@ import {
 import { COMPARISON_KIT_CSS, COMPARISON_KIT_PATH } from "./comparison-kit";
 import type { Composed, DiagramContent, PageContent, ReportContent } from "./content";
 import type { D3Resolver } from "./d3";
+import { DASHBOARD_KIT_CSS, DASHBOARD_KIT_PATH } from "./dashboard-kit";
 import { designAdvisories, designProblem } from "./design";
 import { EXPLAINER_KIT_CSS, EXPLAINER_KIT_PATH } from "./explainer-kit";
 import { MAP_KIT_CSS, MAP_KIT_PATH } from "./map-kit";
@@ -182,6 +183,10 @@ export const page = Effect.fn("spectre.canvas.compose.page")(function* (
   if (referencesAsset(html, PLAN_KIT_PATH)) {
     files[PLAN_KIT_PATH] = PLAN_KIT_CSS;
     warnings.push(`attached the Spectre plan kit at ${PLAN_KIT_PATH}`);
+  }
+  if (referencesAsset(html, DASHBOARD_KIT_PATH)) {
+    files[DASHBOARD_KIT_PATH] = DASHBOARD_KIT_CSS;
+    warnings.push(`attached the Spectre dashboard kit at ${DASHBOARD_KIT_PATH}`);
   }
 
   const loads = externalLoads(html, files);

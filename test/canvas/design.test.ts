@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { COMPARISON_KIT_CSS } from "../../tools/definitions/canvas/comparison-kit";
 import { diagram, report } from "../../tools/definitions/canvas/compose";
 import type { Review } from "../../tools/definitions/canvas/content";
+import { DASHBOARD_KIT_CSS } from "../../tools/definitions/canvas/dashboard-kit";
 import {
   contrastRatio,
   contrastViolations,
@@ -89,6 +90,15 @@ describe("the consistency check", () => {
       title: "Plan",
       styles: PLAN_KIT_CSS,
       body: '<article class="spectre-plan"></article>',
+    });
+    expect(designViolations(html)).toEqual([]);
+  });
+
+  test("passes a document styled with the dashboard kit", () => {
+    const html = documentShell({
+      title: "Dashboard",
+      styles: DASHBOARD_KIT_CSS,
+      body: '<article class="spectre-dashboard"></article>',
     });
     expect(designViolations(html)).toEqual([]);
   });
