@@ -89,6 +89,12 @@ head. The tool attaches the map kit with the shared tokens, tone classes, layer
 order, and spacing contract. Read `references/workflow-map-layout.md` before you
 place blocks, nodes, wires, and edge chips.
 
+For a one-page answer or explainer, link `vendor/spectre-explainer.css` in the
+page head. The tool attaches the explainer kit with the answer block, scope
+header, metrics, 7/5 panel grid, chart frame, numbered timeline, info tooltip,
+and citation chips. Read `references/explainer-layout.md` before you write the
+page.
+
 Call `tools.spectre.canvas` with `{ action: "publish", content: { kind: "page",
 title, html } }`. Report the artifact id and the relative URL.
 

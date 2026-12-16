@@ -10,6 +10,7 @@ import {
 import type { Composed, DiagramContent, PageContent, ReportContent } from "./content";
 import type { D3Resolver } from "./d3";
 import { designAdvisories, designProblem } from "./design";
+import { EXPLAINER_KIT_CSS, EXPLAINER_KIT_PATH } from "./explainer-kit";
 import { MAP_KIT_CSS, MAP_KIT_PATH } from "./map-kit";
 import { figure, headings, render as renderMarkdown } from "./markdown";
 import { linkRfcsInText } from "./rfc";
@@ -162,6 +163,10 @@ export const page = Effect.fn("spectre.canvas.compose.page")(function* (
   if (referencesAsset(html, MAP_KIT_PATH)) {
     files[MAP_KIT_PATH] = MAP_KIT_CSS;
     warnings.push(`attached the Spectre workflow map kit at ${MAP_KIT_PATH}`);
+  }
+  if (referencesAsset(html, EXPLAINER_KIT_PATH)) {
+    files[EXPLAINER_KIT_PATH] = EXPLAINER_KIT_CSS;
+    warnings.push(`attached the Spectre explainer kit at ${EXPLAINER_KIT_PATH}`);
   }
 
   const loads = externalLoads(html, files);

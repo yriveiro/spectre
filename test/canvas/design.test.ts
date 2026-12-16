@@ -13,6 +13,7 @@ import {
   PRINT_COLORS,
 } from "../../tools/definitions/canvas/design";
 import type { Evidence } from "../../tools/definitions/canvas/evidence";
+import { EXPLAINER_KIT_CSS } from "../../tools/definitions/canvas/explainer-kit";
 import { MAP_KIT_CSS } from "../../tools/definitions/canvas/map-kit";
 import { pr } from "../../tools/definitions/canvas/pr";
 import { document } from "../../tools/definitions/canvas/shell";
@@ -49,6 +50,15 @@ describe("the consistency check", () => {
       title: "Map",
       styles: MAP_KIT_CSS,
       body: '<div class="spectre-map"></div>',
+    });
+    expect(designViolations(html)).toEqual([]);
+  });
+
+  test("passes a document styled with the explainer kit", () => {
+    const html = documentShell({
+      title: "Explainer",
+      styles: EXPLAINER_KIT_CSS,
+      body: '<article class="spectre-explainer"></article>',
     });
     expect(designViolations(html)).toEqual([]);
   });

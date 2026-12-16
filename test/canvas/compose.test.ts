@@ -235,4 +235,20 @@ describe("page", () => {
       "attached the Spectre workflow map kit at vendor/spectre-map.css",
     );
   });
+
+  test("attaches the explainer kit when the page links its stylesheet", async () => {
+    const source = complete(
+      '<link rel="stylesheet" href="vendor/spectre-explainer.css">',
+      '<article class="spectre-explainer"></article>',
+    );
+    const result = await page({ kind: "page", title: "Explainer", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    const kit = composed.files["vendor/spectre-explainer.css"] ?? "";
+    expect(kit).toContain(".spectre-explainer {");
+    expect(kit).toContain(".numbered-step");
+    expect(kit).toContain(".panel-info::after");
+    expect(composed.warnings).toContain(
+      "attached the Spectre explainer kit at vendor/spectre-explainer.css",
+    );
+  });
 });
