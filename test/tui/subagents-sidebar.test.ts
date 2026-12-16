@@ -10,8 +10,9 @@ import {
   formatCost,
   PROFILE_GLYPHS,
   type ProfileUsage,
+  profileLegend,
+  profileRowLabel,
   type SessionUsage,
-  sidebarLabel,
 } from "../../tui/subagents/usage.ts";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
@@ -160,28 +161,48 @@ describe("subagents sidebar", () => {
     }
   });
 
-  test("sidebar labels use a glyph without the separator for built-in profiles", () => {
-    expect(sidebarLabel(buildRow({ kind: "profile", name: "mechanical", agent: "operator" }))).toBe(
-      "→ ⚙ operator",
-    );
+  test("row labels use a glyph without the separator for built-in profiles", () => {
     expect(
-      sidebarLabel(
+      profileRowLabel(buildRow({ kind: "profile", name: "mechanical", agent: "operator" })),
+    ).toBe("→ ⚙ operator");
+    expect(
+      profileRowLabel(
         buildRow({ kind: "profile", name: "thinking", agent: "spectre", crosscheck: true }),
       ),
     ).toBe("⇄ ∴ spectre");
-    expect(sidebarLabel(buildRow({ kind: "profile", name: "docs", agent: "operator" }))).toBe(
+    expect(profileRowLabel(buildRow({ kind: "profile", name: "docs", agent: "operator" }))).toBe(
       "→ docs operator",
     );
     expect(
-      sidebarLabel(buildRow({ kind: "profile", name: "constructor", agent: "operator" })),
+      profileRowLabel(buildRow({ kind: "profile", name: "constructor", agent: "operator" })),
     ).toBe("→ constructor operator");
-    expect(sidebarLabel(buildRow({ kind: "profile", name: "toString", agent: "operator" }))).toBe(
-      "→ toString operator",
-    );
-    expect(sidebarLabel(buildRow({ kind: "main", agent: "spectre" }))).toBe("main · spectre");
-    expect(sidebarLabel(buildRow({ kind: "compaction", agent: "spectre" }))).toBe("compaction");
     expect(
-      sidebarLabel(
+      profileRowLabel(buildRow({ kind: "profile", name: "toString", agent: "operator" })),
+    ).toBe("→ toString operator");
+    expect(profileRowLabel(buildRow({ kind: "main", agent: "spectre" }))).toBe("main · spectre");
+    expect(profileRowLabel(buildRow({ kind: "compaction", agent: "spectre" }))).toBe("compaction");
+    expect(
+      profileRowLabel(
+        buildRow({ kind: "profile", agent: "operator", forbidden: true, name: undefined }),
+      ),
+    ).toBe("⚠ no profile · operator");
+  });
+
+  test("band legends keep the full built-in name beside its glyph", () => {
+    expect(
+      profileLegend(buildRow({ kind: "profile", name: "mechanical", agent: "operator" })),
+    ).toBe("→ ⚙ mechanical · operator");
+    expect(
+      profileLegend(
+        buildRow({ kind: "profile", name: "thinking", agent: "spectre", crosscheck: true }),
+      ),
+    ).toBe("⇄ ∴ thinking · spectre");
+    expect(profileLegend(buildRow({ kind: "profile", name: "docs", agent: "operator" }))).toBe(
+      "→ docs · operator",
+    );
+    expect(profileLegend(buildRow({ kind: "main", agent: "spectre" }))).toBe("main · spectre");
+    expect(
+      profileLegend(
         buildRow({ kind: "profile", agent: "operator", forbidden: true, name: undefined }),
       ),
     ).toBe("⚠ no profile · operator");

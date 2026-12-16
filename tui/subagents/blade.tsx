@@ -8,7 +8,8 @@ import {
   formatTokens,
   type ProfileRun,
   type ProfileUsage,
-  profileLabel,
+  profileLegend,
+  profileRowLabel,
   sessionUsage,
   tokenBar,
   totalTokens,
@@ -89,7 +90,7 @@ export const subagentsBlade = (input: {
     {
       header: "run",
       tone: (one) => (one.run.running ? "base" : "muted"),
-      cell: (one) => one.run.prompt || "(no prompt recorded)",
+      cell: (one) => one.run.prompt,
     },
     { header: "in", width: 7, align: "right", cell: (one) => formatTokens(one.run.tokens.input) },
     {
@@ -131,7 +132,7 @@ export const subagentsBlade = (input: {
     empty: () => "No usage in this session yet.",
     sections,
     columns: [
-      { header: "profile · agent", cell: profileLabel },
+      { header: "profile · agent", cell: profileRowLabel },
       {
         header: "model",
         // Measured from the refs the rows carry, so a wide panel shows the
@@ -194,7 +195,7 @@ export const subagentsBlade = (input: {
       table: {
         rows: (row) => row.runs,
         bandTitle: (row) =>
-          `▼ ${profileLabel(row)} · ${row.runs.length} ${row.runs.length === 1 ? "run" : "runs"}${
+          `▼ ${profileLegend(row)} · ${row.runs.length} ${row.runs.length === 1 ? "run" : "runs"}${
             row.ref === undefined ? "" : ` · ${row.ref}`
           }`,
         marker: (one) => ({
@@ -204,9 +205,7 @@ export const subagentsBlade = (input: {
         columns: runColumns,
       },
       bands: (_row, picked) =>
-        picked === undefined
-          ? []
-          : [{ label: "", value: picked.run.promptText || "(no prompt recorded)" }],
+        picked === undefined ? [] : [{ label: "", value: picked.run.promptText }],
       cap: PROMPT_LINES,
       labelColumn: 0,
       indent: 2,

@@ -19,12 +19,15 @@ const theme = {
 
 let seq = 0;
 
-const user = (text: string): SessionMessageInfo => ({
-  id: `msg_${seq++}`,
-  time: { created: seq },
-  type: "user",
-  text,
-});
+const message = (type: string, fields: Record<string, unknown> = {}): SessionMessageInfo =>
+  ({
+    id: `msg_${seq++}`,
+    time: { created: seq },
+    type,
+    ...fields,
+  }) as unknown as SessionMessageInfo;
+
+const user = (text: string): SessionMessageInfo => message("user", { text });
 
 const assistant = (
   agent: string,
@@ -46,12 +49,19 @@ const assistant = (
   cost,
 });
 
-const idle = (): SessionMessageInfo => ({
-  id: `msg_${seq++}`,
-  time: { created: seq },
-  type: "idle",
-  outcome: "succeeded" as const,
-});
+const idle = (): SessionMessageInfo => message("idle", { outcome: "succeeded" as const });
+
+const synthetic = (
+  text: string,
+  description?: string,
+  metadata?: Record<string, unknown>,
+): SessionMessageInfo => message("synthetic", { text, description, metadata });
+
+const shell = (command: string): SessionMessageInfo =>
+  message("shell", { shellID: "sh_test", command, status: "exited" });
+
+const compaction = (summary: string): SessionMessageInfo =>
+  message("compaction", { status: "completed", reason: "auto", summary });
 
 const attachment = (
   profile: string,
@@ -171,9 +181,7 @@ describe("subagents blade layout", () => {
     expect((lines[mainRow] ?? "").indexOf("1.3K") + "1.3K".length).toBe(tokensEnd);
     expect((lines[mainRow] ?? "").indexOf("$0.02") + "$0.02".length).toBe(costEnd);
 
-    const profileRow = lines.findIndex((line) =>
-      line.trimStart().startsWith("→ explore · explore"),
-    );
+    const profileRow = lines.findIndex((line) => line.trimStart().startsWith("→ explore explore"));
     expect(profileRow).toBeGreaterThan(mainRow);
     // The model column is sized to the longest ref the rows carry, so at
     // this width even the 38-character ref shows whole.
@@ -200,6 +208,59 @@ describe("subagents blade layout", () => {
       "summarize the blade and say which columns collide when the",
     );
     expect(lines[bandRule + 3]).toContain("may overlap");
+
+    await setup.dispose();
+  });
+
+  test("the expanded panel uses glyph labels and keeps the full name in the band legend", async () => {
+    const builtinSessions = new Map<string, SessionInfo>([
+      ["ses_root", { id: "ses_root", title: "root", agent: "spectre" } as unknown as SessionInfo],
+      [
+        "ses_search",
+        {
+          id: "ses_search",
+          parentID: "ses_root",
+          title: "search the layout",
+          agent: "operator",
+          metadata: metadataOf(
+            attachment("search", "operator", "opencode-go/muse-spark-1.3-contributor#high"),
+          ),
+        } as unknown as SessionInfo,
+      ],
+    ]);
+    const builtinMessages: Record<string, ReadonlyArray<SessionMessageInfo>> = {
+      ses_root: [],
+      ses_search: [
+        user("You are a subagent spawned by another session. Find the sidebar renderer."),
+        assistant("operator", "muse-spark-1.3-contributor", usage(100, 20, 0, 0, 0), 0.25, "high"),
+        idle(),
+      ],
+    };
+    const setup = await testRender(
+      () =>
+        subagentsBlade({
+          context: {
+            ...context,
+            data: {
+              session: {
+                root: () => "ses_root",
+                family: () => ["ses_root", "ses_search"],
+                get: (id: string) => builtinSessions.get(id),
+                status: () => "idle" as const,
+                message: { list: (id: string) => builtinMessages[id] ?? [] },
+              },
+            },
+          } as unknown as Plugin.Context,
+          panel: { ...panel, width: 96 },
+        }),
+      { width: 96, height: 31 },
+    );
+    await setup.renderOnce();
+    const lines = setup.captureCharFrame().split("\n");
+
+    expect(lines.some((line) => line.includes("→ ⌕ operator"))).toBe(true);
+    expect(lines.some((line) => line.includes("→ search · operator"))).toBe(false);
+    expect(lines.some((line) => line.includes("▼ → ⌕ search · operator · 1 run"))).toBe(true);
 
     await setup.dispose();
   });
@@ -370,6 +431,183 @@ describe("subagents blade layout", () => {
     expect(
       tokenBar({ input: 7, output: 26, reasoning: 0, cacheRead: 17, cacheWrite: 0 }, 50, 10),
     ).toBe("██▓▓▓░░░░░");
+  });
+});
+
+const rootReport = (messages: ReadonlyArray<SessionMessageInfo>) => {
+  const root = { id: "ses_root", title: "root", agent: "spectre" } as unknown as SessionInfo;
+  return sessionUsage({
+    rootID: "ses_root",
+    family: () => ["ses_root"],
+    get: () => root,
+    status: () => "idle" as const,
+    messages: () => messages,
+  });
+};
+
+const mainRuns = (messages: ReadonlyArray<SessionMessageInfo>) => {
+  const main = rootReport(messages).rows.find((row) => row.kind === "main");
+  if (main === undefined) return [];
+  return main.runs.map((one) => one.run);
+};
+
+describe("subagent run openers", () => {
+  test("a synthetic wake names the subagent report and carries its full text", () => {
+    const notice =
+      '<background-result kind="subagent" sessionID="ses_child" state="completed" description="search the layout">\nFound the sidebar renderer.\n</background-result>';
+    const runs = mainRuns([
+      user("first prompt"),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      idle(),
+      synthetic(notice, "search the layout", { source: "subagent" }),
+      assistant("spectre", "glm-5.3", usage(200, 20, 0, 0, 0), 0.02),
+      idle(),
+    ]);
+
+    expect(runs).toHaveLength(2);
+    expect(runs[0]?.opener).toBe("user");
+    expect(runs[0]?.prompt).toBe("first prompt");
+    expect(runs[1]?.opener).toBe("synthetic");
+    expect(runs[1]?.prompt).toBe("↯ subagent report · search the layout");
+    expect(runs[1]?.promptText).toBe(notice);
+  });
+
+  test("a generic synthetic wake falls back to the synthetic source word", () => {
+    const runs = mainRuns([
+      synthetic("Session resumed", "resume notice"),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      idle(),
+    ]);
+
+    expect(runs[0]?.opener).toBe("synthetic");
+    expect(runs[0]?.prompt).toBe("↯ synthetic · resume notice");
+    expect(runs[0]?.promptText).toBe("Session resumed");
+  });
+
+  test("a shell wake carries its command", () => {
+    const runs = mainRuns([
+      shell("bun test --filter sidebar"),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      idle(),
+    ]);
+
+    expect(runs[0]?.opener).toBe("shell");
+    expect(runs[0]?.prompt).toBe("$ bun test --filter sidebar");
+    expect(runs[0]?.promptText).toBe("$ bun test --filter sidebar");
+  });
+
+  test("a compaction wake opens a run with its summary", () => {
+    const runs = mainRuns([
+      compaction("Summary of the earlier turn."),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      idle(),
+    ]);
+
+    expect(runs[0]?.opener).toBe("compaction");
+    expect(runs[0]?.prompt).toBe("↯ compaction");
+    expect(runs[0]?.promptText).toBe("Summary of the earlier turn.");
+  });
+
+  test("an assistant with no recorded opener says so without hiding the spend", () => {
+    const runs = mainRuns([assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01), idle()]);
+
+    expect(runs[0]?.opener).toBe("none");
+    expect(runs[0]?.prompt).toBe("(no opener in transcript)");
+    expect(runs[0]?.promptText).toBe(
+      "No user, synthetic, shell, or compaction message precedes this run in the transcript.",
+    );
+  });
+
+  test("a user message with no text keeps its user opener and names the empty prompt", () => {
+    const runs = mainRuns([
+      user("   "),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      idle(),
+    ]);
+
+    expect(runs[0]?.opener).toBe("user");
+    expect(runs[0]?.prompt).toBe("(prompt had no text)");
+    expect(runs[0]?.promptText).toBe("(prompt had no text)");
+  });
+
+  test("a wake with no following assistant spend opens no run", () => {
+    const runs = mainRuns([
+      user("first prompt"),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      idle(),
+      synthetic("A notice with no answer", "notice", { source: "subagent" }),
+    ]);
+
+    expect(runs).toHaveLength(1);
+  });
+
+  test("the latest wake before an assistant names the opener", () => {
+    const runs = mainRuns([
+      synthetic("first", "earlier", { source: "subagent" }),
+      shell("bun test"),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      idle(),
+    ]);
+
+    expect(runs[0]?.opener).toBe("shell");
+    expect(runs[0]?.prompt).toBe("$ bun test");
+  });
+
+  test("a tool-call loop stays inside the prompted run", () => {
+    const runs = mainRuns([
+      user("run the loop"),
+      assistant("spectre", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+      assistant("spectre", "glm-5.3", usage(200, 20, 0, 0, 0), 0.02),
+      assistant("spectre", "glm-5.3", usage(300, 30, 0, 0, 0), 0.03),
+      idle(),
+    ]);
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.opener).toBe("user");
+    expect(runs[0]?.prompt).toBe("run the loop");
+  });
+
+  test("the blade renders the wake label in the run table without the old fallback", async () => {
+    const wakeMessages: Record<string, ReadonlyArray<SessionMessageInfo>> = {
+      ses_root: [
+        user("first prompt"),
+        assistant("build", "glm-5.3", usage(100, 10, 0, 0, 0), 0.01),
+        idle(),
+        synthetic(
+          '<background-result kind="subagent" state="completed" description="search the layout">\nFound it.\n</background-result>',
+          "search the layout",
+          { source: "subagent" },
+        ),
+        assistant("build", "glm-5.3", usage(200, 20, 0, 0, 0), 0.02),
+        idle(),
+      ],
+    };
+    const setup = await testRender(
+      () =>
+        subagentsBlade({
+          context: {
+            ...context,
+            data: {
+              session: {
+                root: () => "ses_root",
+                family: () => ["ses_root"],
+                get: () => sessions.get("ses_root"),
+                status: () => "idle" as const,
+                message: { list: (id: string) => wakeMessages[id] ?? [] },
+              },
+            },
+          } as unknown as Plugin.Context,
+          panel: { ...panel, width: 96 },
+        }),
+      { width: 96, height: 31 },
+    );
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+
+    expect(frame).toContain("↯ subagent report · search the layout");
+    expect(frame).not.toContain("(no prompt recorded)");
+
+    await setup.dispose();
   });
 });
 
