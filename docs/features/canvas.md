@@ -3,7 +3,7 @@ feature: canvas
 title: Canvas artifacts
 description: Publish, update, and patch HTML pages, reports, diagrams, dashboards, brain graphs, and PR reviews as OpenCode artifacts
 status: built
-owner: tools/definitions/canvas/index.ts, tools/definitions/canvas/content.ts, tools/definitions/canvas/publish.ts, tools/definitions/canvas/patch.ts, tools/definitions/canvas/compose.ts, tools/definitions/canvas/design.ts, tools/definitions/canvas/map-kit.ts, tools/definitions/canvas/explainer-kit.ts, tools/definitions/canvas/comparison-kit.ts, tools/definitions/canvas/pr-story-kit.ts, tools/definitions/canvas/plan-kit.ts, tools/definitions/canvas/dashboard-kit.ts, tools/definitions/canvas/rfc.ts, tools/definitions/canvas/markdown.ts, tools/definitions/canvas/evidence.ts, tools/definitions/canvas/board.ts, tools/definitions/canvas/pr.ts, tools/definitions/canvas/brain.ts, tools/definitions/canvas/session.ts, tools/definitions/canvas/nocturna.ts, tools/definitions/canvas/d3.ts, skills/definitions/{canvas,diagram,pr-canvas}/, commands/definitions/{brain,session-dag}/
+owner: tools/definitions/canvas/index.ts, tools/definitions/canvas/content.ts, tools/definitions/canvas/publish.ts, tools/definitions/canvas/patch.ts, tools/definitions/canvas/compose.ts, tools/definitions/canvas/design.ts, tools/definitions/canvas/map-kit.ts, tools/definitions/canvas/explainer-kit.ts, tools/definitions/canvas/comparison-kit.ts, tools/definitions/canvas/pr-story-kit.ts, tools/definitions/canvas/plan-kit.ts, tools/definitions/canvas/dashboard-kit.ts, tools/definitions/canvas/runbook-kit.ts, tools/definitions/canvas/rfc.ts, tools/definitions/canvas/markdown.ts, tools/definitions/canvas/evidence.ts, tools/definitions/canvas/board.ts, tools/definitions/canvas/pr.ts, tools/definitions/canvas/brain.ts, tools/definitions/canvas/session.ts, tools/definitions/canvas/nocturna.ts, tools/definitions/canvas/d3.ts, skills/definitions/{canvas,diagram,pr-canvas}/, commands/definitions/{brain,session-dag}/
 opencode: 2.5.1
 verified: 2026-12-16
 issues: 196
@@ -27,7 +27,7 @@ issues: 196
 | OpenCode surface | `ctx.tool.transform` for the tool, `ctx.tool.list` plus the host `artifact_create`/`artifact_update`/`artifact_read` tools, `ctx.tool.call` for every artifact call, `ctx.permission.assert` for Nocturna, `ctx.session.get` for the brain directory, `ctx.location` |
 | Entry points | `tools.spectre.canvas`, skills `canvas`, `diagram`, `pr-canvas`, commands `/brain`, `/session-dag` |
 | Configuration | host flag `experimental.artifacts` or `OPENCODE_FLAGS=artifacts`, no `spectre.json` key |
-| Tests | `test/canvas/`: 19 files, 287 tests |
+| Tests | `test/canvas/`: 19 files, 289 tests |
 
 ## 1. Problem
 
@@ -99,42 +99,39 @@ The tool registers through the same `ctx.tool.transform` call as every other Spe
 
 ## 4. Using it
 
-For a custom workflow or architecture map, publish a `page` with a link to
-`vendor/spectre-map.css`. The tool attaches the map kit stylesheet with the
-shared tokens, layer order, tone classes, and spacing variables. Read the
-layout contract in `skills/definitions/canvas/references/workflow-map-layout.md`.
+For a custom workflow or architecture map, publish a `page` linking `vendor/spectre-map.css`. The tool
+attaches the map kit with the shared tokens, layer order, tone classes, and spacing variables.
+Read `skills/definitions/canvas/references/workflow-map-layout.md`.
 
-For a one-page answer or explainer, publish a `page` with a link to
-`vendor/spectre-explainer.css`. The tool attaches the explainer kit stylesheet
-with the answer block, scope header, metrics, 7/5 panel grid, chart frame,
-numbered timeline, tooltip icon, and citation chips. Read the layout contract
-in `skills/definitions/canvas/references/explainer-layout.md`.
+For a one-page answer or explainer, publish a `page` linking `vendor/spectre-explainer.css`.
+The tool attaches the explainer kit with the answer block, scope header, metrics, 7/5 panel
+grid, chart frame, numbered timeline, tooltip icon, and citation chips. Read
+`skills/definitions/canvas/references/explainer-layout.md`.
 
-For a side-by-side comparison or decision page, publish a `page` with a link to
-`vendor/spectre-comparison.css`. The tool attaches the comparison kit stylesheet
-with the recommendation block, decision meta grid, option cards, effort bars,
-matrix table, 7/5 panel grid, numbered timeline, checks, and citation chips.
-Read the layout contract in
-`skills/definitions/canvas/references/comparison-layout.md`.
+For a side-by-side comparison or decision page, publish a `page` linking
+`vendor/spectre-comparison.css`. The tool attaches the comparison kit with the recommendation
+block, decision meta grid, option cards, effort bars, matrix table, 7/5 panel grid, numbered
+timeline, checks, and citation chips. Read `skills/definitions/canvas/references/comparison-layout.md`.
 
-For a PR story walkthrough, publish a `page` with a link to
-`vendor/spectre-pr-story.css`. The tool attaches the PR story kit stylesheet
-with the overview block, story step timeline, evidence cards, 12-column panel
-grid, check facts, inline diff notes, numbered timeline, and citation chips.
-Read the layout contract in
+For a PR story walkthrough, publish a `page` linking `vendor/spectre-pr-story.css`. The tool
+attaches the PR story kit with the overview block, story step timeline, evidence cards,
+12-column panel grid, check facts, inline diff notes, numbered timeline, and citation chips. Read
 `skills/definitions/canvas/references/pr-story-layout.md`.
 
-For a plan or phased roadmap, publish a `page` with a link to
-`vendor/spectre-plan.css`. The tool attaches the plan kit stylesheet with the
-goal and decision meta block, 12-column panel grid, roadmap gantt, phase cards,
-metrics and measurement table, numbered timeline, check list, gate ticket, and
-source timeline. Read the layout contract in
-`skills/definitions/canvas/references/plan-layout.md`.
+For a plan or phased roadmap, publish a `page` linking `vendor/spectre-plan.css`. The tool attaches
+the plan kit with the goal and decision meta block, 12-column panel grid, roadmap gantt, phase
+cards, metrics and measurement table, numbered timeline, check list, gate ticket, and source
+timeline. Read `skills/definitions/canvas/references/plan-layout.md`.
 
-For a dashboard page, publish a `page` linking `vendor/spectre-dashboard.css`.
-The tool attaches the dashboard kit with the overview, KPI tiles, panel grid,
-chart frame, health list, table, recent rail, capacity meters, and alerts. Read
+For a dashboard page, publish a `page` linking `vendor/spectre-dashboard.css`. The tool attaches the
+dashboard kit with the overview, KPI tiles, panel grid, chart frame, health list, table, recent
+rail, capacity meters, and alerts. Read
 `skills/definitions/canvas/references/dashboard-layout.md` before you write.
+
+For an operational runbook or incident procedure, publish a `page` linking
+`vendor/spectre-runbook.css`. The tool attaches the runbook kit with the overview block, trigger
+list, at a glance facts, rollback procedure, gate table, escalation ladder, source timeline, and
+follow-up tickets. Read `skills/definitions/canvas/references/runbook-layout.md` before you write.
 
 ### Publish a report
 
@@ -234,9 +231,9 @@ The content kinds and their write behaviour:
 
 | Kind | Fields | State file | Composer |
 | --- | --- | --- | --- |
-| `page` | `title`, `html` | yes | `tools/definitions/canvas/compose.ts:128` |
-| `report` | `title`, `markdown` | yes | `tools/definitions/canvas/compose.ts:61` |
-| `diagram` | `title`, `takeaway`, `mermaid`, optional `caption` | yes | `tools/definitions/canvas/compose.ts:85` |
+| `page` | `title`, `html` | yes | `tools/definitions/canvas/compose.ts:129` |
+| `report` | `title`, `markdown` | yes | `tools/definitions/canvas/compose.ts:62` |
+| `diagram` | `title`, `takeaway`, `mermaid`, optional `caption` | yes | `tools/definitions/canvas/compose.ts:86` |
 | `pr` | `token`, `review` | yes | `tools/definitions/canvas/pr.ts:583` |
 | `board` | `title`, `sections` | yes | `tools/definitions/canvas/board.ts:550` |
 | `brain` | optional `focus` | no | `tools/definitions/canvas/brain.ts:476` |
@@ -322,7 +319,7 @@ The tool is durable (`tools/definitions/canvas/index.ts:29`). `start` completes 
 | id without the `art_` prefix | `refused` before any host call (`tools/definitions/canvas/service.ts:325`) | pass the id `publish` returned |
 | d3 missing or unresolvable | `refused` with an install hint (`tools/definitions/canvas/d3.ts:101`) | run `bun install` or `bun update d3` |
 | Mermaid invalid | `refused` with Pele's message and the report line (`tools/definitions/canvas/markdown.ts:208`) | fix the fence |
-| page loads an absent artifact file | `refused` naming the path (`tools/definitions/canvas/compose.ts:193`) | add the file to the page or drop the load |
+| page loads an absent artifact file | `refused` naming the path (`tools/definitions/canvas/compose.ts:199`) | add the file to the page or drop the load |
 | design system drift in a composed page | `refused` with the rule name and the drift (`tools/definitions/canvas/design.ts:691`) | use a design token for the value, or fix the font, id, or contrast |
 | unlinked RFC reference in a composed page | `refused` naming the RFC and its RFC Editor URL (`tools/definitions/canvas/design.ts:652`) | write the RFC in prose or a text field so the composer links it, or add the link yourself |
 | risk verdict in review text | `refused` naming the verdict (`tools/definitions/canvas/pr.ts:78`) | replace the verdict with evidence, a change, or a question |
@@ -333,8 +330,8 @@ The tool is durable (`tools/definitions/canvas/index.ts:29`). `start` completes 
 
 ```sh
 bun test test/canvas/
-# 287 pass, 0 fail, 960 expect() calls
-# Ran 287 tests across 19 files.
+# 289 pass, 0 fail, 968 expect() calls
+# Ran 289 tests across 19 files.
 ```
 
 ```sh
@@ -394,7 +391,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tools/definitions/canvas/index.ts:20`, `tools/definitions/canvas/service.ts:158`, `tools/definitions/canvas/service.ts:262`, `tools/definitions/canvas/service.ts:322`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:26`, `commands/definitions/session-dag/index.ts:4`
-- **Internals:** `tools/definitions/canvas/content.ts:308`, `tools/definitions/canvas/publish.ts:33`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:128`, `tools/definitions/canvas/design.ts:662`, `tools/definitions/canvas/markdown.ts:103`, `tools/definitions/canvas/d3.ts:118`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:357`
+- **Internals:** `tools/definitions/canvas/content.ts:308`, `tools/definitions/canvas/publish.ts:33`, `tools/definitions/canvas/patch.ts:4`, `tools/definitions/canvas/compose.ts:129`, `tools/definitions/canvas/design.ts:662`, `tools/definitions/canvas/markdown.ts:103`, `tools/definitions/canvas/d3.ts:118`, `tools/definitions/canvas/evidence.ts:13`, `tools/definitions/canvas/read.ts:357`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:13`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

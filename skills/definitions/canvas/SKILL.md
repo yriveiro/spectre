@@ -119,6 +119,12 @@ tiles, 12-column panel grid, chart frame, service health list, data table,
 recent changes rail, capacity meters, alert list, and source timeline. Read
 `references/dashboard-layout.md` before you write the page.
 
+For an operational runbook or incident procedure, link
+`vendor/spectre-runbook.css` in the page head. The tool attaches the runbook kit
+with the overview block, trigger list, at a glance facts, rollback procedure,
+gate table, escalation ladder, source timeline, and follow-up tickets. Read
+`references/runbook-layout.md` before you write the page.
+
 Call `tools.spectre.canvas` with `{ action: "publish", content: { kind: "page",
 title, html } }`. Report the artifact id and the relative URL.
 

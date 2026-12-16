@@ -18,6 +18,7 @@ import { figure, headings, render as renderMarkdown } from "./markdown";
 import { PLAN_KIT_CSS, PLAN_KIT_PATH } from "./plan-kit";
 import { PR_STORY_KIT_CSS, PR_STORY_KIT_PATH } from "./pr-story-kit";
 import { linkRfcsInText } from "./rfc";
+import { RUNBOOK_KIT_CSS, RUNBOOK_KIT_PATH } from "./runbook-kit";
 import { document as pageDocument } from "./shell";
 
 type Guarded =
@@ -187,6 +188,10 @@ export const page = Effect.fn("spectre.canvas.compose.page")(function* (
   if (referencesAsset(html, DASHBOARD_KIT_PATH)) {
     files[DASHBOARD_KIT_PATH] = DASHBOARD_KIT_CSS;
     warnings.push(`attached the Spectre dashboard kit at ${DASHBOARD_KIT_PATH}`);
+  }
+  if (referencesAsset(html, RUNBOOK_KIT_PATH)) {
+    files[RUNBOOK_KIT_PATH] = RUNBOOK_KIT_CSS;
+    warnings.push(`attached the Spectre runbook kit at ${RUNBOOK_KIT_PATH}`);
   }
 
   const loads = externalLoads(html, files);

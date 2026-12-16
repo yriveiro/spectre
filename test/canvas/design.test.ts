@@ -20,6 +20,7 @@ import { MAP_KIT_CSS } from "../../tools/definitions/canvas/map-kit";
 import { PLAN_KIT_CSS } from "../../tools/definitions/canvas/plan-kit";
 import { pr } from "../../tools/definitions/canvas/pr";
 import { PR_STORY_KIT_CSS } from "../../tools/definitions/canvas/pr-story-kit";
+import { RUNBOOK_KIT_CSS } from "../../tools/definitions/canvas/runbook-kit";
 import { document } from "../../tools/definitions/canvas/shell";
 
 const clean = (): string => document({ title: "Design fixture", body: "<p>x</p>" });
@@ -99,6 +100,15 @@ describe("the consistency check", () => {
       title: "Dashboard",
       styles: DASHBOARD_KIT_CSS,
       body: '<article class="spectre-dashboard"></article>',
+    });
+    expect(designViolations(html)).toEqual([]);
+  });
+
+  test("passes a document styled with the runbook kit", () => {
+    const html = documentShell({
+      title: "Runbook",
+      styles: RUNBOOK_KIT_CSS,
+      body: '<article class="spectre-runbook"></article>',
     });
     expect(designViolations(html)).toEqual([]);
   });

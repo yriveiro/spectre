@@ -318,4 +318,23 @@ describe("page", () => {
       "attached the Spectre dashboard kit at vendor/spectre-dashboard.css",
     );
   });
+
+  test("attaches the runbook kit when the page links its stylesheet", async () => {
+    const source = complete(
+      '<link rel="stylesheet" href="vendor/spectre-runbook.css">',
+      '<article class="spectre-runbook"></article>',
+    );
+    const result = await page({ kind: "page", title: "Runbook", html: source }, fakeD3());
+    const composed = mustCompose(result);
+    const kit = composed.files["vendor/spectre-runbook.css"] ?? "";
+    expect(kit).toContain(".spectre-runbook {");
+    expect(kit).toContain(".cmd-block");
+    expect(kit).toContain(".run-step");
+    expect(kit).toContain(".verify-table");
+    expect(kit).toContain(".esc-ladder");
+    expect(kit).toContain(".follow-tickets");
+    expect(composed.warnings).toContain(
+      "attached the Spectre runbook kit at vendor/spectre-runbook.css",
+    );
+  });
 });
