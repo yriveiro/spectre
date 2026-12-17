@@ -102,6 +102,10 @@ diff review under `--review` fits `judgment`, not `thinking` or `deep`. Pass the
 selected profile's `agent` and exact `model.ref`, and keep one owner for branch
 writes.
 
+Retain every reviewer subagent sessionID from the spawn result. Pass every ID in
+`reviewers` to `tools.spectre.pr`. Omit `reviewers` only when no review ran. The
+parent owns the full list. A child must not open the PR without it.
+
 ## Phase E: Title and body
 
 Never hand-write pull request markdown or temporary scratch `.md` files on disk.
@@ -111,6 +115,7 @@ hard prose rules in memory, pushes, and opens or updates the pull request:
 ```js
 const pr = await tools.spectre.pr({
   action: "open", // pass "compose" on GitLab or when only title + body text is wanted
+  reviewers: ["ses_reviewer_one", "ses_reviewer_two"],
   commit: {       // omit when every change is already committed
     files: ["tools/definitions/stack/read.ts"],
     description: "Report unreadable GitHub pull request rows instead of treating them as clean.",
@@ -162,7 +167,13 @@ child onto its parent's exact tip and pass `base: "<parent-branch>"` to
 ## Phase G: Open
 
 `status: "created"` or `status: "updated"` confirms the pull request is live on
-GitHub. On SSH remotes where hardware-key signing fails in headless mode, the tool
+GitHub. A `failed` review gate names every blocking session. When a session is
+`not finished`, wait, retain the same ID, and retry. When a session reports `failed`
+or `interrupted`, or the host cannot read it, inspect it, replace it with a
+reviewer that succeeds, or stop. Do not commit, push, open, or update while the
+gate fails.
+
+On SSH remotes where hardware-key signing fails in headless mode, the tool
 automatically retries the push once through `gh` HTTPS credentials without editing
 `.git/config`.
 

@@ -323,6 +323,7 @@ describe("convergent commit staging and session directory resolution", () => {
       location: { directory: "/boot-directory-should-not-be-used" },
       session: {
         get: () => Effect.succeed({ location: { directory: moved } }),
+        list: () => Effect.succeed({ data: [], cursor: {} }),
       },
     } as never;
     const stub = stubLayer(async (program, args) => {

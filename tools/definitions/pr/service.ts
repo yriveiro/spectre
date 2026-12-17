@@ -9,8 +9,13 @@ import { type Fields, type Input, Input as InputSchema, type Output } from "./fi
 import { lint } from "./lint";
 import { commitChanges, findingsText, openPullRequest, push, read, write } from "./read";
 import { compose, composeCommit, type Draft } from "./render";
+import { checkReviewers } from "./review";
 
-const Payload = Schema.Struct({ cwd: Schema.String, input: InputSchema });
+const Payload = Schema.Struct({
+  cwd: Schema.String,
+  input: InputSchema,
+  ownerSessionID: Schema.optionalKey(Schema.String),
+});
 const payload = jsonCodec(Payload);
 
 const publishBranch = Effect.fn("spectre.pr.publish")(function* (
@@ -54,7 +59,12 @@ const publishBranch = Effect.fn("spectre.pr.publish")(function* (
   } satisfies Output;
 });
 
-const runPipeline = Effect.fn("spectre.pr.run")(function* (cwd: string, input: Fields) {
+const runPipeline = Effect.fn("spectre.pr.run")(function* (
+  ctx: Plugin.Context,
+  ownerSessionID: string | undefined,
+  cwd: string,
+  input: Fields,
+) {
   const draft = compose(input);
   const found = lint(input, draft);
 
@@ -68,6 +78,18 @@ const runPipeline = Effect.fn("spectre.pr.run")(function* (cwd: string, input: F
 
   if (input.action === "compose") {
     return { status: "composed", title: draft.title, body: draft.body } satisfies Output;
+  }
+
+  const gate = yield* checkReviewers(ctx, ownerSessionID, input.reviewers);
+  if (gate.kind !== "clear") {
+    return {
+      status: "failed",
+      problems: gate.problems,
+      committed: false,
+      pushed: false,
+      draft: false,
+      directory: cwd,
+    } satisfies Output;
   }
 
   let committed: boolean | undefined;
@@ -89,7 +111,7 @@ const runPipeline = Effect.fn("spectre.pr.run")(function* (cwd: string, input: F
   return yield* publishBranch(cwd, input, draft, committed);
 });
 
-const work = Effect.fn("spectre.pr.work")(function* (encoded: Schema.Json) {
+const work = Effect.fn("spectre.pr.work")(function* (ctx: Plugin.Context, encoded: Schema.Json) {
   const decoded = yield* Effect.result(
     Effect.try({ try: () => payload.decode(encoded), catch: (cause) => cause }),
   );
@@ -102,9 +124,9 @@ const work = Effect.fn("spectre.pr.work")(function* (encoded: Schema.Json) {
       draft: false,
     } satisfies Output;
   }
-  const { cwd, input } = decoded.success;
+  const { cwd, input, ownerSessionID } = decoded.success;
   if (input.action === "close") return yield* closePullRequest(cwd, input);
-  return yield* runPipeline(cwd, input);
+  return yield* runPipeline(ctx, ownerSessionID, cwd, input);
 });
 
 type ProcessService = Context.Service.Shape<typeof Process>;
@@ -122,8 +144,13 @@ const beginWork = (ctx: Plugin.Context, process: ProcessService) =>
       }
     }
     if (input.action !== "compose") yield* assertPermission(ctx, context, "pr", [cwd]);
-    return yield* startJob(payload.encode({ cwd, input }), (encoded) =>
-      work(encoded).pipe(Effect.provideService(Process, process)),
+    return yield* startJob(
+      payload.encode({
+        cwd,
+        input,
+        ...(context?.sessionID === undefined ? {} : { ownerSessionID: context.sessionID }),
+      }),
+      (encoded) => work(ctx, encoded).pipe(Effect.provideService(Process, process)),
     );
   });
 
@@ -144,7 +171,7 @@ const layerFor = (ctx: Plugin.Context) =>
       const process = yield* Process;
       return {
         begin: (input: Input, context: Tool.Context) => beginWork(ctx, process)(input, context),
-        work: (encoded: Schema.Json) => work(encoded),
+        work: (encoded: Schema.Json) => work(ctx, encoded),
       };
     }),
   );

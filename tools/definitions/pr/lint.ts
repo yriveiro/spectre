@@ -19,6 +19,7 @@ const NO_CODE_NOTE =
   /\b(?:no|zero)\s+(?:source\s+)?code\s+(?:files?|changes?|paths?|edits?)\b|\b(?:docs?|markdown|config|non-code)[-\s]+only\b/i;
 const RIPWIRE_DELTA = /\bripwire\b.*--quality-delta(?:=|\s|$)/i;
 const RIPWIRE_AFFECTED = /\bripwire\b.*--affected(?:=|\s|$)/i;
+const REVIEWER_ID = /^ses_\S+$/;
 
 const CLOSERS: ReadonlyArray<[RegExp, string]> = [
   [/\band\b/i, "an `and`"],
@@ -211,10 +212,25 @@ const closesRule = (closes: Fields["closes"]): Array<Finding> => {
   ];
 };
 
+const reviewersRule = (reviewers: Fields["reviewers"]): Array<Finding> => {
+  if (reviewers === undefined) return [];
+  if (reviewers.length === 0)
+    return [finding("reviewers-empty", "`reviewers` is empty; omit it when no reviewer ran")];
+  const malformed = reviewers.filter((one) => !REVIEWER_ID.test(one));
+  if (malformed.length === 0) return [];
+  return [
+    finding(
+      "reviewers-format",
+      `each \`reviewers\` entry must start with \`ses_\` and contain no whitespace: ${malformed.map((one) => JSON.stringify(one)).join(", ")}`,
+    ),
+  ];
+};
+
 export const lint = (fields: Fields, draft: Draft): ReadonlyArray<Finding> => [
   ...titleRule(fields, draft),
   ...bodyRule(fields, draft),
   ...closesRule(fields.closes),
+  ...reviewersRule(fields.reviewers),
   ...validationRule(fields.validation),
   ...commitRule(fields.commit),
 ];
