@@ -673,15 +673,6 @@ export const designViolations = (html: string): ReadonlyArray<DesignViolation> =
   return problems;
 };
 
-export const designProblem = (html: string): string | undefined => {
-  const violations = designViolations(html);
-  if (violations.length === 0) return undefined;
-  const shown = violations.slice(0, 4).map((one) => `[${one.rule}] ${one.message}`);
-  const rest =
-    violations.length > shown.length ? ` (+${violations.length - shown.length} more)` : "";
-  return `the page breaks the Spectre canvas design system: ${shown.join("; ")}${rest}`;
-};
-
 export const MAP_KIT_PATH = "vendor/spectre-map.css";
 
 const MAP_RULES = `.spectre-map {

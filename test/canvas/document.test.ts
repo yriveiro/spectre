@@ -38,7 +38,9 @@ describe("verify plan", () => {
     if (checked._tag === "Failure") throw new Error(problemMessage(checked.failure));
     expect(checked.success.entry).toBe("index.html");
     expect(checked.success.files).toBe(files);
-    expect(checked.success.receipt.checked.length).toBeGreaterThan(0);
+    expect(checked.success.receipt.checked).toContain("entry");
+    expect(checked.success.receipt.checked).not.toContain("doctype");
+    expect(checked.success.receipt.checked).not.toContain("title");
     expect(checked.success.receipt.bytes).toBe(Buffer.byteLength(files["index.html"]!, "utf8"));
   });
 
@@ -83,6 +85,8 @@ describe("verify plan", () => {
     expect(checked.success.receipt.warnings.some((one) => one.message.includes("#nope"))).toBe(
       true,
     );
+    expect(checked.success.receipt.checked).toContain("doctype");
+    expect(checked.success.receipt.checked).toContain("title");
   });
 
   test("refuses a missing local asset", () => {

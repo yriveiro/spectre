@@ -40,7 +40,6 @@ import {
   DARK_COLORS,
   DASHBOARD_KIT_CSS,
   DESIGN_SYSTEM_ID,
-  designProblem,
   designViolations,
   documentShell,
   EXPLAINER_KIT_CSS,
@@ -77,7 +76,6 @@ describe("the consistency check", () => {
     const html = clean();
     expect(html).toContain(`data-design-system="${DESIGN_SYSTEM_ID}"`);
     expect(designViolations(html)).toEqual([]);
-    expect(designProblem(html)).toBeUndefined();
   });
 
   test("passes a document styled with the workflow map kit", () => {
@@ -228,7 +226,6 @@ describe("the consistency check", () => {
     const violations = designViolations(html);
     expect(violations.some((one) => one.rule === "design-system/drifted-token")).toBe(true);
     expect(violations.some((one) => one.message.includes("--accent"))).toBe(true);
-    expect(designProblem(html)).toContain("design-system/drifted-token");
   });
 
   test("rejects a missing dark-theme token and reports theme parity", () => {

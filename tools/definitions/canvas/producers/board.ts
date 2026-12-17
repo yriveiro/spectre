@@ -1,17 +1,19 @@
 import { Effect } from "effect";
 import type { Process } from "#tools/process";
 import type { BrainService } from "../../brain";
-import type {
-  BoardDocument,
-  Citation,
-  NormalizedBoardSection,
-  NormalizedCalloutSection,
-  NormalizedChartSection,
-  NormalizedCodeSection,
-  NormalizedDiagramSection,
-  NormalizedEvidenceSection,
-  NormalizedKpiSection,
-  NormalizedTableSection,
+import {
+  type BoardDocument,
+  type Citation,
+  lineNumber,
+  type NormalizedBoardSection,
+  type NormalizedCalloutSection,
+  type NormalizedChartSection,
+  type NormalizedCodeSection,
+  type NormalizedDiagramSection,
+  type NormalizedEvidenceSection,
+  type NormalizedKpiSection,
+  type NormalizedTableSection,
+  relativePath,
 } from "../contract";
 import { type CanvasPlan, canvasPlan } from "../document";
 import { type Diagnostic, diagnostic, fail, type Outcome, succeed } from "../problem";
@@ -24,12 +26,12 @@ const esc = (value: string): string => Bun.escapeHTML(value);
 
 const prose = (value: string): string => linkRfcsInText(value);
 
-const slugOf = (heading: string, index: number): string => {
+const slugOf = (heading: string): string => {
   const base = heading
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return base === "" ? `section-${index + 1}` : base;
+  return base === "" ? "section" : base;
 };
 
 type RenderedSection = {
@@ -43,15 +45,12 @@ const verifyCitation = Effect.fn("spectre.canvas.board.verifyCitation")(function
   where: string,
 ) {
   if (at === undefined) return succeed("");
-  const clean = at.path.trim().replace(/^\.\//, "");
-  if (clean === "" || clean.startsWith("/") || clean.includes("..")) {
-    return fail(
-      diagnostic(
-        "canvas/citation-missing",
-        `${where} cites "${at.path}", which must be a relative path inside the project`,
-      ),
-    );
-  }
+  const checkedPath = relativePath(
+    at.path,
+    `${where} cites "${at.path}", which must be a relative path inside the project`,
+  );
+  if (checkedPath._tag === "Failure") return checkedPath;
+  const clean = checkedPath.success;
   const file = Bun.file(`${project}/${clean}`);
   const present = yield* Effect.result(
     Effect.tryPromise({ try: () => file.exists(), catch: (cause) => cause }),
@@ -86,14 +85,11 @@ const verifyCitation = Effect.fn("spectre.canvas.board.verifyCitation")(function
   const body = text.success;
   const lines = body.split("\n");
   if (at.line !== undefined) {
-    if (!Number.isInteger(at.line) || at.line < 1 || at.line > lines.length) {
-      return fail(
-        diagnostic(
-          "canvas/citation-line",
-          `${where} cites ${clean}:${at.line}, which is outside the file's 1-${lines.length} line range`,
-        ),
-      );
-    }
+    const message = `${where} cites ${clean}:${at.line}, which is outside the file's 1-${lines.length} line range`;
+    const checkedLine = lineNumber(at.line, message);
+    if (checkedLine._tag === "Failure") return checkedLine;
+    if (checkedLine.success > lines.length)
+      return fail(diagnostic("canvas/citation-line", message));
   }
   if (at.symbol !== undefined && at.symbol.trim() !== "") {
     if (!body.includes(at.symbol.trim())) {
@@ -350,7 +346,7 @@ const renderSection = Effect.fn("spectre.canvas.board.section")(function* (
   section: NormalizedBoardSection,
   index: number,
 ) {
-  const id = `${section.key ?? slugOf(section.heading, index)}-${index + 1}`;
+  const id = section.key ?? `${slugOf(section.heading)}-${index + 1}`;
   switch (section.kind) {
     case "kpi":
       return renderKpiSection(section, id);

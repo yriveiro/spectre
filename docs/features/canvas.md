@@ -81,7 +81,7 @@ flowchart LR
   update -->|"Artifact.Info"| tool
 ```
 
-The left lane is the host registry and the right lane is the one tool the model calls. A `diff` call asks `diff/read` for the diff and `diff/evidence` for a cache entry. A `publish` or `update` call normalizes content through smart constructors and renders a `Plan`. Assets such as d3 or layout kit CSS attach from installed packages. `verify` seals the file map into a `VerifiedArtifact`. The gateway resolves the host artifact tool on every call through `ctx.tool.list` and calls it through `context.tool.call`. A `patch` decodes the versioned state envelope, accepts legacy bare state, applies the kind-tagged plan, re-renders, verifies, and updates the same id. Brain and session plans carry no state file. `ctx.permission.assert` runs for `canvas` before a document resolves. Nocturna asserts a `read` permission on `*` before collection.
+The left lane is the host registry and the right lane is the one tool the model calls. A `diff` call asks `diff/read` for the diff and `diff/evidence` for a cache entry. A `publish` or `update` call normalizes content through smart constructors and renders a `Plan`. Layout plans inline their kit rules. Brain and session plans attach d3. A `page` attaches d3 or linked kit CSS when its HTML references those paths. `verify` seals the file map into a `VerifiedArtifact`. The gateway resolves the host artifact tool on every call through `ctx.tool.list` and calls it through `context.tool.call`. A `patch` decodes the versioned state envelope, accepts legacy bare state, applies the kind-tagged plan, re-renders, verifies, and updates the same id. Brain and session plans carry no state file. `ctx.permission.assert` runs for `canvas` before a document resolves. Nocturna asserts a `read` permission on `*` before collection.
 
 ## 3. How it integrates with OpenCode
 
@@ -239,7 +239,7 @@ The content kinds and their write behaviour:
 | `report` | `title`, `markdown` | yes | `tools/definitions/canvas/render/documents.ts:14` |
 | `diagram` | `title`, `takeaway`, `mermaid`, optional `caption` | yes | `tools/definitions/canvas/render/documents.ts:45` |
 | `pr` | `token`, `review` | yes | `tools/definitions/canvas/producers/pr.ts:604` |
-| `board` | `title`, optional `summary`, `sections` | yes | `tools/definitions/canvas/producers/board.ts:376` |
+| `board` | `title`, optional `summary`, `sections` | yes | `tools/definitions/canvas/producers/board.ts:372` |
 | `layout` | `layout`, `title`, optional `lead`, `meta`, `blocks` | yes | `tools/definitions/canvas/render/layout.ts:954` |
 | `brain` | optional `focus` | no | `tools/definitions/canvas/producers/brain.ts:226` |
 | `session` | optional `sessionID`, `includeChildren` | no | `tools/definitions/canvas/producers/session.ts:74` |
@@ -317,8 +317,8 @@ The tool is durable (`tools/definitions/canvas/index.ts:20`). `start` completes 
 | artifact flag off | `refused` naming `experimental.artifacts` and `OPENCODE_FLAGS=artifacts` before permission or collection (`tools/definitions/canvas/artifact.ts:105`) | turn on `experimental.artifacts` or set `OPENCODE_FLAGS=artifacts` |
 | empty title or body | `refused` with `canvas/empty` naming the field (`tools/definitions/canvas/contract.ts:2170`) | set the title and body |
 | layout block invalid | `refused` with `canvas/layout-block` and the offending field (`tools/definitions/canvas/contract.ts:2076`) | satisfy the block brand or non-empty list named |
-| invalid or missing patch state | `refused` naming `.spectre-canvas.json` and `update` (`tools/definitions/canvas/patch.ts:52`) | run `update` once, then `patch` |
-| patch kind or op mismatch | `refused` with `patch/kind-mismatch` or `patch/index` and the valid range (`tools/definitions/canvas/patch.ts:342`) | send a plan matching the stored kind and index |
+| invalid or missing patch state | `refused` naming `.spectre-canvas.json` and `update` (`tools/definitions/canvas/patch.ts:48`) | run `update` once, then `patch` |
+| patch kind or op mismatch | `refused` with `patch/kind-mismatch` or `patch/index` and the valid range (`tools/definitions/canvas/patch.ts:357`) | send a plan matching the stored kind and index |
 | `pr` token missing or expired | `refused` naming the token and asking for `diff` again (`tools/definitions/canvas/service.ts:419`) | run `diff` again |
 | id without the `art_` prefix | `refused` with `canvas/id` before any host call (`tools/definitions/canvas/contract.ts:78`) | pass the id `publish` returned |
 | d3 missing or unresolvable | `refused` with an install hint (`tools/definitions/canvas/assets.ts:224`) | run `bun install` or `bun update d3` |
@@ -390,7 +390,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tools/definitions/canvas/index.ts:20`, `tools/definitions/canvas/service.ts:502`, `tools/definitions/canvas/contract.ts:1274`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:26`, `commands/definitions/session-dag/index.ts:10`
-- **Internals:** `tools/definitions/canvas/contract.ts:1137`, `tools/definitions/canvas/contract.ts:1257`, `tools/definitions/canvas/contract.ts:2170`, `tools/definitions/canvas/document.ts:63`, `tools/definitions/canvas/verify.ts:273`, `tools/definitions/canvas/artifact.ts:105`, `tools/definitions/canvas/patch.ts:342`, `tools/definitions/canvas/assets.ts:256`, `tools/definitions/canvas/render/design.ts:1473`, `tools/definitions/canvas/render/layout.ts:954`, `tools/definitions/canvas/render/documents.ts:14`, `tools/definitions/canvas/producers/board.ts:376`, `tools/definitions/canvas/producers/pr.ts:604`, `tools/definitions/canvas/producers/brain.ts:226`, `tools/definitions/canvas/producers/session.ts:74`, `tools/definitions/canvas/producers/nocturna.ts:244`, `tools/definitions/canvas/diff/evidence.ts:113`, `tools/definitions/canvas/diff/read.ts:357`
+- **Internals:** `tools/definitions/canvas/contract.ts:1137`, `tools/definitions/canvas/contract.ts:1257`, `tools/definitions/canvas/contract.ts:2170`, `tools/definitions/canvas/document.ts:63`, `tools/definitions/canvas/verify.ts:273`, `tools/definitions/canvas/artifact.ts:105`, `tools/definitions/canvas/patch.ts:367`, `tools/definitions/canvas/assets.ts:256`, `tools/definitions/canvas/render/design.ts:1464`, `tools/definitions/canvas/render/layout.ts:954`, `tools/definitions/canvas/render/documents.ts:14`, `tools/definitions/canvas/producers/board.ts:372`, `tools/definitions/canvas/producers/pr.ts:604`, `tools/definitions/canvas/producers/brain.ts:226`, `tools/definitions/canvas/producers/session.ts:74`, `tools/definitions/canvas/producers/nocturna.ts:244`, `tools/definitions/canvas/diff/evidence.ts:113`, `tools/definitions/canvas/diff/read.ts:360`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:13`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

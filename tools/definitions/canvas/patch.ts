@@ -7,11 +7,9 @@ import {
   type DiagramDocument,
   type DiagramPatchOp,
   isStoredDocument,
-  type LayoutPatchOp,
   mermaid,
   normalizeBoardSection,
   normalizeContent,
-  type PagePatchOp,
   type PatchPlan,
   type PrDocument,
   type PrPatchOp,
@@ -323,7 +321,7 @@ const applyBoardOp = (current: BoardDocument, op: BoardPatchOp): Outcome<BoardDo
     case "set-summary":
       return succeed({ ...current, summary: op.summary });
     case "upsert-board-section":
-      return upsertBoardSection(current, op.section as BoardSection);
+      return upsertBoardSection(current, op.section);
     case "remove-board-section":
       return removeBoardSection(current, op.target);
     default: {
@@ -333,82 +331,62 @@ const applyBoardOp = (current: BoardDocument, op: BoardPatchOp): Outcome<BoardDo
   }
 };
 
-/**
- * Apply a kind-indexed patch plan. Operations compose left-to-right on an
- * immutable value; the first refusal leaves the caller's document untouched.
- */
-export const applyPatch = (document: StoredDocument, plan: PatchPlan): Outcome<StoredDocument> => {
-  if (document.kind !== plan.kind)
-    return fail(
-      diagnostic(
-        "patch/kind-mismatch",
-        `patch plan is for a "${plan.kind}" canvas, but the stored canvas is "${document.kind}"`,
-        { repair: `send a "${document.kind}" patch plan, or update the artifact with new content` },
-      ),
-    );
-  if (plan.ops.length === 0)
+const applyOps = <A, O>(
+  initial: A,
+  ops: ReadonlyArray<O>,
+  apply: (current: A, op: O) => Outcome<A>,
+): Outcome<A> => {
+  if (ops.length === 0)
     return fail(
       diagnostic("patch/empty", "patch requires at least one operation in `ops`", {
         repair: "include at least one patch operation",
       }),
     );
-
-  let current: StoredDocument = document;
-  for (const op of plan.ops) {
-    switch (plan.kind) {
-      case "report":
-        if (current.kind !== "report") break;
-        {
-          const next = applyReportOp(current, op as never);
-          if (next._tag === "Failure") return next;
-          current = next.success;
-        }
-        break;
-      case "diagram":
-        if (current.kind !== "diagram") break;
-        {
-          const next = applyDiagramOp(current, op as never);
-          if (next._tag === "Failure") return next;
-          current = next.success;
-        }
-        break;
-      case "page":
-        if (current.kind !== "page") break;
-        {
-          const next = applySetTitle(current, (op as PagePatchOp).title);
-          if (next._tag === "Failure") return next;
-          current = next.success;
-        }
-        break;
-      case "layout":
-        if (current.kind !== "layout") break;
-        {
-          const next = applySetTitle(current, (op as LayoutPatchOp).title);
-          if (next._tag === "Failure") return next;
-          current = next.success;
-        }
-        break;
-      case "pr":
-        if (current.kind !== "pr") break;
-        {
-          const next = applyPrOp(current, op as never);
-          if (next._tag === "Failure") return next;
-          current = next.success;
-        }
-        break;
-      case "board":
-        if (current.kind !== "board") break;
-        {
-          const next = applyBoardOp(current, op as never);
-          if (next._tag === "Failure") return next;
-          current = next.success;
-        }
-        break;
-      default: {
-        const _exhaustive: never = plan;
-        return _exhaustive;
-      }
-    }
+  let current = initial;
+  for (const op of ops) {
+    const next = apply(current, op);
+    if (next._tag === "Failure") return next;
+    current = next.success;
   }
   return succeed(current);
+};
+
+const kindMismatch = (document: StoredDocument, plan: PatchPlan): Outcome<never> =>
+  fail(
+    diagnostic(
+      "patch/kind-mismatch",
+      `patch plan is for a "${plan.kind}" canvas, but the stored canvas is "${document.kind}"`,
+      { repair: `send a "${document.kind}" patch plan, or update the artifact with new content` },
+    ),
+  );
+
+/**
+ * Apply a kind-indexed patch plan. Operations compose left-to-right on an
+ * immutable value; the first refusal leaves the caller's document untouched.
+ */
+export const applyPatch = (document: StoredDocument, plan: PatchPlan): Outcome<StoredDocument> => {
+  switch (plan.kind) {
+    case "report":
+      if (document.kind !== "report") return kindMismatch(document, plan);
+      return applyOps(document, plan.ops, applyReportOp);
+    case "diagram":
+      if (document.kind !== "diagram") return kindMismatch(document, plan);
+      return applyOps(document, plan.ops, applyDiagramOp);
+    case "page":
+      if (document.kind !== "page") return kindMismatch(document, plan);
+      return applyOps(document, plan.ops, (current, op) => applySetTitle(current, op.title));
+    case "layout":
+      if (document.kind !== "layout") return kindMismatch(document, plan);
+      return applyOps(document, plan.ops, (current, op) => applySetTitle(current, op.title));
+    case "pr":
+      if (document.kind !== "pr") return kindMismatch(document, plan);
+      return applyOps(document, plan.ops, applyPrOp);
+    case "board":
+      if (document.kind !== "board") return kindMismatch(document, plan);
+      return applyOps(document, plan.ops, applyBoardOp);
+    default: {
+      const _exhaustive: never = plan;
+      return _exhaustive;
+    }
+  }
 };
