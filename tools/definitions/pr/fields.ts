@@ -49,6 +49,10 @@ const Fields = Schema.Struct({
     description:
       "Repository directory to run in. Defaults to the calling session's active worktree directory.",
   }),
+  reviewers: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+    description:
+      "Every subagent reviewer session ID for action `open`. Omit this field when no reviewer ran. Each ID must start with `ses_`; opening waits for every ID to finish successfully before commit, push, or pull request work.",
+  }),
   commit: Schema.optionalKey(Commit).annotate({
     description:
       "Optional atomic commit step run before pushing. Formats the Phase B commit message from `type`, `scope`, `subject`, `breaking`, and these fields, stages `commit.files`, and commits.",
@@ -134,8 +138,8 @@ export const Input = Schema.Union([Close, Fields]);
 
 export type Input = typeof Input.Type;
 
-export const DESCRIPTION = `Compose, lint, commit, push, open or update, and close a GitHub pull request from structured fields.
-Action "compose" validates title, body, and ASD-STE100 prose in memory without calling git or gh. Action "open" optionally stages and commits named files, retries SSH refusals over gh HTTPS credentials, and converges idempotently. Action "close" supersedes one open pull request only with supersedeReason stated and acknowledgedCommits naming every head commit. Code changes require validation entries for \`ripwire . --quality-delta\` and \`ripwire . --affected=<paths>\`. A branch that changed no code file states that fact in its test validation entry.`;
+export const DESCRIPTION = `Compose, lint, commit, push, open or update, and close GitHub pull requests.
+\`compose\` validates title and body in memory without git or gh. \`open\` stages named files, commits, pushes, and converges idempotently. \`reviewers\` adds explicit IDs; direct child sessions are also gates, and omitted reviewers infer from direct children. Every reviewer must succeed. \`close\` requires \`supersedeReason\` and \`acknowledgedCommits\`. Code changes require \`ripwire . --quality-delta\` and \`ripwire . --affected=<paths>\` validation entries. A branch that changed no code file states that fact.`;
 
 export const Finding = Schema.Struct({
   rule: Schema.String,
