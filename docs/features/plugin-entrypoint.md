@@ -4,7 +4,7 @@ title: Plugin entrypoint and registration order
 description: Register every agent, skill, tool, and command Spectre supplies from one plugin effect.
 status: built
 owner: index.ts, package.json
-opencode: 2.5.1
+opencode: 2.6.0
 verified: 2026-12-08
 issues: 181
 ---
@@ -64,7 +64,7 @@ flowchart LR
   read -->|"apply transforms in order"| reg
 ```
 
-OpenCode resolves the package export `.` to `index.ts` and imports it (`package.json:8`, `packages/plugin/src/host.ts` L56-58). The default export carries an id and an effect. The host runs that effect inside the instance scope, once for each project instance (`packages/core/src/plugin.ts` L62-96).
+OpenCode resolves the package export `.` to `index.ts` and imports it (`package.json:8`, `packages/plugin/src/host.ts` L48-73). The default export carries an id and an effect. The host runs that effect inside the instance scope, once for each project instance (`packages/core/src/plugin.ts` L62-96).
 
 The effect calls four `update` functions in a fixed order: agents, skills, tools, commands (`index.ts:34-37`). Each call registers a transform on one domain and returns a scoped registration. The host does not run the callback at the moment `transform` receives it. It rebuilds the domain from its initial value, then replays every registered callback in insertion order (`packages/core/src/state.ts` L181, L191-212, L243-268). Every read repeats that rebuild. The rebuild that registration triggers means the callback also runs on the line that registers it. So the `editor.update` loop inside `agents.update` runs once per agent-domain rebuild, and each rebuild starts from an empty map.
 
@@ -76,11 +76,11 @@ The host owns the registries. Spectre owns the callbacks. A callback that throws
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
-| `ctx.agent.transform` | seven agent definitions, patched by id | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/agent.ts` L15 |
-| `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/skill.ts` L15 |
-| `ctx.tool.transform` | nineteen tools under the `spectre` namespace | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts` L64 |
-| `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/command.ts` L25 |
+| `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
+| `ctx.agent.transform` | seven agent definitions, patched by id | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/agent.ts` L15 |
+| `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/skill.ts` L15 |
+| `ctx.tool.transform` | nineteen tools under the `spectre` namespace | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts` L64 |
+| `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/command.ts` L25 |
 
 The order is fixed by the effect body: agents at `index.ts:34`, skills at `index.ts:35`, tools at `index.ts:36`, commands at `index.ts:37`. A registration rebuilds its own domain at once, so the third line runs while the first two already registered. That is harmless here, because no callback reads a domain other than the one it edits. The order is therefore stable and easy to audit, not a dependency chain across domains.
 
@@ -136,7 +136,7 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 | `R` | `Scope.Scope` | no | `Scope.Scope` | the services the effect needs. Spectre needs only the scope |
 
 - **Returns / effects:** `define` returns its argument unchanged. Spectre's value is `id: "yriveiro.spectre"` and the generator at `index.ts:29-38`. The generator logs `Effect plugin loaded` with `ctx.app.version`, then calls the four `update` functions.
-- **Errors:** the type carries no error channel (`never`). A failure is a defect, and the host turns it into a plugin state rather than a rejected call (`packages/core/src/plugin.ts` L96-101). A module whose default export lacks `id` and `effect` fails to load with `Plugin must export a default definition with an id and an effect or setup function.` (`packages/core/src/plugin/module.ts` L184-202).
+- **Errors:** the type carries no error channel (`never`). A failure is a defect, and the host turns it into a plugin state rather than a rejected call (`packages/core/src/plugin.ts` L96-101). A module whose default export lacks `id` and `effect` fails to load with `Plugin must export a default definition with an id and an effect or setup function.` (`packages/core/src/plugin/module.ts` L261-270).
 
 ### `agents.update(ctx)`
 
@@ -203,7 +203,7 @@ Registrations are durable only for that scope. A reload removes every callback, 
 | The effect dies before it finishes | `failed to load plugin` warning, and the slot records the error string (`packages/core/src/plugin.ts` L96-101) | the next activation |
 | A `SKILL.md` exists on disk but not in the index | the effect dies inside `skills.update`, so no domain registers (`skills/definitions/index.ts:233-234`) | an edited `skills/definitions/index.ts` |
 | A second copy carries the same id | the later copy is not activated, and the inventory holds `Duplicate plugin ID: yriveiro.spectre` (`packages/core/src/plugin/supervisor.ts` L106-113) | removing one copy |
-| The module exports the wrong shape | `Plugin must export a default definition with an id and an effect or setup function.` (`packages/core/src/plugin/module.ts` L192-202) | a corrected export |
+| The module exports the wrong shape | `Plugin must export a default definition with an id and an effect or setup function.` (`packages/core/src/plugin/module.ts` L261-270) | a corrected export |
 | `spectre.json` is malformed | no load failure. The routing tool returns the problem to its caller (`tools/definitions/routing/load.ts` L120-131) | a corrected file, on the next call |
 
 ## 8. Evidence
@@ -254,11 +254,11 @@ grep -rho 'name: "[a-z-]*"' commands/definitions/*/index.ts | sort -u
 # name: "wt"
 ```
 
-None of those seven names appears among the host commands `init`, `review`, and `goal` (`packages/core/src/plugin/command.ts` L31-33, `packages/core/src/plugin/goal.ts` L353).
+None of those seven names appears among the host commands `init`, `review`, and `goal` (`packages/core/src/plugin/command.ts` L31-33, `packages/core/src/plugin/goal.ts` L381).
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.1:packages/core/src/plugin/supervisor.ts | sed -n '99,113p'
+  show v2.6.0:packages/core/src/plugin/supervisor.ts | sed -n '99,113p'
 #   // Registry activation dies on a duplicate ID, which would drop the whole generation including builtins.
 #   // Keep the first occurrence in boot order and report later ones like any other plugin setup failure.
 #   const duplicate = (plugin: Plugin.Generation, index: number) =>
@@ -271,7 +271,7 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.1:packages/plugin/src/effect/plugin.ts | sed -n '67,74p'
+  show v2.6.0:packages/plugin/src/effect/plugin.ts | sed -n '70,73p'
 # export interface Plugin<R = Scope.Scope> {
 #   readonly id: string
 #   readonly effect: (context: Context) => Effect.Effect<void, never, R>
@@ -294,7 +294,7 @@ bun run docs.check -- docs/features/plugin-entrypoint.md
 
 The last command is the gate itself. `scripts/check-docs.ts` calls `render` from `pele` on every mermaid fence (`scripts/check-docs.ts:289`), so a green run proves both diagrams render.
 
-The six rows of `Failure modes` come from the cited source, not from a run. I did not execute a plugin load in this environment. The log lines and the disabled-plugin message are read at `v2.5.1` and not observed live.
+The six rows of `Failure modes` come from the cited source, not from a run. I did not execute a plugin load in this environment. The log lines and the disabled-plugin message are read at `v2.6.0` and not observed live.
 
 ## 9. Gaps and friction
 None measured. The startup read this page tracked is gone: registration passes a lazy dictionary loader, and the load runs on the call that needs a value.
@@ -306,5 +306,5 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
 - **Internals:** `agents/index.ts:99`, `skills/index.ts:12`, `tools/index.ts:113`, `commands/index.ts:13`, `skills/definitions/index.ts:224`
 - **Tests:** `test/barrel-imports.test.ts:26`
-- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts` L67, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L184, `packages/plugin/src/host.ts` L56
+- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts` L70, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L261-270, `packages/plugin/src/host.ts` L48-73
 - **Related:** [Architecture](../ARCHITECTURE.md)

@@ -68,4 +68,26 @@ describe("opencode version is in sync across the repo", () => {
     const version = await pinned();
     expect((await read(".github/workflows/check.yml")).includes(`--branch v${version}`)).toBe(true);
   });
+
+  test("@opentui pins stay in lockstep with @opencode/theme and @opentui/solid", async () => {
+    const manifest = (await Bun.file(PIN).json()) as {
+      devDependencies: Record<string, string | undefined>;
+      peerDependencies: Record<string, string | undefined>;
+    };
+    const core = manifest.devDependencies["@opentui/core"];
+    const solid = manifest.devDependencies["@opentui/solid"];
+    const themePkg = (await Bun.file("node_modules/@opencode/theme/package.json").json()) as {
+      dependencies?: Record<string, string | undefined>;
+    };
+    const solidPkg = (await Bun.file("node_modules/@opentui/solid/package.json").json()) as {
+      dependencies?: Record<string, string | undefined>;
+    };
+
+    expect(core).toBeDefined();
+    expect(solid).toBe(core);
+    expect(manifest.peerDependencies["@opentui/core"]).toBe(`>=${core}`);
+    expect(manifest.peerDependencies["@opentui/solid"]).toBe(`>=${core}`);
+    expect(themePkg.dependencies?.["@opentui/core"]).toBe(core);
+    expect(solidPkg.dependencies?.["@opentui/core"]).toBe(core);
+  });
 });
