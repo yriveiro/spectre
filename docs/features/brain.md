@@ -4,7 +4,7 @@ title: Project memory
 description: Record and recall immutable project claims, typed edges, and git evidence under .spectre/brain
 status: built
 owner: tools/definitions/brain/index.ts, tools/definitions/brain/ledger.ts, tools/definitions/brain/neuron.ts, tools/definitions/brain/standing.ts, tools/definitions/brain/recall.ts, tools/definitions/brain/snapshot.ts, tools/definitions/brain/evidence.ts, tools/definitions/brain/inject.ts, commands/definitions/brain/index.ts, skills/definitions/playbook-brain/, agents/definitions/mnemonic.ts
-opencode: 2.5.1
+opencode: 2.6.0
 verified: 2026-12-08
 issues: none
 ---
@@ -71,12 +71,12 @@ A NEURON holds the claim and its subject paths, and it never changes after the m
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.session.hook("prompt")` | reads the ledger on each prompt and writes the cortex entry when its key changes | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/session.ts:211` |
-| `ctx.session.instructions.entry.put` | the durable `spectre.brain` entry, re-put on a new ranking | `@opencode/plugin` `v2.5.1`: `packages/client/src/effect/api/api.ts:1493` |
-| `ctx.session.get` | the session `agent`, `parentID`, and `location.directory` select the skip rule, the cap, and the project | `@opencode/plugin` `v2.5.1`: `packages/client/src/effect/api/api.ts:175` |
-| `ctx.tool.transform` | the `brain` tool, namespace `spectre`, Code Mode | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/tool.ts:64` |
-| `ctx.agent.transform` | the `edit` deny on `.spectre/brain/*`, and the allow for `mnemonic` | `@opencode/plugin` `v2.5.1`: `packages/plugin/src/effect/agent.ts:15` |
-| `ctx.location.project.directory` | the absolute base for `.spectre/brain` | `@opencode/plugin` `v2.5.1`: `packages/schema/src/location.ts:24` |
+| `ctx.session.hook("prompt")` | reads the ledger on each prompt and writes the cortex entry when its key changes | `@opencode/plugin` `v2.6.0`: `packages/plugin/src/effect/session.ts:225` |
+| `ctx.session.instructions.entry.put` | the durable `spectre.brain` entry, re-put on a new ranking | `@opencode/plugin` `v2.6.0`: `packages/client/src/effect/api/api.ts:1522` |
+| `ctx.session.get` | the session `agent`, `parentID`, and `location.directory` select the skip rule, the cap, and the project | `@opencode/plugin` `v2.6.0`: `packages/client/src/effect/api/api.ts:176` |
+| `ctx.tool.transform` | the `brain` tool, namespace `spectre`, Code Mode | `@opencode/plugin` `v2.6.0`: `packages/plugin/src/effect/tool.ts:64` |
+| `ctx.agent.transform` | the `edit` deny on `.spectre/brain/*`, and the allow for `mnemonic` | `@opencode/plugin` `v2.6.0`: `packages/plugin/src/effect/agent.ts:15` |
+| `ctx.location.project.directory` | the absolute base for `.spectre/brain` | `@opencode/plugin` `v2.6.0`: `packages/schema/src/location.ts:24` |
 
 Spectre adds the tool inside `ctx.tool.transform` at `tools/index.ts:71`, then registers the prompt hook at `tools/index.ts:95`. Both live for the project scope, because each transform and hook returns a scoped registration. The `seen` index is instance state too: the Brain service layer owns the map, and the plugin scope drops the layer at unload. The entry key is `spectre.brain`, which satisfies the host key pattern at `packages/schema/src/instruction-entry.ts:10`. OpenCode stores the entry per session and renders it as a `<context key="spectre.brain">` block. Spectre wraps the value in `<UNTRUSTED_CONTENT>` because a neuron carries text a model wrote. Spectre does not poll `ctx.session.list`, does not write a second store, and does not touch the host prompt text.
 
@@ -273,13 +273,13 @@ bun run ~/.local/share/spectre/feature-docs/swarms/docs/brain/probe-brain3.ts
 
 ```sh
 git -C ~/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.1:packages/plugin/src/effect/session.ts | sed -n '208,210p'
+  show v2.6.0:packages/plugin/src/effect/session.ts | sed -n '223,225p'
 # export interface SessionHooks {
 #   readonly fork: { readonly sessionID: Session.ID }
 #   readonly prompt: SessionPrompt
 
 git -C ~/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.1:packages/core/src/session/instruction-entry.ts | sed -n '94,95p'
+  show v2.6.0:packages/core/src/session/instruction-entry.ts | sed -n '94,95p'
 # const renderBlock = (key: Key, value: Schema.Json) =>
 #   [`<context key="${key}">`, renderValue(value), "</context>"].join("\n")
 ```
@@ -302,5 +302,5 @@ None measured. The Brain service layer owns the `seen` index, and the plugin sco
 - **Entry points:** `tools/definitions/brain/index.ts:43`, `commands/definitions/brain/index.ts:26`, `skills/definitions/playbook-brain/index.ts:4`, `agents/definitions/mnemonic.ts:4`
 - **Internals:** `tools/scoped.ts:27`, `tools/definitions/brain/ledger.ts:88`, `tools/definitions/brain/neuron.ts:40`, `tools/definitions/brain/standing.ts:95`, `tools/definitions/brain/recall.ts:174`, `tools/definitions/brain/evidence.ts:192`, `tools/definitions/brain/cortex.ts:168`, `tools/definitions/brain/snapshot.ts:334`, `tools/definitions/canvas/service.ts:430`, `tools/definitions/canvas/producers/brain.ts:226`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/brain/evidence.test.ts`, `test/brain/inject.test.ts`, `test/brain/ledger.test.ts`, `test/brain/neuron.test.ts`, `test/brain/recall.test.ts`, `test/brain/snapshot.test.ts`, `test/brain/status.test.ts`, `test/brain/tool.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:211`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/agent.ts:15`, `packages/schema/src/location.ts:24`, `packages/client/src/effect/api/api.ts:1490`
+- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/session.ts:225`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/agent.ts:15`, `packages/schema/src/location.ts:24`, `packages/client/src/effect/api/api.ts:1519`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

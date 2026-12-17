@@ -4,7 +4,7 @@ title: Configuration
 description: Load spectre.json and spectre.jsonc from a global and a project directory, merge both, and validate on the call that needs a value.
 status: built
 owner: tools/definitions/routing/load.ts, tools/definitions/routing/locate.ts, tools/definitions/routing/types.ts, tools/definitions/routing/write.ts, tools/definitions/routing/order.ts, tools/definitions/routing/check.ts, spectre.json, spectre.default.json
-opencode: 2.5.1
+opencode: 2.6.0
 verified: 2026-12-08
 issues: 227
 ---
@@ -68,17 +68,17 @@ The tool starts from the invoking session, not from the plugin instance. `sessio
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.location.directory` | the directory the prose dictionary loader reads on the call | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30` |
-| `ctx.location.project.canonical` | the main worktree a linked worktree inherits from | `@opencode/plugin` `v2.5.1` `packages/schema/src/location.ts:25` |
-| `ctx.vcs.status` | whether a linked worktree changed `spectre.json` or `spectre.jsonc` | `@opencode/plugin` `v2.5.1` `packages/client/src/effect/api/api.ts:3147` |
-| `ctx.session.get` | the session whose `location.directory` and `model` decide which file is read | `@opencode/plugin` `v2.5.1` `packages/client/src/effect/api/api.ts:174` |
-| `ctx.model.list` | the catalogue an alias is resolved against | `@opencode/plugin` `v2.5.1` `packages/client/src/effect/api/api.ts:1534` |
-| `ctx.model.default` | the model used when neither the session nor its parents name one | `@opencode/plugin` `v2.5.1` `packages/client/src/effect/api/api.ts:1538` |
-| `ctx.session.hook("context")` and `("prompt")` | the subagent model description, escalation shaping, and the session drift reset | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/session.ts:209` |
-| `ctx.tool.hook("execute.before")` and `("execute.after")` | a config read, subagent attachment/model gate, and a config read plus child attachment metadata write after the tool call | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:25-36` |
-| `ctx.tool.transform` | the `routing` tool registration | `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/tool.ts:64` |
+| `ctx.location.directory` | the directory the prose dictionary loader reads on the call | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts:30` |
+| `ctx.location.project.canonical` | the main worktree a linked worktree inherits from | `@opencode/plugin` `v2.6.0` `packages/schema/src/location.ts:25` |
+| `ctx.vcs.status` | whether a linked worktree changed `spectre.json` or `spectre.jsonc` | `@opencode/plugin` `v2.6.0` `packages/client/src/effect/api/api.ts:3230` |
+| `ctx.session.get` | the session whose `location.directory` and `model` decide which file is read | `@opencode/plugin` `v2.6.0` `packages/client/src/effect/api/api.ts:175` |
+| `ctx.model.list` | the catalogue an alias is resolved against | `@opencode/plugin` `v2.6.0` `packages/client/src/effect/api/api.ts:1563` |
+| `ctx.model.default` | the model used when neither the session nor its parents name one | `@opencode/plugin` `v2.6.0` `packages/client/src/effect/api/api.ts:1567` |
+| `ctx.session.hook("context")` and `("prompt")` | the subagent model description, escalation shaping, and the session drift reset | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/session.ts:223` |
+| `ctx.tool.hook("execute.before")` and `("execute.after")` | a config read, subagent attachment/model gate, and a config read plus child attachment metadata write after the tool call | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:25-36` |
+| `ctx.tool.transform` | the `routing` tool registration | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:64` |
 
-OpenCode supplies the directory, the session, and the model catalogue. Spectre supplies the file format, the merge, the checks, and the write. OpenCode keeps the global config directory to itself. The plugin `Context` carries `location` and `options`, and `options` is an open record (`packages/plugin/src/effect/plugin.ts:28` at `v2.5.1`). The host computes that directory from `OPENCODE_CONFIG_DIR` and falls back to `XDG_CONFIG_HOME`, then `HOME/.config` (`packages/util/src/global.ts:79` at `v2.5.1`). Spectre repeats that precedence in the exported `globalConfigDirFrom`, because no `ctx` domain publishes it ([locate.ts](tools/definitions/routing/locate.ts:29)). #227 tracks the upstream context gap.
+OpenCode supplies the directory, the session, and the model catalogue. Spectre supplies the file format, the merge, the checks, and the write. OpenCode keeps the global config directory to itself. The plugin `Context` carries `location` and `options`, and `options` is an open record (`packages/plugin/src/effect/plugin.ts:28` at `v2.6.0`). The host computes that directory from `OPENCODE_CONFIG_DIR` and falls back to `XDG_CONFIG_HOME`, then `HOME/.config` (`packages/util/src/global.ts:79` at `v2.6.0`). Spectre repeats that precedence in the exported `globalConfigDirFrom`, because no `ctx` domain publishes it ([locate.ts](tools/definitions/routing/locate.ts:29)). #227 tracks the upstream context gap.
 
 Registration does not read the config. `tools.update` passes a loader to the prose tool, and that loader reads the host facts and calls `load` on `prose.execute` ([tools/index.ts](tools/index.ts:25)). A prose call in a linked worktree therefore reads the main worktree's dictionary without spawning git. A malformed file cannot fail registration, because registration reads no file, and `load` returns problems as data on the call that needs a value.
 
@@ -362,10 +362,10 @@ console.log(globalConfigDirFrom({ XDG_CONFIG_HOME: "/xdg" }), JSON.stringify(fou
 The host lines that section 3 cites, read at the pin:
 
 ```sh
-git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.5.1:packages/plugin/src/effect/plugin.ts | sed -n '28,31p'
+git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.6.0:packages/plugin/src/effect/plugin.ts | sed -n '28,31p'
 # export interface Context { readonly app: App ... readonly location: Location.Info
-git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.5.1:packages/util/src/global.ts | sed -n '77,79p'
-# Service, Effect.suspend(() => acquire({ config: process.env.OPENCODE_CONFIG_DIR ?? Path.config }))
+git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev show v2.6.0:packages/util/src/global.ts | sed -n '79p'
+#   Effect.suspend(() => acquire({ config: process.env.OPENCODE_CONFIG_DIR ?? Path.config })),
 ```
 
 Both diagrams render through `pele`, which is the renderer `docs.check` runs:
@@ -388,13 +388,13 @@ Three statements have no runtime probe. The claim that the guard reads config af
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| OpenCode holds the global config directory, and no `ctx` domain publishes it, so Spectre still repeats the host precedence in `globalConfigDirFrom`. The resolver is exported and an equivalence test pins the three environment shapes. | [locate.ts](tools/definitions/routing/locate.ts:29) against `v2.5.1` `packages/util/src/global.ts:79` and `packages/util/src/global-roots.ts:7`, [locate.test.ts](test/routing/locate.test.ts:11) | #227 |
+| OpenCode holds the global config directory, and no `ctx` domain publishes it, so Spectre still repeats the host precedence in `globalConfigDirFrom`. The resolver is exported and an equivalence test pins the three environment shapes. | [locate.ts](tools/definitions/routing/locate.ts:29) against `v2.6.0` `packages/util/src/global.ts:79` and `packages/util/src/global-roots.ts:7`, [locate.test.ts](test/routing/locate.test.ts:11) | #227 |
 
 ## 10. References
 
 - **Entry points:** `tools/definitions/routing/index.ts:30` (the tool), `spectre.json:1` (this repository's file), `spectre.default.json:1` (the starter set)
 - **Internals:** `tools/definitions/routing/locate.ts:29` (`globalConfigDirFrom`), `tools/definitions/routing/locate.ts:64` (`oneFile`), `tools/definitions/routing/locate.ts:152` (`resolveProjectFile`), `tools/definitions/routing/locate.ts:193` (`writePath`), `tools/definitions/routing/locate.ts:211` (`configPaths`), `tools/definitions/routing/load.ts:32` (`decode`), `tools/definitions/routing/load.ts:120` (`loadProject`), `tools/definitions/routing/load.ts:161` (`load`), `tools/definitions/routing/types.ts:75` (`Config`), `tools/definitions/routing/types.ts:224` (`DEFAULT_PROFILES`), `tools/definitions/routing/order.ts:34` (`priorityOf`), `tools/definitions/routing/order.ts:92` (`crosscheckOf`), `tools/definitions/routing/check.ts:93` (`check`), `tools/definitions/routing/write.ts:24` (`serialise`), `tools/definitions/routing/write.ts:72` (`writeConfig`), `tools/definitions/routing/host.ts:29` (`sessionState`), `tools/definitions/routing/host.ts:50` (`configFacts`), `tools/definitions/routing/attachment.ts:41` (`rememberChoice`), `tools/definitions/routing/guard.ts:569` (the hooks), `tools/index.ts:25` (the lazy dictionary loader)
 - **Tests:** `test/routing/locate.test.ts`, `test/routing/load.test.ts`, `test/routing/write.test.ts`, `test/routing/order.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.5.1` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:209`, `packages/plugin/src/effect/tool.ts:25-36`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:174`, `packages/client/src/effect/api/api.ts:1534`, `packages/client/src/effect/api/api.ts:1538`, `packages/client/src/effect/api/api.ts:3147`, `packages/schema/src/location.ts:25`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:636`
+- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:223`, `packages/plugin/src/effect/tool.ts:25-36`, `packages/plugin/src/effect/tool.ts:64`, `packages/client/src/effect/api/api.ts:175`, `packages/client/src/effect/api/api.ts:1563`, `packages/client/src/effect/api/api.ts:1567`, `packages/client/src/effect/api/api.ts:3230`, `packages/schema/src/location.ts:25`, `packages/util/src/global.ts:79`, `packages/core/src/tool.ts:637`
 - **Tables:** [configuration.references.md](./configuration.references.md) holds the profile keys and the seven default profiles
 - **Related:** [Architecture](../ARCHITECTURE.md), [TEMPLATE](../TEMPLATE.md)

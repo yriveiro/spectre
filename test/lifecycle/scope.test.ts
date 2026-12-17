@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { type Plugin, Tool } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect, Layer, type Scope, Stream } from "effect";
+import { HOST_VERSION } from "#scripts/host-version";
 import {
   attach as attachWatch,
   driftedOf,
@@ -153,7 +154,7 @@ describe("the storage semaphores stay process-wide", () => {
     ]) {
       const source = await Bun.file(path).text();
       expect(source).toContain("packages/plugin/src/effect/storage.ts");
-      expect(source).toContain("v2.5.1");
+      expect(source).toContain(`v${HOST_VERSION}`);
       expect(source).toContain("no compare-and-set");
       expect(source).toContain("#226");
     }

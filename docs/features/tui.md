@@ -4,7 +4,7 @@ title: Spectre TUI plugin
 description: Register Spectre's session panels, routing editor, and artifact gallery inside the OpenCode terminal UI.
 status: built
 owner: tui/index.tsx, tui/blade.tsx, tui/blade-layout.ts, tui/render.ts, tui/sidebar.tsx, tui/routing/, tui/savings/, tui/subagents/, tui/tools/, tui/artifacts/
-opencode: 2.5.1
+opencode: 2.6.0
 verified: 2026-12-08
 issues: 185, 219, 224
 ---
@@ -82,12 +82,12 @@ The host resolves the package's `./tui` export to `tui/index.tsx` and calls `set
 
 ## 3. How it integrates with OpenCode
 
-The pin is `@opencode/plugin` `2.5.1` (`package.json:42`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.5.1:<path>`.
+The pin is `@opencode/plugin` `2.6.0` (`package.json:48`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.6.0:<path>`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12` |
-| the TUI entry specifier `<name>/tui` | `"./tui": "./tui/index.tsx"` | `package.json:9`, resolved at `packages/plugin/src/host.ts:58` |
+| `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.6.0 `packages/plugin/src/tui/plugin.ts:12` |
+| the TUI entry specifier `<name>/tui` | `"./tui": "./tui/index.tsx"` | `package.json:9`, resolved at `packages/plugin/src/host.ts:70` |
 | `context.keymap.layer` | six layers: one opener, five blade layers | `packages/plugin/src/tui/context.ts:475` |
 | `context.ui.slot` | eleven claims across `sidebar.content`, `session.composer.top`, `session.panel` | `packages/plugin/src/tui/context.ts:546`, slot map at `:196` |
 | `context.ui.panel.open` | opens `spectre.routing.history` from the sidebar row | `packages/plugin/src/tui/context.ts:508` |
@@ -326,7 +326,7 @@ sequenceDiagram
   P->>R: stop()
 ```
 
-The host keeps the cleanup that `setup` returns and disposes with it when the plugin unloads, in reverse order (`packages/tui/src/plugin/context.tsx:199-211`, `packages/tui/src/plugin/context.tsx:653`). A throw inside `setup` disposes what `setup` already registered before the error leaves the loader. A blade creates its keymap layer inside the component, so the host disposes the keys with the panel. `bindKeyboard` registers its handler on `keypress` and removes it in `onCleanup` (`tui/render.ts:291-314`). Durable state is exactly five view keys and, through the routing editor, the project's `spectre.json`. The five keys are JSON objects, so a restart restores the folds. Reads are live rather than polled. `context.data.session.message.list` returns the client store's array (`packages/client/src/solid/data.ts:2139`), and the client appends to it from server events. A memo over that read re-runs as a message lands.
+The host keeps the cleanup that `setup` returns and disposes with it when the plugin unloads, in reverse order (`packages/tui/src/plugin/context.tsx:199-211`, `packages/tui/src/plugin/context.tsx:653`). A throw inside `setup` disposes what `setup` already registered before the error leaves the loader. A blade creates its keymap layer inside the component, so the host disposes the keys with the panel. `bindKeyboard` registers its handler on `keypress` and removes it in `onCleanup` (`tui/render.ts:291-314`). Durable state is exactly five view keys and, through the routing editor, the project's `spectre.json`. The five keys are JSON objects, so a restart restores the folds. Reads are live rather than polled. `context.data.session.message.list` returns the client store's array (`packages/client/src/solid/data.ts:2143`), and the client appends to it from server events. A memo over that read re-runs as a message lands.
 
 ## 7. Failure modes
 
@@ -347,16 +347,16 @@ bun test test/tui
 # 207 pass, 0 fail, 1116 expect() calls
 # Ran 207 tests across 21 files.
 bun run docs.check -- docs/features/tui.md
-# docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
+# docs check: 1 page(s) pass frontmatter, headings, gap tables, mermaid, links, references, citations, length, and prose
 grep -rn "context.options" tui/
 # no match: the plugin reads no option
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.1:packages/plugin/src/host.ts | sed -n '58p'
-#    tui: entry(["tui"]),
+  show v2.6.0:packages/plugin/src/host.ts | sed -n '70p'
+#   const tui = entry(["tui"])
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.1:packages/plugin/src/tui/plugin.ts | sed -n '5,14p'
+  show v2.6.0:packages/plugin/src/tui/plugin.ts | sed -n '5,14p'
 # export type Cleanup = () => Promise<void> | void
 # export interface Definition {
 #   readonly id: string
@@ -367,7 +367,7 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 # }
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.5.1:packages/client/src/solid/data.ts | sed -n '2113,2116p'
+  show v2.6.0:packages/client/src/solid/data.ts | sed -n '2143,2146p'
 #       message: {
 #         list(sessionID: string) {
 #           return store.session.message[sessionID] ?? []
@@ -377,12 +377,11 @@ grep -rn "const VIEW" tui/
 # tui/tools/index.tsx:9:const VIEW = "tools.view";
 # tui/subagents/index.tsx:9:const VIEW = "subagents.view";
 # tui/savings/index.tsx:9:const VIEW = "savings.view";
+# tui/skills/index.tsx:10:const VIEW = "skills.view";
 # tui/routing/controller.tsx:16:const VIEW = "view";
 
 grep -n "setPickedAt" tui/blade.tsx
-# 262:  const [pickedAtRaw, setPickedAt] = createSignal(0);
-# 416:                          setPickedAt(0);
-# 549:                                onMouseUp: () => setPickedAt(position),
+# 360:  const [pickedAtRaw, setPickedAt] = createSignal(0); | 396:              set: setPickedAt, | 542:                          setPickedAt(0); | 675:                                onMouseUp: () => setPickedAt(position),
 ```
 
 Test names behind the claims: `test/tui/page.test.ts:1622` boots the entrypoint through the host's runtime plugin loader and asserts the eleven slot targets at `:2103`. `test/tui/opener.test.ts:13` asserts `mode` is `global`. `test/tui/blade.test.ts:120` asserts the full skeleton frame, and `test/tui/blade.test.ts:180` asserts the nested arrows move and clamp. `test/tui/blade-layout.test.ts:32` asserts the measured column and the flexible floor. `test/tui/savings-sidebar.test.ts:74` asserts the empty frame. `test/tui/tools-usage.test.ts:35` asserts a solo call is charged the whole message.
@@ -396,5 +395,5 @@ None measured.
 - **Entry points:** `tui/index.tsx:52`, `tui/index.tsx:21`, `tui/artifacts/index.ts:82`
 - **Internals:** `tui/blade.tsx:328`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:46`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:64`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`, `test/tui/skills-usage.test.ts`, `test/tui/skills-blade.test.ts`, `test/tui/skills-sidebar.test.ts`
-- **Upstream:** `@opencode/plugin` v2.5.1 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:58`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2139`
+- **Upstream:** `@opencode/plugin` v2.6.0 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:70`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2143`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)
