@@ -137,10 +137,10 @@ describe("a missing binary is absent, never a spawn crash", () => {
 });
 
 describe("probe reads the version the binary prints", () => {
-  test("0.7.1 is ready with its version", async () => {
+  test("0.7.2 is ready with its version", async () => {
     const { bin } = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=ac869640e)"
+  echo "ripwire 0.7.2 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=ac869640e)"
   exit 0
 fi
 echo "unexpected: $@" >&2
@@ -148,14 +148,14 @@ exit 1
 `);
     await withBinary(bin, async () => {
       const health = await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)));
-      expect(health).toEqual({ kind: "ready", binary: bin, version: "0.7.1" });
+      expect(health).toEqual({ kind: "ready", binary: bin, version: "0.7.2" });
     });
   });
 
-  test("0.7.0 is stale with its version and re-probes after an in-place upgrade, while ready stays cached", async () => {
+  test("0.7.1 is stale with its version and re-probes after an in-place upgrade, while ready stays cached", async () => {
     const { bin } = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.0 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=stale)"
+  echo "ripwire 0.7.1 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=stale)"
   exit 0
 fi
 echo "unexpected: $@" >&2
@@ -165,14 +165,14 @@ exit 1
       expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
         kind: "stale",
         binary: bin,
-        version: "0.7.0",
+        version: "0.7.1",
       });
 
       await Bun.write(
         bin,
         `#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=upgraded)"
+  echo "ripwire 0.7.2 (Release, built_from=upgraded)"
   exit 0
 fi
 exit 1
@@ -181,7 +181,7 @@ exit 1
       expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
         kind: "ready",
         binary: bin,
-        version: "0.7.1",
+        version: "0.7.2",
       });
 
       await Bun.write(
@@ -193,7 +193,7 @@ exit 1
       expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
         kind: "ready",
         binary: bin,
-        version: "0.7.1",
+        version: "0.7.2",
       });
     });
   });
@@ -210,7 +210,7 @@ exit 1
         bin,
         `#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=installed)"
+  echo "ripwire 0.7.2 (Release, built_from=installed)"
   exit 0
 fi
 exit 1
@@ -221,7 +221,7 @@ exit 1
       expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
         kind: "ready",
         binary: bin,
-        version: "0.7.1",
+        version: "0.7.2",
       });
     });
   });
@@ -260,7 +260,7 @@ describe("a binary that floods stderr still answers", () => {
     const { bin } = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
   head -c 1048576 /dev/zero | tr '\\0' 'x' >&2
-  echo "ripwire 0.7.1 (Release, built_from=noisy)"
+  echo "ripwire 0.7.2 (Release, built_from=noisy)"
   exit 0
 fi
 exit 1
@@ -269,7 +269,7 @@ exit 1
       expect(await Effect.runPromise(probeWith(ctx).pipe(Effect.provide(Process.layer)))).toEqual({
         kind: "ready",
         binary: bin,
-        version: "0.7.1",
+        version: "0.7.2",
       });
     });
   }, 8_000);

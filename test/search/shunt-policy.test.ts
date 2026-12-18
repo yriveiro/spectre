@@ -24,7 +24,7 @@ const memories = memoriesOf(ctx);
 const memoryOf = (id: Session.ID) => stateMemoryOf(ctx, id);
 
 const ROOT = "/project";
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.2" };
 const absent: Health = { kind: "absent", why: "no binary" };
 
 const held = (overrides?: Partial<Memory>): Memory => ({

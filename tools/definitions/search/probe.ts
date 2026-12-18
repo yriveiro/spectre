@@ -5,7 +5,7 @@ import { scopedState } from "#tools/scoped";
 import { binaryOf } from "./binary";
 import type { Health } from "./policy";
 
-const MIN_VERSION = "0.7.1";
+const MIN_VERSION = "0.7.2";
 const TIMEOUT_MS = 2_000;
 
 const cacheOf = (ctx: Plugin.Context): Map<string, Health> =>

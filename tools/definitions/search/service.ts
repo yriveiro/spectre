@@ -83,7 +83,7 @@ const refusedOutput = (reason: string, note: string) => {
 const absentOutput = (health: Exclude<Health, { readonly kind: "ready" }>) => {
   const note =
     health.kind === "stale"
-      ? `${health.binary} is version ${health.version}, older than 0.7.1. Run ripwire --doctor.`
+      ? `${health.binary} is version ${health.version}, older than 0.7.2. Run ripwire --doctor.`
       : `${health.why}. Install it:\n${INSTALL}`;
   const output = {
     tool: "spectre_search" as const,

@@ -15,7 +15,7 @@ import { scopedState } from "../../tools/scoped";
 
 export const READY_BIN = `#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 exit 1
