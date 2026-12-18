@@ -4,7 +4,7 @@ title: Tool registration and the Code Mode option matrix
 description: Register nineteen tools in one `spectre` namespace and route each through Code Mode or a direct call.
 status: built
 owner: tools/index.ts, tools/FOR_AGENTS.md, tools/definitions/*/index.ts
-opencode: 2.6.0
+opencode: 2.6.3
 verified: 2026-12-08
 issues: none
 ---
@@ -76,15 +76,15 @@ flowchart LR
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | one transform that adds 19 tools and one namespace | `@opencode/plugin` `v2.6.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53` |
-| `ToolEditor.add` | 19 `Tool.Info` values from the definition folders | `@opencode/plugin` `v2.6.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:15` |
-| `ToolEditor.namespace` | `{ name: "spectre", description: NAMESPACE_DESCRIPTION }` | `@opencode/plugin` `v2.6.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:14` |
-| `Tool.Options` | `namespace`, `permission`, `codemode`, and no `pinned` | `@opencode/schema` `v2.6.0` `node_modules/@opencode/schema/dist/tool.d.ts:65` |
-| `effectiveName` | the `spectre_<name>` direct name for every tool | OpenCode `v2.6.0` `packages/core/src/tool/runtime.ts:405` |
-| `defaultCodeMode` | `codemode !== false`, so 18 tools enter Code Mode | OpenCode `v2.6.0` `packages/core/src/tool/runtime.ts:410` |
-| `codeModeIdempotent` | the `idempotent: true` flag on eight read tools | OpenCode `v2.6.0` `packages/core/src/codemode/tool.ts:1340-1341` |
-| `isPinned` | nothing, so the catalog lists no Spectre signature inline | OpenCode `v2.6.0` `packages/core/src/codemode/tool.ts:1203` |
-| `ctx.tool.hook` | `execute.before` and `execute.after` handlers owned by other features | `@opencode/plugin` `v2.6.0` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:21` |
+| `ctx.tool.transform` | one transform that adds 19 tools and one namespace | `@opencode/plugin` `v2.6.3` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53` |
+| `ToolEditor.add` | 19 `Tool.Info` values from the definition folders | `@opencode/plugin` `v2.6.3` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:15` |
+| `ToolEditor.namespace` | `{ name: "spectre", description: NAMESPACE_DESCRIPTION }` | `@opencode/plugin` `v2.6.3` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:14` |
+| `Tool.Options` | `namespace`, `permission`, `codemode`, and no `pinned` | `@opencode/schema` `v2.6.3` `node_modules/@opencode/schema/dist/tool.d.ts:65` |
+| `effectiveName` | the `spectre_<name>` direct name for every tool | OpenCode `v2.6.3` `packages/core/src/tool/runtime.ts:405` |
+| `defaultCodeMode` | `codemode !== false`, so 18 tools enter Code Mode | OpenCode `v2.6.3` `packages/core/src/tool/runtime.ts:410` |
+| `codeModeIdempotent` | the `idempotent: true` flag on eight read tools | OpenCode `v2.6.3` `packages/core/src/codemode/tool.ts:1340-1341` |
+| `isPinned` | nothing, so the catalog lists no Spectre signature inline | OpenCode `v2.6.3` `packages/core/src/codemode/tool.ts:1203` |
+| `ctx.tool.hook` | `execute.before` and `execute.after` handlers owned by other features | `@opencode/plugin` `v2.6.3` `node_modules/@opencode/plugin/dist/effect/tool.d.ts:21` |
 
 `index.ts:36` calls `tools.update(ctx)` third in the plugin effect, after agents and skills. Inside `update`, the transform is the only registration call. The five attachments in `tools/index.ts:91` belong to other features: the worktree session return, the brain prompt injection, the search guard, the routing guard, and nocturna skill telemetry. Each of those owns a page in this set.
 
@@ -246,7 +246,7 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 | A namespace or name fails the host check | the tool is absent and the host logs `Skipping invalid tool registration` | fix the id and reload | `packages/core/src/tool.ts:566`, `packages/core/src/tool.ts:600` |
 | Two registrations share an effective name | the later commit replaces the earlier tool | rename one tool | `packages/core/src/tool.ts:916` |
 | `codemode.idempotent` sits on a durable execute | registration is refused | drop one of the two | `packages/core/src/tool.ts:973` |
-| The model sends JSON to a class-instance schema | the call fails with formatted input issues | declare a JSON-safe schema | OpenCode `v2.6.0` `packages/core/src/tool/runtime.ts:140-145` |
+| The model sends JSON to a class-instance schema | the call fails with formatted input issues | declare a JSON-safe schema | OpenCode `v2.6.3` `packages/core/src/tool/runtime.ts:140-145` |
 | A program calls a path the catalog does not hold | `UnknownTool` diagnostic inside `execute` | find the tool with `search` | `node_modules/@opencode/codemode/dist/codemode/codemode.d.ts:96` |
 | A suspend lands during a writer call | the suspend fails and the run continues | end the writer call first | `node_modules/psychoscript/dist/host-function.d.ts:46` |
 | `spectre_search` gets a path outside the root | `refused` with the `outside-root` reason | pass a path inside the project | `tools/definitions/search/service.ts:211` |
@@ -300,7 +300,7 @@ bun run docs.check -- docs/features/tools-system.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
 ```
 
-One claim has no runtime probe. The unpinned-namespace rendering comes from source only, because `CodeModeCatalog` lives in the OpenCode core tree and is not a published dependency. The `namespaceBlocks` and `listing` paths resolve at `v2.6.0`, and the 1006-character description that fills the namespace line has a probe above.
+One claim has no runtime probe. The unpinned-namespace rendering comes from source only, because `CodeModeCatalog` lives in the OpenCode core tree and is not a published dependency. The `namespaceBlocks` and `listing` paths resolve at `v2.6.3`, and the 1006-character description that fills the namespace line has a probe above.
 
 ## 9. Gaps and friction
 
@@ -311,5 +311,5 @@ None measured. Every mutating tool asserts its declared action before the first 
 - **Entry points:** `tools/index.ts:20`, `tools/index.ts:22`, `tools/index.ts:59`, `tools/index.ts:79`, `tools/index.ts:91`
 - **Internals:** `tools/FOR_AGENTS.md:7`, `tools/FOR_AGENTS.md:41`, `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53`, `node_modules/@opencode/schema/dist/tool.d.ts:65`
 - **Tests:** `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts`
-- **Upstream:** OpenCode `v2.6.0` `packages/core/src/tool/runtime.ts:405`, `packages/core/src/tool.ts:637`, `packages/core/src/codemode/tool.ts:1340-1341`, `packages/core/src/codemode/catalog.ts:82-101`
+- **Upstream:** OpenCode `v2.6.3` `packages/core/src/tool/runtime.ts:405`, `packages/core/src/tool.ts:637`, `packages/core/src/codemode/tool.ts:1340-1341`, `packages/core/src/codemode/catalog.ts:82-101`
 - **Related:** [Tool search](./ripwire-search.md), [Skill catalog](./skill-catalog.md), [Architecture](../ARCHITECTURE.md)

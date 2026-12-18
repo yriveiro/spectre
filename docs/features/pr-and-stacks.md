@@ -4,7 +4,7 @@ title: Pull request composition and stack merge order
 description: Compose, lint, commit, push, and open a pull request, and rank a stack's merge order.
 status: built
 owner: tools/definitions/pr/index.ts, tools/definitions/pr/read.ts, tools/definitions/pr/render.ts, tools/definitions/pr/lint.ts, tools/definitions/pr/fields.ts, tools/definitions/stack/index.ts, tools/definitions/stack/classify.ts, tools/definitions/stack/read.ts, commands/definitions/pr/index.ts, skills/definitions/playbook-opening-a-pr/SKILL.md
-opencode: 2.6.0
+opencode: 2.6.3
 verified: 2026-12-09
 issues: 259
 ---
@@ -91,7 +91,7 @@ flowchart TD
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | `pr` and `stack` added as typed `Tool.Info` values, plus the `spectre` namespace | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/registration.ts:27` |
+| `ctx.tool.transform` | `pr` and `stack` added as typed `Tool.Info` values, plus the `spectre` namespace | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/registration.ts:27` |
 | `ctx.location.directory` | the directory bound to `stack` at registration, and the fallback for `pr` | `packages/plugin/src/effect/plugin.ts:30` |
 | `ctx.session.get` | the calling session's active worktree directory for `pr` | `packages/plugin/src/effect/plugin.ts:60`, `packages/client/src/effect/api/api.ts:176` |
 | session location shape | `Session.Info.location.directory`, read as the working directory | `packages/schema/src/session.ts:57` |
@@ -306,20 +306,20 @@ Probe C above ran in a fresh `mktemp -d` directory with no git repository, so th
 
 ```sh
 cd /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev
-git show v2.6.0:packages/plugin/src/effect/plugin.ts | sed -n '30p;60p;65p'
+git show v2.6.3:packages/plugin/src/effect/plugin.ts | sed -n '30p;60p;65p'
 #   readonly location: Location.Info
 #   readonly session: SessionDomain
 #   readonly vcs: VcsDomain
-git show v2.6.0:packages/schema/src/tool.ts | sed -n '79,80p;116p'
+git show v2.6.3:packages/schema/src/tool.ts | sed -n '79,80p;116p'
 #   readonly permission?: string
 #   readonly codemode?:
 # export class Error extends Schema.TaggedError<Error>()("Tool.Error", {
-git show v2.6.0:packages/plugin/src/effect/vcs.ts | sed -n '31,34p'
+git show v2.6.3:packages/plugin/src/effect/vcs.ts | sed -n '31,34p'
 #   readonly info: (input: VcsScope) => Effect.Effect<Vcs.Info, unknown>
 #   readonly base?: (input: VcsScope) => Effect.Effect<Vcs.Base | null, unknown>
 #   readonly branches: (input: VcsBranchesInput) => Effect.Effect<Vcs.BranchList, unknown>
 #   readonly status: (input: VcsScope) => Effect.Effect<readonly Vcs.FileStatus[], unknown>
-git show v2.6.0:packages/core/src/tool.ts | sed -n '637p'
+git show v2.6.3:packages/core/src/tool.ts | sed -n '637p'
 #             if (PermissionPolicy.isActionDenied(policy, tool.options?.permission ?? name)) continue
 ```
 
@@ -342,5 +342,5 @@ The durable split leaves one tradeoff rather than a gap. `cancel` drops the job.
 - **Entry points:** `tools/definitions/pr/index.ts:11`, `tools/definitions/stack/index.ts:11`, `commands/definitions/pr/index.ts:5`
 - **Internals:** `tools/definitions/pr/render.ts:27`, `tools/definitions/pr/lint.ts:229`, `tools/definitions/pr/read.ts:99`, `tools/definitions/pr/read.ts:440`, `tools/definitions/stack/classify.ts:99`, `tools/definitions/stack/read.ts:185`
 - **Tests:** `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:79`, `packages/schema/src/session.ts:57`
+- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:79`, `packages/schema/src/session.ts:57`
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [commands.md](./commands.md), [tools-system.md](./tools-system.md)

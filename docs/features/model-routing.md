@@ -4,7 +4,7 @@ title: Model routing resolver and subagent guard
 description: Resolve a subagent model from spectre.json profiles, effort rungs, allowlist order, and an optional judge.
 status: built
 owner: tools/definitions/routing/resolve.ts, tools/definitions/routing/effort.ts, tools/definitions/routing/policy.ts, tools/definitions/routing/guard.ts, tools/definitions/routing/attachment.ts, tools/definitions/routing/index.ts, tools/definitions/routing/judge.ts, tools/definitions/routing/jev.ts, tools/definitions/routing/order.ts, tools/definitions/routing/catalogue.ts, tools/definitions/routing/check.ts, tools/definitions/routing/types.ts, tools/definitions/routing/load.ts, tools/definitions/routing/locate.ts, tools/definitions/routing/host.ts, tools/definitions/routing/delegation.ts, skills/definitions/model-router/SKILL.md
-opencode: 2.6.0
+opencode: 2.6.3
 verified: 2026-12-08
 issues: 183, 196
 ---
@@ -78,11 +78,11 @@ The tool is the only node that talks to both the config and the catalogue. `load
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below sits at `v2.6.0` in the reference checkout, and every Spectre path is at `HEAD`.
+Every OpenCode source below sits at `v2.6.3` in the reference checkout, and every Spectre path is at `HEAD`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.location.directory` | the project directory a read and a write start from | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts:30` |
+| `ctx.location.directory` | the project directory a read and a write start from | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts:30` |
 | `ctx.session.get` | the session directory, parent chain, model fallback, and child profile attachment metadata | `packages/plugin/src/effect/session.ts:242`, `packages/schema/src/session.ts:59` |
 | `ctx.session.update` | writes the claimed profile attachment onto the child session metadata after a completed `subagent` call | `packages/client/src/effect/api/api.ts:198` |
 | `ctx.model.list` | the catalogue every candidate is normalized against | `packages/plugin/src/effect/model.ts:25` |
@@ -350,7 +350,7 @@ The attachment contract and guard behavior are pinned by `test/routing/attachmen
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| OpenCode citations embedded in the routing source still use the previous pin and point past the current constructs. This page reanchors those constructs at `v2.6.0`. | `tools/definitions/routing/catalogue.ts:13` describes `Model.Info`, now at `packages/schema/src/model.ts:169-201`. `tools/definitions/routing/effort.ts:66` describes `supports`, now at `packages/core/src/variant.ts:15-24`. | #183 |
+| OpenCode citations embedded in the routing source still use the previous pin and point past the current constructs. This page reanchors those constructs at `v2.6.3`. | `tools/definitions/routing/catalogue.ts:13` describes `Model.Info`, now at `packages/schema/src/model.ts:169-201`. `tools/definitions/routing/effort.ts:66` describes `supports`, now at `packages/core/src/variant.ts:15-24`. | #183 |
 
 Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers through `ctx.tool.transform`, and every hook lives inside the plugin scope. The refusal is a `Tool.Error` from `execute.before`. The only config-file write is the setup answer. The guard writes only child profile attachment metadata. The seventh check produced the row above.
 
@@ -359,5 +359,5 @@ Checks 1 to 6 from the gap lens return `pass` or `n/a`. The tool registers throu
 - **Entry points:** `tools/definitions/routing/index.ts:30`, `tools/definitions/routing/guard.ts:558`, `skills/definitions/model-router/SKILL.md:1`
 - **Internals:** `tools/definitions/routing/attachment.ts:1`, `tools/definitions/routing/resolve.ts:303`, `tools/definitions/routing/effort.ts:124`, `tools/definitions/routing/policy.ts:58`, `tools/definitions/routing/judge.ts:66`, `tools/definitions/routing/jev.ts:135`, `tools/definitions/routing/order.ts:34`, `tools/definitions/routing/catalogue.ts:27`, `tools/definitions/routing/check.ts:93`, `tools/definitions/routing/types.ts:75`, `tools/definitions/routing/load.ts:161`, `tools/definitions/routing/locate.ts:161`, `tools/definitions/routing/host.ts:27`, `tools/definitions/routing/write.ts:72`, `tools/definitions/routing/delegation.ts:29`
 - **Tests:** `test/routing/resolve.test.ts`, `test/routing/effort.test.ts`, `test/routing/policy.test.ts`, `test/routing/judge.test.ts`, `test/routing/jev.test.ts`, `test/routing/guard.test.ts`, `test/routing/attachment.test.ts`, `test/routing/check.test.ts`, `test/routing/tool.test.ts`, `test/skills/model-router.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:223`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1641-1649`, `packages/client/src/effect/api/api.ts:1519`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:106`, `packages/schema/src/model.ts:169`
+- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/session.ts:223`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/model.ts:25`, `packages/client/src/effect/api/api.ts:1641-1649`, `packages/client/src/effect/api/api.ts:1519`, `packages/plugin/src/effect/registration.ts:13`, `packages/ai/src/decision.ts:106`, `packages/schema/src/model.ts:169`
 - **Related:** [Configuration](./configuration.md), [Delegation to subagents](./delegation.md), [Agent registry](./agent-registry.md), [Architecture](../ARCHITECTURE.md)

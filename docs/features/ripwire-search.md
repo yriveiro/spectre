@@ -4,7 +4,7 @@ title: Code search, the ripwire tool, and the landing gates
 description: Answer a code question through ripwire, reroute a code-shaped ripgrep call, and gate a landing on a measured delta.
 status: built
 owner: tools/definitions/search/index.ts, tools/definitions/search/ripwire.ts, tools/definitions/search/apply.ts, tools/definitions/search/policy.ts, tools/definitions/search/contract.ts, tools/definitions/search/measure.ts, tools/definitions/search/shunt.ts, tools/definitions/search/signals.ts, tools/definitions/search/state.ts, tools/definitions/search/legend.ts, tools/definitions/search/probe.ts, tools/definitions/search/run.ts, tools/definitions/search/root.ts, tools/definitions/search/binary.ts, skills/definitions/ripwire/SKILL.md
-opencode: 2.6.0
+opencode: 2.6.3
 verified: 2026-12-08
 issues: none
 ---
@@ -82,7 +82,7 @@ The guard reads every tool call, and `decide` turns one ask into one verdict. A 
 
 `tools/index.ts` adds both tools in the third load step (`tools/index.ts:74`) and then calls `attachSearch`, which registers the three hooks (`tools/index.ts:93`). `tools.update` registers the tools before the hooks, so the reroute target comes first in the load order. Every hook registration returns a `Registration` inside the plugin scope, so a project instance owns them and the host disposes them when that scope closes (`packages/plugin/src/effect/registration.ts:12`). The guard runs only for the seven Spectre agents, because it reads `isSpectre(event.agent)` first (`tools/definitions/search/apply.ts:339`). A call from any other agent passes through untouched, and the `file`-to-`path` repair runs only after that gate. The catalogue hook likewise returns early for any other agent (`tools/definitions/search/apply.ts:724`).
 
-The catalogue rewrite works because the host resolves a renamed tool by object identity. A hook that invents a tool object sees it dropped. So `shape` moves the existing `grep` entry to the `ripgrep` key and mutates its description in place (`tools/definitions/search/catalogue.ts:22`, `packages/core/src/session/model-request.ts:474`). Spectre never patches the tool registry after startup and never claims a built-in id. The end-of-work nudge does not touch `event.system`. It lives in a durable instruction entry, so the system part stays byte-identical across edits (`tools/definitions/search/apply.ts:712`).
+The catalogue rewrite works because the host resolves a renamed tool by object identity. A hook that invents a tool object sees it dropped. So `shape` moves the existing `grep` entry to the `ripgrep` key and mutates its description in place (`tools/definitions/search/catalogue.ts:22`, `packages/core/src/session/model-request.ts:485`). Spectre never patches the tool registry after startup and never claims a built-in id. The end-of-work nudge does not touch `event.system`. It lives in a durable instruction entry, so the system part stays byte-identical across edits (`tools/definitions/search/apply.ts:712`).
 
 ## 4. Using it
 
@@ -373,7 +373,7 @@ bun run docs.check -- docs/features/ripwire-search.md
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/plugin/src/effect/tool.ts | sed -n '25,45p'
+  show v2.6.3:packages/plugin/src/effect/tool.ts | sed -n '25,45p'
 # export interface ToolHooks {
 #   readonly "execute.before": {
 #     tool: string
@@ -394,5 +394,5 @@ Checks 1 to 7 from the gap lens: check 1 passes, because each job uses the named
 - **Entry points:** `tools/definitions/search/service.ts:196`, `tools/definitions/search/index.ts:33`, `tools/definitions/search/ripwire.ts:635`, `tools/index.ts:93`, `skills/definitions/ripwire/SKILL.md:1`
 - **Internals:** `tools/scoped.ts:27`, `tools/definitions/search/apply.ts:736`, `tools/definitions/search/apply.ts:724`, `tools/definitions/search/measure.ts:458`, `tools/definitions/search/policy.ts:1050`, `tools/definitions/search/contract.ts:11`, `tools/definitions/search/probe.ts:61`, `tools/definitions/search/state.ts:44`, `tools/definitions/search/legend.ts:62`, `tools/definitions/search/run.ts:56`, `tools/definitions/search/root.ts:10`, `tools/definitions/search/signals.ts:62`, `tools/definitions/search/shunt.ts:696`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/search/guard.test.ts`, `test/search/land-gate.test.ts`, `test/search/read-gate.test.ts`, `test/search/tool.test.ts`, `test/search/measure.test.ts`, `test/search/report.test.ts`, `test/search/shunt.test.ts`, `test/search/legend.test.ts`, `test/ripwire-first.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/tool.ts:36`, `packages/plugin/src/effect/session.ts:226`, `packages/plugin/src/effect/permission.ts:32`, `packages/plugin/src/effect/storage.ts:5`, `packages/plugin/src/effect/registration.ts:12`, `packages/schema/src/tool.ts:80`, `packages/schema/src/location.ts:22`, `packages/core/src/session/model-request.ts:474`
+- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/tool.ts:36`, `packages/plugin/src/effect/session.ts:226`, `packages/plugin/src/effect/permission.ts:32`, `packages/plugin/src/effect/storage.ts:5`, `packages/plugin/src/effect/registration.ts:12`, `packages/schema/src/tool.ts:80`, `packages/schema/src/location.ts:22`, `packages/core/src/session/model-request.ts:485`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Tool registration](./tools-system.md), [The plugin entrypoint](./plugin-entrypoint.md), [Lifecycle hooks](./lifecycle-hooks.md)

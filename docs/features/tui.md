@@ -4,7 +4,7 @@ title: Spectre TUI plugin
 description: Register Spectre's session panels, routing editor, and artifact gallery inside the OpenCode terminal UI.
 status: built
 owner: tui/index.tsx, tui/blade.tsx, tui/blade-layout.ts, tui/render.ts, tui/sidebar.tsx, tui/routing/, tui/savings/, tui/subagents/, tui/tools/, tui/artifacts/
-opencode: 2.6.0
+opencode: 2.6.3
 verified: 2026-12-08
 issues: 185, 219, 224
 ---
@@ -82,11 +82,11 @@ The host resolves the package's `./tui` export to `tui/index.tsx` and calls `set
 
 ## 3. How it integrates with OpenCode
 
-The pin is `@opencode/plugin` `2.6.0` (`package.json:48`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.6.0:<path>`.
+The pin is `@opencode/plugin` `2.6.3` (`package.json:48`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.6.3:<path>`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.6.0 `packages/plugin/src/tui/plugin.ts:12` |
+| `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.6.3 `packages/plugin/src/tui/plugin.ts:12` |
 | the TUI entry specifier `<name>/tui` | `"./tui": "./tui/index.tsx"` | `package.json:9`, resolved at `packages/plugin/src/host.ts:70` |
 | `context.keymap.layer` | six layers: one opener, five blade layers | `packages/plugin/src/tui/context.ts:475` |
 | `context.ui.slot` | eleven claims across `sidebar.content`, `session.composer.top`, `session.panel` | `packages/plugin/src/tui/context.ts:546`, slot map at `:196` |
@@ -352,11 +352,11 @@ grep -rn "context.options" tui/
 # no match: the plugin reads no option
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/plugin/src/host.ts | sed -n '70p'
+  show v2.6.3:packages/plugin/src/host.ts | sed -n '70p'
 #   const tui = entry(["tui"])
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/plugin/src/tui/plugin.ts | sed -n '5,14p'
+  show v2.6.3:packages/plugin/src/tui/plugin.ts | sed -n '5,14p'
 # export type Cleanup = () => Promise<void> | void
 # export interface Definition {
 #   readonly id: string
@@ -367,7 +367,7 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 # }
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/client/src/solid/data.ts | sed -n '2143,2146p'
+  show v2.6.3:packages/client/src/solid/data.ts | sed -n '2143,2146p'
 #       message: {
 #         list(sessionID: string) {
 #           return store.session.message[sessionID] ?? []
@@ -395,5 +395,5 @@ None measured.
 - **Entry points:** `tui/index.tsx:52`, `tui/index.tsx:21`, `tui/artifacts/index.ts:82`
 - **Internals:** `tui/blade.tsx:328`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:46`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:64`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`, `test/tui/skills-usage.test.ts`, `test/tui/skills-blade.test.ts`, `test/tui/skills-sidebar.test.ts`
-- **Upstream:** `@opencode/plugin` v2.6.0 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:70`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2143`
+- **Upstream:** `@opencode/plugin` v2.6.3 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:70`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2143`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)
