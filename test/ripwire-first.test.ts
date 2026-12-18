@@ -82,7 +82,8 @@ describe("ready context carries moment cues while native context carries none", 
       expect(text).toBe(contextRule({ kind: "ready", binary: bin, version: "0.7.2" }));
       expect(text).toContain("--exemplar=");
       expect(text).toContain("--impact=");
-      expect(text).toContain("--pack-task=");
+      expect(text).toContain('tools.spectre.ripwire({ action: "pack"');
+      expect(text).toContain("partition");
       expect(text).toContain("--stray-content");
       expect(text).toContain('tools.spectre.ripwire({ action: "check" })');
       expect(text).not.toContain("this session is native");

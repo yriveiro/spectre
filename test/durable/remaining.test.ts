@@ -261,6 +261,67 @@ exit 1
       memoriesOf(ctx).delete(session);
     });
   });
+
+  test("a completed pack records one pack, and a fresh-process wait re-runs without double-counting", async () => {
+    const dir = tempDir();
+    const packet = `<ctx-partitions schema="ripwire.pack-task/v1" partitions="2" requested="2" overlap_max="0.000" overlap_mean="0.000" shared_symbols="0" union_symbols="27" core_symbols="6" modules="19" total_bytes="40"><bundle role="core">core</bundle><bundle role="partition" i="1">one</bundle><bundle role="partition" i="2">two</bundle></ctx-partitions>`;
+    const packetFile = `${dir}/pack.xml`;
+    await Bun.write(packetFile, packet);
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+case "$*" in
+  *"--pack-task="*)
+    cat '${packetFile}'
+    exit 0
+    ;;
+esac
+exit 1
+`);
+
+    await withBinary(bin, async () => {
+      const values = new Map<string, Schema.Json>();
+      const ctx = readingContext(PROJECT, values, dir);
+      const found = phases(ripwire(ctx));
+      const packContext = toolContext("ses_durable_pack");
+      const session = packContext.sessionID;
+
+      const data = await run(
+        found.start(
+          { action: "pack", task: "pack before fan-out", partition: 2 } as never,
+          packContext,
+        ),
+      );
+      const first = await run(found.wait(data, packContext));
+      expect(first.output).toMatchObject({
+        action: "pack",
+        status: "packed",
+        partitions: 2,
+        requested: 2,
+      });
+
+      const before = await Effect.runPromise(recordsOf(makeStorage(values), PROJECT));
+      const row = before.find((one) => one.session === session);
+      expect(row?.packed).toBe(1);
+      expect(row?.lookups).toBe(1);
+
+      memoriesOf(ctx).delete(session);
+      const wire = JSON.parse(
+        JSON.stringify({ job: "job_absent_ripwire", input: (data as { input: unknown }).input }),
+      );
+      const fresh = await run(found.wait(wire as never, packContext));
+      expect(fresh.output).toEqual(first.output);
+
+      const after = await Effect.runPromise(recordsOf(makeStorage(values), PROJECT));
+      const replay = after.find((one) => one.session === session);
+      expect(replay?.packed).toBe(1);
+      expect(replay?.lookups).toBe(1);
+      expect(after).toHaveLength(before.length);
+      memoriesOf(ctx).delete(session);
+    });
+  });
 });
 
 describe("canvas across a suspend", () => {

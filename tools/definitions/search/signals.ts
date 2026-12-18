@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { hasPlainExtension, type SurfaceAsk, shellParse } from "./policy";
+import { hasPlainExtension, isWorkerAgent, type SurfaceAsk, shellParse } from "./policy";
 import { scope } from "./run";
 
 /**
@@ -311,6 +311,14 @@ export const subagentAsk = (
     child: spawned.sessionID,
     ...(ask.agent === undefined ? {} : { agent: ask.agent }),
   };
+};
+
+export const spawnAsk = (input: unknown): SurfaceAsk<"spawn"> | undefined => {
+  const ask = Option.getOrUndefined(decodeSubagent(input));
+  if (ask === undefined) return undefined;
+  if (ask.sessionID !== undefined && ask.sessionID !== "") return undefined;
+  if (ask.agent === undefined || !isWorkerAgent(ask.agent)) return undefined;
+  return { surface: "spawn", agent: ask.agent };
 };
 
 /** The `context` event: the tool names the request carries, which decides whether a reroute can run. */

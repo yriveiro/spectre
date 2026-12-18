@@ -27,6 +27,8 @@ const held = (): Memory => ({
   measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
+  spawns: 0,
+  packed: 0,
 });
 
 const env = (): Env => ({ health: ready });

@@ -70,6 +70,13 @@ The parent evaluates the task and asks `tools.spectre.routing` for a profile row
 
 A review wording in the description adds one more refusal. When the spawning agent is `spectre`, the child model shares the parent family, and another family is spendable, the guard refuses the pair. The host then checks depth, and a child spawns with the agent and model the call named. The child works and returns one of the two status lines.
 
+On a Spectre parent, the search guard counts new worker spawns
+(`spectre`, `spectre-lean`, `operator`, `wraith`) on `execute.before`. The
+third worker spawn without an observed
+`tools.spectre.ripwire({ action: "pack", task, partition })` refuses once with
+`Tool.Error`, and the next spawn passes. Resumes, stock children, and
+non-worker agents do not count (`tools/definitions/search/apply.ts:402`).
+
 `STATUS: DONE` ends the unit, and the parent reads `TOUCHED`, `VERIFIED`, and `OUTCOME`. `STATUS: ESCALATE` carries the reason and the options the child tried. The `context` hook decorates that report once, in place, with the resume instruction. The parent decides, then resumes the same child, and the child keeps its context and its model unless the parent passes a new one.
 
 ## 3. How it integrates with OpenCode

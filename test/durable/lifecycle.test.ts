@@ -298,6 +298,41 @@ exec sleep 30
       expect(died).toBe(true);
     });
   });
+
+  test("a cancelled pack kills its running child", async () => {
+    const dir = tempDir();
+    const pidFile = join(dir, "child.pid");
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+echo $$ > "${pidFile}"
+exec sleep 30
+`);
+
+    await withBinary(bin, async () => {
+      const ctx = readingContext(PROJECT, new Map(), dir);
+      const found = phases(ripwire(ctx));
+      const data = await Effect.runPromise(
+        found.start(
+          { action: "pack", task: "pack before fan-out", partition: 2 } as never,
+          context,
+        ),
+      );
+
+      const wrote = await waitFor(async () => Bun.file(pidFile).exists());
+      expect(wrote).toBe(true);
+      const pid = Number((await Bun.file(pidFile).text()).trim());
+      expect(pid).toBeGreaterThan(0);
+      expect(alive(pid)).toBe(true);
+
+      await Effect.runPromise(found.cancel(data, context));
+
+      const died = await waitFor(async () => !alive(pid));
+      expect(died).toBe(true);
+    });
+  });
 });
 
 describe("a pr payload round-trips through the wire", () => {

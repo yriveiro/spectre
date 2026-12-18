@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
-import { attachMeasure, recordsOf } from "../../tools/definitions/search/measure";
+import { attachMeasure, recordPackOnce, recordsOf } from "../../tools/definitions/search/measure";
 import {
   endOfWorkSyncedOf,
   memoriesOf,
@@ -399,6 +399,30 @@ describe("a ripwire lookup records its measurement", () => {
     });
   });
 
+  test("a shell pack-task counts a lookup and leaves packed at zero", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_pack_shell";
+      await Effect.runPromise(
+        after.callback(
+          afterEvent(
+            "shell",
+            { command: 'ripwire . --pack-task="map" --partition=2' },
+            name,
+            "call_m_pack_shell",
+            { output: "core" },
+          ),
+        ),
+      );
+
+      const row = await stored(after, name);
+      expect(row?.lookups).toBe(1);
+      expect(row?.packed).toBe(0);
+      memories.delete(Session.ID.make(name));
+    });
+  });
+
   test("a help call is recorded and is not a lookup", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
@@ -413,6 +437,28 @@ describe("a ripwire lookup records its measurement", () => {
       expect(row?.measured).toEqual({});
       memories.delete(Session.ID.make(name));
     });
+  });
+});
+
+describe("recordPackOnce is idempotent per checkID", () => {
+  test("recording the same checkID twice increments packed and lookups once", async () => {
+    const values = new Map();
+    const storage = makeStorage(values);
+    const session = Session.ID.make("ses_measure_pack_once");
+    const first = await Effect.runPromise(
+      recordPackOnce(storage, PROJECT, session, "check_pack_once"),
+    );
+    const second = await Effect.runPromise(
+      recordPackOnce(storage, PROJECT, session, "check_pack_once"),
+    );
+    const rows = await Effect.runPromise(recordsOf(storage, PROJECT));
+
+    expect(first).toBe(true);
+    expect(second).toBe(false);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.session).toBe(session);
+    expect(rows[0]?.packed).toBe(1);
+    expect(rows[0]?.lookups).toBe(1);
   });
 });
 

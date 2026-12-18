@@ -66,9 +66,9 @@ and a rule inside `decide` would claim a policy that no `Ask` describes.
 | ------- | ------------- | ------------ |
 | `session.context` | the request tools, the code edits, the measurements, probe health | writes `contextRule(health)` with ready moment cues or the native fallback, plus the end-of-work nudge |
 | `session.context` | the tool list | replaces `grep` with `ripgrep` |
-| `tool.execute.before` | `grep`, `ripgrep`, shell, `read`, `edit`, `write` | reroutes a search, and refuses a gate once |
+| `tool.execute.before` | `grep`, `ripgrep`, shell, `read`, `edit`, `write`, `subagent` | reroutes a search, counts worker spawns and refuses a third without a pack once, and refuses a gate once |
 | `tool.execute.after` | a completed call | writes the durable usage record |
-| `tools.spectre.ripwire` | edited code (`check`) or the usage record (`report`) | runs `--quality-delta --scope` and `--test-gate --json`, or names the session and the missing verb |
+| `tools.spectre.ripwire` | edited code (`check`), the task (`pack`), or the usage record (`report`) | runs `--quality-delta --scope` and `--test-gate --json`, carves a task into `partition` slices, or names the session and the missing verb |
 
 Every hook row above runs only when the session's agent is one `agents/index.ts`
 registers. The tools themselves are the exception, because a call to them is the
@@ -138,7 +138,19 @@ A child running as a Spectre agent receives the same `session.context` rule and
 moment cues. A `general` or `explore` child is a stock session and none of this
 reaches it.
 
-### 6. A session that changed no code file
+### 6. Fan-out after two workers
+
+```text
+subagent spawn       pass, spawns 1, subagents 1
+subagent spawn       pass, spawns 2, subagents 2
+subagent spawn       refuse fanout once, names the pack action
+tools.spectre.ripwire({ action: "pack", task, partition })  packed 1
+subagent spawn       pass, spawns 4
+```
+
+The third worker spawn refuses once until `tools.spectre.ripwire({ action: "pack", task, partition })` returns an exit 0 packet, then the next spawn passes. Resumes, non-worker children and a native session do not count.
+
+### 7. A session that changed no code file
 
 ```text
 edit README.md  pass, editedCode 0
@@ -178,11 +190,12 @@ First match wins, in `decide`. Rows 1 to 3 sit above every other row.
 | 22 | read · not code, outside the root, after a lookup, after a pass, after an edit, or the gate spent | pass with that reason |
 | 23 | read · the first code read of a session, with no lookup | refuse `read` once |
 | 24 | edit, write, subagent, a completed search | pass, observe only |
+| 25 | spawn · a worker spawn with two prior spawns, no pack, and the gate unspent | refuse `fanout` once; otherwise pass and count |
 
 `Memory` holds the session state: the search bit, the lookups, the asked
 patterns with their outcome, the reads, the edited paths, the code edit count,
-the two measurements, the gates already spent, and the subagent count.
-`remember` is the only writer.
+the two measurements, the gates already spent, the subagent count, the worker
+spawn count, and the observed pack count. `remember` is the only writer.
 
 A measurement records the code-edit count it ran at, so `fresh` is a comparison
 of two integers and not a timestamp. A delta older than the last code edit does
@@ -198,9 +211,10 @@ not count, and a doc edit does not invalidate it.
 | shell landing | refuse once, pass | no code edit, gate spent, measurement fresh | `test/search/land-gate.test.ts` "doc only passes; delta only refuses; both fresh passes" |
 | `read` | refuse once, pass | not code, outside root, lookup, pass, edit, gate spent | `test/search/read-gate.test.ts` "a README passes; the first code read refuses; the second passes" |
 | shell `ripwire` | pass, observe | `--help` and `--version` count nothing | `test/search/land-gate.test.ts` "a shell pair writes no measurement and the landing refuses" |
-| `tools.spectre.ripwire` | check, report | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating` | `test/search/report.test.ts` "check runs delta and test-gate; report audits sessions" |
+| `tools.spectre.ripwire` | check, pack, report | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating`, refused invalid pack input | `test/search/report.test.ts` "check runs delta and test-gate; report audits sessions", `test/search/pack.test.ts` "fields, answer, summary, Memory.packed and usage packed are recorded" |
 | `edit`, `write` | pass, observe | no gate; the record is the only output | `test/search/measure.test.ts` "mutation counts and the record holds the path" |
-| `subagent` | pass, observe | no gate; the count feeds the report | `test/search/measure.test.ts` "a child counts once; a follow-up does not" |
+| `subagent` spawn | refuse once, pass | resumes, non-workers and native sessions pass; a pack clears the gate | `test/search/fanout-gate.test.ts` "the third spawn refuses, the fourth passes" |
+| `subagent` | pass, observe | no gate on the after hook; the count feeds the report | `test/search/measure.test.ts` "a child counts once; a follow-up does not" |
 | `spectre_pr` | no row | `execute.before` sees `execute`, not `spectre_pr` | `test/pr/compose.test.ts` "each measurement gets its own validation row" |
 
 The shell row is a tool rename on `tool.execute.before`, not a rewrite in
@@ -229,7 +243,7 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--lego` | taught | the `contextRule(ready)` new-symbol cue |
 | `--stray-content` | taught | the `contextRule(ready)` branch-cleanup cue |
 | `--doctor` | taught, and surfaced by the probe | the `absent` and `stale` notes, and `ripwire/SKILL.md` |
-| `--pack-task --partition` | taught | the `contextRule(ready)` fan-out cue; the report measures it against the subagent count |
+| `--pack-task --partition` | enforced, via `pack` and the spawn gate | `tools.spectre.ripwire({ action: "pack", task, partition })` before a third worker spawn; the report measures it against the subagent count |
 
 No row claims that a hook enforces a verb it cannot see. The landing gate
 enforces that both measurements ran after the last change. It does not claim the
@@ -279,5 +293,3 @@ details explicitly.
   The question is whether it misses a search that matters.
 - Does the `grep` request rename land in every provider and Code Mode setting?
   The host code says yes. No scripted model proves it yet.
-- Should `--pack-task --partition` become a hard gate at the third subagent
-  call? The false-positive cost is a fan-out of two.

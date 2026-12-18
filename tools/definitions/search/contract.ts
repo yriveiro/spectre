@@ -23,9 +23,14 @@ any file the code index does not hold. It takes ripgrep's regular expression
 syntax or literal text matching. For a symbol, a definition, a call site, or
 "where is this implemented", call \`spectre_search\` first. Pass one existing file or directory in \`path\`; put multi-folder globs such as \`{test,scripts}/**\` in \`include\`.`,
   sentinel: `[spectre_search] this ripgrep was a code search, so spectre_search answered it.`,
-  ripwire: `Run pre-landing ripwire quality-delta and reach-grade test-gate checks, or audit session ripwire usage.
-Default action=check runs ripwire --quality-delta (16 kinds, coupling included) scoped to the edited paths and --test-gate --json over them, returning the done verdict, gating regressions, new-symbol debt rows, the measured at SHA, tests to run with hops and run_unknown, floors, caps, graph gauges and untested blast radius before commit or PR. Pass action=report to list project sessions that skipped ripwire verbs.`,
+  ripwire: `Run pre-landing ripwire quality-delta and test-gate checks, pack before fan-out, or audit session ripwire usage.
+Default action=check runs ripwire --quality-delta (16 kinds, coupling included) scoped to the edited paths and --test-gate --json over them, returning the done verdict, gating regressions, new-symbol debt rows, the measured at SHA, tests to run with hops and run_unknown, floors, caps, graph gauges and untested blast radius before commit or PR. Pass action=pack with task and partition (2 to 16) before a third worker spawn. Pass action=report to list project sessions that skipped ripwire verbs.`,
 };
+
+export const PACK_USAGE = `pack needs a non-blank task and an integer partition from 2 to 16: tools.spectre.ripwire({ action: "pack", task: "<task>", partition: 2 })`;
+
+export const fanoutRefusal = (): string =>
+  `This session spawned two worker agents without packing the task. Before spawning a third worker, call \`tools.spectre.ripwire({ action: "pack", task, partition })\` in \`execute\`. The gate refuses once, then passes.`;
 
 export const END_OF_WORK = `This session holds code edits and no measurement since the last one. Before the change lands, call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\`. The landing gate refuses the first commit, push or PR until the check ran after the last mutation and covered every edited path.`;
 

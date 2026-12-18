@@ -46,6 +46,7 @@ import {
   type ReadResultShape,
   readAsk,
   shellAsk,
+  spawnAsk,
 } from "./signals";
 import { endOfWorkSyncedOf, markRerouted, memoriesOf, memoryOf, remember } from "./state";
 
@@ -192,6 +193,8 @@ const askOf = (root: string, event: ToolBefore): Ask | undefined => {
     case "edit":
     case "write":
       return mutateAsk(event.input, event.tool, root);
+    case "subagent":
+      return spawnAsk(event.input);
     case "spectre_pr":
       return prLandingAsk(event.input);
     default:

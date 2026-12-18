@@ -23,7 +23,27 @@ import {
 
 const DELTA = "ripwire . --quality-delta";
 const LOOKUP = "ripwire . --for=<task>";
-const FANOUT = "ripwire . --pack-task=<task> --partition=<n>";
+const FANOUT = 'tools.spectre.ripwire({ action: "pack", task, partition })';
+
+const PACK_PACKET = `<ctx-partitions schema="ripwire.pack-task/v1" partitions="2" requested="2" overlap_max="0.000" overlap_mean="0.000" shared_symbols="0" union_symbols="27" core_symbols="6" modules="19" total_bytes="40"><bundle role="core">core</bundle><bundle role="partition" i="1">one</bundle><bundle role="partition" i="2">two</bundle></ctx-partitions>`;
+
+const packBin = async (): Promise<string> => {
+  const packetFile = `${tempDir()}/pack.xml`;
+  await Bun.write(packetFile, PACK_PACKET);
+  return makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+case "$*" in
+  *"--pack-task="*)
+    cat '${packetFile}'
+    exit 0
+    ;;
+esac
+exit 1
+`);
+};
 
 const callReport = (values: Map<string, Schema.Json>, project: string = PROJECT) =>
   Effect.runPromise(
@@ -205,8 +225,8 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
     });
   });
 
-  test("a session with two spawns and no fan-out is named, while a single spawn or nocturna/sicko is not, and pack-task clears it", async () => {
-    const bin = await makeBin(READY_BIN);
+  test("a session with two spawns and no fan-out is named, while a single spawn or nocturna/sicko is not, a shell pack does not clear it, and an observed pack does", async () => {
+    const bin = await packBin();
     await withBinary(bin, async () => {
       const after = await afterOn();
       const name = "ses_report_fanout";
@@ -253,13 +273,25 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
             "shell",
             { command: 'ripwire . --pack-task="map" --partition=2' },
             name,
-            "call_report_pack",
+            "call_report_shell_pack",
             {
               output: "core",
             },
           ),
         ),
       );
+      expect((await readReport(after.values)).output.findings).toEqual([
+        { session: name, count: 2, missing: FANOUT },
+      ]);
+
+      const dir = tempDir();
+      const packed = await Effect.runPromise(
+        ripwire(readCtx(after.project, after.values, dir)).execute(
+          { action: "pack", task: "map", partition: 2 },
+          toolContext(name),
+        ),
+      );
+      expect(packed.output).toMatchObject({ action: "pack", status: "packed" });
 
       expect((await readReport(after.values)).output.findings).toEqual([]);
       memories.delete(Session.ID.make(name));

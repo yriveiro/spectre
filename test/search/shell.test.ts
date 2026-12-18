@@ -27,6 +27,8 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
+  spawns: 0,
+  packed: 0,
   ...overrides,
 });
 

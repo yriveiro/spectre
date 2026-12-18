@@ -94,11 +94,8 @@ export const recordsOf = (
 
 type Change =
   | { readonly kind: "search"; readonly outcome: Outcome }
-  | {
-      readonly kind: "ripwire";
-      readonly lookup: boolean;
-      readonly fanout: boolean;
-    }
+  | { readonly kind: "ripwire"; readonly lookup: boolean }
+  | { readonly kind: "pack" }
   | {
       readonly kind: "check";
       readonly delta: number;
@@ -159,12 +156,14 @@ const merged = (record: UsageRecord, change: Change): UsageRecord => {
       return { ...record, lookups: record.lookups + 1, outcome: change.outcome };
     case "ripwire": {
       if (!change.lookup) return record;
+      return { ...record, lookups: record.lookups + 1 };
+    }
+    case "pack":
       return {
         ...record,
         lookups: record.lookups + 1,
-        packed: record.packed + (change.fanout ? 1 : 0),
+        packed: record.packed + 1,
       };
-    }
     case "check":
       return {
         ...record,
@@ -231,25 +230,15 @@ const write = (
     }),
   );
 
-export const recordCheckOnce = (
+const recordOnce = (
   storage: Plugin.Context["storage"] | undefined,
   project: string,
   session: Session.ID,
-  measured: { readonly delta: number; readonly testGate?: number; readonly coversSession: boolean },
+  change: Change,
   checkID: string,
 ): Effect.Effect<boolean> => {
   if (storage === undefined) return Effect.succeed(true);
-  const event: Observed = {
-    session,
-    changes: [
-      {
-        kind: "check",
-        delta: measured.delta,
-        ...(measured.testGate === undefined ? {} : { testGate: measured.testGate }),
-        coversSession: measured.coversSession,
-      },
-    ],
-  };
+  const event: Observed = { session, changes: [change] };
   return writes.withPermits(1)(
     Effect.gen(function* () {
       const raw = yield* storage.get(checksKey(project));
@@ -265,6 +254,33 @@ export const recordCheckOnce = (
     }),
   );
 };
+
+export const recordCheckOnce = (
+  storage: Plugin.Context["storage"] | undefined,
+  project: string,
+  session: Session.ID,
+  measured: { readonly delta: number; readonly testGate?: number; readonly coversSession: boolean },
+  checkID: string,
+): Effect.Effect<boolean> =>
+  recordOnce(
+    storage,
+    project,
+    session,
+    {
+      kind: "check",
+      delta: measured.delta,
+      ...(measured.testGate === undefined ? {} : { testGate: measured.testGate }),
+      coversSession: measured.coversSession,
+    },
+    checkID,
+  );
+
+export const recordPackOnce = (
+  storage: Plugin.Context["storage"] | undefined,
+  project: string,
+  session: Session.ID,
+  checkID: string,
+): Effect.Effect<boolean> => recordOnce(storage, project, session, { kind: "pack" }, checkID);
 
 const SearchInput = Schema.Struct({
   query: Schema.optional(Schema.String),
@@ -344,8 +360,7 @@ const readEvent = (event: ToolAfter, root: string): Observation | undefined => {
     case "shell": {
       const ask = shellAsk(event.input);
       if (ask === undefined || ask.parsed.kind !== "ripwire") return undefined;
-      const { lookup, fanout } = ask.parsed;
-      return { change: { kind: "ripwire", lookup, fanout } };
+      return { change: { kind: "ripwire", lookup: ask.parsed.lookup } };
     }
     case "read": {
       const ask = readAsk(event.input, root);

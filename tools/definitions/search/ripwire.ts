@@ -2,21 +2,29 @@ import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Duration, Effect, Schema } from "effect";
 import { durableTool, jsonCodec } from "#tools/jobs";
 import { Process } from "#tools/process";
-import { CONTRACT, INSTALL } from "./contract";
+import { CONTRACT, INSTALL, PACK_USAGE } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
-import { recordCheckOnce, recordsOf, type UsageRecord } from "./measure";
+import { recordCheckOnce, recordPackOnce, recordsOf, type UsageRecord } from "./measure";
 import { codeMutationOf, type Health } from "./policy";
 import { rootOf } from "./root";
 import { scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { codePath } from "./signals";
 import { memoryOf, remember } from "./state";
-import { parseDelta, parseTestGate, scopeArgOf, type TestGate, testRowPaths } from "./wire";
+import {
+  type Pack,
+  parseDelta,
+  parsePack,
+  parseTestGate,
+  scopeArgOf,
+  type TestGate,
+  testRowPaths,
+} from "./wire";
 
 export const RipwireInput = Schema.Struct({
-  action: Schema.optionalKey(Schema.Literals(["check", "report"])).annotate({
+  action: Schema.optionalKey(Schema.Literals(["check", "report", "pack"])).annotate({
     description:
-      "Defaults to `check` (run --quality-delta --scope and --test-gate --json on edited code). `report` audits session usage records.",
+      "Defaults to `check` (run --quality-delta --scope and --test-gate --json on edited code). `pack` carves `task` into `partition` slices for fan-out. `report` audits session usage records.",
   }),
   paths: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
     description: "Optional project-relative code paths to check instead of session memory.",
@@ -24,6 +32,12 @@ export const RipwireInput = Schema.Struct({
   range: Schema.optionalKey(Schema.String).annotate({
     description:
       "Optional git revision or two-dot range (such as `main..HEAD`) for `--quality-delta=<range>`.",
+  }),
+  task: Schema.optionalKey(Schema.String).annotate({
+    description: 'Required for `action: "pack"`: the task text to carve into slices.',
+  }),
+  partition: Schema.optionalKey(Schema.Number).annotate({
+    description: 'Required for `action: "pack"`: an integer slice count from 2 to 16.',
   }),
 });
 
@@ -96,16 +110,35 @@ const ReportResult = Schema.Struct({
   summary: Schema.String,
 });
 
-export const RipwireOutput = Schema.Union([CheckResult, ReportResult]);
+const PackResult = Schema.Struct({
+  action: Schema.Literals(["pack"]),
+  status: Schema.Literals(["packed", "partial", "absent", "refused"]),
+  partitions: Schema.Number,
+  requested: Schema.Number,
+  overlapMax: Schema.optionalKey(Schema.String),
+  overlapMean: Schema.optionalKey(Schema.String),
+  sharedSymbols: Schema.optionalKey(Schema.Number),
+  unionSymbols: Schema.optionalKey(Schema.Number),
+  coreSymbols: Schema.optionalKey(Schema.Number),
+  modules: Schema.optionalKey(Schema.Number),
+  totalBytes: Schema.optionalKey(Schema.Number),
+  bytes: Schema.Number,
+  answer: Schema.String,
+  commands: Schema.Array(Schema.String),
+  summary: Schema.String,
+});
+
+export const RipwireOutput = Schema.Union([CheckResult, ReportResult, PackResult]);
 
 type Finding = typeof Finding.Type;
 type CheckOutput = typeof CheckResult.Type;
+type PackOutput = typeof PackResult.Type;
 type TestRunRow = typeof TestRunRow.Type;
 type UntestedRow = typeof UntestedRow.Type;
 
 const DELTA = "ripwire . --quality-delta";
 const LOOKUP = "ripwire . --for=<task>";
-const FANOUT = "ripwire . --pack-task=<task> --partition=<n>";
+const FANOUT = 'tools.spectre.ripwire({ action: "pack", task, partition })';
 
 const deltaFresh = (record: UsageRecord): boolean =>
   record.measured.delta !== undefined && record.measured.delta >= record.edits;
@@ -684,6 +717,145 @@ const absentSummary = (health: Exclude<Health, { readonly kind: "ready" }>): str
     ? `${health.binary} is version ${health.version}, older than 0.7.2. Run ripwire --doctor.`
     : `${health.why}. Install it:\n${INSTALL}`;
 
+const recordCompletedPack = (
+  ctx: Plugin.Context,
+  sessionID: Tool.Context["sessionID"],
+  checkID: string,
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const prev = memoryOf(ctx, sessionID);
+    yield* recordPackOnce(ctx.storage, ctx.location.project.id, sessionID, checkID);
+    remember(ctx, sessionID, {
+      ...prev,
+      touched: prev.touched + 1,
+      packed: Math.max(prev.packed, 1),
+    });
+  });
+
+const packParts = (pack: Pack): Array<string> => {
+  const parts = [`partitions=${pack.partitions}`, `requested=${pack.requested}`];
+  if (pack.overlapMax !== undefined) parts.push(`overlap_max=${pack.overlapMax}`);
+  if (pack.overlapMean !== undefined) parts.push(`overlap_mean=${pack.overlapMean}`);
+  if (pack.sharedSymbols !== undefined) parts.push(`shared_symbols=${pack.sharedSymbols}`);
+  if (pack.unionSymbols !== undefined) parts.push(`union_symbols=${pack.unionSymbols}`);
+  if (pack.coreSymbols !== undefined) parts.push(`core_symbols=${pack.coreSymbols}`);
+  if (pack.modules !== undefined) parts.push(`modules=${pack.modules}`);
+  if (pack.totalBytes !== undefined) parts.push(`total_bytes=${pack.totalBytes}`);
+  return parts;
+};
+
+const packOutput = (
+  status: PackOutput["status"],
+  parts: ReadonlyArray<string>,
+  command: string | undefined,
+  requested: number,
+  answer: string,
+  pack?: Pack,
+): PackOutput => {
+  const bytes = answer === "" ? 0 : new TextEncoder().encode(answer).byteLength;
+  const summaryParts = [...parts, ...(bytes === 0 ? [] : [`bytes=${bytes}`])];
+  return {
+    action: "pack",
+    status,
+    partitions: pack?.partitions ?? 0,
+    requested: pack?.requested ?? requested,
+    ...(pack?.overlapMax === undefined ? {} : { overlapMax: pack.overlapMax }),
+    ...(pack?.overlapMean === undefined ? {} : { overlapMean: pack.overlapMean }),
+    ...(pack?.sharedSymbols === undefined ? {} : { sharedSymbols: pack.sharedSymbols }),
+    ...(pack?.unionSymbols === undefined ? {} : { unionSymbols: pack.unionSymbols }),
+    ...(pack?.coreSymbols === undefined ? {} : { coreSymbols: pack.coreSymbols }),
+    ...(pack?.modules === undefined ? {} : { modules: pack.modules }),
+    ...(pack?.totalBytes === undefined ? {} : { totalBytes: pack.totalBytes }),
+    bytes,
+    answer,
+    commands: command === undefined ? [] : [command],
+    summary: `ripwire pack (${status}): ${summaryParts.join(" ")}`,
+  };
+};
+
+const validPartition = (value: number | undefined): value is number =>
+  value !== undefined && Number.isInteger(value) && value >= 2 && value <= 16;
+
+const runPack = (
+  ctx: Plugin.Context,
+  input: typeof RipwireInput.Type,
+  context: Tool.Context,
+  checkID: string,
+) =>
+  Effect.gen(function* () {
+    const task = input.task?.trim() ?? "";
+    if (task === "" || !validPartition(input.partition)) {
+      const output = packOutput("refused", [PACK_USAGE], undefined, 0, "");
+      return { output, content: output.summary };
+    }
+    const partition = input.partition;
+    const root = yield* rootOf(ctx, context.sessionID);
+    yield* ctx.permission.assert({
+      sessionID: context.sessionID,
+      agent: context.agent,
+      action: "read",
+      resources: [root],
+      source: { type: "tool", messageID: context.messageID, id: context.id },
+    });
+    const svc = yield* Search;
+    const health = yield* svc.probe();
+    if (health.kind !== "ready") {
+      const output = packOutput("absent", [absentSummary(health)], undefined, partition, "");
+      return { output, content: output.summary };
+    }
+    const argv = [health.binary, root, `--pack-task=${task}`, `--partition=${partition}`];
+    const command = argv.join(" ");
+    const outcome = yield* spawnRipwire(argv, root, 20_000);
+    if (!outcome.ok) {
+      const status: PackOutput["status"] = outcome.timedOut ? "partial" : "refused";
+      const output = packOutput(
+        status,
+        [failureMessage("ripwire --pack-task", outcome)],
+        command,
+        partition,
+        "",
+      );
+      return { output, content: output.summary };
+    }
+    if (outcome.code !== 0) {
+      const output = packOutput(
+        "refused",
+        [failureMessage("ripwire --pack-task", outcome)],
+        command,
+        partition,
+        "",
+      );
+      return { output, content: output.summary };
+    }
+    const parsed = parsePack(outcome.stdout);
+    if (parsed.kind !== "parsed") {
+      const output = packOutput(
+        "partial",
+        ["ripwire --pack-task returned no parsable <ctx-partitions> packet."],
+        command,
+        partition,
+        "",
+      );
+      return { output, content: output.summary };
+    }
+    const pack = parsed.pack;
+    if (pack.partitions !== pack.requested || pack.partitions < 1) {
+      const output = packOutput(
+        "partial",
+        [`partitions=${pack.partitions} requested=${pack.requested} do not match`],
+        command,
+        partition,
+        "",
+        pack,
+      );
+      return { output, content: output.summary };
+    }
+    const answer = outcome.stdout;
+    const output = packOutput("packed", packParts(pack), command, partition, answer, pack);
+    yield* recordCompletedPack(ctx, context.sessionID, checkID);
+    return { output, content: `${output.summary}\n\n${answer}` };
+  });
+
 const runCheck = (
   ctx: Plugin.Context,
   input: typeof RipwireInput.Type,
@@ -796,10 +968,16 @@ const runRipwire = (
   ctx: Plugin.Context,
   payload: typeof RipwirePayload.Type,
   context: Tool.Context,
-): Effect.Effect<RipwireResult, Tool.Error, Search | Process> =>
-  (payload.input.action ?? "check") === "report"
-    ? runReport(ctx)
-    : runCheck(ctx, payload.input, context, payload.checkID);
+): Effect.Effect<RipwireResult, Tool.Error, Search | Process> => {
+  switch (payload.input.action ?? "check") {
+    case "pack":
+      return runPack(ctx, payload.input, context, payload.checkID);
+    case "report":
+      return runReport(ctx);
+    default:
+      return runCheck(ctx, payload.input, context, payload.checkID);
+  }
+};
 
 export const ripwire = (
   ctx: Plugin.Context,

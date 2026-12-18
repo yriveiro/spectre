@@ -6,9 +6,11 @@ import {
   decide,
   type Env,
   type Health,
+  isWorkerAgent,
   judge,
   type Memory,
   shellParse,
+  WORKER_AGENTS,
 } from "../../tools/definitions/search/policy";
 
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.2" };
@@ -27,6 +29,8 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
+  spawns: 0,
+  packed: 0,
   ...overrides,
 });
 
@@ -451,7 +455,8 @@ describe("decide, the context surface", () => {
     expect(rule).toContain("--exemplar=");
     expect(rule).toContain("ripwire . --impact=<sym> --uses=<sym>");
     expect(rule).toContain("--impact=");
-    expect(rule).toContain("--pack-task=");
+    expect(rule).toContain('tools.spectre.ripwire({ action: "pack"');
+    expect(rule).toContain("partition");
     expect(rule).toContain("--stray-content");
     expect(rule).toContain('tools.spectre.ripwire({ action: "check" })');
     expect(rule).toContain("pass `range` for a branch");
@@ -470,8 +475,8 @@ describe("decide, the context surface", () => {
     expect(rule).not.toContain("--test-gate");
   });
 
-  test("the ready rule stays at or below 1,184 chars and the native rule at or below 475", () => {
-    expect(contextRule(ready).length).toBeLessThanOrEqual(1184);
+  test("the ready rule stays at or below 1,089 chars and the native rule at or below 475", () => {
+    expect(contextRule(ready).length).toBeLessThanOrEqual(1089);
     expect(contextRule(absent).length).toBeLessThanOrEqual(475);
   });
 
@@ -613,6 +618,62 @@ describe("decide, the read surface", () => {
     expect(first.next.spent.has("read")).toBe(true);
     expect(first.next.reads).toBe(0);
     expect(read({ spent: new Set(["read"]) }).verdict).toEqual({ kind: "pass", why: "gate-spent" });
+  });
+});
+
+describe("decide, the spawn surface", () => {
+  const spawn = (overrides?: Partial<Memory>, health: Health = ready) =>
+    decide({ surface: "spawn", agent: "spectre" }, held(overrides), env({ health }));
+
+  test("the first two worker spawns pass and count", () => {
+    const first = spawn();
+    expect(first.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(first.next.spawns).toBe(1);
+    const second = spawn({ spawns: 1 });
+    expect(second.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(second.next.spawns).toBe(2);
+  });
+
+  test("the third worker spawn refuses once with the pack tool message, and the fourth passes", () => {
+    const third = spawn({ spawns: 2 });
+    expect(third.verdict.kind).toBe("refuse");
+    if (third.verdict.kind !== "refuse") throw new Error("expected a refusal");
+    expect(third.verdict.gate).toBe("fanout");
+    expect(third.verdict.message).toContain("spawned two worker agents");
+    expect(third.verdict.message).toContain(
+      'tools.spectre.ripwire({ action: "pack", task, partition })',
+    );
+    expect(third.verdict.message).toContain("refuses once");
+    expect(third.next.spawns).toBe(3);
+    expect(third.next.spent.has("fanout")).toBe(true);
+
+    const fourth = spawn(third.next);
+    expect(fourth.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(fourth.next.spawns).toBe(4);
+  });
+
+  test("a packed session passes without spending the gate", () => {
+    const decision = spawn({ spawns: 2, packed: 1 });
+    expect(decision.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(decision.next.spawns).toBe(3);
+    expect(decision.next.spent.has("fanout")).toBe(false);
+  });
+
+  test("without a ready instrument the spawn passes as no-instrument without counting or spending", () => {
+    for (const health of [absent, stale]) {
+      const decision = spawn({ spawns: 2 }, health);
+      expect(decision.verdict).toEqual({ kind: "pass", why: "no-instrument" });
+      expect(decision.next.spawns).toBe(2);
+      expect(decision.next.spent.has("fanout")).toBe(false);
+    }
+  });
+
+  test("the worker predicate names only the four worker agents", () => {
+    expect(WORKER_AGENTS).toEqual(["spectre", "spectre-lean", "operator", "wraith"]);
+    for (const agent of WORKER_AGENTS) expect(isWorkerAgent(agent)).toBe(true);
+    for (const agent of ["nocturna", "sicko", "mnemonic", "explore", "build", ""]) {
+      expect(isWorkerAgent(agent)).toBe(false);
+    }
   });
 });
 

@@ -4,6 +4,22 @@ export type Reported<A> =
   | { readonly kind: "reported"; readonly value: A }
   | { readonly kind: "missing" };
 
+export interface Pack {
+  readonly partitions: number;
+  readonly requested: number;
+  readonly overlapMax?: string;
+  readonly overlapMean?: string;
+  readonly sharedSymbols?: number;
+  readonly unionSymbols?: number;
+  readonly coreSymbols?: number;
+  readonly modules?: number;
+  readonly totalBytes?: number;
+}
+
+export type PackParse =
+  | { readonly kind: "parsed"; readonly pack: Pack }
+  | { readonly kind: "unparsed" };
+
 export interface TestGateTestRow {
   readonly p: string | ReadonlyArray<string>;
   readonly hops: Reported<number>;
@@ -454,5 +470,41 @@ export const parseBatch = (raw: string): BatchOutcome | undefined => {
     hasMore: header.get("has_more") === "1",
     overCeiling: header.get("over_ceiling") === "1",
     complete: closed && rows.length === shown,
+  };
+};
+
+export const parsePack = (raw: string): PackParse => {
+  const open = /<ctx-partitions\b([^>]*)>/.exec(raw);
+  if (open === null || !raw.includes("</ctx-partitions>")) return { kind: "unparsed" };
+  const attrs = parseAttrs(open[1] ?? "");
+  const numberAttr = (name: string): number | undefined => {
+    const value = attrs.get(name);
+    if (value === undefined) return undefined;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+  const partitions = numberAttr("partitions");
+  const requested = numberAttr("requested");
+  if (partitions === undefined || requested === undefined) return { kind: "unparsed" };
+  const overlapMax = attrs.get("overlap_max");
+  const overlapMean = attrs.get("overlap_mean");
+  const sharedSymbols = numberAttr("shared_symbols");
+  const unionSymbols = numberAttr("union_symbols");
+  const coreSymbols = numberAttr("core_symbols");
+  const modules = numberAttr("modules");
+  const totalBytes = numberAttr("total_bytes");
+  return {
+    kind: "parsed",
+    pack: {
+      partitions,
+      requested,
+      ...(overlapMax === undefined ? {} : { overlapMax }),
+      ...(overlapMean === undefined ? {} : { overlapMean }),
+      ...(sharedSymbols === undefined ? {} : { sharedSymbols }),
+      ...(unionSymbols === undefined ? {} : { unionSymbols }),
+      ...(coreSymbols === undefined ? {} : { coreSymbols }),
+      ...(modules === undefined ? {} : { modules }),
+      ...(totalBytes === undefined ? {} : { totalBytes }),
+    },
   };
 };

@@ -1,4 +1,11 @@
-import { CONTRACT, END_OF_WORK, landRefusal, readRefusal, shellReadRefusal } from "./contract";
+import {
+  CONTRACT,
+  END_OF_WORK,
+  fanoutRefusal,
+  landRefusal,
+  readRefusal,
+  shellReadRefusal,
+} from "./contract";
 
 export type TextAsk = {
   readonly pattern: string;
@@ -179,7 +186,6 @@ export type ShellAsk =
       readonly kind: "ripwire";
       readonly command: string;
       readonly lookup: boolean;
-      readonly fanout: boolean;
     }
   | {
       readonly kind: "read";
@@ -214,7 +220,20 @@ export type Ask =
       readonly insideRoot?: boolean;
     }
   | { readonly surface: "subagent"; readonly child: string; readonly agent?: string }
+  | { readonly surface: "spawn"; readonly agent: WorkerAgent }
   | { readonly surface: "complete"; readonly text: string; readonly outcome: Outcome };
+
+export type WorkerAgent = "spectre" | "spectre-lean" | "operator" | "wraith";
+
+export const WORKER_AGENTS: readonly WorkerAgent[] = [
+  "spectre",
+  "spectre-lean",
+  "operator",
+  "wraith",
+];
+
+export const isWorkerAgent = (agent: string): agent is WorkerAgent =>
+  WORKER_AGENTS.some((one) => one === agent);
 
 /** One arm of `Ask`, so a reader can name the surface it read. */
 export type SurfaceAsk<Surface extends Ask["surface"]> = Extract<
@@ -259,7 +278,7 @@ export type Verdict =
     }
   | {
       readonly kind: "refuse";
-      readonly gate: "read" | "land" | "spectre";
+      readonly gate: "read" | "land" | "fanout" | "spectre";
       readonly message: string;
     }
   | { readonly kind: "prose"; readonly key: "rule" | "end-of-work"; readonly text: string };
@@ -311,8 +330,10 @@ export interface Memory {
   readonly mutation: number;
   readonly codeMutation?: number;
   readonly measured: Measured;
-  readonly spent: Set<"read" | "land">;
+  readonly spent: Set<"read" | "land" | "fanout">;
   readonly subagents: number;
+  readonly spawns: number;
+  readonly packed: number;
   readonly shunted?: ReadonlyMap<string, ShuntFileState>;
   readonly shellReadRefused?: ReadonlySet<string>;
 }
@@ -330,9 +351,6 @@ const LANDING: ReadonlyArray<ReadonlyArray<string>> = [
   ["git", "rebase", "--continue"],
   ["gh", "pr", "create"],
 ];
-
-const hasFlag = (words: ReadonlyArray<string>, flag: string): boolean =>
-  words.some((word) => word === flag || word.startsWith(`${flag}=`));
 
 const startsWith = (words: ReadonlyArray<string>, prefix: ReadonlyArray<string>): boolean =>
   prefix.every((word, index) => words[index] === word);
@@ -1020,7 +1038,6 @@ const classifySegment = (segment: string, command: string, single: boolean): She
       kind: "ripwire",
       command,
       lookup: !words.some((word) => word === "--help" || word === "--version"),
-      fanout: hasFlag(words, "--pack-task") || hasFlag(words, "--partition"),
     };
   }
   if (isShellReadBinary(name)) {
@@ -1045,7 +1062,6 @@ const mergeRipwireSegments = (
   kind: "ripwire",
   command,
   lookup: items.some((one) => one.lookup),
-  fanout: items.some((one) => one.fanout),
 });
 
 const segmentWords = (segment: string): ReadonlyArray<string> | undefined => {
@@ -1100,10 +1116,10 @@ const NATIVE =
   "ripwire is not on PATH, so this session is native: `spectre_search` answers `absent` with the install line, and the native tools complete the task.";
 
 const MOMENTS = [
-  '- Task / symbol / call-site lookup: `spectre_search({ query })` returns an answer-first page with `<act read="path:l-e,..."/>` for parallel ranged Reads; ripwire routes the question (`where is \\`sym\\` defined` to defs, `who calls \\`sym\\`` to callers, a quoted text to grep) and an exact or tiny answer says `stop=`; `name@lang` disambiguates multi-language repos.',
+  '- Task / symbol / call-site lookup: `spectre_search({ query })` returns an answer-first page with `<act read="path:l-e,..."/>`; ripwire routes the question (`where is \\`sym\\` defined` to defs, `who calls \\`sym\\`` to callers, a quoted text to grep) and an exact or tiny answer says `stop=`; `name@lang` disambiguates multi-language repos.',
   "- New symbol: `ripwire . --exemplar=<task>` or `--lego=<iface>`.",
   "- Contract edit: `ripwire . --impact=<sym> --uses=<sym>`, then `--edit-check=<file:sym>`.",
-  "- Subagent fan-out: `ripwire . --pack-task=<task> --partition=<n>`.",
+  '- Subagent fan-out: `tools.spectre.ripwire({ action: "pack", task, partition })`.',
   "- Branch cleanup: `ripwire . --stray-content` before `--plan`.",
   '- Before commit/PR: call `tools.spectre.ripwire({ action: "check" })` in `execute` (pass `range` for a branch).',
 ].join("\n");
@@ -1272,6 +1288,21 @@ const onSubagent = (memory: Memory): Decision => ({
   next: { ...memory, subagents: memory.subagents + 1 },
 });
 
+export const onSpawn = (memory: Memory): Decision => {
+  if (memory.spawns >= 2 && memory.packed === 0 && !memory.spent.has("fanout")) {
+    const spent = new Set(memory.spent);
+    spent.add("fanout");
+    return {
+      verdict: { kind: "refuse", gate: "fanout", message: fanoutRefusal() },
+      next: { ...memory, spawns: memory.spawns + 1, spent },
+    };
+  }
+  return {
+    verdict: { kind: "pass", why: "not-a-gate" },
+    next: { ...memory, spawns: memory.spawns + 1 },
+  };
+};
+
 const onComplete = (ask: SurfaceAsk<"complete">, memory: Memory): Decision => {
   const asked = new Map(memory.asked);
   if (ask.text !== "") asked.set(ask.text, { kind: "answered", outcome: ask.outcome });
@@ -1310,6 +1341,8 @@ export const decide = (ask: Ask, memory: Memory, env: Env): Decision => {
       return onMutate(ask, memory);
     case "subagent":
       return onSubagent(memory);
+    case "spawn":
+      return onSpawn(memory);
     case "complete":
       return onComplete(ask, memory);
   }
