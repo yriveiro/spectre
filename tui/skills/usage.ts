@@ -10,7 +10,6 @@ export type LoadedSkill = {
   readonly name: string;
   readonly loads: number;
   readonly byTrigger: Readonly<Record<SkillTrigger, number>>;
-  readonly last?: SkillTrigger;
 };
 
 export type SkillReport = {
@@ -26,14 +25,19 @@ export type SkillRow = {
   readonly inCatalog: boolean;
   readonly loads: number;
   readonly byTrigger: Readonly<Record<SkillTrigger, number>>;
-  readonly last?: SkillTrigger;
+};
+
+export type SkillCounts = {
+  readonly loaded: number;
+  readonly catalog: number;
+  readonly inCatalog: number;
+  readonly orphans: number;
 };
 
 type Entry = {
   id: string;
   name?: string;
   byTrigger: Record<SkillTrigger, number>;
-  last?: SkillTrigger;
 };
 
 const stringField = (value: unknown, key: string): string | undefined => {
@@ -51,7 +55,6 @@ const recorderFor =
   (id, trigger, name) => {
     const entry = entries.get(id) ?? { id, byTrigger: zeroTriggers() };
     entry.byTrigger[trigger] += 1;
-    entry.last = trigger;
     if (name !== undefined && name.length > 0) entry.name = name;
     entries.set(id, entry);
   };
@@ -109,7 +112,6 @@ export const skillUsage = (
         name: entry.name ?? entry.id,
         loads,
         byTrigger: entry.byTrigger,
-        ...(entry.last === undefined ? {} : { last: entry.last }),
       };
     })
     .sort((a, b) => b.loads - a.loads || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -121,44 +123,41 @@ export const skillUsage = (
 };
 
 /**
- * Every catalog skill joined with what the session loaded of it, loaded
- * first. A skill the session loaded but the catalog no longer lists stays
- * as a row of its own: the transcript says it ran, and the table must not
- * pretend otherwise.
+ * The skills this session loaded, joined to the catalog entry when the
+ * catalog lists the id. A loaded skill the catalog does not list stays as a
+ * row of its own: the transcript says it ran, and the table must not pretend
+ * otherwise. Unloaded catalog entries stay out of the panel.
  */
 export const skillRows = (
-  catalog: ReadonlyArray<SkillInfo>,
+  catalog: ReadonlyArray<SkillInfo> | undefined,
   report: SkillReport,
 ): ReadonlyArray<SkillRow> => {
-  const loadedByID = new Map(report.loaded.map((one) => [one.id, one]));
-  const rows: Array<SkillRow> = catalog.map((info) => {
-    const hit = loadedByID.get(info.id);
-    return {
-      id: info.id,
-      name: info.name,
-      ...(info.description === undefined ? {} : { description: info.description }),
-      inCatalog: true,
-      loads: hit?.loads ?? 0,
-      byTrigger: hit?.byTrigger ?? zeroTriggers(),
-      ...(hit?.last === undefined ? {} : { last: hit.last }),
-    };
-  });
-  for (const hit of report.loaded) {
-    if (rows.some((row) => row.id === hit.id)) continue;
-    rows.push({
-      id: hit.id,
-      name: hit.name,
-      inCatalog: false,
-      loads: hit.loads,
-      byTrigger: hit.byTrigger,
-      ...(hit.last === undefined ? {} : { last: hit.last }),
-    });
-  }
-  return rows.sort(
-    (a, b) =>
-      Number(b.loads > 0) - Number(a.loads > 0) ||
-      b.loads - a.loads ||
-      a.name.localeCompare(b.name) ||
-      a.id.localeCompare(b.id),
-  );
+  const infoByID = new Map((catalog ?? []).map((one) => [one.id, one]));
+  return report.loaded
+    .map((one): SkillRow => {
+      const info = infoByID.get(one.id);
+      return {
+        id: one.id,
+        name: info?.name ?? one.name,
+        ...(info?.description === undefined ? {} : { description: info.description }),
+        inCatalog: info !== undefined,
+        loads: one.loads,
+        byTrigger: one.byTrigger,
+      };
+    })
+    .sort((a, b) => b.loads - a.loads || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+};
+
+export const skillCounts = (
+  catalog: ReadonlyArray<SkillInfo> | undefined,
+  report: SkillReport,
+): SkillCounts => {
+  const listed = new Set((catalog ?? []).map((one) => one.id));
+  const inCatalog = report.loaded.filter((one) => listed.has(one.id)).length;
+  return {
+    loaded: report.loaded.length,
+    catalog: catalog?.length ?? 0,
+    inCatalog,
+    orphans: catalog === undefined ? 0 : report.loaded.length - inCatalog,
+  };
 };

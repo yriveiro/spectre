@@ -5,7 +5,7 @@ description: Register Spectre's session panels, routing editor, and artifact gal
 status: built
 owner: tui/index.tsx, tui/blade.tsx, tui/blade-layout.ts, tui/render.ts, tui/sidebar.tsx, tui/routing/, tui/savings/, tui/subagents/, tui/tools/, tui/artifacts/
 opencode: 2.6.3
-verified: 2026-12-08
+verified: 2026-12-18
 issues: 185, 219, 224
 ---
 
@@ -27,7 +27,7 @@ issues: 185, 219, 224
 | OpenCode surface | `context.keymap.layer`, `context.ui.slot`, `context.ui.panel.open`, `context.ui.router`, `context.ui.dialog`, `context.ui.toast`, `context.ui.format`, `context.ui.model`, `context.storage.store`, `context.data.session`, `context.data.location`, `context.data.project`, `context.client`, `context.theme`, `context.renderer` |
 | Entry points | `Routing` in the palette and as `/routing`, `Artifact Search` and `Artifact Gallery` in the palette, five sidebar blocks, five `session.panel` surfaces |
 | Configuration | none for the plugin. The routing editor reads and writes `spectre.json` for the session's directory, and a write follows the linked worktree's main checkout |
-| Tests | `test/tui/` holds 21 files and 207 tests |
+| Tests | `test/tui/` holds 21 files and 233 tests |
 
 ## 1. Problem
 
@@ -282,10 +282,10 @@ registerTranscriptSidebarPanel<Report>(input: {
 | --- | --- | --- | --- | --- |
 | `name` | `"spectre.skills"` | yes | none | the panel id, declared at `tui/skills/index.tsx:8` |
 | `viewKey` | `"skills.view"` | yes | `{ open: true }` | the block's fold state |
-| `report` | `(messages, boundary) => SkillReport` | yes | none | `skillUsage`, joined to the catalog by `skillRows` |
-| `keys` | blade layer | yes | none | `escape`, `up`, `down`, `enter` for the fold, and `/` for the filter input |
+| `report` | `(messages, boundary) => SkillReport` | yes | none | `skillUsage`; `skillRows` joins the loaded skills to catalog entries |
+| `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `/` for the filter input |
 
-- **Returns / effects:** columns `skill`, `status`, `loads`, and `via`, with loaded skills first. `enter` folds the description and the trigger counts (`tui/skills/blade.tsx:88`). `/` focuses the filter input under the title rule. Typing filters by id, name, and description (`tui/skills/blade.tsx:45`). `enter` and `escape` leave the input without closing the panel. The catalog sync fires when `skill.list` is unset or empty (`tui/skills/index.tsx:17`). The block hides when the session loaded nothing and the catalog is empty (`tui/skills/sidebar.tsx:31`).
+- **Returns / effects:** rows show only the skills the session loaded, joined to catalog entries by id. Columns are `skill`, `loads`, and `via`. There is no `status` column. The `via` column lists nonzero trigger counts as `tool ×2 · prompt ×1` in tool, prompt, and direct order. `enter` has no binding. The detail band shows the selected row description under the wrapped `about` label. There is no detail table. `/` focuses the filter input under the title rule. Typing filters loaded rows by id, name, and description (`tui/skills/blade.tsx:42`). `enter` and `escape` leave the input without closing the panel. The summary reports loaded catalog skills, total loads, orphans, and a trigger legend. The catalog sync fires once per location when `skill.list` is unset (`tui/skills/index.tsx:25`). It does not fire for an empty list. The sidebar block hides until the session loaded at least one skill (`tui/skills/sidebar.tsx:27`). Orphan rows stay visible and count in the summary.
 - **Errors:** none. A failed or streaming `skill` call loads nothing. A skill the session loaded but the catalog no longer lists keeps its own row.
 
 ### Opener and artifact commands
@@ -344,8 +344,8 @@ The host keeps the cleanup that `setup` returns and disposes with it when the pl
 ## 8. Evidence
 ```sh
 bun test test/tui
-# 207 pass, 0 fail, 1116 expect() calls
-# Ran 207 tests across 21 files.
+# 233 pass, 0 fail, 1257 expect() calls
+# Ran 233 tests across 21 files.
 bun run docs.check -- docs/features/tui.md
 # docs check: 1 page(s) pass frontmatter, headings, gap tables, mermaid, links, references, citations, length, and prose
 grep -rn "context.options" tui/
@@ -393,7 +393,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tui/index.tsx:52`, `tui/index.tsx:21`, `tui/artifacts/index.ts:82`
-- **Internals:** `tui/blade.tsx:328`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:46`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:64`, `tui/artifacts/server.ts:669`
+- **Internals:** `tui/blade.tsx:328`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:46`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:71`, `tui/artifacts/server.ts:669`
 - **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`, `test/tui/skills-usage.test.ts`, `test/tui/skills-blade.test.ts`, `test/tui/skills-sidebar.test.ts`
 - **Upstream:** `@opencode/plugin` v2.6.3 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:70`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2143`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)

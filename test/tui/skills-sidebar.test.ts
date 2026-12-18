@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import type { SkillInfo } from "@opencode/client";
 import type { Plugin } from "@opencode/plugin/tui";
 import { RGBA } from "@opentui/core";
+import type { JSX } from "@opentui/solid";
 import { testRender } from "@opentui/solid";
 import { createSignal } from "solid-js";
-import { type SkillCounts, skillsSidebar } from "../../tui/skills/sidebar.tsx";
-import type { SkillReport } from "../../tui/skills/usage.ts";
+import { h } from "../../tui/render.ts";
+import { registerSkills } from "../../tui/skills/index.tsx";
+import { skillsSidebar } from "../../tui/skills/sidebar.tsx";
+import type { SkillCounts, SkillRow } from "../../tui/skills/usage.ts";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
 
@@ -12,20 +16,25 @@ const theme = {
   text: { base: BASE, muted: BASE, faint: BASE },
 } as unknown as Plugin.Context["theme"];
 
-const report: SkillReport = {
-  loaded: [
-    {
-      id: "tdd",
-      name: "tdd",
-      loads: 2,
-      byTrigger: { tool: 2, prompt: 0, direct: 0 },
-      last: "tool",
-    },
-  ],
+const loadedRow: SkillRow = {
+  id: "tdd",
+  name: "tdd",
+  description: "Failing test first",
+  inCatalog: true,
   loads: 2,
+  byTrigger: { tool: 1, prompt: 1, direct: 0 },
 };
 
-const counts: SkillCounts = { loaded: 1, total: 2 };
+const orphanRow: SkillRow = {
+  id: "gone-skill",
+  name: "gone-skill",
+  inCatalog: false,
+  loads: 1,
+  byTrigger: { tool: 0, prompt: 0, direct: 1 },
+};
+
+const counts: SkillCounts = { loaded: 1, catalog: 2, inCatalog: 1, orphans: 0 };
+const orphanCounts: SkillCounts = { loaded: 2, catalog: 2, inCatalog: 1, orphans: 1 };
 
 const at = (frame: string, needle: string): { readonly x: number; readonly y: number } => {
   const lines = frame.split("\n");
@@ -43,7 +52,7 @@ describe("skills sidebar", () => {
       () =>
         skillsSidebar({
           theme,
-          report: () => report,
+          rows: () => [loadedRow],
           counts: () => counts,
           open,
           onToggle: () => undefined,
@@ -54,6 +63,28 @@ describe("skills sidebar", () => {
     await setup.renderOnce();
     const frame = setup.captureCharFrame();
     expect(frame).toContain("▶ Skills (1/2 loaded)");
+    expect(frame).not.toContain("tdd");
+    expect(frame).not.toContain("×2");
+    await setup.dispose();
+  });
+
+  test("the collapsed header appends the orphan count when one exists", async () => {
+    const [open] = createSignal(false);
+    const setup = await testRender(
+      () =>
+        skillsSidebar({
+          theme,
+          rows: () => [loadedRow, orphanRow],
+          counts: () => orphanCounts,
+          open,
+          onToggle: () => undefined,
+          onOpenPanel: () => undefined,
+        }),
+      { width: 60, height: 12 },
+    );
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("▶ Skills (1/2 loaded +1)");
     expect(frame).not.toContain("tdd");
     await setup.dispose();
   });
@@ -66,8 +97,8 @@ describe("skills sidebar", () => {
       () =>
         skillsSidebar({
           theme,
-          report: () => report,
-          counts: () => counts,
+          rows: () => [loadedRow, orphanRow],
+          counts: () => orphanCounts,
           open,
           onToggle: () => {
             toggled += 1;
@@ -81,22 +112,25 @@ describe("skills sidebar", () => {
     await setup.renderOnce();
     const frame = setup.captureCharFrame();
     expect(frame).toContain("tdd");
-    expect(frame).toContain("see all skills");
-    const action = at(frame, "see all skills");
+    expect(frame).toContain("×2");
+    expect(frame).toContain("gone-skill");
+    expect(frame).toContain("×1");
+    expect(frame).toContain("see skill statistics");
+    const action = at(frame, "see skill statistics");
     await setup.mockMouse.click(action.x, action.y);
     expect(opened).toBe(1);
     expect(toggled).toBe(0);
     await setup.dispose();
   });
 
-  test("the block hides when nothing loaded and the catalog is empty", async () => {
+  test("the block hides when nothing loaded even with a non-empty catalog", async () => {
     const [open] = createSignal(true);
     const setup = await testRender(
       () =>
         skillsSidebar({
           theme,
-          report: () => ({ loaded: [], loads: 0 }),
-          counts: () => ({ loaded: 0, total: 0 }),
+          rows: () => [],
+          counts: () => ({ loaded: 0, catalog: 2, inCatalog: 0, orphans: 0 }),
           open,
           onToggle: () => undefined,
           onOpenPanel: () => undefined,
@@ -104,7 +138,65 @@ describe("skills sidebar", () => {
       { width: 60, height: 12 },
     );
     await setup.renderOnce();
-    expect(setup.captureCharFrame()).not.toContain("Skills");
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toContain("Skills");
+    expect(frame).not.toContain("see skill statistics");
     await setup.dispose();
+  });
+
+  test("registerSkills syncs an unset catalog once per location and skips an empty one", async () => {
+    let syncs = 0;
+    let directory = "/project";
+    let skills: ReadonlyArray<SkillInfo> | undefined;
+    let sidebar: ((slot: { sessionID: string }) => unknown) | undefined;
+    const context = {
+      theme,
+      storage: { store: () => [{ open: true }, () => Promise.resolve()] },
+      data: {
+        session: {
+          get: () => ({ title: "draft session", location: { directory } }),
+          message: { list: () => [] },
+        },
+        location: {
+          skill: {
+            list: () => skills,
+            sync: () => {
+              syncs += 1;
+              return Promise.resolve();
+            },
+          },
+        },
+      },
+      ui: {
+        panel: { open: () => undefined },
+        slot: (claim: { append?: string; render: (slot: { sessionID: string }) => unknown }) => {
+          if (claim.append === "sidebar.content") sidebar = claim.render;
+          return () => undefined;
+        },
+      },
+    } as unknown as Plugin.Context;
+    const renderSidebar = async () => {
+      const element = sidebar?.({ sessionID: "ses_1" }) as JSX.Element;
+      const setup = await testRender(() => h("box", { width: "100%" }, element), {
+        width: 60,
+        height: 12,
+      });
+      await setup.renderOnce();
+      await setup.dispose();
+    };
+    const stop = registerSkills(context);
+    await renderSidebar();
+    await renderSidebar();
+    expect(syncs).toBe(1);
+    directory = "/other";
+    await renderSidebar();
+    expect(syncs).toBe(2);
+    stop();
+    syncs = 0;
+    skills = [];
+    const stopEmpty = registerSkills(context);
+    await renderSidebar();
+    expect(syncs).toBe(0);
+    stopEmpty();
   });
 });
