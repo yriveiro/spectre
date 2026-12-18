@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   batchLines,
+  parseBatch,
   parseDelta,
   parseTestGate,
   scopeArgOf,
@@ -399,5 +400,103 @@ describe("batchLines", () => {
       payload: "for:a:b",
       count: 1,
     });
+  });
+});
+
+describe("parseBatch", () => {
+  test("decodes mixed ok and err rows with XML entities", () => {
+    const xml =
+      '<batch n="3" requested="3" cap="16"><q i="0" ok="1"><defs n="batchLines"/></q><q i="1" verb="find_symbol" ok="0" err="symbol not found &apos;a&lt;b&gt;c&amp;d&quot;e&quot;&apos;"/><q i="2" ok="1"><grep n="attachSearch"/></q></batch>';
+    const parsed = parseBatch(xml);
+    expect(parsed).toMatchObject({
+      total: 3,
+      shown: 3,
+      answered: 2,
+      hasMore: false,
+      overCeiling: false,
+      complete: true,
+    });
+    expect(parsed?.failed).toEqual([
+      {
+        index: 1,
+        verb: "find_symbol",
+        ok: false,
+        why: "symbol not found 'a<b>c&d\"e\"'",
+      },
+    ]);
+  });
+
+  test("all rows failed still parses with answered zero", () => {
+    const xml =
+      '<batch n="2" requested="2" cap="16"><q i="0" verb="find_symbol" ok="0" err="symbol not found: zzzz"/><q i="1" verb="grep" ok="0" err="no hits"/></batch>';
+    const parsed = parseBatch(xml);
+    expect(parsed).toMatchObject({
+      total: 2,
+      shown: 2,
+      answered: 0,
+      hasMore: false,
+      overCeiling: false,
+      complete: true,
+    });
+    expect(parsed?.failed).toEqual([
+      { index: 0, verb: "find_symbol", ok: false, why: "symbol not found: zzzz" },
+      { index: 1, verb: "grep", ok: false, why: "no hits" },
+    ]);
+  });
+
+  test("reads has_more and over_ceiling with the shown count", () => {
+    const xml =
+      '<batch n="3" requested="3" cap="16" shown="1" has_more="1" over_ceiling="1"><q i="0" ok="1"><defs n="batchLines"/></q></batch>';
+    const parsed = parseBatch(xml);
+    expect(parsed).toMatchObject({
+      total: 3,
+      shown: 1,
+      answered: 1,
+      hasMore: true,
+      overCeiling: true,
+    });
+    expect(parsed?.failed).toEqual([]);
+  });
+
+  test("skips q tags inside CDATA", () => {
+    const xml =
+      '<batch n="1" requested="1" cap="16"><q i="0" ok="1"><grep><![CDATA[<q i="1" ok="0" err="fake"/>]]></grep></q></batch>';
+    const parsed = parseBatch(xml);
+    expect(parsed).toMatchObject({
+      total: 1,
+      shown: 1,
+      answered: 1,
+      failed: [],
+      complete: true,
+    });
+  });
+
+  test("truncated or missing closing tag sets complete false", () => {
+    const missingClose = parseBatch(
+      '<batch n="2" requested="2" cap="16" shown="2"><q i="0" ok="1"><defs n="a"/></q><q i="1" ok="1"><defs n="b"/></q>',
+    );
+    expect(missingClose).toBeDefined();
+    expect(missingClose?.complete).toBe(false);
+    expect(missingClose?.answered).toBe(2);
+
+    const truncated = parseBatch(
+      '<batch n="2" requested="2" cap="16" shown="2"><q i="0" ok="1"><defs n="a"/></q><q i="1" ok="0" err="cut off',
+    );
+    expect(truncated).toBeDefined();
+    expect(truncated?.complete).toBe(false);
+
+    const shortRows = parseBatch(
+      '<batch n="2" requested="2" cap="16" shown="2"><q i="0" ok="1"><defs n="a"/></q></batch>',
+    );
+    expect(shortRows).toBeDefined();
+    expect(shortRows?.shown).toBe(2);
+    expect(shortRows?.complete).toBe(false);
+  });
+
+  test("returns undefined when no batch root is present", () => {
+    expect(parseBatch("")).toBeUndefined();
+    expect(parseBatch("not xml")).toBeUndefined();
+    expect(parseBatch('<grep pattern="x"/>')).toBeUndefined();
+    expect(parseBatch('<q i="0" ok="1"/>')).toBeUndefined();
   });
 });

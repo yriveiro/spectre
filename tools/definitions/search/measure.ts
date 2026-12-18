@@ -274,6 +274,9 @@ const SearchInput = Schema.Struct({
   uses: Schema.optional(Schema.String),
   around: Schema.optional(Schema.String),
   at: Schema.optional(Schema.String),
+  queries: Schema.optional(
+    Schema.Array(Schema.Struct({ verb: Schema.String, arg: Schema.String })),
+  ),
 });
 
 const SearchAnswer = Schema.Struct({
@@ -319,6 +322,7 @@ const readSearch = (event: ToolAfter): Observation | undefined => {
     input?.uses ??
     input?.around ??
     input?.at ??
+    input?.queries?.map((query) => `${query.verb}:${query.arg}`).join("\n") ??
     "";
   return {
     ask: { surface: "complete", text, outcome: answer.status },

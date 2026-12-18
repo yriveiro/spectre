@@ -313,6 +313,36 @@ describe("a graph search records its selector text", () => {
   });
 });
 
+describe("a batch search records its payload text", () => {
+  test("stores the joined verb:arg payload as the asked text and counts one lookup", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_batch";
+      const queries = [
+        { verb: "for", arg: "decide" },
+        { verb: "impact", arg: "parseAffected" },
+      ];
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("spectre_search", { queries }, name, "call_m_batch", { status: "answered" }),
+        ),
+      );
+
+      const memory = memories.get(Session.ID.make(name));
+      expect(memory?.touched).toBe(1);
+      expect(memory?.asked.size).toBe(1);
+      expect(memory?.asked.get("for:decide\nimpact:parseAffected")).toEqual({
+        kind: "answered",
+        outcome: "answered",
+      });
+      expect((await stored(after, name))?.lookups).toBe(1);
+      expect((await stored(after, name))?.outcome).toBe("answered");
+      memories.delete(Session.ID.make(name));
+    });
+  });
+});
+
 describe("a ripwire lookup records its measurement", () => {
   test("a shell ripwire delta counts a lookup and leaves measured unchanged", async () => {
     const bin = await makeBin(READY_BIN);

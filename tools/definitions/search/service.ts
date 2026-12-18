@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Context, Effect, Layer } from "effect";
 import { Process } from "#tools/process";
@@ -9,6 +11,7 @@ import { probeWith } from "./probe";
 import { rootOf } from "./root";
 import { type RunResult, run, scope } from "./run";
 import { reroutedOf } from "./state";
+import { type BatchLines, batchLines, parseBatch } from "./wire";
 
 type SearchResult = Tool.Result<typeof SearchOutput>;
 
@@ -86,6 +89,21 @@ const routeOf = (input: SearchInputValue): SelectedRoute | undefined => {
   return { route: { kind: "literal", text }, verb: "grep", reason: "pattern" };
 };
 
+const batchMessage = (built: Extract<BatchLines, { readonly ok: false }>): string => {
+  switch (built.why) {
+    case "empty":
+      return "`queries` is empty; pass at least one { verb, arg } lookup.";
+    case "too-many":
+      return "`queries` holds more than 8 lookups; pass at most 8.";
+    case "unknown-verb":
+      return `\`queries\` index ${built.index ?? 0} has an unknown verb; it is not one of ripwire's 18 read verbs.`;
+    case "empty-arg":
+      return `\`queries\` index ${built.index ?? 0} has an empty arg.`;
+    case "newline":
+      return `\`queries\` index ${built.index ?? 0} has a newline in arg.`;
+  }
+};
+
 const ignoredOf = (input: SearchInputValue): string => {
   const ignored: Array<string> = [];
   if (input.include !== undefined) ignored.push("include");
@@ -115,10 +133,14 @@ const contentOf = (output: {
   return `[spectre_search:${output.status}] (${output.reason}) ${output.note ?? ""}`.trim();
 };
 
-const refusedOutput = (reason: string, note: string) => {
+const refusedOutput = (
+  reason: string,
+  note: string,
+  verb: (typeof SearchOutput.Type)["verb"] = "grep",
+) => {
   const output = {
     tool: "spectre_search" as const,
-    verb: "grep" as const,
+    verb,
     status: "refused" as const,
     command: "",
     answer: "",
@@ -261,6 +283,65 @@ const formatSearchResult = (
   return { output, content: contentOf(output) };
 };
 
+type BatchFile =
+  | { readonly kind: "file"; readonly path: string }
+  | { readonly kind: "write-failed" };
+
+const batchFileOf = (payload: string): Effect.Effect<BatchFile> =>
+  Effect.gen(function* () {
+    const path = join(Bun.env.TMPDIR ?? "/tmp", `spectre-ripwire-batch-${crypto.randomUUID()}.txt`);
+    const wrote = yield* Effect.result(
+      Effect.tryPromise({ try: () => Bun.write(path, payload), catch: (cause) => cause }),
+    );
+    return wrote._tag === "Success" ? { kind: "file", path } : { kind: "write-failed" };
+  });
+
+const removeBatchFile = (file: BatchFile): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    if (file.kind === "write-failed") return;
+    yield* Effect.result(
+      Effect.tryPromise({ try: () => rm(file.path, { force: true }), catch: (cause) => cause }),
+    );
+  });
+
+const formatBatch = (selected: SelectedRoute, result: RunResult, ignored: string) => {
+  let status = result.status;
+  const notes: Array<string> = result.note === undefined || result.note === "" ? [] : [result.note];
+  if (status === "answered" || status === "partial") {
+    const outcome = parseBatch(result.answer);
+    if (outcome === undefined) {
+      status = "partial";
+      notes.push(
+        "ripwire returned a batch answer this tool could not parse, so the sub-answers are untrusted.",
+      );
+    } else {
+      if (outcome.hasMore || !outcome.complete) {
+        status = "partial";
+        notes.push(
+          `ripwire returned ${outcome.shown} of ${outcome.total} sub-answers (has_more=${outcome.hasMore ? 1 : 0}); narrow the sub-queries.`,
+        );
+      }
+      if (outcome.failed.length > 0 && outcome.answered === 0) {
+        status = "refused";
+        notes.push(`All ${outcome.total} queries failed.`);
+      } else if (outcome.failed.length > 0) {
+        notes.push(`${outcome.failed.length} of ${outcome.total} queries failed.`);
+      }
+    }
+  }
+  const note = notes.length === 0 ? undefined : notes.join(" ");
+  const output = {
+    tool: "spectre_search" as const,
+    verb: selected.verb,
+    status,
+    command: result.command,
+    answer: result.answer,
+    reason: selected.reason,
+    ...withIgnored(note, ignored),
+  };
+  return { output, content: contentOf(output) };
+};
+
 const runSearch = (ctx: Plugin.Context) =>
   Effect.fn("spectre.search.run")(function* (input: SearchInputValue, context: Tool.Context) {
     const root = yield* rootOf(ctx, context.sessionID);
@@ -296,6 +377,41 @@ const runSearch = (ctx: Plugin.Context) =>
     if (problem !== undefined) return refusedOutput("invalid-arg", problem);
 
     const selected = routeOf(input);
+    if (selected === undefined && input.queries !== undefined) {
+      const built = batchLines(input.queries);
+      if (!built.ok) return refusedOutput("invalid-queries", batchMessage(built), "batch");
+      const batchArgs = {
+        ctx,
+        binary: health.binary,
+        sessionID: context.sessionID,
+        root,
+        scoped,
+        ...(input.budget === undefined ? {} : { budget: input.budget }),
+        ...(input.page === undefined ? {} : { page: input.page }),
+        ...(input.fresh === undefined ? {} : { fresh: input.fresh }),
+      };
+      return yield* Effect.acquireUseRelease(
+        batchFileOf(built.payload),
+        (file) =>
+          Effect.gen(function* () {
+            if (file.kind === "write-failed") {
+              return refusedOutput(
+                "batch-file",
+                "Could not write the batch lookup file under the temp directory, so nothing ran.",
+                "batch",
+              );
+            }
+            const batchSelected: SelectedRoute = {
+              route: { kind: "batch", file: file.path },
+              verb: "batch",
+              reason: "queries",
+            };
+            const result = yield* runSearchRoute({ ...batchArgs, route: batchSelected.route });
+            return formatBatch(batchSelected, result, ignoredOf(input));
+          }),
+        removeBatchFile,
+      );
+    }
     if (selected === undefined) {
       return refusedOutput(
         "empty-query",

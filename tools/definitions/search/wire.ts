@@ -322,3 +322,137 @@ export const batchLines = (queries: ReadonlyArray<BatchQuery>): BatchLines => {
   }
   return { ok: true, payload: lines.join("\n"), count: lines.length };
 };
+
+export interface BatchFailedQuery {
+  readonly index: number;
+  readonly verb: string;
+  readonly ok: false;
+  readonly why?: string;
+}
+
+export interface BatchOutcome {
+  readonly total: number;
+  readonly shown: number;
+  readonly answered: number;
+  readonly failed: ReadonlyArray<BatchFailedQuery>;
+  readonly hasMore: boolean;
+  readonly overCeiling: boolean;
+  readonly complete: boolean;
+}
+
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  apos: "'",
+  quot: '"',
+  lt: "<",
+  gt: ">",
+  amp: "&",
+};
+
+const decodeXml = (raw: string): string =>
+  raw.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, name: string) => {
+    if (name.startsWith("#x") || name.startsWith("#X")) {
+      const code = Number.parseInt(name.slice(2), 16);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    if (name.startsWith("#")) {
+      const code = Number.parseInt(name.slice(1), 10);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    return XML_ENTITIES[name] ?? whole;
+  });
+
+const parseAttrs = (tag: string): ReadonlyMap<string, string> => {
+  const attrs = new Map<string, string>();
+  for (const match of tag.matchAll(/([A-Za-z_][\w:-]*)\s*=\s*"([^"]*)"/g)) {
+    const name = match[1];
+    const value = match[2];
+    if (name !== undefined && value !== undefined) attrs.set(name, value);
+  }
+  return attrs;
+};
+
+const tagEnd = (source: string, from: number): number => {
+  let quote: '"' | "'" | undefined;
+  for (let index = from; index < source.length; index += 1) {
+    const char = source[index];
+    if (quote !== undefined) {
+      if (char === quote) quote = undefined;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (char === ">") return index;
+  }
+  return -1;
+};
+
+const scanQRows = (source: string): ReadonlyArray<ReadonlyMap<string, string>> => {
+  const rows: Array<ReadonlyMap<string, string>> = [];
+  let index = 0;
+  while (index < source.length) {
+    if (source.startsWith("<![CDATA[", index)) {
+      const end = source.indexOf("]]>", index + 9);
+      if (end === -1) break;
+      index = end + 3;
+      continue;
+    }
+    if (source.startsWith("<!--", index)) {
+      const end = source.indexOf("-->", index + 4);
+      if (end === -1) break;
+      index = end + 3;
+      continue;
+    }
+    const isQ = source.startsWith("<q", index) && /[\s/>]/.test(source[index + 2] ?? "");
+    if (!isQ) {
+      index += 1;
+      continue;
+    }
+    const end = tagEnd(source, index + 2);
+    if (end === -1) break;
+    rows.push(parseAttrs(source.slice(index + 2, end)));
+    index = end + 1;
+  }
+  return rows;
+};
+
+export const parseBatch = (raw: string): BatchOutcome | undefined => {
+  const open = /<batch\b([^>]*)>/.exec(raw);
+  if (open === null) return undefined;
+  const header = parseAttrs(open[1] ?? "");
+  const source = raw.slice((open.index ?? 0) + open[0].length);
+  const rows = scanQRows(source);
+  const attrNumber = (name: string): number | undefined => {
+    const value = header.get(name);
+    if (value === undefined) return undefined;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+  const total = attrNumber("n") ?? rows.length;
+  const shown = attrNumber("shown") ?? total;
+  const answered = rows.filter((row) => row.get("ok") === "1").length;
+  const failed: Array<BatchFailedQuery> = [];
+  for (const [position, row] of rows.entries()) {
+    if (row.get("ok") === "1") continue;
+    const indexRaw = row.get("i");
+    const index = indexRaw !== undefined && /^\d+$/.test(indexRaw) ? Number(indexRaw) : position;
+    const err = row.get("err");
+    failed.push({
+      index,
+      verb: row.get("verb") ?? "",
+      ok: false,
+      ...(err === undefined ? {} : { why: decodeXml(err) }),
+    });
+  }
+  const closed = source.includes("</batch>");
+  return {
+    total,
+    shown,
+    answered,
+    failed,
+    hasMore: header.get("has_more") === "1",
+    overCeiling: header.get("over_ceiling") === "1",
+    complete: closed && rows.length === shown,
+  };
+};

@@ -231,6 +231,21 @@ describe("argv", () => {
       "--for=x",
     ]);
   });
+
+  test("a batch route builds --batch without budget, page or limit flags", () => {
+    const route = { kind: "batch" as const, file: "/tmp/x" };
+    expect(argv({ route, root: "/root" })).toEqual(["/root", "--batch=/tmp/x"]);
+    expect(argv({ route, root: "/root", legendSeen: "/tmp/seen.txt" })).toEqual([
+      "/root",
+      "--batch=/tmp/x",
+      "--legend-seen=/tmp/seen.txt",
+    ]);
+    expect(argv({ route, root: "/root", legendSeen: "" })).toEqual(["/root", "--batch=/tmp/x"]);
+    expect(argv({ route, root: "/root", budget: 4000, page: 2 })).toEqual([
+      "/root",
+      "--batch=/tmp/x",
+    ]);
+  });
 });
 
 describe("graph routes build argv", () => {

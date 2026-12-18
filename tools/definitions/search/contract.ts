@@ -71,6 +71,12 @@ export const SearchInput = Schema.Struct({
   at: Schema.optionalKey(Schema.String).annotate({
     description: "Enclosing definitions at FILE:LINE, outermost first.",
   }),
+  queries: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ verb: Schema.String, arg: Schema.String })),
+  ).annotate({
+    description:
+      "Up to 8 read-only `{ verb, arg }` lookups in one `--batch` call, each with its own `ok` or `err`. Lower precedence than the single-selector keys.",
+  }),
   kind: Schema.optionalKey(Schema.Literals(["task", "literal", "regex"])).annotate({
     description: "How to read `pattern`. `query` is always a task. Omit for a literal.",
   }),
@@ -117,9 +123,10 @@ export const SearchOutput = Schema.Struct({
     "uses",
     "around",
     "at",
+    "batch",
   ]).annotate({
     description:
-      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body, `impact` a blast radius, `uses` every reference, `around` an ego graph, `at` enclosing definitions.",
+      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body, `impact` a blast radius, `uses` every reference, `around` an ego graph, `at` enclosing definitions, `batch` several lookups in one call.",
   }),
   status: Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
   command: Schema.String.annotate({

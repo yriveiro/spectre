@@ -217,6 +217,7 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--uses` | tool arm, on the search surface | `spectre_search({ uses })`, every read, write, import and extend |
 | `--around` | tool arm, on the search surface | `spectre_search({ around })`, ego graph at the default depth and fanout |
 | `--at` | tool arm, on the search surface | `spectre_search({ at })`, enclosing definitions at FILE:LINE, outermost first |
+| `--batch` | tool arm, on the search surface | `spectre_search({ queries })`, up to 8 `{ verb, arg }` lookups in one call |
 | `--grep` | enforced, on the search surface | `spectre_search({ pattern })`, and the literal reroute |
 | `--regex` | enforced, on the search surface | `spectre_search({ pattern, kind: "regex" })` |
 | `--legend-seen` | enforced, on search and check | `legend.ts` tracks 16-hex hashes via `--legend-dict=seen` from `spectre_search`, `tools.spectre.ripwire`, and shell `ripwire` calls |

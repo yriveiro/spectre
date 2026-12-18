@@ -110,7 +110,7 @@ The search tool stays outside Code Mode, so call it directly:
 spectre_search({ query: "where is NAMESPACE_DESCRIPTION defined" })
 ```
 
-A call with neither `query`, `pattern`, nor `expand` returns the `refused` status with the `empty-query` reason.
+A call with none of `query`, `pattern`, `expand`, or `queries` returns the `refused` status with the `empty-query` reason. Pass `queries` with up to 8 `{ verb, arg }` lookups to run one `--batch` call.
 
 ### Run two reads at once
 
@@ -207,6 +207,7 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 | `uses` | `string` | no | A symbol selector. Returns every read, write, import and extend, grouped by role. |
 | `around` | `string` | no | A symbol selector. Returns the ego graph at the default depth and fanout. |
 | `at` | `string` | no | A `FILE:LINE` selector. Returns the enclosing definitions, outermost first. |
+| `queries` | `{ verb, arg }[]` | no | Up to 8 read-only lookups in one `--batch` call. Lower precedence than the single-selector keys. |
 | `kind` | `"task" \| "literal" \| "regex"` | no | How to read `pattern`. A `query` is always a task. |
 | `path` | `string` | no | Scopes the search to a path inside the project root. |
 | `budget` | `number` | no | Token budget for a task answer. A positive integer. |
@@ -217,8 +218,8 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 | `caseSensitive` | `boolean` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 | `limit` | `number` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 
-- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:109`). `verb` is one of `for`, `grep`, `regex`, `expand`, `impact`, `uses`, `around`, or `at`.
-- **Errors:** a status of `refused` with `outside-root` (`tools/definitions/search/service.ts:270`), `invalid-budget` or `invalid-page` (`tools/definitions/search/service.ts:288`), `invalid-arg` (`tools/definitions/search/service.ts:295`), or `empty-query` (`tools/definitions/search/service.ts:299`) in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/service.ts:131`).
+- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:115`). `verb` is one of `for`, `grep`, `regex`, `expand`, `impact`, `uses`, `around`, `at`, or `batch`.
+- **Errors:** a status of `refused` with `outside-root` (`tools/definitions/search/service.ts:351`), `invalid-budget` or `invalid-page` (`tools/definitions/search/service.ts:369`), `invalid-arg` (`tools/definitions/search/service.ts:376`), `empty-query` (`tools/definitions/search/service.ts:415`), `invalid-queries` (`tools/definitions/search/service.ts:382`), or `batch-file` (`tools/definitions/search/service.ts:399`) in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/service.ts:153`).
 
 ## 6. Lifecycle
 
@@ -253,9 +254,10 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 | The model sends JSON to a class-instance schema | the call fails with formatted input issues | declare a JSON-safe schema | OpenCode `v2.6.3` `packages/core/src/tool/runtime.ts:140-145` |
 | A program calls a path the catalog does not hold | `UnknownTool` diagnostic inside `execute` | find the tool with `search` | `node_modules/@opencode/codemode/dist/codemode/codemode.d.ts:96` |
 | A suspend lands during a writer call | the suspend fails and the run continues | end the writer call first | `node_modules/psychoscript/dist/host-function.d.ts:46` |
-| `spectre_search` gets a path outside the root | `refused` with the `outside-root` reason | pass a path inside the project | `tools/definitions/search/service.ts:270` |
-| `spectre_search` gets a non-integer `budget` or `page` | `refused` with the `invalid-budget` or `invalid-page` reason | send a positive integer | `tools/definitions/search/service.ts:288` |
-| `spectre_search` gets a blank, multiline, or malformed graph selector | `refused` with the `invalid-arg` reason, and no spawn | send a non-empty symbol or `FILE:LINE` | `tools/definitions/search/service.ts:295` |
+| `spectre_search` gets a path outside the root | `refused` with the `outside-root` reason | pass a path inside the project | `tools/definitions/search/service.ts:351` |
+| `spectre_search` gets a non-integer `budget` or `page` | `refused` with the `invalid-budget` or `invalid-page` reason | send a positive integer | `tools/definitions/search/service.ts:369` |
+| `spectre_search` gets a blank, multiline, or malformed graph selector | `refused` with the `invalid-arg` reason, and no spawn | send a non-empty symbol or `FILE:LINE` | `tools/definitions/search/service.ts:376` |
+| `spectre_search` gets an invalid `queries` list | `refused` with the `invalid-queries` reason, and no spawn | send 1 to 8 valid `{ verb, arg }` lookups | `tools/definitions/search/service.ts:382` |
 
 ## 8. Evidence
 

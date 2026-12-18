@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { search } from "../../tools/definitions/search";
 import { CONTRACT, SearchInput, SearchOutput } from "../../tools/definitions/search/contract";
 import { RipwireInput, RipwireOutput } from "../../tools/definitions/search/ripwire";
@@ -1016,6 +1016,389 @@ exit 0
     ).toBe("None");
     expect(() =>
       Schema.encodeSync(SearchOutput)({ ...base, verb: "impact", note: undefined } as never),
+    ).toThrow();
+  });
+});
+
+describe("batch queries", () => {
+  const withBatchTmp = async (fn: (dir: string) => Promise<void>): Promise<void> => {
+    const dir = tempDir();
+    const previous = Bun.env.TMPDIR;
+    Bun.env.TMPDIR = dir;
+    try {
+      await fn(dir);
+    } finally {
+      if (previous === undefined) delete Bun.env.TMPDIR;
+      else Bun.env.TMPDIR = previous;
+    }
+  };
+
+  const batchBin = (dir: string, xml: string, code = 0) =>
+    makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+batch=""
+for arg in "$@"; do
+  case "$arg" in
+    --batch=*) batch="\${arg#--batch=}" ;;
+  esac
+done
+cat "$batch" > "${dir}/seen-payload"
+${code === 0 ? "" : 'echo "batch failed" >&2'}
+printf '%s' '${xml}'
+exit ${code}
+`);
+
+  test("a valid batch writes the temp payload, runs --batch, and removes the file", async () => {
+    const xml =
+      '<batch n="2" requested="2" cap="16"><q i="0" ok="1"><defs n="batchLines"/></q><q i="1" ok="1"><grep n="attachSearch"/></q></batch>';
+    await withBatchTmp(async (dir) => {
+      const bin = await batchBin(dir, xml);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const result = await Effect.runPromise(
+          tool.execute(
+            {
+              queries: [
+                { verb: "for", arg: "batchLines" },
+                { verb: "grep", arg: "attachSearch" },
+              ],
+            },
+            calling("call_batch_valid"),
+          ),
+        );
+
+        expect(result.output?.status).toBe("answered");
+        expect(result.output?.verb).toBe("batch");
+        expect(result.output?.reason).toBe("queries");
+        expect(result.output?.answer).toBe(xml);
+        expect(result.output?.note).toBeUndefined();
+        expect(result.content).toBe(xml);
+
+        const command = result.output?.command ?? "";
+        const match = /^(.*) --batch=(\S+)$/.exec(command);
+        expect(match?.[1]).toBe(`${bin} ${dir}`);
+        const batchPath = match?.[2] ?? "";
+        expect(batchPath.startsWith(`${dir}/spectre-ripwire-batch-`)).toBe(true);
+        expect(batchPath).toMatch(/spectre-ripwire-batch-[0-9a-f-]{36}\.txt$/);
+        expect(command).toBe(`${bin} ${dir} --batch=${batchPath}`);
+        expect(await Bun.file(`${dir}/seen-payload`).text()).toBe(
+          "for:batchLines\ngrep:attachSearch",
+        );
+        expect(await Bun.file(batchPath).exists()).toBe(false);
+        expect([...new Bun.Glob("spectre-ripwire-batch-*").scanSync({ cwd: dir })]).toEqual([]);
+      });
+    });
+  });
+
+  test("a mixed batch keeps answered and names the failed count", async () => {
+    const xml =
+      '<batch n="3" requested="3" cap="16"><q i="0" ok="1"><defs n="batchLines"/></q><q i="1" verb="find_symbol" ok="0" err="symbol not found &apos;zzzz&apos;"/><q i="2" ok="1"><grep n="attachSearch"/></q></batch>';
+    await withBatchTmp(async (dir) => {
+      const bin = await batchBin(dir, xml);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const result = await Effect.runPromise(
+          tool.execute(
+            {
+              queries: [
+                { verb: "for", arg: "batchLines" },
+                { verb: "find_symbol", arg: "zzzz" },
+                { verb: "grep", arg: "attachSearch" },
+              ],
+            },
+            calling("call_batch_mixed"),
+          ),
+        );
+
+        expect(result.output?.status).toBe("answered");
+        expect(result.output?.verb).toBe("batch");
+        expect(result.output?.reason).toBe("queries");
+        expect(result.output?.note).toBe("1 of 3 queries failed.");
+        expect(result.output?.answer).toBe(xml);
+        expect(result.content).toBe(`${xml}\n[1 of 3 queries failed.]`);
+      });
+    });
+  });
+
+  test("an all-failed batch is refused with the All note", async () => {
+    const xml =
+      '<batch n="2" requested="2" cap="16"><q i="0" verb="find_symbol" ok="0" err="symbol not found: zzzz"/><q i="1" verb="find_symbol" ok="0" err="symbol not found: yyyy"/></batch>';
+    await withBatchTmp(async (dir) => {
+      const bin = await batchBin(dir, xml);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const result = await Effect.runPromise(
+          tool.execute(
+            {
+              queries: [
+                { verb: "find_symbol", arg: "zzzz" },
+                { verb: "find_symbol", arg: "yyyy" },
+              ],
+            },
+            calling("call_batch_all_failed"),
+          ),
+        );
+
+        expect(result.output?.status).toBe("refused");
+        expect(result.output?.verb).toBe("batch");
+        expect(result.output?.reason).toBe("queries");
+        expect(result.output?.note).toBe("All 2 queries failed.");
+        expect(result.output?.answer).toBe(xml);
+        expect(result.output?.command).toContain(`${bin} ${dir} --batch=`);
+        expect(result.content).toBe(`${xml}\n[All 2 queries failed.]`);
+      });
+    });
+  });
+
+  test("a batch with has_more is partial with the narrow note", async () => {
+    const xml =
+      '<batch n="3" requested="3" cap="16" shown="1" has_more="1" over_ceiling="1"><q i="0" ok="1"><defs n="batchLines"/></q></batch>';
+    await withBatchTmp(async (dir) => {
+      const bin = await batchBin(dir, xml);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const result = await Effect.runPromise(
+          tool.execute(
+            {
+              queries: [
+                { verb: "for", arg: "policy decide" },
+                { verb: "impact", arg: "parseAffected" },
+                { verb: "grep", arg: "x" },
+              ],
+            },
+            calling("call_batch_has_more"),
+          ),
+        );
+
+        expect(result.output?.status).toBe("partial");
+        expect(result.output?.verb).toBe("batch");
+        expect(result.output?.reason).toBe("queries");
+        expect(result.output?.note).toBe(
+          "ripwire returned 1 of 3 sub-answers (has_more=1); narrow the sub-queries.",
+        );
+        expect(result.content).toBe(
+          `${xml}\n[ripwire returned 1 of 3 sub-answers (has_more=1); narrow the sub-queries.]`,
+        );
+      });
+    });
+  });
+
+  test("a batch that exits 1 is refused and removes the temp file", async () => {
+    const xml = '<batch n="1" requested="1" cap="16"><q i="0" ok="1"/></batch>';
+    await withBatchTmp(async (dir) => {
+      const bin = await batchBin(dir, xml, 1);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const result = await Effect.runPromise(
+          tool.execute(
+            { queries: [{ verb: "for", arg: "batchLines" }] },
+            calling("call_batch_exit1"),
+          ),
+        );
+
+        expect(result.output?.status).toBe("refused");
+        expect(result.output?.verb).toBe("batch");
+        expect(result.output?.reason).toBe("queries");
+        expect(result.output?.note).toBe("batch failed");
+        const batchPath = /--batch=(\S+)/.exec(result.output?.command ?? "")?.[1] ?? "";
+        expect(batchPath).toMatch(/spectre-ripwire-batch-[0-9a-f-]{36}\.txt$/);
+        expect(await Bun.file(`${dir}/seen-payload`).exists()).toBe(true);
+        expect(await Bun.file(batchPath).exists()).toBe(false);
+        expect([...new Bun.Glob("spectre-ripwire-batch-*").scanSync({ cwd: dir })]).toEqual([]);
+      });
+    });
+  });
+
+  test("invalid queries are refused as invalid-queries with no spawn and no temp file", async () => {
+    await withBatchTmp(async (dir) => {
+      const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+touch "${dir}/spawned"
+echo "must not run" >&2
+exit 1
+`);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const cases: Array<{
+          readonly queries: Array<{ verb: string; arg: string }>;
+          readonly index?: number;
+        }> = [
+          { queries: [] },
+          {
+            queries: Array.from({ length: 9 }, (_, index) => ({
+              verb: "for",
+              arg: `f${index}.ts`,
+            })),
+          },
+          {
+            queries: [
+              { verb: "for", arg: "a.ts" },
+              { verb: "bogus", arg: "x" },
+            ],
+            index: 1,
+          },
+          {
+            queries: [
+              { verb: "for", arg: "a.ts" },
+              { verb: "grep", arg: "" },
+            ],
+            index: 1,
+          },
+          {
+            queries: [
+              { verb: "for", arg: "a.ts" },
+              { verb: "grep", arg: "a\nb" },
+            ],
+            index: 1,
+          },
+          {
+            queries: [
+              { verb: "for", arg: "a.ts" },
+              { verb: "grep", arg: "a\rb" },
+            ],
+            index: 1,
+          },
+        ];
+        for (const [index, entry] of cases.entries()) {
+          const result = await Effect.runPromise(
+            tool.execute({ queries: entry.queries }, calling(`call_batch_invalid_${index}`)),
+          );
+          expect(result.output?.status).toBe("refused");
+          expect(result.output?.reason).toBe("invalid-queries");
+          expect(result.output?.command).toBe("");
+          expect(result.output?.answer).toBe("");
+          expect(result.output?.note).toContain("queries");
+          if (entry.index !== undefined) expect(result.output?.note).toContain(String(entry.index));
+        }
+        expect(await Bun.file(`${dir}/spawned`).exists()).toBe(false);
+        expect([...new Bun.Glob("spectre-ripwire-batch-*").scanSync({ cwd: dir })]).toEqual([]);
+      });
+    });
+  });
+
+  test("queries is ignored beside a higher-precedence selector", async () => {
+    await withBatchTmp(async (dir) => {
+      const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+printf '%s' "args:$*"
+exit 0
+`);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const withQuery = await Effect.runPromise(
+          tool.execute(
+            { query: "decide", queries: [{ verb: "for", arg: "a.ts" }] },
+            calling("call_batch_ignored_query"),
+          ),
+        );
+        expect(withQuery.output?.verb).toBe("for");
+        expect(withQuery.output?.reason).toBe("query");
+        expect(withQuery.output?.command).toBe(`${bin} ${dir} --for=decide`);
+        expect(withQuery.output?.command).not.toContain("--batch=");
+
+        const withAt = await Effect.runPromise(
+          tool.execute(
+            { at: "src/a.ts:12", queries: [{ verb: "for", arg: "a.ts" }] },
+            calling("call_batch_ignored_at"),
+          ),
+        );
+        expect(withAt.output?.verb).toBe("at");
+        expect(withAt.output?.reason).toBe("at");
+        expect(withAt.output?.command).toBe(`${bin} ${dir} --at=src/a.ts:12`);
+        expect(withAt.output?.command).not.toContain("--batch=");
+        expect([...new Bun.Glob("spectre-ripwire-batch-*").scanSync({ cwd: dir })]).toEqual([]);
+      });
+    });
+  });
+
+  test("an interrupted batch removes the temp file", async () => {
+    await withBatchTmp(async (dir) => {
+      const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+exec sleep 30
+`);
+      await withBinary(bin, async () => {
+        const tool = search(contextAt(dir));
+        const fiber = await Effect.runPromise(
+          Effect.forkDetach(
+            tool.execute(
+              { queries: [{ verb: "for", arg: "batchLines" }] },
+              calling("call_batch_interrupt"),
+            ),
+          ),
+        );
+        let batchFile: string | undefined;
+        const deadline = Date.now() + 1000;
+        while (Date.now() < deadline) {
+          const found = [...new Bun.Glob("spectre-ripwire-batch-*").scanSync({ cwd: dir })];
+          if (found.length > 0) {
+            batchFile = found[0];
+            break;
+          }
+          await Bun.sleep(10);
+        }
+        const exit = await Effect.runPromise(
+          Effect.gen(function* () {
+            yield* Fiber.interrupt(fiber);
+            return yield* Fiber.await(fiber);
+          }),
+        );
+        expect(batchFile).toBeDefined();
+        expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
+        expect([...new Bun.Glob("spectre-ripwire-batch-*").scanSync({ cwd: dir })]).toEqual([]);
+      });
+    });
+  });
+
+  test("SearchInput decodes queries and refuses explicit undefined", () => {
+    const queries = [
+      { verb: "for", arg: "batchLines" },
+      { verb: "grep", arg: "attachSearch" },
+    ];
+    const decoded = Schema.decodeUnknownOption(SearchInput)({ queries });
+    expect(decoded._tag).toBe("Some");
+    if (decoded._tag === "Some") {
+      expect((decoded.value as Record<string, unknown>).queries).toEqual(queries);
+    }
+    const encoded = Schema.encodeSync(SearchInput)({ queries } as never) as Record<string, unknown>;
+    expect(encoded.queries).toEqual(queries);
+    expect("queries" in (Schema.encodeSync(SearchInput)({}) as Record<string, unknown>)).toBe(
+      false,
+    );
+    expect(Schema.decodeUnknownOption(SearchInput)({ queries: undefined })._tag).toBe("None");
+    expect(() => Schema.encodeSync(SearchInput)({ queries: undefined } as never)).toThrow();
+  });
+
+  test("SearchOutput accepts the batch verb and refuses explicit undefined", () => {
+    const base = {
+      tool: "spectre_search" as const,
+      status: "answered" as const,
+      command: "ripwire --batch=/tmp/b.txt",
+      answer: "<batch/>",
+      reason: "queries",
+    };
+    const decoded = Schema.decodeUnknownOption(SearchOutput)({ ...base, verb: "batch" });
+    expect(decoded._tag).toBe("Some");
+    if (decoded._tag === "Some") expect(decoded.value.verb).toBe("batch");
+    const encoded = Schema.encodeSync(SearchOutput)({ ...base, verb: "batch" });
+    expect(encoded.verb).toBe("batch");
+    expect(
+      Schema.decodeUnknownOption(SearchOutput)({ ...base, verb: "batch", note: undefined })._tag,
+    ).toBe("None");
+    expect(() =>
+      Schema.encodeSync(SearchOutput)({ ...base, verb: "batch", note: undefined } as never),
     ).toThrow();
   });
 });

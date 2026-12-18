@@ -24,7 +24,7 @@ export type GraphRoute =
   | { readonly kind: "around"; readonly symbol: string }
   | { readonly kind: "at"; readonly location: string };
 
-export type SearchRoute = Route | GraphRoute;
+export type SearchRoute = Route | GraphRoute | { readonly kind: "batch"; readonly file: string };
 
 export type AllowWhy = "plain-text" | "too-broad" | "already-asked" | "no-instrument";
 export type JudgeVerdict =
@@ -1415,5 +1415,7 @@ export const argv = ({ route, root, budget, page, legendSeen }: ArgvInput): stri
       return withLegendSeen([root, `--around=${route.symbol}`], legendSeen);
     case "at":
       return withLegendSeen([root, `--at=${route.location}`], legendSeen);
+    case "batch":
+      return withLegendSeen([root, `--batch=${route.file}`], legendSeen);
   }
 };
