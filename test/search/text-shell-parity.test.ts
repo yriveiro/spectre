@@ -24,7 +24,7 @@ const held = (): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
 });

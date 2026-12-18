@@ -244,7 +244,7 @@ describe("attachSearch composes the surfaces", () => {
 });
 
 describe("attachGuard syncs spectre.end-of-work on edits and measurements", () => {
-  test("puts once on code edits, skips doc edits, and removes once both measurements run", async () => {
+  test("puts once on code edits, skips doc edits, and a shell pair never removes it", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       let callback: ((event: unknown) => Effect.Effect<void, Tool.Error>) | undefined;
@@ -316,13 +316,13 @@ describe("attachGuard syncs spectre.end-of-work on edits and measurements", () =
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --affected=src/a.ts,src/b.ts" },
+            { command: "ripwire . --test-gate=src/a.ts,src/b.ts --json" },
             name,
             "call_eow_aff",
           ),
         ),
       );
-      expect(removes).toEqual([{ sessionID: id, key: "spectre.end-of-work" }]);
+      expect(removes).toEqual([]);
 
       memoriesOf(ctx).delete(id);
       endOfWorkSyncedOf(ctx).delete(id);
@@ -434,7 +434,7 @@ describe("attachGuard exempts child subagents from onRead while preserving onMut
 });
 
 describe("attachGuard gates spectre_pr open and repairs file->path inputs", () => {
-  test("spectre_pr compose passes unmeasured while open refuses until ripwire measurements are fresh", async () => {
+  test("spectre_pr compose passes unmeasured while open refuses even after a shell pair", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const { callback } = await guardOn();
@@ -464,7 +464,7 @@ describe("attachGuard gates spectre_pr open and repairs file->path inputs", () =
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --quality-delta && ripwire . --affected=src/retry.ts" },
+            { command: "ripwire . --quality-delta && ripwire . --test-gate=src/retry.ts --json" },
             nameMeasured,
             "call_pr_m_ripwire",
           ),
@@ -473,7 +473,7 @@ describe("attachGuard gates spectre_pr open and repairs file->path inputs", () =
       const defaultOpenMeasured = await Effect.runPromiseExit(
         callback(toolEvent("spectre_pr", { subject: "ship fix" }, nameMeasured, "call_pr_m_open")),
       );
-      expect(Exit.isSuccess(defaultOpenMeasured)).toBe(true);
+      expect(Exit.isFailure(defaultOpenMeasured)).toBe(true);
 
       memories.delete(Session.ID.make(name));
       memories.delete(Session.ID.make(nameMeasured));

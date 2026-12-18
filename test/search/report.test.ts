@@ -338,7 +338,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
   });
 });
 
-describe("the check arm runs quality-delta and affected, parses XML, and clears both gates", () => {
+describe("the check arm runs quality-delta and test-gate, carries grade fields, and clears both gates", () => {
   test("absent when ripwire is missing, nothing-edited when no code changed, and refused when paths escape root", async () => {
     const dir = tempDir();
     await withBinary(`${dir}/missing-ripwire`, async () => {
@@ -378,7 +378,7 @@ describe("the check arm runs quality-delta and affected, parses XML, and clears 
     memories.delete(Session.ID.make("ses_check_escape"));
   });
 
-  test("exit 0 parses at=, new-symbol rows, and both <test> and <g> affected test paths, clearing onLanding and report", async () => {
+  test("exit 0 parses at=, new-symbol rows, and graded test-gate rows, clearing onLanding and report", async () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
@@ -387,11 +387,11 @@ if [ "$1" = "--version" ]; then
 fi
 case "$*" in
   *"--quality-delta"*)
-    printf '%s' '<quality-delta baseline="git-HEAD" regressions="1" gating="0" new-symbol="1" at="deadbeef"><r kind="api-surface" sym="src/one.ts:helper" origin="new-symbol" now="1"/></quality-delta>'
+    printf '%s' '<quality-delta baseline="git-HEAD" regressions="1" gating="0" new-symbol="1" at="deadbeef" scope="src/one.ts,src/two.ts"><r kind="api-surface" sym="src/one.ts:helper" origin="new-symbol" now="1"/></quality-delta>'
     exit 0
     ;;
-  *"--affected=src/one.ts,src/two.ts"*)
-    printf '%s' '<affected><test p="test/z.test.ts" hops="1"/><test p="test/a,b.test.ts"/><test p="test/it&apos;s.test.ts"/><g hops="2" n="2" p="test/b.test.ts,test/a.test.ts" run_unknown="1"/><g hops="2" n="3" pf="test/{c,{d,e}}.test.ts"/><g hops="2" n="3" pf="eval/tests/catalogue.test.ts,test/{f,g}.test.ts"/><t p="test/a.test.ts" run="bun test"/></affected>'
+  *"--test-gate=src/one.ts,src/two.ts --json"*)
+    printf '%s' '{"tests":2,"untested":0,"run_first":1,"tests_capped":false,"untested_capped":false,"graph_ambiguous":0,"graph_unresolved":0,"graph_unindexed":0,"counts_floor":true,"declined_calls":0,"at":"deadbeef","tests_to_run":[{"p":["test/a.test.ts","test/b.test.ts"],"hops":1,"n":2,"run_unknown":true},{"p":"test/c.test.ts","hops":2,"run_unknown":true}],"untested_blast_radius":[]}'
     exit 0
     ;;
 esac
@@ -428,25 +428,33 @@ exit 1
           '<r kind="api-surface" sym="src/one.ts:helper" origin="new-symbol" now="1"/>',
         ],
         testsToRun: [
-          "eval/tests/catalogue.test.ts",
-          "test/a,b.test.ts",
-          "test/a.test.ts",
-          "test/b.test.ts",
-          "test/c.test.ts",
-          "test/d.test.ts",
-          "test/e.test.ts",
-          "test/f.test.ts",
-          "test/g.test.ts",
-          "test/it's.test.ts",
-          "test/z.test.ts",
+          {
+            paths: ["test/a.test.ts", "test/b.test.ts"],
+            hops: 1,
+            n: 2,
+            runUnknown: true,
+          },
+          { paths: ["test/c.test.ts"], hops: 2, runUnknown: true },
         ],
+        tests: 2,
+        untested: 0,
+        runFirst: 1,
+        testsCapped: false,
+        untestedCapped: false,
+        untestedBlastRadius: [],
+        graph: { ambiguous: 0, unresolved: 0, unindexed: 0 },
+        countsFloor: true,
+        declinedCalls: 0,
+        at: "deadbeef",
+        coversSession: true,
+        scope: "src/one.ts,src/two.ts",
         paths: ["src/one.ts", "src/two.ts"],
         commands: [
-          `${bin} ${dir} --quality-delta`,
-          `${bin} ${dir} --affected=src/one.ts,src/two.ts`,
+          `${bin} ${dir} --quality-delta --scope=src/one.ts,src/two.ts`,
+          `${bin} ${dir} --test-gate=src/one.ts,src/two.ts --json`,
         ],
         summary:
-          "ripwire check (ok at=deadbeef): gating=0 regressions=1 new-symbol=1 (baseline=git-HEAD); tests to run: eval/tests/catalogue.test.ts, test/a,b.test.ts, test/a.test.ts, test/b.test.ts, test/c.test.ts, test/d.test.ts, test/e.test.ts, test/f.test.ts, test/g.test.ts, test/it's.test.ts, test/z.test.ts",
+          "ripwire check (ok at=deadbeef): gating=0 regressions=1 new-symbol=1 (baseline=git-HEAD); delta scope=src/one.ts,src/two.ts covers_session=true; test gate: tests=2 untested=0 run_first=1 tests_capped=false untested_capped=false counts_floor=true declined_calls=0 graph_ambiguous=0 graph_unresolved=0 graph_unindexed=0 at=deadbeef; tests to run: [hops=1 n=2 run_unknown=true] test/a.test.ts, test/b.test.ts; [hops=2 run_unknown=true] test/c.test.ts",
       });
 
       const landing = decide(
@@ -479,8 +487,8 @@ case "$*" in
     printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="ab12cd34"><verdict v="warn" tests="1" untested="1" next="ripwire . --test-gate"/><deps><dep p="package.json" package="x" before="1.0.0" after="1.1.0"/></deps></quality-delta>'
     exit 0
     ;;
-  *"--affected=src/one.ts"*)
-    printf '%s' '<affected><test p="test/one.test.ts" hops="1"/></affected>'
+  *"--test-gate=src/one.ts --json"*)
+    printf '%s' '{"tests_to_run":[{"p":"test/one.test.ts","hops":1}]}'
     exit 0
     ;;
 esac
@@ -501,10 +509,10 @@ exit 1
         gating: 0,
         regressions: 0,
         newSymbols: 0,
-        testsToRun: ["test/one.test.ts"],
+        testsToRun: [{ paths: ["test/one.test.ts"], hops: 1 }],
         paths: ["src/one.ts"],
         summary:
-          "ripwire check (ok at=ab12cd34, verdict=warn): gating=0 regressions=0 new-symbol=0 (baseline=git-HEAD); tests to run: test/one.test.ts",
+          "ripwire check (ok at=ab12cd34, verdict=warn): gating=0 regressions=0 new-symbol=0 (baseline=git-HEAD); delta covers_session=false; test gate: graph_unresolved unknown; tests to run: [hops=1] test/one.test.ts",
       });
       memories.delete(Session.ID.make("ses_check_verdict"));
     });
@@ -522,8 +530,8 @@ case "$*" in
     printf '%s' '<quality-delta baseline="git-HEAD" regressions="2" gating="2" new-symbol="0" at="cafebabe"><r kind="complexity" sym="src/one.ts:run" was="4" now="9"/></quality-delta>'
     exit 2
     ;;
-  *"--affected=src/one.ts"*)
-    printf '%s' '<affected><test p="test/one.test.ts" hops="1"/></affected>'
+  *"--test-gate=src/one.ts --json"*)
+    printf '%s' '{"tests_to_run":[{"p":"test/one.test.ts","hops":1}]}'
     exit 0
     ;;
 esac
@@ -543,7 +551,7 @@ exit 1
         gating: 2,
         regressions: 2,
         newSymbols: 0,
-        testsToRun: ["test/one.test.ts"],
+        testsToRun: [{ paths: ["test/one.test.ts"], hops: 1 }],
       });
       memories.delete(Session.ID.make("ses_check_gating"));
     });
@@ -581,16 +589,20 @@ if [ "$1" = "--version" ]; then
   exit 0
 fi
 case "$*" in
-  *"--quality-delta"*)
-    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="11223344"></quality-delta>'
+  *"--scope=src/one.ts,src/two.ts"*)
+    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="11223344" scope="src/one.ts,src/two.ts"></quality-delta>'
     exit 0
     ;;
-  *"--affected=src/one.ts,src/two.ts"*)
-    printf '%s' '<affected><test p="test/all.test.ts" hops="1"/></affected>'
+  *"--scope=src/one.ts"*)
+    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="11223344" scope="src/one.ts"></quality-delta>'
     exit 0
     ;;
-  *"--affected=src/one.ts"*)
-    printf '%s' '<affected><test p="test/one.test.ts" hops="1"/></affected>'
+  *"--test-gate=src/one.ts,src/two.ts --json"*)
+    printf '%s' '{"tests_to_run":[{"p":"test/all.test.ts","hops":1}]}'
+    exit 0
+    ;;
+  *"--test-gate=src/one.ts --json"*)
+    printf '%s' '{"tests_to_run":[{"p":"test/one.test.ts","hops":1}]}'
     exit 0
     ;;
 esac
@@ -620,10 +632,14 @@ exit 1
         action: "check",
         status: "ok",
         paths: ["src/one.ts"],
-        testsToRun: ["test/one.test.ts"],
+        testsToRun: [{ paths: ["test/one.test.ts"], hops: 1 }],
       });
       expect(memoryOf(Session.ID.make(name)).touched).toBe(1);
-      expect(memoryOf(Session.ID.make(name)).measured).toEqual({ delta: 2 });
+      expect(memoryOf(Session.ID.make(name)).measured).toEqual({
+        delta: 2,
+        testGate: 2,
+        coversSession: false,
+      });
 
       const stillUnmeasured = decide(
         {
@@ -644,10 +660,14 @@ exit 1
         action: "check",
         status: "ok",
         paths: ["src/one.ts", "src/two.ts"],
-        testsToRun: ["test/all.test.ts"],
+        testsToRun: [{ paths: ["test/all.test.ts"], hops: 1 }],
       });
       expect(memoryOf(Session.ID.make(name)).touched).toBe(2);
-      expect(memoryOf(Session.ID.make(name)).measured).toEqual({ delta: 2, affected: 2 });
+      expect(memoryOf(Session.ID.make(name)).measured).toEqual({
+        delta: 2,
+        testGate: 2,
+        coversSession: true,
+      });
       expect((await readReport(after.values, "prj_check_subset")).output.findings).toEqual([]);
 
       memories.delete(Session.ID.make(name));
@@ -691,8 +711,8 @@ case "$*" in
     printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="abcd1234"></quality-delta>'
     exit 0
     ;;
-  *"--affected=src/base.ts,src/new.ts,src/renamed file.ts"*)
-    printf '%s' '<affected><test p="test/git.test.ts" hops="1"/></affected>'
+  *"--test-gate=src/base.ts,src/new.ts,src/renamed file.ts --json"*)
+    printf '%s' '{"tests_to_run":[{"p":"test/git.test.ts","hops":1}]}'
     exit 0
     ;;
 esac
@@ -725,7 +745,7 @@ exit 1
         status: "ok",
         sha: "abcd1234",
         paths: ["src/base.ts", "src/new.ts", "src/renamed file.ts"],
-        testsToRun: ["test/git.test.ts"],
+        testsToRun: [{ paths: ["test/git.test.ts"], hops: 1 }],
       });
 
       memories.delete(Session.ID.make("ses_git_doc_only"));
@@ -745,8 +765,8 @@ case "$*" in
     printf '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="%s"></quality-delta>' "$1"
     exit 0
     ;;
-  *"--affected=src/moved.ts"*)
-    printf '%s' '<affected><test p="test/moved.test.ts" hops="1"/></affected>'
+  *"--test-gate=src/moved.ts --json"*)
+    printf '%s' '{"tests_to_run":[{"p":"test/moved.test.ts","hops":1}]}'
     exit 0
     ;;
 esac
@@ -771,10 +791,10 @@ exit 1
         sha: worktreeDir,
         paths: ["src/moved.ts"],
         commands: [
-          `${bin} ${worktreeDir} --quality-delta`,
-          `${bin} ${worktreeDir} --affected=src/moved.ts`,
+          `${bin} ${worktreeDir} --quality-delta --scope=src/moved.ts`,
+          `${bin} ${worktreeDir} --test-gate=src/moved.ts --json`,
         ],
-        testsToRun: ["test/moved.test.ts"],
+        testsToRun: [{ paths: ["test/moved.test.ts"], hops: 1 }],
       });
       expect(resources).toEqual([[worktreeDir]]);
 
@@ -782,19 +802,42 @@ exit 1
     });
   });
 
-  test("range: main..HEAD runs --quality-delta=main..HEAD alone when no code changed, and invalid ranges refuse before probing", async () => {
-    const dir = tempDir();
+  test("range with no code changed runs --quality-delta=<range> alone, and invalid ranges refuse before probing", async () => {
+    const repo = tempDir();
+    const git = (args: ReadonlyArray<string>) => {
+      const res = Bun.spawnSync(["git", ...args], {
+        cwd: repo,
+        env: {
+          ...Bun.env,
+          GIT_CONFIG_COUNT: "2",
+          GIT_CONFIG_KEY_0: "commit.gpgsign",
+          GIT_CONFIG_VALUE_0: "false",
+          GIT_CONFIG_KEY_1: "tag.gpgsign",
+          GIT_CONFIG_VALUE_1: "false",
+        },
+      });
+      if (res.exitCode !== 0) throw new Error(res.stderr.toString());
+    };
+    git(["init"]);
+    git(["config", "user.name", "Spectre"]);
+    git(["config", "user.email", "spectre@local"]);
+    await Bun.write(`${repo}/README.md`, "# Doc\n");
+    git(["add", "."]);
+    git(["commit", "-m", "base"]);
+    await Bun.write(`${repo}/README.md`, "# Updated\n");
+    git(["add", "."]);
+    git(["commit", "-m", "doc"]);
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
   echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
-  *"--affected="*)
-    echo "should not run --affected on clean tree" >&2
+  *"--test-gate="*)
+    echo "should not run --test-gate on clean tree" >&2
     exit 1
     ;;
-  *"--quality-delta=main..HEAD"*)
+  *"--quality-delta=HEAD~1..HEAD"*)
     printf '%s' '<quality-delta baseline="main" regressions="0" gating="0" new-symbol="0" stale="2" target_ref="HEAD"></quality-delta>'
     exit 0
     ;;
@@ -804,7 +847,7 @@ exit 1
     await withBinary(bin, async () => {
       for (const bad of ["main...HEAD", "--bad", "main HEAD", "", ".."]) {
         const refused = await Effect.runPromise(
-          ripwire(readCtx(PROJECT, new Map(), dir)).execute(
+          ripwire(readCtx(PROJECT, new Map(), repo)).execute(
             { action: "check", range: bad },
             toolContext("ses_check_bad_range"),
           ),
@@ -817,8 +860,8 @@ exit 1
       }
 
       const ranged = await Effect.runPromise(
-        ripwire(readCtx(PROJECT, new Map(), dir)).execute(
-          { action: "check", range: "main..HEAD" },
+        ripwire(readCtx(PROJECT, new Map(), repo)).execute(
+          { action: "check", range: "HEAD~1..HEAD" },
           toolContext("ses_check_range"),
         ),
       );
@@ -830,11 +873,12 @@ exit 1
         regressions: 0,
         newSymbols: 0,
         newSymbolRows: [],
-        testsToRun: [],
+        stale: 2,
+        coversSession: false,
         paths: [],
-        commands: [`${bin} ${dir} --quality-delta=main..HEAD`],
+        commands: [`${bin} ${repo} --quality-delta=HEAD~1..HEAD`],
         summary:
-          "ripwire check (ok at=HEAD): gating=0 regressions=0 new-symbol=0 (baseline=main, stale-acks=2); tests to run: none",
+          "ripwire check (ok at=HEAD): gating=0 regressions=0 new-symbol=0 (baseline=main, stale-acks=2); delta covers_session=false stale=2",
       });
 
       memories.delete(Session.ID.make("ses_check_bad_range"));
@@ -854,8 +898,8 @@ case "$*" in
     printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="66666666" kinds_skipped="clones,hotspots" also_skipped="churn" ingest_scope="changed-files" memory_need="9G" churn="unavailable" kinds_next="ripwire . --quality-delta --kinds=clones,hotspots"></quality-delta>'
     exit 6
     ;;
-  *"--affected=src/one.ts"*)
-    printf '%s' '<affected><test p="test/one.test.ts" hops="1"/></affected>'
+  *"--test-gate=src/one.ts --json"*)
+    printf '%s' '{"tests_to_run":[{"p":"test/one.test.ts","hops":1}]}'
     exit 0
     ;;
 esac
@@ -885,7 +929,7 @@ exit 1
         sha: "66666666",
         gating: 0,
         regressions: 0,
-        testsToRun: ["test/one.test.ts"],
+        testsToRun: [{ paths: ["test/one.test.ts"], hops: 1 }],
       });
       expect(res.output?.summary).toContain("ripwire check (partial at=66666666):");
       expect(res.output?.summary).toContain("baseline=git-HEAD");
@@ -898,7 +942,7 @@ exit 1
         "next=ripwire . --quality-delta --kinds=clones,hotspots",
       );
 
-      expect(memoryOf(Session.ID.make(name)).measured).toEqual({});
+      expect(memoryOf(Session.ID.make(name)).measured).toEqual({ coversSession: false });
       const landing = decide(
         {
           surface: "shell",

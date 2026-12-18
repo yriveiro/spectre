@@ -18,7 +18,7 @@ const HEADING = /^\s*#{1,6}\s/m;
 const NO_CODE_NOTE =
   /\b(?:no|zero)\s+(?:source\s+)?code\s+(?:files?|changes?|paths?|edits?)\b|\b(?:docs?|markdown|config|non-code)[-\s]+only\b/i;
 const RIPWIRE_DELTA = /\bripwire\b.*--quality-delta(?:=|\s|$)/i;
-const RIPWIRE_AFFECTED = /\bripwire\b.*--affected(?:=|\s|$)/i;
+const RIPWIRE_TEST_GATE = /\bripwire\b.*--test-gate(?:=|\s|$)/i;
 const REVIEWER_ID = /^ses_\S+$/;
 
 const CLOSERS: ReadonlyArray<[RegExp, string]> = [
@@ -186,11 +186,11 @@ const validationRule = (validation: Fields["validation"]): Array<Finding> => {
   if (validation.length === 0) return [];
   if (validation.some((one) => NO_CODE_NOTE.test(`${one.check} ${one.result}`))) return [];
   const hasDelta = validation.some((one) => RIPWIRE_DELTA.test(one.check));
-  const hasAffected = validation.some((one) => RIPWIRE_AFFECTED.test(one.check));
-  if (hasDelta && hasAffected) return [];
+  const hasTestGate = validation.some((one) => RIPWIRE_TEST_GATE.test(one.check));
+  if (hasDelta && hasTestGate) return [];
   const missing = [
     ...(hasDelta ? [] : ["`ripwire . --quality-delta`"]),
-    ...(hasAffected ? [] : ["`ripwire . --affected=<paths>`"]),
+    ...(hasTestGate ? [] : ["`ripwire . --test-gate=<paths> --json`"]),
   ];
   return [
     finding(

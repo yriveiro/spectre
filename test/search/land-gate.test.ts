@@ -30,8 +30,8 @@ import {
 
 /**
  * The landing gate: one refusal for a landing command after edits, until
- * `ripwire . --quality-delta` and `ripwire . --affected=` ran against the last
- * mutation. A doc-only tree, a spent gate and a fully measured tree pass.
+ * a fresh check covers the last mutation. A doc-only tree, a spent gate and a
+ * fully measured tree pass.
  */
 
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.2" };
@@ -45,7 +45,7 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
   ...overrides,
@@ -128,7 +128,11 @@ describe("decide, the context row above the landing", () => {
   test("a clean tree and a fully measured tree carry the rule alone", () => {
     for (const memory of [
       {},
-      { mutation: 2, editedCode: new Set(["src/retry.ts"]), measured: { delta: 1, affected: 1 } },
+      {
+        mutation: 2,
+        editedCode: new Set(["src/retry.ts"]),
+        measured: { delta: 1, testGate: 1, coversSession: true },
+      },
     ]) {
       const decision = decideContext(memory);
       if (decision.verdict.kind !== "prose") throw new Error("expected prose");
@@ -147,7 +151,7 @@ describe("decide, the context row above the landing", () => {
     const decision = decideContext({
       mutation: 2,
       editedCode: new Set(["src/retry.ts"]),
-      measured: { delta: 1 },
+      measured: { delta: 1, coversSession: true },
     });
     if (decision.verdict.kind !== "prose") throw new Error("expected prose");
     expect(decision.verdict.key).toBe("end-of-work");
@@ -182,7 +186,7 @@ describe("decide, the landing passes", () => {
       decideShell("git push", {
         mutation: 2,
         editedCode: code,
-        measured: { delta: 1, affected: 1 },
+        measured: { delta: 1, testGate: 1, coversSession: true },
       }).verdict,
     ).toEqual({ kind: "pass", why: "measured" });
   });
@@ -192,7 +196,7 @@ describe("decide, the landing passes", () => {
       decideShell("git push", {
         mutation: 2,
         editedCode: code,
-        measured: { delta: 3, affected: 4 },
+        measured: { delta: 3, testGate: 4, coversSession: true },
       }).verdict,
     ).toEqual({ kind: "pass", why: "measured" });
   });
@@ -203,7 +207,7 @@ describe("decide, the landing passes", () => {
         mutation: 3,
         edited: new Set(["src/retry.ts", "README.md"]),
         editedCode: code,
-        measured: { delta: 1, affected: 1 },
+        measured: { delta: 1, testGate: 1, coversSession: true },
       }).verdict,
     ).toEqual({ kind: "pass", why: "measured" });
   });
@@ -233,17 +237,17 @@ describe("decide, the landing refusal", () => {
       decideShell("git commit -m land", {
         mutation: 2,
         editedCode: new Set(["src/retry.ts"]),
-        measured: { delta: 1 },
+        measured: { delta: 1, coversSession: true },
       }).verdict.kind,
     ).toBe("refuse");
   });
 
-  test("an affected alone refuses", () => {
+  test("a testGate alone refuses", () => {
     expect(
       decideShell("git commit -m land", {
         mutation: 2,
         editedCode: new Set(["src/retry.ts"]),
-        measured: { affected: 1 },
+        measured: { testGate: 1, coversSession: true },
       }).verdict.kind,
     ).toBe("refuse");
   });
@@ -253,12 +257,12 @@ describe("decide, the landing refusal", () => {
       decideShell("git commit -m land", {
         mutation: 3,
         editedCode: new Set(["src/a.ts", "src/b.ts", "src/c.ts"]),
-        measured: { delta: 2, affected: 3 },
+        measured: { delta: 2, testGate: 3, coversSession: true },
       }).verdict.kind,
     ).toBe("refuse");
   });
 
-  test("the message names both measurements and the code paths it watched", () => {
+  test("the message names the check tool and both measurements", () => {
     const decision = decideShell("git commit -m land", {
       mutation: 3,
       edited: new Set(["README.md", "src/retry.ts", "src/attach.ts"]),
@@ -266,20 +270,21 @@ describe("decide, the landing refusal", () => {
     });
     if (decision.verdict.kind !== "refuse") throw new Error("expected a refusal");
     expect(decision.verdict.message).toContain('tools.spectre.ripwire({ action: "check" })');
-    expect(decision.verdict.message).toContain("ripwire . --quality-delta");
-    expect(decision.verdict.message).toContain("ripwire . --affected=src/attach.ts,src/retry.ts");
+    expect(decision.verdict.message).toContain("--quality-delta --scope=<paths>");
+    expect(decision.verdict.message).toContain("--test-gate=<paths> --json");
     expect(decision.verdict.message).not.toContain("README.md");
-    expect(decision.verdict.message).toContain("advisory by design");
+    expect(decision.verdict.message).toContain("advisory");
   });
 });
 
 describe("landRefusal is deterministic", () => {
-  test("the paths are sorted", () => {
-    expect(landRefusal(["b.ts", "a.ts"])).toContain("--affected=a.ts,b.ts");
+  test("it names the check tool and both flags", () => {
+    expect(landRefusal(["b.ts", "a.ts"])).toContain("--quality-delta --scope=<paths>");
+    expect(landRefusal(["b.ts", "a.ts"])).toContain("--test-gate=<paths> --json");
   });
 
-  test("the empty set is defensive formatting, not a gate output", () => {
-    expect(landRefusal([])).toContain("--affected=.");
+  test("it does not depend on the path list", () => {
+    expect(landRefusal([])).toBe(landRefusal(["b.ts", "a.ts"]));
   });
 });
 
@@ -333,7 +338,7 @@ describe("the landing gate on the host", () => {
     });
   });
 
-  test("a measured tree lets the commit through", async () => {
+  test("a shell pair leaves the session uncovered so the landing refuses", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const { callback } = await guardOn();
@@ -350,19 +355,20 @@ describe("the landing gate on the host", () => {
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --affected=src/retry.ts" },
+            { command: "ripwire . --test-gate=src/retry.ts --json" },
             name,
-            "call_land_affected",
+            "call_land_gate",
           ),
         ),
       );
-      expect(memories.get(Session.ID.make(name))?.measured).toEqual({ delta: 1, affected: 1 });
-      const asked = toolEvent("shell", { command: "git push" }, name, "call_land_push") as {
-        tool: string;
-      };
+      expect(memories.get(Session.ID.make(name))?.measured).toEqual({
+        delta: 1,
+        testGate: 1,
+        coversSession: false,
+      });
+      const asked = toolEvent("shell", { command: "git push" }, name, "call_land_push");
       const exit = await Effect.runPromiseExit(callback(asked));
-      expect(Exit.isSuccess(exit)).toBe(true);
-      expect(asked.tool).toBe("shell");
+      expect(Exit.isFailure(exit)).toBe(true);
       memories.delete(Session.ID.make(name));
     });
   });
@@ -411,7 +417,7 @@ describe("the landing gate on the host", () => {
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --affected=src/retry.ts" },
+            { command: "ripwire . --test-gate=src/retry.ts --json" },
             name,
             "call_land_stale_aff",
           ),
@@ -439,11 +445,11 @@ if [ "$1" = "--version" ]; then
 fi
 case "$*" in
   *"--quality-delta"*)
-    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="deadbeef"></quality-delta>'
+    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="deadbeef" scope="src/retry.ts"></quality-delta>'
     exit 0
     ;;
-  *"--affected="*)
-    printf '%s' '<affected><test p="test/retry.test.ts" hops="1"/></affected>'
+  *"--test-gate="*)
+    printf '%s' '{"tests_to_run":[]}'
     exit 0
     ;;
 esac
@@ -459,7 +465,7 @@ exit 1
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --quality-delta && ripwire . --affected=src/retry.ts" },
+            { command: "ripwire . --quality-delta && ripwire . --test-gate=src/retry.ts --json" },
             shellSession,
             "call_rep_s_meas",
           ),
@@ -467,7 +473,8 @@ exit 1
       );
       expect(memories.get(Session.ID.make(shellSession))?.measured).toEqual({
         delta: 1,
-        affected: 1,
+        testGate: 1,
+        coversSession: false,
       });
 
       await Effect.runPromise(
@@ -501,7 +508,8 @@ exit 1
       );
       expect(memories.get(Session.ID.make(toolSession))?.measured).toEqual({
         delta: 1,
-        affected: 1,
+        testGate: 1,
+        coversSession: true,
       });
 
       await Effect.runPromise(

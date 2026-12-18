@@ -172,7 +172,7 @@ export type ShellAsk =
       readonly command: string;
       readonly lookup: boolean;
       readonly delta: boolean;
-      readonly affected: boolean;
+      readonly testGate: boolean;
       readonly fanout: boolean;
     }
   | {
@@ -289,6 +289,12 @@ export type ShuntVerdict =
   | { readonly kind: "bypass"; readonly why: ShuntSkipWhy; readonly escalation: boolean }
   | { readonly kind: "summarize" };
 
+export type Measured = {
+  readonly delta?: number;
+  readonly testGate?: number;
+  readonly coversSession: boolean;
+};
+
 export interface Memory {
   readonly search: boolean;
   readonly touched: number;
@@ -298,7 +304,7 @@ export interface Memory {
   readonly editedCode: Set<string>;
   readonly mutation: number;
   readonly codeMutation?: number;
-  readonly measured: { readonly delta?: number; readonly affected?: number };
+  readonly measured: Measured;
   readonly spent: Set<"read" | "land">;
   readonly subagents: number;
   readonly shunted?: ReadonlyMap<string, ShuntFileState>;
@@ -1009,7 +1015,7 @@ const classifySegment = (segment: string, command: string, single: boolean): She
       command,
       lookup: !words.some((word) => word === "--help" || word === "--version"),
       delta: hasFlag(words, "--quality-delta"),
-      affected: hasFlag(words, "--affected"),
+      testGate: hasFlag(words, "--test-gate"),
       fanout: hasFlag(words, "--pack-task") || hasFlag(words, "--partition"),
     };
   }
@@ -1036,7 +1042,7 @@ const mergeRipwireSegments = (
   command,
   lookup: items.some((one) => one.lookup),
   delta: items.some((one) => one.delta),
-  affected: items.some((one) => one.affected),
+  testGate: items.some((one) => one.testGate),
   fanout: items.some((one) => one.fanout),
 });
 
@@ -1097,7 +1103,7 @@ const MOMENTS = [
   "- Contract edit: `ripwire . --impact=<sym> --uses=<sym>`, then `--edit-check=<file:sym>`.",
   "- Subagent fan-out: `ripwire . --pack-task=<task> --partition=<n>`.",
   "- Branch cleanup: `ripwire . --stray-content` before `--plan`.",
-  '- Before commit/PR: call `tools.spectre.ripwire({ action: "check" })` in `execute` (pass `range: "main..HEAD"` for whole-branch delta, or run `ripwire . --quality-delta` and `ripwire . --affected=<paths>`).',
+  '- Before commit/PR: call `tools.spectre.ripwire({ action: "check" })` in `execute` (pass `range` for a branch, or run `ripwire . --quality-delta --scope=<paths>` and `ripwire . --test-gate=<paths> --json`).',
 ].join("\n");
 
 /** The rule the context part carries. Ready sessions carry the moment cues; native sessions carry the fallback note. */
@@ -1127,9 +1133,15 @@ export const codeMutationOf = (memory: Memory): number =>
   Math.max(memory.codeMutation ?? 0, memory.editedCode.size);
 
 const measuredFresh = (memory: Memory): boolean => {
-  const { delta, affected } = memory.measured;
+  const { delta, testGate, coversSession } = memory.measured;
   const code = codeMutationOf(memory);
-  return delta !== undefined && affected !== undefined && delta >= code && affected >= code;
+  return (
+    coversSession &&
+    delta !== undefined &&
+    testGate !== undefined &&
+    delta >= code &&
+    testGate >= code
+  );
 };
 
 /** The context part: the rule alone, with the end-of-work nudge while a code edit is unmeasured. */
@@ -1213,10 +1225,11 @@ const onShell = (
     case "ripwire": {
       if (!parsed.lookup) return passed("not-a-search", memory);
       const code = codeMutationOf(memory);
-      const measured = {
+      const measured: Measured = {
         ...memory.measured,
         ...(parsed.delta ? { delta: code } : {}),
-        ...(parsed.affected ? { affected: code } : {}),
+        ...(parsed.testGate ? { testGate: code } : {}),
+        ...(parsed.delta || parsed.testGate ? { coversSession: false } : {}),
       };
       return {
         verdict: { kind: "pass", why: "not-a-search" },

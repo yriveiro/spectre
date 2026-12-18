@@ -298,7 +298,7 @@ describe("a ripwire lookup records its measurement", () => {
       expect(row?.edits).toBe(2);
       expect(row?.lookups).toBe(1);
       expect(row?.measured.delta).toBe(2);
-      expect(row?.measured.affected).toBeUndefined();
+      expect(row?.measured.testGate).toBeUndefined();
       memories.delete(Session.ID.make(name));
     });
   });
@@ -467,7 +467,7 @@ describe("execute.after reconciles spectre.end-of-work after Code Mode ripwire c
         mutation: 1,
         edited: new Set(["src/a.ts"]),
         editedCode: new Set(["src/a.ts"]),
-        measured: { delta: 1, affected: 1 },
+        measured: { delta: 1, testGate: 1, coversSession: true },
       });
       endOfWorkSyncedOf(ctx).add(id);
 

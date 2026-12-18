@@ -23,7 +23,7 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
   ...overrides,
@@ -184,7 +184,7 @@ describe("KV-cache invariant system prefix and durable end-of-work entry", () =>
         held({
           mutation: 2,
           editedCode: new Set(["src/retry.ts", "src/attach.ts"]),
-          measured: { delta: 2, affected: 2 },
+          measured: { delta: 2, testGate: 2, coversSession: true },
         }),
       );
       const afterMeasure = structuredClone(base);

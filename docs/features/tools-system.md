@@ -182,7 +182,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:28` |
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:11` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:10` |
-| `ripwire` | `true` | absent | Run quality-delta, affected-test, and usage audits. | `tools/definitions/search/ripwire.ts:604` |
+| `ripwire` | `true` | absent | Run quality-delta, test-gate, and usage audits. | `tools/definitions/search/ripwire.ts:804` |
 | `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:11` |
 | `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/service.ts:196` |
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:9` |
@@ -213,7 +213,7 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 | `caseSensitive` | `boolean` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 | `limit` | `number` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 
-- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:92`).
+- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:90`).
 - **Errors:** a status of `refused` with `outside-root`, `invalid-budget`, `invalid-page`, or `empty-query` in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/index.ts:13`).
 
 ## 6. Lifecycle

@@ -102,7 +102,7 @@ hook that passed, not a worker's summary. When something passes suspiciously eas
 suspect the measurement before the system.
 
 A round that changed a code file owes the two ripwire measurements too. Run
-`ripwire . --quality-delta` and `ripwire . --affected=PATH` on the tree after the
+`ripwire . --quality-delta` and `ripwire . --test-gate=PATH --json` on the tree after the
 last code edit, and quote both outputs. A round that changed no file skips both.
 
 If the check needs an event to complete — CI finishing, a pull request merging, somebody

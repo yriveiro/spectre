@@ -11,12 +11,12 @@ import { scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { codePath } from "./signals";
 import { memoryOf, remember } from "./state";
-import { parseDelta } from "./wire";
+import { parseDelta, parseTestGate, scopeArgOf, type TestGate, testRowPaths } from "./wire";
 
 export const RipwireInput = Schema.Struct({
   action: Schema.optionalKey(Schema.Literals(["check", "report"])).annotate({
     description:
-      "Defaults to `check` (run --quality-delta and --affected on edited code). `report` audits session usage records.",
+      "Defaults to `check` (run --quality-delta --scope and --test-gate --json on edited code). `report` audits session usage records.",
   }),
   paths: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
     description: "Optional project-relative code paths to check instead of session memory.",
@@ -34,16 +34,54 @@ const Finding = Schema.Struct({
   missing: Schema.String,
 });
 
+const TestRunRow = Schema.Struct({
+  paths: Schema.Array(Schema.String),
+  hops: Schema.optionalKey(Schema.Number),
+  n: Schema.optionalKey(Schema.Number),
+  runUnknown: Schema.optionalKey(Schema.Boolean),
+});
+
+const UntestedRow = Schema.Struct({
+  sym: Schema.String,
+  p: Schema.String,
+  l: Schema.Number,
+  ccx: Schema.Number,
+});
+
+const Graph = Schema.Struct({
+  ambiguous: Schema.optionalKey(Schema.Number),
+  unresolved: Schema.optionalKey(Schema.Number),
+  unindexed: Schema.optionalKey(Schema.Number),
+});
+
 const CheckResult = Schema.Struct({
   action: Schema.Literals(["check"]),
   status: Schema.Literals(["ok", "gating", "partial", "nothing-edited", "absent", "refused"]),
   sha: Schema.String,
+  at: Schema.optionalKey(Schema.String),
   verdict: Schema.optionalKey(Schema.Literals(["block", "warn", "pass"])),
   gating: Schema.Number,
   regressions: Schema.Number,
   newSymbols: Schema.Number,
   newSymbolRows: Schema.Array(Schema.String),
-  testsToRun: Schema.Array(Schema.String),
+  testsToRun: Schema.optionalKey(Schema.Array(TestRunRow)),
+  tests: Schema.optionalKey(Schema.Number),
+  untested: Schema.optionalKey(Schema.Number),
+  runFirst: Schema.optionalKey(Schema.Number),
+  testsCapped: Schema.optionalKey(Schema.Boolean),
+  untestedCapped: Schema.optionalKey(Schema.Boolean),
+  untestedBlastRadius: Schema.optionalKey(Schema.Array(UntestedRow)),
+  graph: Schema.optionalKey(Graph),
+  countsFloor: Schema.optionalKey(Schema.Boolean),
+  declinedCalls: Schema.optionalKey(Schema.Number),
+  obligation: Schema.optionalKey(Schema.Boolean),
+  stale: Schema.optionalKey(Schema.Number),
+  staleByKind: Schema.optionalKey(Schema.String),
+  acked: Schema.optionalKey(Schema.Number),
+  scope: Schema.optionalKey(Schema.String),
+  scopedOut: Schema.optionalKey(Schema.Number),
+  scopedOutGating: Schema.optionalKey(Schema.Number),
+  coversSession: Schema.optionalKey(Schema.Boolean),
   paths: Schema.Array(Schema.String),
   commands: Schema.Array(Schema.String),
   summary: Schema.String,
@@ -62,6 +100,8 @@ export const RipwireOutput = Schema.Union([CheckResult, ReportResult]);
 
 type Finding = typeof Finding.Type;
 type CheckOutput = typeof CheckResult.Type;
+type TestRunRow = typeof TestRunRow.Type;
+type UntestedRow = typeof UntestedRow.Type;
 
 const DELTA = "ripwire . --quality-delta";
 const LOOKUP = "ripwire . --for=<task>";
@@ -164,88 +204,6 @@ const spawnRipwire = Effect.fn("spectre.search.ripwire.spawn")(function* (
   return { ok: true, code, stdout: out, stderr: err, timedOut: false } satisfies SpawnOutcome;
 });
 
-// ripwire folds a run of paths with equal attributes into one <g pf=> row.
-// PRE{A,B}SUF expands to PREASUF,PREBSUF, and braces nest.
-const matchingBrace = (pattern: string, open: number): number => {
-  let depth = 0;
-  for (let index = open; index < pattern.length; index += 1) {
-    if (pattern[index] === "{") depth += 1;
-    else if (pattern[index] === "}") {
-      depth -= 1;
-      if (depth === 0) return index;
-    }
-  }
-  return -1;
-};
-
-const topLevelParts = (body: string): Array<string> => {
-  const parts: Array<string> = [];
-  let depth = 0;
-  let start = 0;
-  for (let index = 0; index <= body.length; index += 1) {
-    const char = body[index];
-    if (char === "{") depth += 1;
-    else if (char === "}") depth -= 1;
-    if ((char === "," || index === body.length) && depth === 0) {
-      parts.push(body.slice(start, index));
-      start = index + 1;
-    }
-  }
-  return parts;
-};
-
-const expandFoldedPaths = (pattern: string): Array<string> => {
-  const open = pattern.indexOf("{");
-  if (open === -1) return [pattern];
-  const close = matchingBrace(pattern, open);
-  if (close === -1) return [pattern];
-  const head = pattern.slice(0, open);
-  const body = pattern.slice(open + 1, close);
-  const tail = pattern.slice(close + 1);
-  return topLevelParts(body).flatMap((part) => expandFoldedPaths(`${head}${part}${tail}`));
-};
-
-const attrIn = (tag: string, name: string): string | undefined =>
-  new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
-
-const XML_ENTITIES: Readonly<Record<string, string>> = {
-  "&amp;": "&",
-  "&quot;": '"',
-  "&apos;": "'",
-  "&lt;": "<",
-  "&gt;": ">",
-};
-
-const decodeXml = (value: string): string =>
-  value.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (entity, decimal, hex, name) => {
-    if (decimal !== undefined) return String.fromCodePoint(Number(decimal));
-    if (hex !== undefined) return String.fromCodePoint(Number.parseInt(hex, 16));
-    return XML_ENTITIES[`&${name};`] ?? entity;
-  });
-
-const parseAffected = (xml: string): Array<string> => {
-  const found = new Set<string>();
-  const content = xml.replace(/<!--[\s\S]*?-->/g, "");
-  for (const match of content.matchAll(/<(test|t|g)(?=\s|>)[^>]*>/g)) {
-    const kind = match[1];
-    const tag = match[0];
-    const folded = attrIn(tag, "pf");
-    const raw = folded ?? attrIn(tag, "p");
-    if (raw === undefined || raw === "") continue;
-    const paths =
-      folded !== undefined
-        ? topLevelParts(raw).flatMap(expandFoldedPaths)
-        : kind === "g"
-          ? raw.split(",")
-          : [raw];
-    for (const part of paths) {
-      const path = decodeXml(part).trim();
-      if (path !== "") found.add(path);
-    }
-  }
-  return [...found].sort();
-};
-
 const emptyCheck = (
   status: CheckOutput["status"],
   summary: string,
@@ -259,7 +217,7 @@ const emptyCheck = (
   regressions: 0,
   newSymbols: 0,
   newSymbolRows: [],
-  testsToRun: [],
+  coversSession: false,
   paths,
   commands,
   summary,
@@ -269,6 +227,38 @@ const failureMessage = (label: string, outcome: SpawnOutcome): string => {
   if (outcome.timedOut) return `${label} did not answer within 20000ms.`;
   const detail = outcome.stderr.trim();
   return detail === "" ? `${label} exited ${outcome.code}.` : detail;
+};
+
+const parseDiffCodePaths = (stdout: string, root: string): Array<string> => {
+  const found = new Set<string>();
+  for (const line of stdout.split("\n")) {
+    const path = line.trim();
+    if (path === "") continue;
+    if (codePath(path) && scope(root, path) !== undefined) found.add(path);
+  }
+  return [...found].sort();
+};
+
+const RANGE_CODE_CAP = 100;
+const GATE_FILES = [".ripwire_quality_acks", ".ripwire_arch_baseline", ".ripwire_config"];
+
+const gateEditedOf = (root: string, edited: ReadonlySet<string>): Array<string> => {
+  const scopes = new Set<string>();
+  for (const path of edited) {
+    const resolved = scope(root, path);
+    if (resolved !== undefined) scopes.add(resolved);
+  }
+  return [...GATE_FILES]
+    .filter((name) => {
+      const resolved = scope(root, name);
+      return resolved !== undefined && scopes.has(resolved);
+    })
+    .sort();
+};
+
+const appendGateEdited = (root: string, edited: ReadonlySet<string>, summary: string): string => {
+  const names = gateEditedOf(root, edited);
+  return names.length === 0 ? summary : `${summary}; gate-edited=${names.join(",")}`;
 };
 
 type SelectedPaths =
@@ -369,20 +359,169 @@ const formatCheckExtras = (parsed: ReturnType<typeof parseDelta>): string => {
   return parts.length === 0 ? "" : ` (${parts.join(", ")})`;
 };
 
+const rowSummary = (row: TestRunRow): string => {
+  const attrs: Array<string> = [];
+  if (row.hops !== undefined) attrs.push(`hops=${row.hops}`);
+  if (row.n !== undefined) attrs.push(`n=${row.n}`);
+  if (row.runUnknown !== undefined) attrs.push(`run_unknown=${row.runUnknown}`);
+  return `[${attrs.join(" ")}] ${row.paths.join(", ")}`;
+};
+
+const deltaSummary = (parsed: ReturnType<typeof parseDelta>, coversSession: boolean): string => {
+  const parts: Array<string> = [];
+  if (parsed.scope.kind === "reported") parts.push(`scope=${parsed.scope.value}`);
+  if (parsed.scopedOut.kind === "reported") parts.push(`scoped_out=${parsed.scopedOut.value}`);
+  if (parsed.scopedOutGating.kind === "reported")
+    parts.push(`scoped_out_gating=${parsed.scopedOutGating.value}`);
+  parts.push(`covers_session=${coversSession}`);
+  if (parsed.stale.kind === "reported") parts.push(`stale=${parsed.stale.value}`);
+  if (parsed.staleByKind.kind === "reported")
+    parts.push(`stale_by_kind=${parsed.staleByKind.value}`);
+  if (parsed.acked.kind === "reported") parts.push(`acked=${parsed.acked.value}`);
+  return `delta ${parts.join(" ")}`;
+};
+
+const gateSummary = (gate: TestGate, obligation: boolean): string => {
+  const parts: Array<string> = [];
+  if (gate.tests.kind === "reported") parts.push(`tests=${gate.tests.value}`);
+  if (gate.untested.kind === "reported") parts.push(`untested=${gate.untested.value}`);
+  if (gate.runFirst.kind === "reported") parts.push(`run_first=${gate.runFirst.value}`);
+  if (gate.testsCapped.kind === "reported") parts.push(`tests_capped=${gate.testsCapped.value}`);
+  if (gate.untestedCapped.kind === "reported")
+    parts.push(`untested_capped=${gate.untestedCapped.value}`);
+  if (gate.countsFloor.kind === "reported") parts.push(`counts_floor=${gate.countsFloor.value}`);
+  if (gate.declinedCalls.kind === "reported")
+    parts.push(`declined_calls=${gate.declinedCalls.value}`);
+  if (gate.graphAmbiguous.kind === "reported")
+    parts.push(`graph_ambiguous=${gate.graphAmbiguous.value}`);
+  const unresolved =
+    gate.graphUnresolved.kind === "reported"
+      ? `graph_unresolved=${gate.graphUnresolved.value}`
+      : "graph_unresolved unknown";
+  parts.push(unresolved);
+  if (gate.graphUnindexed.kind === "reported")
+    parts.push(`graph_unindexed=${gate.graphUnindexed.value}`);
+  if (gate.at.kind === "reported") parts.push(`at=${gate.at.value}`);
+  if (obligation) parts.push("obligation=true");
+  return `test gate: ${parts.join(" ")}`;
+};
+
+const testsSummary = (gate: TestGate, rows: ReadonlyArray<TestRunRow>): string | undefined => {
+  if (gate.testsToRun.kind !== "reported") return undefined;
+  if (rows.length === 0) {
+    const unresolved =
+      gate.graphUnresolved.kind === "reported" ? String(gate.graphUnresolved.value) : " unknown";
+    return `tests to run: none found within a floor graph (graph_unresolved=${unresolved}), not proof none exists.`;
+  }
+  return `tests to run: ${rows.map(rowSummary).join("; ")}`;
+};
+
+const blastSummary = (gate: TestGate, rows: ReadonlyArray<UntestedRow>): string | undefined => {
+  if (gate.untestedBlastRadius.kind !== "reported" || rows.length === 0) return undefined;
+  return `untested blast radius: ${rows
+    .map((row) => `${row.sym}@${row.p}:${row.l} (ccx=${row.ccx})`)
+    .join(", ")}`;
+};
+
+const buildCheckCommands = (
+  ctx: Plugin.Context,
+  binary: string,
+  root: string,
+  sessionID: string,
+  targetPaths: Array<string>,
+  scopeText: string | undefined,
+  range?: string,
+) => {
+  const seen = legendSeenFile(ctx, sessionID);
+  const seenArg = seen === undefined ? [] : [`--legend-seen=${seen}`];
+  const deltaFlag = range === undefined ? "--quality-delta" : `--quality-delta=${range}`;
+  const deltaArgs = [
+    binary,
+    root,
+    deltaFlag,
+    ...(scopeText === undefined ? [] : [`--scope=${scopeText}`]),
+    ...seenArg,
+  ];
+  const gateArgs =
+    targetPaths.length === 0
+      ? undefined
+      : [binary, root, `--test-gate=${targetPaths.join(",")}`, "--json", ...seenArg];
+  const commands = [deltaArgs.join(" "), ...(gateArgs === undefined ? [] : [gateArgs.join(" ")])];
+  return { deltaArgs, gateArgs, commands };
+};
+
 const buildCheckOutput = (
   delta: SpawnOutcome,
-  affectedXml: string,
+  gate: SpawnOutcome | undefined,
+  parsedGate: ReturnType<typeof parseTestGate> | undefined,
+  root: string,
+  edited: ReadonlySet<string>,
+  scopeText: string | undefined,
   paths: Array<string>,
   commands: Array<string>,
 ): CheckOutput => {
   const parsed = parseDelta(delta.stdout, delta.code);
-  const testsToRun = parseAffected(affectedXml);
   const status = checkStatus(delta.code, parsed.gating);
+  const gateValue = parsedGate?.kind === "parsed" ? parsedGate.gate : undefined;
+  const obligation = gate?.code === 4;
+  const scopeMatches =
+    scopeText !== undefined && parsed.scope.kind === "reported" && parsed.scope.value === scopeText;
+  const coversSession =
+    status !== "partial" &&
+    scopeText !== undefined &&
+    scopeMatches &&
+    gateValue !== undefined &&
+    coversEditedPaths(root, paths, edited);
+  const rows =
+    gateValue === undefined
+      ? undefined
+      : gateValue.testsToRun.kind === "reported"
+        ? gateValue.testsToRun.value.map((row) => ({
+            paths: [...testRowPaths(row)],
+            ...(row.hops.kind === "reported" ? { hops: row.hops.value } : {}),
+            ...(row.n.kind === "reported" ? { n: row.n.value } : {}),
+            ...(row.runUnknown.kind === "reported" ? { runUnknown: row.runUnknown.value } : {}),
+          }))
+        : undefined;
+  const blast =
+    gateValue?.untestedBlastRadius.kind === "reported"
+      ? gateValue.untestedBlastRadius.value.map((row) => ({
+          sym: row.sym,
+          p: row.p,
+          l: row.l,
+          ccx: row.ccx,
+        }))
+      : undefined;
+  const graph =
+    gateValue === undefined
+      ? undefined
+      : {
+          ...(gateValue.graphAmbiguous.kind === "reported"
+            ? { ambiguous: gateValue.graphAmbiguous.value }
+            : {}),
+          ...(gateValue.graphUnresolved.kind === "reported"
+            ? { unresolved: gateValue.graphUnresolved.value }
+            : {}),
+          ...(gateValue.graphUnindexed.kind === "reported"
+            ? { unindexed: gateValue.graphUnindexed.value }
+            : {}),
+        };
+  const hasGraph = graph !== undefined && Object.keys(graph).length > 0;
   const at = parsed.sha === "" ? "" : ` at=${parsed.sha}`;
-  const verdict = parsed.verdict === undefined ? "" : `, verdict=${parsed.verdict}`;
-  const tests = testsToRun.length === 0 ? "none" : testsToRun.join(", ");
+  const verdictText = parsed.verdict === undefined ? "" : `, verdict=${parsed.verdict}`;
   const extraText = formatCheckExtras(parsed);
-  const summary = `ripwire check (${status}${at}${verdict}): gating=${parsed.gating} regressions=${parsed.regressions} new-symbol=${parsed.newSymbols}${extraText}; tests to run: ${tests}`;
+  const sections = [
+    `gating=${parsed.gating} regressions=${parsed.regressions} new-symbol=${parsed.newSymbols}${extraText}`,
+    deltaSummary(parsed, coversSession),
+    ...(gateValue === undefined ? [] : [gateSummary(gateValue, obligation)]),
+    ...(gateValue === undefined || rows === undefined
+      ? []
+      : [testsSummary(gateValue, rows)].filter((one): one is string => one !== undefined)),
+    ...(gateValue === undefined || blast === undefined
+      ? []
+      : [blastSummary(gateValue, blast)].filter((one): one is string => one !== undefined)),
+  ];
+  const summary = `ripwire check (${status}${at}${verdictText}): ${sections.join("; ")}`;
   return {
     action: "check",
     status,
@@ -392,58 +531,67 @@ const buildCheckOutput = (
     regressions: parsed.regressions,
     newSymbols: parsed.newSymbols,
     newSymbolRows: parsed.newSymbolRows,
-    testsToRun,
+    ...(rows === undefined ? {} : { testsToRun: rows }),
+    ...(gateValue === undefined
+      ? {}
+      : {
+          ...(gateValue.tests.kind === "reported" ? { tests: gateValue.tests.value } : {}),
+          ...(gateValue.untested.kind === "reported" ? { untested: gateValue.untested.value } : {}),
+          ...(gateValue.runFirst.kind === "reported" ? { runFirst: gateValue.runFirst.value } : {}),
+          ...(gateValue.testsCapped.kind === "reported"
+            ? { testsCapped: gateValue.testsCapped.value }
+            : {}),
+          ...(gateValue.untestedCapped.kind === "reported"
+            ? { untestedCapped: gateValue.untestedCapped.value }
+            : {}),
+          ...(blast === undefined ? {} : { untestedBlastRadius: blast }),
+          ...(hasGraph ? { graph } : {}),
+          ...(gateValue.countsFloor.kind === "reported"
+            ? { countsFloor: gateValue.countsFloor.value }
+            : {}),
+          ...(gateValue.declinedCalls.kind === "reported"
+            ? { declinedCalls: gateValue.declinedCalls.value }
+            : {}),
+          ...(gateValue.at.kind === "reported" ? { at: gateValue.at.value } : {}),
+          ...(obligation ? { obligation: true } : {}),
+        }),
+    ...(parsed.stale.kind === "reported" ? { stale: parsed.stale.value } : {}),
+    ...(parsed.staleByKind.kind === "reported" ? { staleByKind: parsed.staleByKind.value } : {}),
+    ...(parsed.acked.kind === "reported" ? { acked: parsed.acked.value } : {}),
+    ...(parsed.scope.kind === "reported" ? { scope: parsed.scope.value } : {}),
+    ...(parsed.scopedOut.kind === "reported" ? { scopedOut: parsed.scopedOut.value } : {}),
+    ...(parsed.scopedOutGating.kind === "reported"
+      ? { scopedOutGating: parsed.scopedOutGating.value }
+      : {}),
+    coversSession,
     paths,
     commands,
     summary,
   };
 };
 
-const buildCheckCommands = (
-  ctx: Plugin.Context,
-  binary: string,
-  root: string,
-  sessionID: string,
-  targetPaths: Array<string>,
-  range?: string,
-) => {
-  const seen = legendSeenFile(ctx, sessionID);
-  const seenArg = seen === undefined ? [] : [`--legend-seen=${seen}`];
-  const deltaFlag = range === undefined ? "--quality-delta" : `--quality-delta=${range}`;
-  const deltaArgs = [binary, root, deltaFlag, ...seenArg];
-  const affectedArgs =
-    targetPaths.length === 0
-      ? undefined
-      : [binary, root, `--affected=${targetPaths.join(",")}`, ...seenArg];
-  const commands = [
-    deltaArgs.join(" "),
-    ...(affectedArgs === undefined ? [] : [affectedArgs.join(" ")]),
-  ];
-  return { deltaArgs, affectedArgs, commands };
-};
-
 const executeCheckSpawns = Effect.fn("spectre.search.ripwire.executeCheck")(function* (
   ctx: Plugin.Context,
   binary: string,
   root: string,
-  sessionID: string,
+  sessionID: Tool.Context["sessionID"],
   targetPaths: Array<string>,
+  scopeText: string | undefined,
   range?: string,
 ) {
-  const { deltaArgs, affectedArgs, commands } = buildCheckCommands(
+  const { deltaArgs, gateArgs, commands } = buildCheckCommands(
     ctx,
     binary,
     root,
     sessionID,
     targetPaths,
+    scopeText,
     range,
   );
-  const [delta, affected] = yield* Effect.all(
+  const [delta, gate] = yield* Effect.all(
     [
       spawnRipwire(deltaArgs, root, 20_000),
-      affectedArgs === undefined
-        ? Effect.succeed(undefined)
-        : spawnRipwire(affectedArgs, root, 20_000),
+      gateArgs === undefined ? Effect.succeed(undefined) : spawnRipwire(gateArgs, root, 20_000),
     ],
     { concurrency: "unbounded" },
   );
@@ -458,21 +606,32 @@ const executeCheckSpawns = Effect.fn("spectre.search.ripwire.executeCheck")(func
     );
   if (!delta.ok || ![0, 2, 6].includes(delta.code))
     return fail("refused", failureMessage("ripwire --quality-delta", delta));
-  if (affected !== undefined && (!affected.ok || affected.code !== 0))
-    return fail("refused", failureMessage("ripwire --affected", affected));
+  let parsedGate: ReturnType<typeof parseTestGate> | undefined;
+  if (gate !== undefined) {
+    if (!gate.ok || (gate.code !== 0 && gate.code !== 4))
+      return fail("partial", failureMessage("ripwire --test-gate", gate));
+    parsedGate = parseTestGate(gate.stdout);
+    if (parsedGate.kind !== "parsed")
+      return fail("partial", failureMessage("ripwire --test-gate", gate));
+  }
   yield* Effect.all(
     [
       recordLegendSeen(ctx, binary, sessionID, delta.stdout),
-      ...(affected === undefined
-        ? []
-        : [recordLegendSeen(ctx, binary, sessionID, affected.stdout)]),
+      ...(gate === undefined ? [] : [recordLegendSeen(ctx, binary, sessionID, gate.stdout)]),
     ],
     { concurrency: "unbounded", discard: true },
   );
-  return {
-    ok: true,
-    output: buildCheckOutput(delta, affected?.stdout ?? "", targetPaths, commands),
-  };
+  const output = buildCheckOutput(
+    delta,
+    gate,
+    parsedGate,
+    root,
+    memoryOf(ctx, sessionID).editedCode,
+    scopeText,
+    targetPaths,
+    commands,
+  );
+  return { ok: true as const, output };
 });
 
 const coversEditedPaths = (
@@ -490,19 +649,21 @@ const coversEditedPaths = (
 const recordCompletedCheck = (
   ctx: Plugin.Context,
   sessionID: Tool.Context["sessionID"],
-  root: string,
-  targetPaths: ReadonlyArray<string>,
   checkID: string,
+  coverage: { readonly coversSession: boolean; readonly testGate: boolean },
 ) =>
   Effect.gen(function* () {
     const prev = memoryOf(ctx, sessionID);
-    const full = coversEditedPaths(root, targetPaths, prev.editedCode);
     const code = codeMutationOf(prev);
     const recorded = yield* recordCheckOnce(
       ctx.storage,
       ctx.location.project.id,
       sessionID,
-      full,
+      {
+        delta: code,
+        ...(coverage.testGate ? { testGate: code } : {}),
+        coversSession: coverage.coversSession,
+      },
       checkID,
     );
     if (!recorded) return;
@@ -512,7 +673,8 @@ const recordCompletedCheck = (
       measured: {
         ...prev.measured,
         delta: code,
-        ...(full ? { affected: code } : {}),
+        ...(coverage.testGate ? { testGate: code } : {}),
+        coversSession: coverage.coversSession,
       },
     });
   });
@@ -537,49 +699,87 @@ const runCheck = (
       resources: [root],
       source: { type: "tool", messageID: context.messageID, id: context.id },
     });
+    const memory = memoryOf(ctx, context.sessionID);
+    const finish = (output: CheckOutput) => {
+      const final = {
+        ...output,
+        summary: appendGateEdited(root, memory.edited, output.summary),
+      };
+      return { output: final, content: final.summary };
+    };
 
     if (input.range !== undefined && !validRange(input.range)) {
-      const output = emptyCheck(
-        "refused",
-        `Invalid range "${input.range}": pass a revision or two-dot range such as main..HEAD.`,
+      return finish(
+        emptyCheck(
+          "refused",
+          `Invalid range "${input.range}": pass a revision or two-dot range such as main..HEAD.`,
+        ),
       );
-      return { output, content: output.summary };
     }
 
     const svc = yield* Search;
     const health = yield* svc.probe();
     if (health.kind !== "ready") {
-      const output = emptyCheck("absent", absentSummary(health));
-      return { output, content: output.summary };
+      return finish(emptyCheck("absent", absentSummary(health)));
     }
 
-    const selected = yield* resolveTargetPaths(
-      root,
-      input.paths,
-      memoryOf(ctx, context.sessionID).editedCode,
-    );
+    let rangePaths: Array<string> | undefined;
+    if (input.range !== undefined) {
+      const gitCommand = `git diff --name-only ${input.range}`;
+      const outcome = yield* spawnRipwire(
+        ["git", "diff", "--name-only", input.range],
+        root,
+        20_000,
+      );
+      if (!outcome.ok || outcome.code !== 0) {
+        return finish(
+          emptyCheck("refused", failureMessage("git diff --name-only", outcome), [], [gitCommand]),
+        );
+      }
+      const diffPaths = parseDiffCodePaths(outcome.stdout, root);
+      if (diffPaths.length > RANGE_CODE_CAP) {
+        return finish(
+          emptyCheck(
+            "partial",
+            `Range ${input.range} changed ${diffPaths.length} code files, over the ${RANGE_CODE_CAP}-file cap; pass explicit paths instead.`,
+            [],
+            [gitCommand],
+          ),
+        );
+      }
+      rangePaths = diffPaths;
+    }
+
+    const selected = yield* resolveTargetPaths(root, input.paths, memory.editedCode);
     if (selected.kind === "refused") {
-      const output = emptyCheck("refused", selected.summary);
-      return { output, content: output.summary };
+      return finish(emptyCheck("refused", selected.summary));
     }
     if (selected.kind === "empty" && input.range === undefined) {
-      const output = emptyCheck("nothing-edited", "No code files were edited in this session.");
-      return { output, content: output.summary };
+      return finish(emptyCheck("nothing-edited", "No code files were edited in this session."));
     }
 
-    const targetPaths = selected.kind === "ready" ? selected.paths : [];
+    const selectedPaths = selected.kind === "ready" ? selected.paths : [];
+    const targetPaths =
+      rangePaths === undefined
+        ? selectedPaths
+        : [...new Set([...rangePaths, ...selectedPaths])].sort();
+    const scopeText = scopeArgOf(targetPaths);
     const run = yield* executeCheckSpawns(
       ctx,
       health.binary,
       root,
       context.sessionID,
       targetPaths,
+      scopeText,
       input.range,
     );
     if (run.ok && run.output.status !== "partial") {
-      yield* recordCompletedCheck(ctx, context.sessionID, root, targetPaths, checkID);
+      yield* recordCompletedCheck(ctx, context.sessionID, checkID, {
+        coversSession: run.output.coversSession === true,
+        testGate: targetPaths.length > 0,
+      });
     }
-    return { output: run.output, content: run.output.summary };
+    return finish(run.output);
   });
 
 const RipwirePayload = Schema.Struct({

@@ -11,7 +11,7 @@ For a single pull request, run the fast path in three moves without opening a
 1. Read `<pr-preflight>` when `/pr` attached it. Do not repeat `git status`,
    `git branch`, `git config commit.gpgsign`, or `which ripwire`.
 2. Run the project validation check plus `ripwire . --quality-delta` and
-   `ripwire . --affected=<paths>` (or `tools.spectre.ripwire({ action: "check" })`)
+   `ripwire . --test-gate=<paths> --json` (or `tools.spectre.ripwire({ action: "check" })`)
    when the branch changed code.
 3. If uncommitted branch files belong in the PR and `gpgsign` is `true`, call
    `yubikey_unlock` once, then call `tools.spectre.pr` once with `commit` set.
@@ -130,7 +130,7 @@ const pr = await tools.spectre.pr({
   validation: [
     { check: "bun test test/stack", result: "17 pass, 0 fail" },
     { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
-    { check: "ripwire . --affected=tools/definitions/stack", result: "tests=12 reached=64" },
+    { check: "ripwire . --test-gate=tools/definitions/stack --json", result: "tests=12 reached=64" },
   ],
   risk: "Changes stack error reporting. Reverting the file restores the prior check.",
 })
@@ -153,7 +153,7 @@ returns `{ status: "composed", title, body }` with zero `git` or `gh` calls.
   GitLab uses the same closing pattern in the MR description (compose action).
 - **Prose:** Active voice, plain words, no semicolons, no phrasal verbs, no
   marketing adjectives, and at most 25 words per sentence.
-- **Validation:** Run `ripwire . --quality-delta` and `ripwire . --affected=<paths>`
+- **Validation:** Run `ripwire . --quality-delta` and `ripwire . --test-gate=<paths> --json`
   after the last code change, and give each its own validation bullet with the
   exact output. A branch that changed no code file states that fact in the bullet
   that carries its test result.

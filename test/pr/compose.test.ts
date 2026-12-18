@@ -60,18 +60,23 @@ describe("the composition is the literal bytes", () => {
         validation: [
           { check: "bun test test/pr", result: "38 pass, 0 fail" },
           { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
-          { check: "ripwire . --affected=tools/definitions/pr", result: "tests=30 reached=168" },
+          {
+            check: "ripwire . --test-gate=tools/definitions/pr --json",
+            result: "tests=30 reached=168",
+          },
         ],
       }),
     );
     expect(body).toContain("- bun test test/pr → 38 pass, 0 fail");
     expect(body).toContain("- ripwire . --quality-delta → regressions=0 gating=0");
-    expect(body).toContain("- ripwire . --affected=tools/definitions/pr → tests=30 reached=168");
+    expect(body).toContain(
+      "- ripwire . --test-gate=tools/definitions/pr --json → tests=30 reached=168",
+    );
   });
 
   test("the tool's own example names both measurements, so a caller sees them", () => {
     expect(DESCRIPTION).toContain("ripwire . --quality-delta");
-    expect(DESCRIPTION).toContain("ripwire . --affected=");
+    expect(DESCRIPTION).toContain("ripwire . --test-gate=");
     expect(DESCRIPTION).toContain("A branch that changed no code file");
   });
 
@@ -282,13 +287,16 @@ describe("the lint is fail-closed and each rule is reachable", () => {
             result: "pass; spin up 26 words a b c d e f g h i j k l m n o p q r s t u v w x y z",
           },
           { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
-          { check: "ripwire . --affected=tools/definitions/pr", result: "tests=2 reached=10" },
+          {
+            check: "ripwire . --test-gate=tools/definitions/pr --json",
+            result: "tests=2 reached=10",
+          },
         ],
       }),
     ).toEqual([]);
   });
 
-  test("validation requires ripwire quality-delta and affected entries unless a no-code-file note is present", () => {
+  test("validation requires ripwire quality-delta and test-gate entries unless a no-code-file note is present", () => {
     expect(
       rules({
         validation: [{ check: "bun test test/pr", result: "38 pass, 0 fail" }],
@@ -308,7 +316,10 @@ describe("the lint is fail-closed and each rule is reachable", () => {
       rules({
         validation: [
           { check: "bun test test/pr", result: "38 pass, 0 fail" },
-          { check: "ripwire . --affected=tools/definitions/pr", result: "tests=30 reached=168" },
+          {
+            check: "ripwire . --test-gate=tools/definitions/pr --json",
+            result: "tests=30 reached=168",
+          },
         ],
       }),
     ).toContain("validation-ripwire");

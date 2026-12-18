@@ -35,9 +35,9 @@ Three parts of the design follow from that shape:
 - **The end of work carries two measurements.** The landing gate refuses the
   first commit, push or PR of a session that holds an unmeasured code edit. A
   completed `tools.spectre.ripwire({ action: "check" })` clears it, while an
-  exit 5 or 6 answer returns `status: "partial"` and records no measurement. The
-  gate also accepts shell calls to `ripwire . --quality-delta` and
-  `ripwire . --affected=`, both after the last code edit.
+  exit 5 or 6 answer returns `status: "partial"` and records no measurement. A
+  shell call to `ripwire . --quality-delta` or `ripwire . --test-gate=` never
+  covers the session, so the landing gate stays closed.
 
 Two candidates lost. Prompt attachment of a `ripwire-first` skill paid ~856
 persisted tokens on every primary and child session, including native machines
@@ -68,7 +68,7 @@ and a rule inside `decide` would claim a policy that no `Ask` describes.
 | `session.context` | the tool list | replaces `grep` with `ripgrep` |
 | `tool.execute.before` | `grep`, `ripgrep`, shell, `read`, `edit`, `write` | reroutes a search, and refuses a gate once |
 | `tool.execute.after` | a completed call | writes the durable usage record |
-| `tools.spectre.ripwire` | edited code (`check`) or the usage record (`report`) | runs `--quality-delta` and `--affected`, or names the session and the missing verb |
+| `tools.spectre.ripwire` | edited code (`check`) or the usage record (`report`) | runs `--quality-delta --scope` and `--test-gate --json`, or names the session and the missing verb |
 
 Every hook row above runs only when the session's agent is one `agents/index.ts`
 registers. The tools themselves are the exception, because a call to them is the
@@ -88,7 +88,7 @@ grep "retry"      reroute -> spectre_search({ pattern: "retry" })
 read pkg/retry.ts pass, already-used
 edit pkg/retry.ts pass, editedCode 1
 git commit        refuse land once
-tools.spectre.ripwire({ action: "check" })  delta 1, affected 1
+tools.spectre.ripwire({ action: "check" })  delta 1, test-gate 1, covers true
 git commit        pass, measured
 ```
 
@@ -198,7 +198,7 @@ not count, and a doc edit does not invalidate it.
 | shell landing | refuse once, pass | no code edit, gate spent, measurement fresh | `test/search/land-gate.test.ts` "doc only passes; delta only refuses; both fresh passes" |
 | `read` | refuse once, pass | not code, outside root, lookup, pass, edit, gate spent | `test/search/read-gate.test.ts` "a README passes; the first code read refuses; the second passes" |
 | shell `ripwire` | pass, observe | `--help` and `--version` count nothing | `test/search/land-gate.test.ts` "the two flags record the code-edit count" |
-| `tools.spectre.ripwire` | check, report | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating` | `test/search/report.test.ts` "check runs delta and affected; report audits sessions" |
+| `tools.spectre.ripwire` | check, report | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating` | `test/search/report.test.ts` "check runs delta and test-gate; report audits sessions" |
 | `edit`, `write` | pass, observe | no gate; the record is the only output | `test/search/measure.test.ts` "mutation counts and the record holds the path" |
 | `subagent` | pass, observe | no gate; the count feeds the report | `test/search/measure.test.ts` "a child counts once; a follow-up does not" |
 | `spectre_pr` | no row | `execute.before` sees `execute`, not `spectre_pr` | `test/pr/compose.test.ts` "each measurement gets its own validation row" |
@@ -216,8 +216,9 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--grep` | enforced, on the search surface | `spectre_search({ pattern })`, and the literal reroute |
 | `--regex` | enforced, on the search surface | `spectre_search({ pattern, kind: "regex" })` |
 | `--legend-seen` | enforced, on search and check | `legend.ts` tracks 16-hex hashes via `--legend-dict=seen` from `spectre_search`, `tools.spectre.ripwire`, and shell `ripwire` calls |
-| `--quality-delta` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check", range? })` (16 kinds, dirty-tree `<verdict>`, exit 5 and 6 `partial`), or the shell flag after the last code edit |
-| `--affected` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check" })`, or the shell flag after the last code edit; `<g pf=>` folds are brace-expanded |
+| `--quality-delta` | enforced, via `check` | `tools.spectre.ripwire({ action: "check", range? })` (16 kinds, dirty-tree `<verdict>`, exit 5 and 6 `partial`) |
+| `--scope` | enforced, via `check` | safe comma-free paths up to 64. Unsafe paths run unscoped and leave `coversSession` false |
+| `--test-gate` | enforced, via `check` | `tools.spectre.ripwire({ action: "check" })` reports graded rows, floors, caps and graph gauges |
 | `--impact` | taught | the `contextRule(ready)` contract-edit cue; no hook can name the symbol a change touches |
 | `--uses` | taught | the `contextRule(ready)` contract-edit cue |
 | `--edit-check` | taught | the `contextRule(ready)` contract-edit cue, because the hook cannot name the symbol |
@@ -259,9 +260,9 @@ usage report surface those details explicitly.
 | E7 | the full `ripwire` skill visible in every request | `skills/definitions/ripwire/index.ts`, `test/skills/ripwire-map.test.ts` |
 | E8 | both text ids reroute, a bare shell search reroutes, the rest passes | `apply.ts`, `policy.ts`, `signals.ts`, `test/search/guard.test.ts`, `test/search/shell.test.ts` |
 | E9 | the first code read without a lookup refuses once | `apply.ts`, `policy.ts`, `test/search/read-gate.test.ts` |
-| E10 | the landing gate: one refusal, then `check` or the two shell measurements | `apply.ts`, `policy.ts`, `signals.ts`, `test/search/land-gate.test.ts` |
+| E10 | the landing gate: one refusal, then a covering check | `apply.ts`, `policy.ts`, `signals.ts`, `test/search/land-gate.test.ts` |
 | E11 | the `execute.after` usage record, durable and bounded | `measure.ts`, `test/search/measure.test.ts` |
-| E12 | `tools.spectre.ripwire` runs `check` (`--quality-delta` + `--affected`) and `report` | `ripwire.ts`, `test/search/report.test.ts` |
+| E12 | `tools.spectre.ripwire` runs `check` (`--quality-delta --scope` + `--test-gate --json`) and `report` | `ripwire.ts`, `test/search/report.test.ts` |
 | E13 | the goal contract, the two playbooks and the PR template name both measurements | `goal/contract.ts`, `playbook-autonomous-run`, `playbook-opening-a-pr`, `pr/fields.ts`, `test/goal/contract.test.ts`, `test/pr/compose.test.ts` |
 | E14 | one decision in the docs, and the old feature note points here | this file, `ripwire-search.md`, `features/README.md` |
 | E15 | one integration test over every decision row, with the absent-binary fallback | `test/ripwire-first.test.ts` |

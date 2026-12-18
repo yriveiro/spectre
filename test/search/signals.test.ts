@@ -56,7 +56,7 @@ describe("shellAsk reads the command", () => {
         command: "ripwire . --quality-delta",
         lookup: true,
         delta: true,
-        affected: false,
+        testGate: false,
         fanout: false,
       },
     });

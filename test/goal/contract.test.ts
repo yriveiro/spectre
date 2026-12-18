@@ -80,7 +80,7 @@ describe("the goal contract", () => {
 
     expect(result.value).toContain("Evidence also required:");
     expect(result.value).toContain("ripwire . --quality-delta");
-    expect(result.value).toContain("ripwire . --affected=PATH");
+    expect(result.value).toContain("ripwire . --test-gate=PATH --json");
     expect(result.value).toContain("A round that changed no file skips both.");
   });
 

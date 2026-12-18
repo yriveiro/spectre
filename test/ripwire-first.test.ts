@@ -250,7 +250,7 @@ describe("the first code read refuses once", () => {
 });
 
 describe("a landing waits for the two measurements", () => {
-  test("a code edit refuses the commit until both measurements ran", async () => {
+  test("a code edit refuses the commit and a shell pair never covers the session", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const { callback } = await guardOn();
@@ -260,15 +260,7 @@ describe("a landing waits for the two measurements", () => {
         callback(toolEvent("edit", { path: "src/retry.ts" }, name, "call_landing_edit")),
       );
       expect(memories.get(session(name))?.mutation).toBe(1);
-      expect(memories.get(session(name))?.measured).toEqual({});
-
-      const refused = await Effect.runPromiseExit(
-        callback(
-          toolEvent("shell", { command: "git commit -m land" }, name, "call_landing_commit"),
-        ),
-      );
-      expect(Exit.isFailure(refused)).toBe(true);
-      expect(memories.get(session(name))?.spent.has("land")).toBe(true);
+      expect(memories.get(session(name))?.measured).toEqual({ coversSession: false });
 
       await Effect.runPromise(
         callback(
@@ -279,18 +271,25 @@ describe("a landing waits for the two measurements", () => {
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --affected=src/retry.ts" },
+            { command: "ripwire . --test-gate=src/retry.ts --json" },
             name,
-            "call_landing_affected",
+            "call_landing_gate",
           ),
         ),
       );
-      expect(memories.get(session(name))?.measured).toEqual({ delta: 1, affected: 1 });
+      expect(memories.get(session(name))?.measured).toEqual({
+        delta: 1,
+        testGate: 1,
+        coversSession: false,
+      });
 
-      const pushed = toolEvent("shell", { command: "git push" }, name, "call_landing_push");
-      const pushExit = await Effect.runPromiseExit(callback(pushed));
-      expect(Exit.isSuccess(pushExit)).toBe(true);
-      expect(pushed.tool).toBe("shell");
+      const commit = await Effect.runPromiseExit(
+        callback(
+          toolEvent("shell", { command: "git commit -m land" }, name, "call_landing_commit"),
+        ),
+      );
+      expect(Exit.isFailure(commit)).toBe(true);
+      expect(memories.get(session(name))?.spent.has("land")).toBe(true);
 
       forget(name);
     });
@@ -378,11 +377,11 @@ if [ "$1" = "--version" ]; then
 fi
 case "$*" in
   *"--quality-delta"*)
-    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="f00dbabe"></quality-delta>'
+    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="f00dbabe" scope="src/one.ts,src/two.ts"></quality-delta>'
     exit 0
     ;;
-  *"--affected="*)
-    printf '%s' '<affected><test p="test/one.test.ts" hops="1"/></affected>'
+  *"--test-gate="*)
+    printf '%s' '{"tests_to_run":[{"p":"test/one.test.ts","hops":1}]}'
     exit 0
     ;;
 esac
@@ -422,7 +421,7 @@ exit 1
         action: "check",
         status: "ok",
         sha: "f00dbabe",
-        testsToRun: ["test/one.test.ts"],
+        testsToRun: [{ paths: ["test/one.test.ts"], hops: 1 }],
       });
 
       const commit = toolEvent(
@@ -456,11 +455,11 @@ if [ "$1" = "--version" ]; then
 fi
 case "$*" in
   *"--quality-delta"*)
-    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="f00dbabe"></quality-delta>'
+    printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="f00dbabe" scope="src/one.ts,src/two.ts"></quality-delta>'
     exit 0
     ;;
-  *"--affected="*)
-    printf '%s' '<affected><test p="test/one.test.ts" hops="1"/></affected>'
+  *"--test-gate="*)
+    printf '%s' '{"tests_to_run":[{"p":"test/one.test.ts","hops":1}]}'
     exit 0
     ;;
 esac

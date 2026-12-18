@@ -222,8 +222,8 @@ case "$*" in
     printf '%s' '<quality-delta baseline="git-HEAD" regressions="0" gating="0" new-symbol="0" at="deadbeef"/>'
     exit 0
     ;;
-  *"--affected"*)
-    printf '%s' '<affected><test p="test/one.test.ts" hops="1"/></affected>'
+  *"--test-gate="*)
+    printf '%s' '{"tests_to_run":[{"p":"test/one.test.ts","hops":1}]}'
     exit 0
     ;;
 esac

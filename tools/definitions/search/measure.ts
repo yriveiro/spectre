@@ -52,7 +52,8 @@ export const UsageRecord = Schema.Struct({
   packed: Schema.Number,
   measured: Schema.Struct({
     delta: Schema.optionalKey(Schema.Number),
-    affected: Schema.optionalKey(Schema.Number),
+    testGate: Schema.optionalKey(Schema.Number),
+    coversSession: Schema.optionalKey(Schema.Boolean),
   }),
   outcome: Schema.optionalKey(
     Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
@@ -97,8 +98,14 @@ type Change =
       readonly kind: "ripwire";
       readonly lookup: boolean;
       readonly delta: boolean;
-      readonly affected: boolean;
+      readonly testGate: boolean;
       readonly fanout: boolean;
+    }
+  | {
+      readonly kind: "check";
+      readonly delta: number;
+      readonly testGate?: number;
+      readonly coversSession: boolean;
     }
   | { readonly kind: "read" }
   | { readonly kind: "edit" }
@@ -154,6 +161,7 @@ const merged = (record: UsageRecord, change: Change): UsageRecord => {
       return { ...record, lookups: record.lookups + 1, outcome: change.outcome };
     case "ripwire": {
       if (!change.lookup) return record;
+      const wrote = change.delta || change.testGate;
       return {
         ...record,
         lookups: record.lookups + 1,
@@ -161,10 +169,22 @@ const merged = (record: UsageRecord, change: Change): UsageRecord => {
         measured: {
           ...record.measured,
           ...(change.delta ? { delta: record.edits } : {}),
-          ...(change.affected ? { affected: record.edits } : {}),
+          ...(change.testGate ? { testGate: record.edits } : {}),
+          ...(wrote ? { coversSession: false } : {}),
         },
       };
     }
+    case "check":
+      return {
+        ...record,
+        lookups: record.lookups + 1,
+        measured: {
+          ...record.measured,
+          delta: change.delta,
+          ...(change.testGate === undefined ? {} : { testGate: change.testGate }),
+          coversSession: change.coversSession,
+        },
+      };
     case "read":
       return { ...record, reads: record.reads + 1 };
     case "edit":
@@ -224,13 +244,20 @@ export const recordCheckOnce = (
   storage: Plugin.Context["storage"] | undefined,
   project: string,
   session: Session.ID,
-  affected: boolean,
+  measured: { readonly delta: number; readonly testGate?: number; readonly coversSession: boolean },
   checkID: string,
 ): Effect.Effect<boolean> => {
   if (storage === undefined) return Effect.succeed(true);
   const event: Observed = {
     session,
-    changes: [{ kind: "ripwire", lookup: true, delta: true, affected, fanout: false }],
+    changes: [
+      {
+        kind: "check",
+        delta: measured.delta,
+        ...(measured.testGate === undefined ? {} : { testGate: measured.testGate }),
+        coversSession: measured.coversSession,
+      },
+    ],
   };
   return writes.withPermits(1)(
     Effect.gen(function* () {
@@ -310,8 +337,8 @@ const readEvent = (event: ToolAfter, root: string): Observation | undefined => {
     case "shell": {
       const ask = shellAsk(event.input);
       if (ask === undefined || ask.parsed.kind !== "ripwire") return undefined;
-      const { lookup, delta, affected, fanout } = ask.parsed;
-      return { change: { kind: "ripwire", lookup, delta, affected, fanout } };
+      const { lookup, delta, testGate, fanout } = ask.parsed;
+      return { change: { kind: "ripwire", lookup, delta, testGate, fanout } };
     }
     case "read": {
       const ask = readAsk(event.input, root);

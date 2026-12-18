@@ -24,7 +24,7 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
   ...overrides,
@@ -323,7 +323,9 @@ describe("decide, the context surface", () => {
     expect(rule).toContain("--pack-task=");
     expect(rule).toContain("--stray-content");
     expect(rule).toContain('tools.spectre.ripwire({ action: "check" })');
-    expect(rule).toContain('range: "main..HEAD"');
+    expect(rule).toContain("pass `range` for a branch");
+    expect(rule).toContain("--quality-delta --scope=<paths>");
+    expect(rule).toContain("--test-gate=<paths> --json");
     expect(rule).not.toContain("this session is native");
     expect(decide({ surface: "context", tools: [] }, held(), env()).verdict).toEqual({
       kind: "prose",
@@ -358,13 +360,13 @@ describe("decide, the shell surface", () => {
     decide({ surface: "shell", command, parsed: shellParse(command) }, held(overrides), env());
 
   test("a ripwire lookup counts and records the measurement at the current code edit count", () => {
-    const decision = shell("ripwire . --quality-delta --affected=src/a.ts", {
+    const decision = shell("ripwire . --quality-delta --test-gate=src/a.ts", {
       mutation: 5,
       editedCode: new Set(["src/a.ts", "src/b.ts", "src/c.ts"]),
     });
     expect(decision.verdict).toEqual({ kind: "pass", why: "not-a-search" });
     expect(decision.next.touched).toBe(1);
-    expect(decision.next.measured).toEqual({ delta: 3, affected: 3 });
+    expect(decision.next.measured).toEqual({ delta: 3, testGate: 3, coversSession: false });
   });
 
   test("a ripwire help call is not a lookup", () => {
@@ -399,7 +401,7 @@ describe("decide, the shell surface", () => {
       shell("git push", {
         mutation: 2,
         editedCode: new Set(["src/a.ts"]),
-        measured: { delta: 1, affected: 1 },
+        measured: { delta: 1, testGate: 1, coversSession: true },
       }).verdict,
     ).toEqual({ kind: "pass", why: "measured" });
   });
@@ -425,7 +427,7 @@ describe("decide, the shell surface", () => {
     const first = shell("git push", {
       mutation: 4,
       editedCode: new Set(["src/a.ts", "src/b.ts", "src/c.ts"]),
-      measured: { delta: 2, affected: 3 },
+      measured: { delta: 2, testGate: 3, coversSession: true },
     });
     expect(first.verdict.kind).toBe("refuse");
   });
