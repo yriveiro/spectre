@@ -82,6 +82,8 @@ Write four short lines in `prompt` when spawning `operator` on `mechanical`, `se
 - **Verification:** exact command to run before reporting.
 - **Stop boundary:** when to stop and emit `STATUS: ESCALATE`.
 
+A refactor is never an operator brief: `refactor` spawns `spectre`, not `operator`.
+
 ## Resolving STATUS: ESCALATE
 
 When an `operator` child returns `STATUS: ESCALATE`, resume the same `sessionID`:

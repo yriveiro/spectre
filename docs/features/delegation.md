@@ -236,7 +236,7 @@ export type WorkerReport =
 
 - **Kind:** skill
 - **Signature:** a Markdown body with two sections, `## Delegate bounded slices to operator` and `## Handling an operator escalation` (`skills/definitions/model-router/SKILL.md:139`).
-- **Parameters / properties:** four brief fields. Scope, invariants, verification, and stop boundary (`skills/definitions/model-router/SKILL.md:149`).
+- **Parameters / properties:** four brief fields. Scope, invariants, verification, and stop boundary (`skills/definitions/model-router/SKILL.md:151`).
 - **Returns / effects:** the skill tells the parent to keep `sessionID` and resume rather than spawn a new child.
 - **Errors:** none. The skill is prose, and the guard is the enforcement.
 
