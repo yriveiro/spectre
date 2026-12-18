@@ -4,7 +4,7 @@ Read this before changing a tool's `input` schema, `output` schema, or `options`
 
 ## Schema rules
 
-OpenCode 2.6.0 runs two separate steps on every tool schema (`packages/core/src/tool/runtime.ts`):
+OpenCode 2.6.3 runs two separate steps on every tool schema (`packages/core/src/tool/runtime.ts`):
 
 1. `Schema.toJsonSchemaDocument` emits the JSON Schema shown to the model (`runtime.ts:291`). For `Schema.Int`, the host strips Effect's safe-integer `minimum` and `maximum` bounds (`runtime.ts:319-320`).
 2. `Schema.decodeUnknownEffect` validates the incoming JSON payload at call time (`runtime.ts:168`).
@@ -31,7 +31,7 @@ Follow three rules when declaring schemas:
 
 ## Host singletons and `Tool.Error`
 
-OpenCode redirects only `effect` and `@opencode/plugin` to its own runtime (`@opencode/plugin/dist/runtime-modules.js` at 2.6.0). It does not redirect `@opencode/schema`.
+OpenCode redirects only `effect` and `@opencode/plugin` to its own runtime (`@opencode/plugin/dist/runtime-modules.js` at 2.6.3). It does not redirect `@opencode/schema`.
 
 The host checks `error instanceof Tool.Error` (`packages/core/src/tool/runtime.ts:100-119`). If a tool throws `Tool.Error` imported from `@opencode/schema`, `instanceof` fails and the host drops `metadata` and `error`.
 

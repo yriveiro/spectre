@@ -4,7 +4,7 @@ title: Goal loop contract
 description: Arm the host /goal loop with an exit predicate, one check, and a durable run ledger.
 status: built
 owner: tools/definitions/goal/index.ts, tools/definitions/goal/contract.ts, tools/definitions/goal/ledger.ts, tools/definitions/goal/read.ts, commands/definitions/drive/, commands/definitions/babysit/, skills/definitions/playbook-autonomous-run/, skills/definitions/playbook-babysit/, test/goal/
-opencode: 2.6.0
+opencode: 2.6.3
 verified: 2026-12-08
 issues: none
 ---
@@ -85,22 +85,22 @@ The Spectre side holds three surfaces and one file. `/drive` and `/babysit` are 
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.rpc(Goal.Definition).get` | reads the live `Goal.State`, or null | `@opencode/schema` `v2.6.0`: `packages/schema/src/goal.ts:33` |
-| `ctx.session.get` | `parentID` and `location.directory` | `@opencode/plugin` `v2.6.0`: `packages/client/src/effect/api/api.ts:174` |
-| `ctx.session.command` | runs the built-in `goal` command with the composed objective | `@opencode/plugin` `v2.6.0`: `packages/client/src/effect/api/api.ts:230` |
-| `ctx.location.project.canonical` | the main checkout, compared with the session directory to refuse `main-worktree` | `@opencode/schema` `v2.6.0`: `packages/schema/src/location.ts:25` |
-| `ctx.vcs.get` | the current branch and the trunk, the two facts the linked-worktree refusals need | `@opencode/plugin` `v2.6.0`: `packages/client/src/effect/api/api.ts:3222` |
-| `Tool.Context.sessionID` | the session to arm or read | `@opencode/schema` `v2.6.0`: `packages/schema/src/tool.ts:39` |
-| `ctx.tool.transform` | registers `goal` in the `spectre` namespace | `@opencode/plugin` `v2.6.0`: `packages/plugin/src/effect/tool.ts:64` |
-| `ctx.command.transform` | registers `/drive` and `/babysit` | `@opencode/plugin` `v2.6.0`: `packages/plugin/src/effect/command.ts:25` |
+| `ctx.rpc(Goal.Definition).get` | reads the live `Goal.State`, or null | `@opencode/schema` `v2.6.3`: `packages/schema/src/goal.ts:33` |
+| `ctx.session.get` | `parentID` and `location.directory` | `@opencode/plugin` `v2.6.3`: `packages/client/src/effect/api/api.ts:174` |
+| `ctx.session.command` | runs the built-in `goal` command with the composed objective | `@opencode/plugin` `v2.6.3`: `packages/client/src/effect/api/api.ts:230` |
+| `ctx.location.project.canonical` | the main checkout, compared with the session directory to refuse `main-worktree` | `@opencode/schema` `v2.6.3`: `packages/schema/src/location.ts:25` |
+| `ctx.vcs.get` | the current branch and the trunk, the two facts the linked-worktree refusals need | `@opencode/plugin` `v2.6.3`: `packages/client/src/effect/api/api.ts:3222` |
+| `Tool.Context.sessionID` | the session to arm or read | `@opencode/schema` `v2.6.3`: `packages/schema/src/tool.ts:39` |
+| `ctx.tool.transform` | registers `goal` in the `spectre` namespace | `@opencode/plugin` `v2.6.3`: `packages/plugin/src/effect/tool.ts:64` |
+| `ctx.command.transform` | registers `/drive` and `/babysit` | `@opencode/plugin` `v2.6.3`: `packages/plugin/src/effect/command.ts:25` |
 
 The host owns the loop, the reviewer, and the round budget. The goal plugin publishes one RPC method, `get` (`packages/schema/src/goal.ts:33`), so a plugin can read a goal but cannot arm one through RPC. The only arm path is the user-facing `goal` command, which Spectre runs through `ctx.session.command` at `tools/definitions/goal/service.ts:179`.
 
 The command registry keys a command by name and a later registration replaces an earlier one (`packages/core/src/command.ts:66`). A plugin that registers `goal` shadows the built-in command, so the call may start no goal. The tool guards against that: after the call it reads `Goal.State` back and requires an active goal with the composed objective (`tools/definitions/goal/service.ts:204`). A missing state is a `failed` result, never an `armed` one.
 
-Spectre adds no session hook and no subscription for this feature. The loop runs on the host's `experimental.idle` hook (`packages/core/src/plugin/goal.ts:241`), and the reviewer runs there as a separate model call (`packages/core/src/plugin/goal.ts:123`). The tool never calls the reviewer and never sets the goal complete. It reads the reviewer's last `reason` and the `rounds` count from `Goal.State`, and it returns the remaining budget. A verdict also carries an optional `next_step` (`packages/core/src/plugin/goal.ts:35`), which the host puts in the continuation text (`packages/core/src/plugin/goal.ts:236`). `Goal.State` does not hold it, so `status` cannot return it after a restart. The host offers `wait` only while a background shell runs (`packages/core/src/plugin/goal.ts:155`).
+Spectre adds no session hook and no subscription for this feature. The loop runs on the host's `experimental.idle` hook (`packages/core/src/plugin/goal.ts:265`), and the reviewer runs there as a separate model call (`packages/core/src/plugin/goal.ts:145`). The tool never calls the reviewer and never sets the goal complete. It reads the reviewer's last `reason` and the `rounds` count from `Goal.State`, and it returns the remaining budget. A verdict also carries an optional `next_step` (`packages/core/src/plugin/goal.ts:42`), which the host puts in the continuation text (`packages/core/src/plugin/goal.ts:260`). `Goal.State` does not hold it, so `status` cannot return it after a restart. The host offers `wait` only while a background shell runs (`packages/core/src/plugin/goal.ts:177`).
 
-The host also owns pause rules. An active goal pauses on a server restart (`packages/core/src/plugin/goal.ts:177`), at the round limit (`packages/core/src/plugin/goal.ts:189`), and after three stalls (`packages/core/src/plugin/goal.ts:222`). It also pauses after thirty idle minutes (`packages/core/src/plugin/goal.ts:285`). Spectre reports those states and does not override them.
+The host also owns pause rules. An active goal pauses on a server restart (`packages/core/src/plugin/goal.ts:199`), at the round limit (`packages/core/src/plugin/goal.ts:214`), and after three stalls (`packages/core/src/plugin/goal.ts:246`). It also pauses after thirty idle minutes (`packages/core/src/plugin/goal.ts:312`). Spectre reports those states and does not override them.
 
 ## 4. Using it
 
@@ -273,7 +273,7 @@ Registration happens once per project instance. The tool joins the registry in `
 
 `arm` is idempotent for the same objective. A second call finds an active goal with the same composed text, sends no second command, and writes no second ledger section (`test/goal/arm.test.ts:140`). A command that fails after the host writes the goal still returns `armed` with `problems`, because the state read back is the proof that the loop runs (`tools/definitions/goal/service.ts:182`).
 
-Two stores hold the run. `Goal.State` lives in the host goal plugin's per-session storage under `session:ID` (`packages/core/src/plugin/goal.ts:30`), and `.spectre/run.md` lives in the feature worktree (`tools/definitions/goal/contract.ts:77`). The host state survives a process restart only as a paused goal (`packages/core/src/plugin/goal.ts:177`). The ledger survives everything, because it is a file in the worktree.
+Two stores hold the run. `Goal.State` lives in the host goal plugin's per-session storage under `session:ID` (`packages/core/src/plugin/goal.ts:37`), and `.spectre/run.md` lives in the feature worktree (`tools/definitions/goal/contract.ts:77`). The host state survives a process restart only as a paused goal (`packages/core/src/plugin/goal.ts:199`). The ledger survives everything, because it is a file in the worktree.
 
 `status` reads both stores and changes neither. It derives `remaining` from `maxRounds - rounds` and checks the ledger file with `Bun.file` (`tools/definitions/goal/service.ts:237`). When the session is not in a feature worktree, it reports the ledger path under the session directory instead (`tools/definitions/goal/service.ts:233`).
 
@@ -295,9 +295,9 @@ Two stores hold the run. `Goal.State` lives in the host goal plugin's per-sessio
 | The ledger header cannot be written | `armed` with `problems` (`tools/definitions/goal/service.ts:94`) | repair the file next round |
 | `Goal.State` cannot be read | `failed` (`tools/definitions/goal/service.ts:155`) | retry, then inspect the host |
 | No session on the call | `failed` (`tools/definitions/goal/service.ts:254`) | call from a session |
-| Round limit reached | host pauses, reason "Reached the limit of 50 rounds" (`packages/core/src/plugin/goal.ts:190`) | `/goal clear` and arm again |
-| Three stalls in a row | host pauses, reason "Not making progress" (`packages/core/src/plugin/goal.ts:223`) | change the approach, then `/goal resume` |
-| Thirty idle minutes | host pauses, names the wait limit (`packages/core/src/plugin/goal.ts:291`) | wake the work, then `/goal resume` |
+| Round limit reached | host pauses, reason "Reached the limit of 50 rounds" (`packages/core/src/plugin/goal.ts:215`) | `/goal clear` and arm again |
+| Three stalls in a row | host pauses, reason "Not making progress" (`packages/core/src/plugin/goal.ts:247`) | change the approach, then `/goal resume` |
+| Thirty idle minutes | host pauses, names the wait limit (`packages/core/src/plugin/goal.ts:318`) | wake the work, then `/goal resume` |
 
 ## 8. Evidence
 
@@ -318,14 +318,14 @@ bun run docs.check -- docs/features/goal.md
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/core/src/plugin/goal.ts |
+  show v2.6.3:packages/core/src/plugin/goal.ts |
   grep -n -E '^(export const (MAX_OBJECTIVE|MAX_ROUNDS|MAX_STALLS|WAIT_LIMIT)|const PREFIX|[[:space:]]+name: "goal",)'
-# 17:export const MAX_OBJECTIVE = 4_000
-# 18:export const MAX_ROUNDS = 50
-# 19:export const MAX_STALLS = 3
-# 21:export const WAIT_LIMIT = Duration.minutes(30)
-# 30:const PREFIX = "session:"
-# 381:        name: "goal",
+# 22:export const MAX_OBJECTIVE = 4_000
+# 23:export const MAX_ROUNDS = 50
+# 24:export const MAX_STALLS = 3
+# 26:export const WAIT_LIMIT = Duration.minutes(30)
+# 37:const PREFIX = "session:"
+# 418:        name: "goal",
 ```
 
 ```sh
@@ -362,7 +362,7 @@ The seven gap-lens checks, with the result each one returned:
 4. **Permission.** Pass. The place refusal lives in `execute` at `tools/definitions/goal/service.ts:145`, and the tool declares `permission: "goal"` at `tools/definitions/goal/index.ts:18`.
 5. **Schema.** Pass. A missing field and an unknown action both fail decode (probe above), and the values are JSON-safe.
 6. **Suspend.** Pass. `arm` finishes inside the call, so it claims neither `idempotent` nor `durable` (`tools/definitions/goal/index.ts:18`). A repeat finds the active goal and writes nothing new (`test/goal/arm.test.ts:140`).
-7. **Docs.** Pass. The claims above cite this repository at HEAD and OpenCode at `v2.6.0`.
+7. **Docs.** Pass. The claims above cite this repository at HEAD and OpenCode at `v2.6.3`.
 
 ## 9. Gaps and friction
 
@@ -373,5 +373,5 @@ None measured. The seven gap-lens checks ran against the source and the pin, and
 - **Entry points:** `tools/definitions/goal/index.ts:10`, `commands/definitions/drive/index.ts:13`, `commands/definitions/babysit/index.ts:12`, `skills/definitions/playbook-autonomous-run/index.ts:4`, `skills/definitions/playbook-babysit/index.ts:4`
 - **Internals:** `tools/definitions/goal/contract.ts:99`, `tools/definitions/goal/contract.ts:121`, `tools/definitions/goal/contract.ts:153`, `tools/definitions/goal/ledger.ts:30`, `tools/definitions/goal/read.ts:119`
 - **Tests:** `test/goal/arm.test.ts`, `test/goal/contract.test.ts`, `test/goal/read.test.ts`, `test/goal/schema.test.ts`
-- **Upstream:** `@opencode/schema` `v2.6.0` `packages/schema/src/goal.ts:11`, `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:64`, `packages/core/src/plugin/goal.ts:17`, `packages/core/src/plugin/goal.ts:241`, `packages/core/src/plugin/goal.ts:381`, `packages/core/src/command.ts:66`
+- **Upstream:** `@opencode/schema` `v2.6.3` `packages/schema/src/goal.ts:11`, `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:64`, `packages/core/src/plugin/goal.ts:22`, `packages/core/src/plugin/goal.ts:265`, `packages/core/src/plugin/goal.ts:418`, `packages/core/src/command.ts:66`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)

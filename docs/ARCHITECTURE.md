@@ -106,7 +106,7 @@ grep -n '"\./tui"' package.json
 # 9:    "./tui": "./tui/index.tsx"
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/plugin/src/effect/plugin.ts | sed -n '28,73p'
+  show v2.6.3:packages/plugin/src/effect/plugin.ts | sed -n '28,73p'
 # export interface Context {
 #   ... readonly agent: AgentDomain ...
 # }
@@ -121,5 +121,5 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 - **Entrypoint:** `index.ts:27`
 - **TUI entrypoint:** `tui/index.tsx:39`
 - **Package exports:** `package.json:9`
-- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/plugin.ts:28`
+- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts:28`
 - **Contract:** [TEMPLATE.md](./TEMPLATE.md)

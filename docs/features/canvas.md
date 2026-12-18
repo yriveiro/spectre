@@ -4,7 +4,7 @@ title: Canvas artifacts
 description: Publish, update, and patch durable HTML artifacts from a tool call, with typed layouts, diagrams, charts, and review evidence
 status: built
 owner: tools/definitions/canvas/index.ts, tools/definitions/canvas/contract.ts, tools/definitions/canvas/service.ts, tools/definitions/canvas/verify.ts, tools/definitions/canvas/artifact.ts, tools/definitions/canvas/patch.ts, tools/definitions/canvas/assets.ts, tools/definitions/canvas/render/, tools/definitions/canvas/producers/, tools/definitions/canvas/diff/, skills/definitions/{canvas,diagram,pr-canvas}/, commands/definitions/{brain,session-dag}/
-opencode: 2.6.0
+opencode: 2.6.3
 verified: 2026-12-16
 issues: 196
 ---
@@ -85,21 +85,21 @@ The left lane is the host registry and the right lane is the one tool the model 
 
 ## 3. How it integrates with OpenCode
 
-OpenCode citations name a file and a line as `path#Lnn`, read with `git show v2.6.0:<path>` in the OpenCode checkout.
+OpenCode citations name a file and a line as `path#Lnn`, read with `git show v2.6.3:<path>` in the OpenCode checkout.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.transform` | one tool, `canvas`, in the `spectre` namespace, with `codemode: true` and `permission: "canvas"` | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:12` |
-| `ctx.tool.list` | resolves `artifact_create`, `artifact_update`, and `artifact_read` from the live registry on every call | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:67` |
-| `ctx.tool.call` | runs the named artifact tool with the host's input checks, `execute` hooks, and permission rules | `@opencode/plugin` `v2.6.0` `packages/schema/src/tool.ts:66` |
-| `artifact_create` | publishes a new artifact from the verified file map | `@opencode/plugin` `v2.6.0` `packages/core/src/tool/plugin/artifact.ts:205` |
-| `artifact_update` | replaces the file map at the same id and URL | `@opencode/plugin` `v2.6.0` `packages/core/src/tool/plugin/artifact.ts:259` |
-| `artifact_read` | returns the stored files so `patch` can decode the canvas state | `@opencode/plugin` `v2.6.0` `packages/core/src/tool/plugin/artifact.ts:238-239` |
-| `Artifact.Info` | the output the tool decodes before it reports an id and URL | `@opencode/plugin` `v2.6.0` `packages/schema/src/artifact.ts:89` |
-| `Artifact.Content` | the read shape carrying the file map back. `canvas` decodes only the consumed `info` fields and `files` | `@opencode/plugin` `v2.6.0` `packages/schema/src/artifact.ts:102` |
-| `ctx.permission.assert` | asks for `read` on `*` before Nocturna telemetry collection and for `canvas` before every stored mutation | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/permission.ts:32` |
-| `ctx.session.get` | finds the calling session's directory for the brain snapshot | `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/session.ts:246` |
-| `ctx.location` | the project directory for evidence and citations, the call directory for `git` | `@opencode/plugin` `v2.6.0` `packages/schema/src/location.ts:19` |
+| `ctx.tool.transform` | one tool, `canvas`, in the `spectre` namespace, with `codemode: true` and `permission: "canvas"` | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:12` |
+| `ctx.tool.list` | resolves `artifact_create`, `artifact_update`, and `artifact_read` from the live registry on every call | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:67` |
+| `ctx.tool.call` | runs the named artifact tool with the host's input checks, `execute` hooks, and permission rules | `@opencode/plugin` `v2.6.3` `packages/schema/src/tool.ts:66` |
+| `artifact_create` | publishes a new artifact from the verified file map | `@opencode/plugin` `v2.6.3` `packages/core/src/tool/plugin/artifact.ts:205` |
+| `artifact_update` | replaces the file map at the same id and URL | `@opencode/plugin` `v2.6.3` `packages/core/src/tool/plugin/artifact.ts:259` |
+| `artifact_read` | returns the stored files so `patch` can decode the canvas state | `@opencode/plugin` `v2.6.3` `packages/core/src/tool/plugin/artifact.ts:238-239` |
+| `Artifact.Info` | the output the tool decodes before it reports an id and URL | `@opencode/plugin` `v2.6.3` `packages/schema/src/artifact.ts:89` |
+| `Artifact.Content` | the read shape carrying the file map back. `canvas` decodes only the consumed `info` fields and `files` | `@opencode/plugin` `v2.6.3` `packages/schema/src/artifact.ts:102` |
+| `ctx.permission.assert` | asks for `read` on `*` before Nocturna telemetry collection and for `canvas` before every stored mutation | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/permission.ts:32` |
+| `ctx.session.get` | finds the calling session's directory for the brain snapshot | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/session.ts:246` |
+| `ctx.location` | the project directory for evidence and citations, the call directory for `git` | `@opencode/plugin` `v2.6.3` `packages/schema/src/location.ts:19` |
 
 The tool registers through the same `ctx.tool.transform` call as every other Spectre tool (`tools/index.ts:64`). OpenCode owns its lifecycle and the plugin scope disposes it. Spectre adds no artifact provider and no second store. The host artifact tools exist only while the `artifacts` flag is on (`packages/schema/src/config/flag.ts:15`). Without them, the gateway refuses with a message naming the flag and `OPENCODE_FLAGS=artifacts`, before any permission prompt or Nocturna collection. Every artifact call passes the host's input checks, `execute` hooks, and permission rules. The artifact entry is always `index.html` with provider `local`. Native markdown, mermaid, or table entries would lose the design tokens, validation, Pele controls, and canvas state.
 
@@ -371,13 +371,13 @@ rg -n "Bun\.write|git mv" tools/definitions/canvas/
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/plugin/src/effect/tool.ts | sed -n '67p'
+  show v2.6.3:packages/plugin/src/effect/tool.ts | sed -n '67p'
 #   readonly list: () => Effect.Effect<readonly (Tool.Info & { readonly id: string })[]>
 ```
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.0:packages/core/test/tool-registry.test.ts | sed -n '1258p'
+  show v2.6.3:packages/core/test/tool-registry.test.ts | sed -n '1258p'
 #   it.effect("lets a tool call another through context.tool.call, with that tool's checks and hooks", () =>
 ```
 
@@ -392,5 +392,5 @@ None measured.
 - **Entry points:** `tools/definitions/canvas/index.ts:20`, `tools/definitions/canvas/service.ts:502`, `tools/definitions/canvas/contract.ts:1274`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:26`, `commands/definitions/session-dag/index.ts:10`
 - **Internals:** `tools/definitions/canvas/contract.ts:1137`, `tools/definitions/canvas/contract.ts:1257`, `tools/definitions/canvas/contract.ts:2170`, `tools/definitions/canvas/document.ts:63`, `tools/definitions/canvas/verify.ts:273`, `tools/definitions/canvas/artifact.ts:105`, `tools/definitions/canvas/patch.ts:367`, `tools/definitions/canvas/assets.ts:256`, `tools/definitions/canvas/render/design.ts:1464`, `tools/definitions/canvas/render/layout.ts:954`, `tools/definitions/canvas/render/documents.ts:14`, `tools/definitions/canvas/producers/board.ts:372`, `tools/definitions/canvas/producers/pr.ts:604`, `tools/definitions/canvas/producers/brain.ts:226`, `tools/definitions/canvas/producers/session.ts:74`, `tools/definitions/canvas/producers/nocturna.ts:244`, `tools/definitions/canvas/diff/evidence.ts:113`, `tools/definitions/canvas/diff/read.ts:360`
 - **Tests:** `test/canvas/`
-- **Upstream:** `@opencode/plugin` `v2.6.0` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:15`, `packages/core/src/tool/plugin/artifact.ts:205`
+- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:15`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)
