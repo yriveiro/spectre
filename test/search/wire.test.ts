@@ -4,6 +4,7 @@ import {
   parseBatch,
   parseDelta,
   parseTestGate,
+  receiptLine,
   scopeArgOf,
   testRowPaths,
 } from "../../tools/definitions/search/wire";
@@ -20,6 +21,10 @@ const PARTIAL_FIXTURE = "test-gate-partial.json";
 const DELTA_XML_FIXTURE = "delta-scoped.xml";
 // ripwire . --quality-delta --scope=tools/definitions/search/* --json (exit 0)
 const DELTA_JSON_FIXTURE = "delta-scoped.json";
+const EDIT_CONTRACT_FIXTURE = "edit-check-contract.xml";
+const EDIT_UNCHANGED_FIXTURE = "edit-check-unchanged.xml";
+const EDIT_NEW_SYMBOL_FIXTURE = "edit-check-new-symbol.xml";
+const EDIT_AMBIGUOUS_FIXTURE = "edit-check-ambiguous.xml";
 
 const fixture = (name: string) => Bun.file(`${FIXTURES}/${name}`).text();
 
@@ -498,5 +503,93 @@ describe("parseBatch", () => {
     expect(parseBatch("not xml")).toBeUndefined();
     expect(parseBatch('<grep pattern="x"/>')).toBeUndefined();
     expect(parseBatch('<q i="0" ok="1"/>')).toBeUndefined();
+  });
+});
+
+describe("receiptLine", () => {
+  test("formats the probed contract-change answer", async () => {
+    expect(receiptLine(await fixture(EDIT_CONTRACT_FIXTURE))).toBe(
+      "edit-check: contract-change sym=helper callers=1 incompatible=1 sites=a.ts:3 g=0/0/2 floor=1",
+    );
+  });
+
+  test("returns undefined for unchanged and new-symbol with no incompatible callers", async () => {
+    expect(receiptLine(await fixture(EDIT_UNCHANGED_FIXTURE))).toBeUndefined();
+    expect(receiptLine(await fixture(EDIT_NEW_SYMBOL_FIXTURE))).toBeUndefined();
+  });
+
+  test("returns undefined on unparsed, empty, ambiguous and missing required attributes", async () => {
+    expect(receiptLine("")).toBeUndefined();
+    expect(receiptLine("not xml")).toBeUndefined();
+    expect(receiptLine(await fixture(EDIT_AMBIGUOUS_FIXTURE))).toBeUndefined();
+    expect(
+      receiptLine(
+        '<edit-check status="contract-change" callers="1" incompatible="1" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"/>',
+      ),
+    ).toBeUndefined();
+    expect(
+      receiptLine(
+        '<edit-check status="contract-change" sym="helper" incompatible="1" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"/>',
+      ),
+    ).toBeUndefined();
+  });
+
+  test("keeps unchanged when incompatible is greater than zero", () => {
+    const xml =
+      '<edit-check status="unchanged" sym="helper" callers="1" incompatible="1" graph_ambiguous="2" graph_unresolved="3" graph_unindexed="4" counts_floor="0"><c n="caller" p="src/a.ts:7" incompatible="1"/></edit-check>';
+    expect(receiptLine(xml)).toBe(
+      "edit-check: unchanged sym=helper callers=1 incompatible=1 sites=src/a.ts:7 g=2/3/4 floor=0",
+    );
+  });
+
+  test("renders counts_floor 0, 1 and missing or non-binary as question mark", () => {
+    const withFloor = (floor: string) =>
+      `<edit-check status="contract-change" sym="helper" callers="1" incompatible="1" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0"${floor}><c n="caller" p="src/a.ts:7" incompatible="1"/></edit-check>`;
+    expect(receiptLine(withFloor(' counts_floor="1"'))).toContain(" floor=1");
+    expect(receiptLine(withFloor(' counts_floor="0"'))).toContain(" floor=0");
+    expect(receiptLine(withFloor(""))).toBe(
+      "edit-check: contract-change sym=helper callers=1 incompatible=1 sites=src/a.ts:7 g=0/0/0 floor=?",
+    );
+    expect(receiptLine(withFloor(' counts_floor="maybe"'))).toContain(" floor=?");
+  });
+
+  test("keeps at most five unique incompatible sites in row order", () => {
+    const xml =
+      '<edit-check status="contract-change" sym="x" callers="7" incompatible="7" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"><c n="a" p="a:1" incompatible="1"/><c n="b" p="b:2" incompatible="1"/><c n="dup" p="a:1" incompatible="1"/><c n="c" p="c:3" incompatible="1"/><c n="d" p="d:4" incompatible="1"/><c n="e" p="e:5" incompatible="1"/><c n="f" p="f:6" incompatible="1"/><c n="ok" p="z:9"/></edit-check>';
+    expect(receiptLine(xml)).toBe(
+      "edit-check: contract-change sym=x callers=7 incompatible=7 sites=a:1,b:2,c:3,d:4,e:5 g=0/0/0 floor=1",
+    );
+  });
+
+  test("drops whole sites past the 120-character budget while keeping the count", () => {
+    const xml =
+      '<edit-check status="contract-change" sym="helper" callers="3" incompatible="3" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"><c n="a" p="src/a.ts:1" incompatible="1"/><c n="b" p="src/features/very-long-folder/b.ts:20" incompatible="1"/><c n="c" p="src/features/very-long-folder/c.ts:21" incompatible="1"/></edit-check>';
+    const line = receiptLine(xml);
+    expect(line).toBe(
+      "edit-check: contract-change sym=helper callers=3 incompatible=3 sites=src/a.ts:1 g=0/0/0 floor=1",
+    );
+    expect((line ?? "").length).toBeLessThanOrEqual(120);
+  });
+
+  test("decodes XML entities in sym and site values", () => {
+    const xml =
+      '<edit-check status="contract-change" sym="a&lt;b&gt;&amp;c&quot;d" callers="1" incompatible="1" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"><c n="caller" p="src/&lt;x&gt;&amp;y.ts:2" incompatible="1"/></edit-check>';
+    expect(receiptLine(xml)).toBe(
+      'edit-check: contract-change sym=a<b>&c"d callers=1 incompatible=1 sites=src/<x>&y.ts:2 g=0/0/0 floor=1',
+    );
+  });
+
+  test("skips newline-bearing site values and rejects a newline-bearing sym", () => {
+    const badSym =
+      '<edit-check status="contract-change" sym="bad&#10;sym" callers="1" incompatible="1" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"><c n="caller" p="src/a.ts:2" incompatible="1"/></edit-check>';
+    expect(receiptLine(badSym)).toBeUndefined();
+    const badSymCr =
+      '<edit-check status="contract-change" sym="bad&#13;sym" callers="1" incompatible="1" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"><c n="caller" p="src/a.ts:2" incompatible="1"/></edit-check>';
+    expect(receiptLine(badSymCr)).toBeUndefined();
+    const badSite =
+      '<edit-check status="contract-change" sym="helper" callers="3" incompatible="3" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"><c n="lf" p="bad&#10;site.ts:1" incompatible="1"/><c n="cr" p="bad&#13;site.ts:2" incompatible="1"/><c n="ok" p="src/ok.ts:3" incompatible="1"/></edit-check>';
+    expect(receiptLine(badSite)).toBe(
+      "edit-check: contract-change sym=helper callers=3 incompatible=3 sites=src/ok.ts:3 g=0/0/0 floor=1",
+    );
   });
 });

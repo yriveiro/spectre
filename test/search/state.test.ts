@@ -65,6 +65,13 @@ describe("one Memory per session", () => {
     memoriesOf(ctx).delete(id);
   });
 
+  test("a fresh memory starts with zero edit receipts", () => {
+    const ctx = context();
+    const id = Session.ID.make("ses_state_test_receipts");
+    expect(memoryOf(ctx, id).receipts).toBe(0);
+    memoriesOf(ctx).delete(id);
+  });
+
   test("the 65th session evicts the oldest", () => {
     const ctx = context();
     const memories = memoriesOf(ctx);

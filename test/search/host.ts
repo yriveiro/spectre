@@ -218,16 +218,18 @@ export interface After {
 export const captureAfter = async (
   project: string = PROJECT,
   values: Map<string, Schema.Json> = new Map(),
-  ctx: Plugin.Context = hostContext(project, "/tmp", values),
+  ctx?: Plugin.Context,
+  directory: string = "/tmp",
 ): Promise<After> => {
-  (ctx as unknown as { location: unknown }).location = locationOf(project);
-  (ctx as unknown as { storage: unknown }).storage = makeStorage(values);
-  await Effect.runPromise(Effect.scoped(attachMeasure(ctx)));
-  const callback = hooksOf(ctx).get("execute.after") as
+  const host = ctx ?? hostContext(project, directory, values);
+  (host as unknown as { location: unknown }).location = locationOf(project, directory);
+  (host as unknown as { storage: unknown }).storage = makeStorage(values);
+  await Effect.runPromise(Effect.scoped(attachMeasure(host)));
+  const callback = hooksOf(host).get("execute.after") as
     | ((event: unknown) => Effect.Effect<void>)
     | undefined;
   if (callback === undefined) throw new Error("measure did not register");
-  return { callback, values, project, ctx, memories: memoriesOf(ctx) };
+  return { callback, values, project, ctx: host, memories: memoriesOf(host) };
 };
 
 export interface MovedSession {

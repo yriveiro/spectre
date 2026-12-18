@@ -14,6 +14,7 @@ import {
 } from "./apply";
 import { recordLegendSeen } from "./legend";
 import { decide, type Health, type Outcome, type SurfaceAsk } from "./policy";
+import { receiptAfter } from "./receipt";
 import { sessionScopeOf } from "./root";
 import { scope } from "./run";
 import { provideSearch, Search } from "./service";
@@ -510,7 +511,11 @@ export const attachMeasure = (
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     yield* ctx.tool.hook("execute.after", (event) =>
-      provideSearch(ctx, context, observeFiltered(ctx, event)).pipe(
+      provideSearch(
+        ctx,
+        context,
+        observeFiltered(ctx, event).pipe(Effect.andThen(receiptAfter(ctx, event))),
+      ).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("search measurement failed", { cause }).pipe(Effect.asVoid),
         ),

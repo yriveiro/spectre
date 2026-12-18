@@ -49,6 +49,7 @@ const unseenMemory = (): Memory => ({
   packed: 0,
   shunted: new Map(),
   shellReadRefused: new Set(),
+  receipts: 0,
 });
 
 /** The session's `Memory`, created on first use, evicting the oldest at the cap. */

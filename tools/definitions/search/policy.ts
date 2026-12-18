@@ -336,6 +336,7 @@ export interface Memory {
   readonly packed: number;
   readonly shunted?: ReadonlyMap<string, ShuntFileState>;
   readonly shellReadRefused?: ReadonlySet<string>;
+  readonly receipts?: number;
 }
 
 export interface Env {

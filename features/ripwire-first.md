@@ -67,7 +67,7 @@ and a rule inside `decide` would claim a policy that no `Ask` describes.
 | `session.context` | the request tools, the code edits, the measurements, probe health | writes `contextRule(health)` with ready moment cues or the native fallback, plus the end-of-work nudge |
 | `session.context` | the tool list | replaces `grep` with `ripgrep` |
 | `tool.execute.before` | `grep`, `ripgrep`, shell, `read`, `edit`, `write`, `subagent` | reroutes a search, counts worker spawns and refuses a third without a pack once, and refuses a gate once |
-| `tool.execute.after` | a completed call | writes the durable usage record |
+| `tool.execute.after` | a completed call, and an edited code file | writes the durable usage record, and appends one contract receipt line after a code `edit` |
 | `tools.spectre.ripwire` | edited code (`check`), the task (`pack`), or the usage record (`report`) | runs `--quality-delta --scope` and `--test-gate --json`, carves a task into `partition` slices, or names the session and the missing verb |
 
 Every hook row above runs only when the session's agent is one `agents/index.ts`
@@ -195,7 +195,8 @@ First match wins, in `decide`. Rows 1 to 3 sit above every other row.
 `Memory` holds the session state: the search bit, the lookups, the asked
 patterns with their outcome, the reads, the edited paths, the code edit count,
 the two measurements, the gates already spent, the subagent count, the worker
-spawn count, and the observed pack count. `remember` is the only writer.
+spawn count, the receipt attempts, and the observed pack count. `remember` is
+the only writer.
 
 A measurement records the code-edit count it ran at, so `fresh` is a comparison
 of two integers and not a timestamp. A delta older than the last code edit does
@@ -213,6 +214,7 @@ not count, and a doc edit does not invalidate it.
 | shell `ripwire` | pass, observe | `--help` and `--version` count nothing | `test/search/land-gate.test.ts` "a shell pair writes no measurement and the landing refuses" |
 | `tools.spectre.ripwire` | check, pack, report | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating`, refused invalid pack input | `test/search/report.test.ts` "check runs delta and test-gate; report audits sessions", `test/search/pack.test.ts` "fields, answer, summary, Memory.packed and usage packed are recorded" |
 | `edit`, `write` | pass, observe | no gate; the record is the only output | `test/search/measure.test.ts` "mutation counts and the record holds the path" |
+| `edit` receipt | pass, observe | the after hook appends one line on a contract change, never refuses, and caps attempts at 16 per session; a failed or timed-out probe is silent | `test/search/receipt.test.ts` "a contract-change edit appends one receipt line and runs the qualified probes" |
 | `subagent` spawn | refuse once, pass | resumes, non-workers and native sessions pass; a pack clears the gate | `test/search/fanout-gate.test.ts` "the third spawn refuses, the fourth passes" |
 | `subagent` | pass, observe | no gate on the after hook; the count feeds the report | `test/search/measure.test.ts` "a child counts once; a follow-up does not" |
 | `spectre_pr` | no row | `execute.before` sees `execute`, not `spectre_pr` | `test/pr/compose.test.ts` "each measurement gets its own validation row" |
@@ -230,7 +232,7 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--impact` | tool arm, on the search surface | `spectre_search({ impact })`, transitive blast radius with `covered_d=` and `stop=` |
 | `--uses` | tool arm, on the search surface | `spectre_search({ uses })`, every read, write, import and extend |
 | `--around` | tool arm, on the search surface | `spectre_search({ around })`, ego graph at the default depth and fanout |
-| `--at` | tool arm, on the search surface | `spectre_search({ at })`, enclosing definitions at FILE:LINE, outermost first |
+| `--at` | tool arm, on the search surface, and read by the post-edit receipt | `spectre_search({ at })`, enclosing definitions at FILE:LINE, outermost first; the receipt uses `--at=FILE:LINE` to name the edited symbol |
 | `--batch` | tool arm, on the search surface | `spectre_search({ queries })`, up to 8 `{ verb, arg }` lookups in one call |
 | `--grep` | enforced, on the search surface | `spectre_search({ pattern })`, and the literal reroute |
 | `--regex` | enforced, on the search surface | `spectre_search({ pattern, kind: "regex" })` |
@@ -238,7 +240,8 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--quality-delta` | enforced, via `check` | `tools.spectre.ripwire({ action: "check", range? })` (16 kinds, dirty-tree `<verdict>`, exit 5 and 6 `partial`) |
 | `--scope` | enforced, via `check` | safe comma-free paths up to 64. Unsafe paths run unscoped and leave `coversSession` false |
 | `--test-gate` | enforced, via `check` | `tools.spectre.ripwire({ action: "check" })` reports graded rows, floors, caps and graph gauges |
-| `--edit-check` | taught | the `contextRule(ready)` contract-edit cue, because the hook cannot name the symbol |
+| `--edit-check` | enforced, via the `execute.after` receipt | `tools/definitions/search/receipt.ts` runs `--at` then `--edit-check=<path>:<sym>` after an edit, never refuses, caps attempts at 16 per session, and appends one line on a contract change only |
+| `--edit-target-file` | taught only | probed ignored by `--edit-check` on 0.7.2, which still exits 1 `ambiguous`, so the receipt qualifies the selector as `path:sym` |
 | `--exemplar` | taught | the `contextRule(ready)` new-symbol cue |
 | `--lego` | taught | the `contextRule(ready)` new-symbol cue |
 | `--stray-content` | taught | the `contextRule(ready)` branch-cleanup cue |
@@ -247,9 +250,9 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 
 No row claims that a hook enforces a verb it cannot see. The landing gate
 enforces that both measurements ran after the last change. It does not claim the
-report was clean. `--edit-check` is the one verb a reviewer asks about, and the
-answer is prose: the hook sees an edit to a path, not the symbol whose contract
-changed.
+report was clean. The post-edit receipt reads `--at` to name the symbol and runs
+`--edit-check` with the qualified `path:sym` selector. It appends one line only
+when a contract changes, and it never refuses.
 
 ## What the gates do not do
 

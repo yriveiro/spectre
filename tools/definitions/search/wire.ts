@@ -404,7 +404,7 @@ const tagEnd = (source: string, from: number): number => {
   return -1;
 };
 
-const scanQRows = (source: string): ReadonlyArray<ReadonlyMap<string, string>> => {
+const scanTagRows = (source: string, tag: string): ReadonlyArray<ReadonlyMap<string, string>> => {
   const rows: Array<ReadonlyMap<string, string>> = [];
   let index = 0;
   while (index < source.length) {
@@ -420,18 +420,22 @@ const scanQRows = (source: string): ReadonlyArray<ReadonlyMap<string, string>> =
       index = end + 3;
       continue;
     }
-    const isQ = source.startsWith("<q", index) && /[\s/>]/.test(source[index + 2] ?? "");
-    if (!isQ) {
+    const isRow =
+      source.startsWith(`<${tag}`, index) && /[\s/>]/.test(source[index + tag.length + 1] ?? "");
+    if (!isRow) {
       index += 1;
       continue;
     }
-    const end = tagEnd(source, index + 2);
+    const end = tagEnd(source, index + tag.length);
     if (end === -1) break;
-    rows.push(parseAttrs(source.slice(index + 2, end)));
+    rows.push(parseAttrs(source.slice(index + tag.length, end)));
     index = end + 1;
   }
   return rows;
 };
+
+const scanQRows = (source: string): ReadonlyArray<ReadonlyMap<string, string>> =>
+  scanTagRows(source, "q");
 
 export const parseBatch = (raw: string): BatchOutcome | undefined => {
   const open = /<batch\b([^>]*)>/.exec(raw);
@@ -507,4 +511,88 @@ export const parsePack = (raw: string): PackParse => {
       ...(totalBytes === undefined ? {} : { totalBytes }),
     },
   };
+};
+
+const RECEIPT_MAX_SITES = 5;
+const RECEIPT_MAX_LENGTH = 120;
+
+const stripComments = (xml: string): string => xml.replace(/<!--[\s\S]*?-->/g, "");
+
+const hasNewline = (value: string): boolean => value.includes("\n") || value.includes("\r");
+
+const countAttr = (raw: string | undefined): number | undefined => {
+  if (raw === undefined || !/^\d+$/.test(raw)) return undefined;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : undefined;
+};
+
+export const receiptLine = (xml: string): string | undefined => {
+  const content = stripComments(xml);
+  const open = /<edit-check\b([^>]*)>/.exec(content);
+  if (open === null) return undefined;
+  const attrs = parseAttrs(open[1] ?? "");
+  const statusRaw = attrs.get("status");
+  const symRaw = attrs.get("sym");
+  const callers = countAttr(attrs.get("callers"));
+  const incompatible = countAttr(attrs.get("incompatible"));
+  const ambiguous = countAttr(attrs.get("graph_ambiguous"));
+  const unresolved = countAttr(attrs.get("graph_unresolved"));
+  const unindexed = countAttr(attrs.get("graph_unindexed"));
+  if (
+    statusRaw === undefined ||
+    symRaw === undefined ||
+    callers === undefined ||
+    incompatible === undefined ||
+    ambiguous === undefined ||
+    unresolved === undefined ||
+    unindexed === undefined
+  ) {
+    return undefined;
+  }
+  const status = decodeXml(statusRaw);
+  const sym = decodeXml(symRaw);
+  if (status === "" || sym === "" || hasNewline(sym)) return undefined;
+  if ((status === "unchanged" || status === "new-symbol") && incompatible === 0) return undefined;
+  const floorRaw = attrs.get("counts_floor");
+  const floor = floorRaw === "0" ? "0" : floorRaw === "1" ? "1" : "?";
+  const sites: Array<string> = [];
+  const seen = new Set<string>();
+  for (const row of scanTagRows(content.slice(open.index), "c")) {
+    if (row.get("incompatible") !== "1") continue;
+    if (sites.length >= RECEIPT_MAX_SITES) break;
+    const raw = row.get("p");
+    if (raw === undefined) continue;
+    const p = decodeXml(raw);
+    if (p === "" || hasNewline(p) || seen.has(p)) continue;
+    seen.add(p);
+    sites.push(p);
+  }
+  const head = `edit-check: ${status} sym=${sym} callers=${callers} incompatible=${incompatible}`;
+  const tail = ` g=${ambiguous}/${unresolved}/${unindexed} floor=${floor}`;
+  const chosen: Array<string> = [];
+  for (const site of sites) {
+    const candidate = `${head} sites=${[...chosen, site].join(",")}${tail}`;
+    if (candidate.length > RECEIPT_MAX_LENGTH) break;
+    chosen.push(site);
+  }
+  return chosen.length === 0 ? `${head}${tail}` : `${head} sites=${chosen.join(",")}${tail}`;
+};
+
+export interface AtTarget {
+  readonly p: string;
+  readonly sym: string;
+}
+
+export const parseAt = (xml: string): AtTarget | undefined => {
+  const content = stripComments(xml);
+  const open = /<at\b([^>]*)>/.exec(content);
+  if (open === null) return undefined;
+  const attrs = parseAttrs(open[1] ?? "");
+  const pRaw = attrs.get("p");
+  const symRaw = attrs.get("sym");
+  if (pRaw === undefined || symRaw === undefined) return undefined;
+  const p = decodeXml(pRaw);
+  const sym = decodeXml(symRaw);
+  if (p === "" || sym === "" || hasNewline(p) || hasNewline(sym)) return undefined;
+  return { p, sym };
 };

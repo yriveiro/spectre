@@ -1,0 +1,1 @@
+ripwire: --edit-check: 'same' is ambiguous — it matches 2 definitions in 2 distinct contracts, and a contract is per definition SITE (--callers may union overloads and disclose defs="2"; this verb cannot). Qualify one contract: ./one-same.ts:same, ./two.ts:same — e.g. --edit-check=./one-same.ts:same

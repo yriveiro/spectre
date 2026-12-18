@@ -104,7 +104,7 @@ set and neither is obvious from its name:
 
 ## Two ways in
 
-The direct `spectre_search` tool is the front door because the Code Mode catalog renders MCP namespaces behind `execute`. Before landing code edits, call `tools.spectre.ripwire` in `execute` to run `--quality-delta --scope` (16 kinds, including `tangle`, `coupling`, `super-linear` and `perf-shape`) and `--test-gate --json`. A dirty-tree answer opens with a `<verdict>` row (`block`, `warn` or `pass`). Pass `range` to check `--quality-delta=<range>`. Pass `action: "pack"` with `task` and `partition` (2 to 16) before a third worker spawn. Pass `action: "report"` to audit session usage. The `ripgrep` tool is the renamed built-in `grep` tool which already runs ripgrep.
+The direct `spectre_search` tool is the front door because the Code Mode catalog renders MCP namespaces behind `execute`. Before landing code edits, call `tools.spectre.ripwire` in `execute` to run `--quality-delta --scope` (16 kinds, including `tangle`, `coupling`, `super-linear` and `perf-shape`) and `--test-gate --json`. A dirty-tree answer opens with a `<verdict>` row (`block`, `warn` or `pass`). Pass `range` to check `--quality-delta=<range>`. Pass `action: "pack"` with `task` and `partition` (2 to 16) before a third worker spawn. Pass `action: "report"` to audit session usage. The `ripgrep` tool is the renamed built-in `grep` tool which already runs ripgrep. After a code `edit`, the after hook runs `--at` and then `--edit-check=<path>:<sym>` and appends one receipt line only when a contract changes, never refusing.
 
 **The MCP server**, as `tools.ripwire.*`. Thirty-three tools: seventeen read,
 thirteen reflex and three edit verbs, with lazy handles. `batch` runs sixteen read
