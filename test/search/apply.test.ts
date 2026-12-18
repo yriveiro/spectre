@@ -6,6 +6,7 @@ import { Process } from "#tools/process";
 import { attachGuard } from "../../tools/definitions/search/apply";
 import { END_OF_WORK } from "../../tools/definitions/search/contract";
 import { attachSearch } from "../../tools/definitions/search/index";
+import { recordsOf } from "../../tools/definitions/search/measure";
 import {
   contextRule,
   type Health,
@@ -13,14 +14,19 @@ import {
   rerouteInput,
 } from "../../tools/definitions/search/policy";
 import { probeWith } from "../../tools/definitions/search/probe";
+import * as searchState from "../../tools/definitions/search/state";
 import { endOfWorkSyncedOf, memoriesOf, reroutedOf } from "../../tools/definitions/search/state";
 import {
+  afterEvent,
+  captureAfter,
   captureContext,
   captureGuard,
   cleanupDirs,
   guardEvent,
   hostContext,
   makeBin,
+  makeStorage,
+  PROJECT,
   READY_BIN,
   tempDir,
   toolEvent,
@@ -331,6 +337,57 @@ describe("attachGuard syncs spectre.end-of-work on edits and measurements", () =
 
       memoriesOf(ctx).delete(id);
       endOfWorkSyncedOf(ctx).delete(id);
+    });
+  });
+});
+
+const cueOf = (ctx: Plugin.Context, session: Session.ID): boolean | undefined => {
+  const read = (
+    searchState as unknown as {
+      readonly cueFor?: (ctx: Plugin.Context, sessionID: Session.ID) => boolean | undefined;
+    }
+  ).cueFor;
+  if (typeof read !== "function") throw new Error("search state exposes no cueFor helper");
+  return read(ctx, session);
+};
+
+describe("the context hook marks the cue derived from the shaped rule", () => {
+  test("a ready session marks true and its next usage write carries the cue", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const fresh = hostContext(PROJECT);
+      const { callback } = await captureContext(fresh);
+      const name = "ses_cue_ready";
+      const id = Session.ID.make(name);
+      const asked = context(name, ["spectre_search"]);
+
+      await Effect.runPromise(callback(asked));
+      expect(asked.system.at(-1)?.text).toContain("--exemplar=");
+
+      const after = await captureAfter(PROJECT, new Map(), fresh);
+      await Effect.runPromise(
+        after.callback(afterEvent("edit", { path: "src/a.ts" }, name, "call_cue_ready")),
+      );
+      const rows = await Effect.runPromise(recordsOf(makeStorage(after.values), PROJECT));
+      expect(rows.find((one) => one.session === name)?.cue).toBe(true);
+      expect(cueOf(fresh, id)).toBe(true);
+      memories.delete(id);
+    });
+  });
+
+  test("a native session marks no cue", async () => {
+    const missing = `${tempDir()}/missing-ripwire`;
+    await withBinary(missing, async () => {
+      const fresh = hostContext(PROJECT);
+      const { callback } = await captureContext(fresh);
+      const name = "ses_cue_native";
+      const id = Session.ID.make(name);
+      const asked = context(name, ["spectre_search"]);
+
+      await Effect.runPromise(callback(asked));
+      expect(asked.system.at(-1)?.text).toContain("this session is native");
+      expect(cueOf(fresh, id)).toBeUndefined();
+      memories.delete(id);
     });
   });
 });

@@ -1003,3 +1003,104 @@ exit 1
     });
   });
 });
+
+describe("the report arm carries an optional cohort comparison when tagged rows exist", () => {
+  const reportRecord = (session: string, overrides: Record<string, unknown> = {}) => ({
+    session,
+    project: PROJECT,
+    lookups: 0,
+    reads: 0,
+    edits: 0,
+    subagents: 0,
+    packed: 0,
+    measured: {},
+    ...overrides,
+  });
+
+  test("untagged rows keep the report output and summary unchanged, with no comparison", async () => {
+    const values = new Map<string, Schema.Json>([
+      [
+        `usage:${PROJECT}`,
+        JSON.stringify({
+          records: [reportRecord("ses_report_untagged", { reads: 1 })],
+        }),
+      ],
+    ]);
+    const result = await readReport(values);
+    expect("comparison" in result.output).toBe(false);
+    expect(result.output.comparison).toBeUndefined();
+    expect(result.output.summary).not.toContain("cohort comparison");
+    expect(result.content).toBe(result.output.summary);
+  });
+
+  test("tagged rows add the comparison and append the cohort summary with its verdict", async () => {
+    const cues = [
+      ...Array.from({ length: 6 }, (_, index) =>
+        reportRecord(`ses_cue_lookup_${index}`, {
+          cue: true,
+          reads: 1,
+          lookups: 1,
+          firstTouch: "lookup-first",
+        }),
+      ),
+      reportRecord("ses_cue_read_0", {
+        cue: true,
+        reads: 1,
+        lookups: 1,
+        firstTouch: "read-first",
+      }),
+      reportRecord("ses_cue_idle_0", { cue: true }),
+      reportRecord("ses_cue_idle_1", { cue: true }),
+    ];
+    const noCues = [
+      ...Array.from({ length: 4 }, (_, index) =>
+        reportRecord(`ses_no_cue_lookup_${index}`, {
+          cue: false,
+          reads: 1,
+          lookups: 1,
+          firstTouch: "lookup-first",
+        }),
+      ),
+      reportRecord("ses_no_cue_read_0", {
+        cue: false,
+        reads: 1,
+        lookups: 1,
+        edits: 1,
+        firstTouch: "read-first",
+      }),
+      reportRecord("ses_no_cue_read_1", {
+        cue: false,
+        reads: 1,
+        lookups: 1,
+        firstTouch: "read-first",
+      }),
+      reportRecord("ses_no_cue_read_2", {
+        cue: false,
+        reads: 1,
+        lookups: 1,
+        firstTouch: "read-first",
+      }),
+      reportRecord("ses_no_cue_idle_0", { cue: false }),
+      reportRecord("ses_no_cue_idle_1", { cue: false }),
+    ];
+    const values = new Map<string, Schema.Json>([
+      [`usage:${PROJECT}`, JSON.stringify({ records: [...cues, ...noCues] })],
+    ]);
+    const result = await readReport(values);
+
+    const comparison = result.output.comparison;
+    if (comparison === undefined) throw new Error("the report returned no comparison");
+    expect(comparison.cohorts.cues.sessions).toBe(9);
+    expect(comparison.cohorts.noCues.sessions).toBe(9);
+    expect(comparison.cohorts.unknown.sessions).toBe(0);
+    expect(comparison.verdict).toBe("keep");
+    expect(result.output.summary).toContain(
+      "cohort comparison: cues 9 sessions (7 read), no-cues 9 sessions (7 read), unknown 0",
+    );
+    expect(result.output.summary).toContain(
+      "first-touch lookup-first: 6/7 (85.7%) vs 4/7 (57.1%), delta +28.6pp",
+    );
+    expect(result.output.summary).toContain("verdict: keep");
+    expect(result.content).toBe(result.output.summary);
+  });
+});

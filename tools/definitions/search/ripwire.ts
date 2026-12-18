@@ -2,6 +2,7 @@ import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Duration, Effect, Schema } from "effect";
 import { durableTool, jsonCodec } from "#tools/jobs";
 import { Process } from "#tools/process";
+import { compareCohorts, findingsOf } from "./cohort";
 import { CONTRACT, INSTALL, MAP_USAGE, PACK_USAGE, REVIEW_USAGE } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
 import { recordCheckOnce, recordPackOnce, recordsOf, type UsageRecord } from "./measure";
@@ -10,7 +11,7 @@ import { rootOf } from "./root";
 import { scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { codePath } from "./signals";
-import { memoryOf, remember } from "./state";
+import { cueFor, memoryOf, remember } from "./state";
 import {
   isViewVerb,
   MapResult,
@@ -144,12 +145,39 @@ const CheckResult = Schema.Struct({
   summary: Schema.String,
 });
 
+const MissedRates = Schema.Struct({
+  delta: Schema.Number,
+  lookup: Schema.Number,
+  fanout: Schema.Number,
+});
+
+const CohortArm = Schema.Struct({
+  sessions: Schema.Number,
+  readSessions: Schema.Number,
+  firstTouchLookup: Schema.Number,
+  firstTouchRate: Schema.Number,
+  missed: MissedRates,
+});
+
+const CohortComparison = Schema.Struct({
+  cohorts: Schema.Struct({
+    cues: CohortArm,
+    noCues: CohortArm,
+    unknown: CohortArm,
+  }),
+  firstTouchDelta: Schema.Number,
+  missedDelta: MissedRates,
+  verdict: Schema.Literals(["keep", "inert", "insufficient"]),
+  summary: Schema.String,
+});
+
 const ReportResult = Schema.Struct({
   action: Schema.Literals(["report"]),
   status: Schema.Literals(["reported"]),
   project: Schema.String,
   sessions: Schema.Number,
   findings: Schema.Array(Finding),
+  comparison: Schema.optionalKey(CohortComparison),
   summary: Schema.String,
 });
 
@@ -185,29 +213,6 @@ type PackOutput = typeof PackResult.Type;
 type TestRunRow = typeof TestRunRow.Type;
 type UntestedRow = typeof UntestedRow.Type;
 
-const DELTA = "ripwire . --quality-delta";
-const LOOKUP = "ripwire . --for=<task>";
-const FANOUT = 'tools.spectre.ripwire({ action: "pack", task, partition })';
-
-const deltaFresh = (record: UsageRecord): boolean =>
-  record.measured.delta !== undefined && record.measured.delta >= record.edits;
-
-const named = (record: UsageRecord, count: number, missing: string): Finding => ({
-  session: record.session,
-  ...(record.parent === undefined ? {} : { parent: record.parent }),
-  count,
-  missing,
-});
-
-const findingsOf = (records: ReadonlyArray<UsageRecord>): Array<Finding> =>
-  records.flatMap((record) => [
-    ...(record.edits > 0 && !deltaFresh(record) ? [named(record, record.edits, DELTA)] : []),
-    ...(record.reads > 0 && record.lookups === 0 ? [named(record, record.reads, LOOKUP)] : []),
-    ...(record.subagents >= 2 && record.packed === 0
-      ? [named(record, record.subagents, FANOUT)]
-      : []),
-  ]);
-
 const describeReport = (
   project: string,
   records: ReadonlyArray<UsageRecord>,
@@ -227,7 +232,12 @@ const runReport = (ctx: Plugin.Context) =>
     const project = ctx.location.project.id;
     const records = yield* recordsOf(ctx.storage, project);
     const findings = findingsOf(records);
-    const summary = describeReport(project, records, findings);
+    const baseSummary = describeReport(project, records, findings);
+    const comparison = records.some((record) => record.cue !== undefined)
+      ? compareCohorts(records)
+      : undefined;
+    const summary =
+      comparison === undefined ? baseSummary : `${baseSummary}\n${comparison.summary}`;
     return {
       output: {
         action: "report" as const,
@@ -235,6 +245,7 @@ const runReport = (ctx: Plugin.Context) =>
         project,
         sessions: records.length,
         findings,
+        ...(comparison === undefined ? {} : { comparison }),
         summary,
       },
       content: summary,
@@ -747,6 +758,7 @@ const recordCompletedCheck = (
         coversSession: coverage.coversSession,
       },
       checkID,
+      cueFor(ctx, sessionID),
     );
     if (!recorded) return;
     remember(ctx, sessionID, {
@@ -847,7 +859,13 @@ const recordCompletedPack = (
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
     const prev = memoryOf(ctx, sessionID);
-    yield* recordPackOnce(ctx.storage, ctx.location.project.id, sessionID, checkID);
+    yield* recordPackOnce(
+      ctx.storage,
+      ctx.location.project.id,
+      sessionID,
+      checkID,
+      cueFor(ctx, sessionID),
+    );
     remember(ctx, sessionID, {
       ...prev,
       touched: prev.touched + 1,

@@ -314,7 +314,12 @@ details explicitly.
 ## Open questions
 
 - Do the ready moment cues move the first-touch rate on their own, or is the read
-  gate the primary lever?
+  gate the primary lever? It is now instrumented: `apply.ts` marks the cue from
+  the shaped rule each ready session receives, `UsageRecord` carries optional
+  `cue` and `firstTouch` fields, `tools.spectre.ripwire({ action: "report" })`
+  returns the cohort comparison and verdict, and `eval/cohort` stages the
+  `no-cues` arm. The 749-char MOMENTS block is deleted only after a live verdict
+  clears the `insufficient` floor and reads `inert`; no live sweep has run yet.
 - Does the shell parser survive aliases and shell functions? It cannot see them.
   The question is whether it misses a search that matters.
 - Does the `grep` request rename land in every provider and Code Mode setting?

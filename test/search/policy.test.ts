@@ -3,6 +3,7 @@ import { CONTRACT } from "../../tools/definitions/search/contract";
 import {
   argv,
   contextRule,
+  cueOfRule,
   decide,
   type Env,
   type Health,
@@ -478,6 +479,19 @@ describe("decide, the context surface", () => {
   test("the ready rule stays at or below 1,089 chars and the native rule at or below 475", () => {
     expect(contextRule(ready).length).toBeLessThanOrEqual(1089);
     expect(contextRule(absent).length).toBeLessThanOrEqual(475);
+  });
+
+  test("the ready rule is exactly 1,077 chars and the native rule 475", () => {
+    expect(contextRule(ready).length).toBe(1077);
+    expect(contextRule(absent).length).toBe(475);
+  });
+
+  test("cueOfRule is true only for a ready rule that carries the MOMENTS block", () => {
+    expect(cueOfRule(ready, contextRule(ready))).toBe(true);
+    expect(cueOfRule(ready, CONTRACT.rule)).toBe(false);
+    expect(cueOfRule(ready, "a rule without the cue block")).toBe(false);
+    expect(cueOfRule(absent, contextRule(ready))).toBeUndefined();
+    expect(cueOfRule(stale, contextRule(ready))).toBeUndefined();
   });
 
   test("a session with no instrument is told that it is native and carries zero CLI cues", () => {

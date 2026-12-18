@@ -1116,7 +1116,7 @@ const passed = (why: Why, memory: Memory): Decision => ({
 const NATIVE =
   "ripwire is not on PATH, so this session is native: `spectre_search` answers `absent` with the install line, and the native tools complete the task.";
 
-const MOMENTS = [
+export const MOMENTS = [
   '- Task / symbol / call-site lookup: `spectre_search({ query })` returns an answer-first page with `<act read="path:l-e,..."/>`; ripwire routes the question (`where is \\`sym\\` defined` to defs, `who calls \\`sym\\`` to callers, a quoted text to grep) and an exact or tiny answer says `stop=`; `name@lang` disambiguates multi-language repos.',
   "- New symbol: `ripwire . --exemplar=<task>` or `--lego=<iface>`.",
   "- Contract edit: `ripwire . --impact=<sym> --uses=<sym>`, then `--edit-check=<file:sym>`.",
@@ -1128,6 +1128,9 @@ const MOMENTS = [
 /** The rule the context part carries. Ready sessions carry the moment cues; native sessions carry the fallback note. */
 export const contextRule = (health: Health): string =>
   health.kind === "ready" ? `${CONTRACT.rule}\n\n${MOMENTS}` : `${CONTRACT.rule}\n\n${NATIVE}`;
+
+export const cueOfRule = (health: Health, rule: string): boolean | undefined =>
+  health.kind === "ready" ? rule.includes(MOMENTS) : undefined;
 
 /**
  * Carry the verdict's route into the renamed call. The search tool re-derives

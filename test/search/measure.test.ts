@@ -632,3 +632,114 @@ describe("execute.after reconciles spectre.end-of-work after Code Mode ripwire c
     });
   });
 });
+
+describe("cue and first-touch are optional record fields", () => {
+  test("legacy rows decode without cue or firstTouch", async () => {
+    const values = new Map();
+    values.set(
+      `usage:${PROJECT}`,
+      JSON.stringify({
+        records: [
+          {
+            session: "ses_measure_legacy",
+            project: PROJECT,
+            lookups: 1,
+            reads: 0,
+            edits: 0,
+            subagents: 0,
+            packed: 0,
+            measured: {},
+          },
+        ],
+      }),
+    );
+    const rows = await Effect.runPromise(recordsOf(makeStorage(values), PROJECT));
+    expect(rows[0]?.session).toBe("ses_measure_legacy");
+    expect(rows[0]?.cue).toBeUndefined();
+    expect(rows[0]?.firstTouch).toBeUndefined();
+  });
+
+  test("the first code read sets firstTouch once, read-first without a lookup and lookup-first after one", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const readFirst = "ses_measure_first_read";
+      const lookupFirst = "ses_measure_first_lookup";
+
+      await Effect.runPromise(
+        after.callback(afterEvent("read", { path: "/tmp/src/decide.ts" }, readFirst, "call_ft_r1")),
+      );
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("spectre_search", { query: "decide" }, readFirst, "call_ft_s1", {
+            status: "answered",
+          }),
+        ),
+      );
+      await Effect.runPromise(
+        after.callback(afterEvent("read", { path: "/tmp/src/a.ts" }, readFirst, "call_ft_r2")),
+      );
+      expect((await stored(after, readFirst))?.firstTouch).toBe("read-first");
+
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("spectre_search", { query: "decide" }, lookupFirst, "call_ft_s2", {
+            status: "answered",
+          }),
+        ),
+      );
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("read", { path: "/tmp/src/decide.ts" }, lookupFirst, "call_ft_r3"),
+        ),
+      );
+      expect((await stored(after, lookupFirst))?.firstTouch).toBe("lookup-first");
+
+      memories.delete(Session.ID.make(readFirst));
+      memories.delete(Session.ID.make(lookupFirst));
+    });
+  });
+
+  test("a later write preserves an existing cue when no ready cue is defined", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_cue_preserved";
+      after.values.set(
+        `usage:${after.project}`,
+        JSON.stringify({
+          records: [
+            {
+              session: name,
+              project: after.project,
+              lookups: 0,
+              reads: 0,
+              edits: 0,
+              subagents: 0,
+              packed: 0,
+              measured: {},
+              cue: true,
+            },
+          ],
+        }),
+      );
+
+      await Effect.runPromise(
+        after.callback(afterEvent("edit", { path: "src/a.ts" }, name, "call_cue_preserved")),
+      );
+      const row = await stored(after, name);
+      expect(row?.edits).toBe(1);
+      expect(row?.cue).toBe(true);
+      memories.delete(Session.ID.make(name));
+    });
+  });
+
+  test("recordPackOnce accepts an optional cue and writes it", async () => {
+    const values = new Map();
+    const storage = makeStorage(values);
+    const session = Session.ID.make("ses_measure_pack_cue");
+    await Effect.runPromise(recordPackOnce(storage, PROJECT, session, "check_pack_cue", true));
+    const rows = await Effect.runPromise(recordsOf(storage, PROJECT));
+    expect(rows[0]?.cue).toBe(true);
+  });
+});

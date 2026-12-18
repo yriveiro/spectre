@@ -13,6 +13,7 @@ import { legendSeenFile, recordLegendSeen } from "./legend";
 import {
   type Ask,
   contextRule,
+  cueOfRule,
   type Decision,
   decide,
   decideShellRead,
@@ -51,6 +52,7 @@ import {
 } from "./signals";
 import {
   endOfWorkSyncedOf,
+  markCue,
   markRerouted,
   memoriesOf,
   memoryOf,
@@ -779,7 +781,9 @@ export const attachCatalogue = (
 
           const decision = decide(ask, memoryOf(ctx, event.sessionID), envOf(health));
           const { verdict } = decision;
-          shape(event, { ...CONTRACT, rule: contextRule(health) });
+          const rule = contextRule(health);
+          shape(event, { ...CONTRACT, rule });
+          markCue(ctx, event.sessionID, cueOfRule(health, rule));
           remember(ctx, event.sessionID, decision.next);
           yield* syncEndOfWork(
             ctx,

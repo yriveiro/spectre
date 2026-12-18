@@ -11,6 +11,7 @@ interface SearchState {
   readonly rerouted: Map<Tool.CallID, "grep" | "shell">;
   readonly endOfWorkSynced: Set<Session.ID>;
   readonly orientDue: Set<Session.ID>;
+  readonly cues: Map<Session.ID, boolean>;
 }
 
 const searchState = (ctx: Plugin.Context): SearchState =>
@@ -19,6 +20,7 @@ const searchState = (ctx: Plugin.Context): SearchState =>
     rerouted: new Map(),
     endOfWorkSynced: new Set(),
     orientDue: new Set(),
+    cues: new Map(),
   }));
 
 export const memoriesOf = (ctx: Plugin.Context): Map<Session.ID, Memory> =>
@@ -41,6 +43,20 @@ export const markOrientDue = (ctx: Plugin.Context, sessionID: Session.ID): void 
 
 export const takeOrientDue = (ctx: Plugin.Context, sessionID: Session.ID): boolean =>
   orientDueOf(ctx).delete(sessionID);
+
+export const markCue = (
+  ctx: Plugin.Context,
+  sessionID: Session.ID,
+  cue: boolean | undefined,
+): void => {
+  if (cue === undefined) return;
+  const cues = searchState(ctx).cues;
+  if (!cues.has(sessionID)) evictOldest(cues, MAX_SESSIONS);
+  cues.set(sessionID, cue);
+};
+
+export const cueFor = (ctx: Plugin.Context, sessionID: Session.ID): boolean | undefined =>
+  searchState(ctx).cues.get(sessionID);
 
 const evictOldest = <Key>(
   collection: { readonly size: number; keys(): IterableIterator<Key>; delete(value: Key): boolean },

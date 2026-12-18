@@ -19,7 +19,7 @@ import { sessionScopeOf } from "./root";
 import { scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { mutateAsk, readAsk, shellAsk, subagentAsk } from "./signals";
-import { memoriesOf, memoryOf, remember } from "./state";
+import { cueFor, memoriesOf, memoryOf, remember } from "./state";
 
 /**
  * The usage record: one small row per session, written on `tool.execute.after`
@@ -60,6 +60,8 @@ export const UsageRecord = Schema.Struct({
     Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
   ),
   shunt: Schema.optionalKey(ShuntUsage),
+  cue: Schema.optionalKey(Schema.Boolean),
+  firstTouch: Schema.optionalKey(Schema.Literals(["lookup-first", "read-first"])),
 });
 export type UsageRecord = typeof UsageRecord.Type;
 
@@ -118,6 +120,7 @@ interface Observed {
   readonly session: Session.ID;
   readonly changes: ReadonlyArray<Change>;
   readonly child?: Session.ID;
+  readonly cue?: boolean;
 }
 
 interface Observation {
@@ -177,7 +180,13 @@ const merged = (record: UsageRecord, change: Change): UsageRecord => {
         },
       };
     case "read":
-      return { ...record, reads: record.reads + 1 };
+      return {
+        ...record,
+        reads: record.reads + 1,
+        ...(record.reads === 0 && record.firstTouch === undefined
+          ? { firstTouch: record.lookups > 0 ? ("lookup-first" as const) : ("read-first" as const) }
+          : {}),
+      };
     case "edit":
       return { ...record, edits: record.edits + 1 };
     case "spawn":
@@ -206,7 +215,8 @@ const advance = (
     others.some((one) => one.session === event.child)
       ? []
       : [blank(event.child, project, event.session)];
-  const updated = event.changes.reduce(merged, prior);
+  const reduced = event.changes.reduce(merged, prior);
+  const updated = event.cue === undefined ? reduced : { ...reduced, cue: event.cue };
   return [...others, ...child, updated].slice(-CAP);
 };
 
@@ -237,9 +247,14 @@ const recordOnce = (
   session: Session.ID,
   change: Change,
   checkID: string,
+  cue?: boolean,
 ): Effect.Effect<boolean> => {
   if (storage === undefined) return Effect.succeed(true);
-  const event: Observed = { session, changes: [change] };
+  const event: Observed = {
+    session,
+    changes: [change],
+    ...(cue === undefined ? {} : { cue }),
+  };
   return writes.withPermits(1)(
     Effect.gen(function* () {
       const raw = yield* storage.get(checksKey(project));
@@ -262,6 +277,7 @@ export const recordCheckOnce = (
   session: Session.ID,
   measured: { readonly delta: number; readonly testGate?: number; readonly coversSession: boolean },
   checkID: string,
+  cue?: boolean,
 ): Effect.Effect<boolean> =>
   recordOnce(
     storage,
@@ -274,6 +290,7 @@ export const recordCheckOnce = (
       coversSession: measured.coversSession,
     },
     checkID,
+    cue,
   );
 
 export const recordPackOnce = (
@@ -281,7 +298,8 @@ export const recordPackOnce = (
   project: string,
   session: Session.ID,
   checkID: string,
-): Effect.Effect<boolean> => recordOnce(storage, project, session, { kind: "pack" }, checkID);
+  cue?: boolean,
+): Effect.Effect<boolean> => recordOnce(storage, project, session, { kind: "pack" }, checkID, cue);
 
 const SearchInput = Schema.Struct({
   query: Schema.optional(Schema.String),
@@ -398,19 +416,20 @@ const probeHealth = (): Effect.Effect<Health, never, Search | Process> =>
   });
 
 const writeChanges = (
-  storage: Plugin.Context["storage"],
-  project: string,
+  ctx: Plugin.Context,
   session: Session.ID,
   changes: ReadonlyArray<Change>,
   child?: Session.ID,
-): Effect.Effect<void> =>
-  changes.length === 0
-    ? Effect.void
-    : write(storage, project, {
-        session,
-        changes,
-        ...(child === undefined ? {} : { child }),
-      });
+): Effect.Effect<void> => {
+  if (changes.length === 0) return Effect.void;
+  const cue = cueFor(ctx, session);
+  return write(ctx.storage, ctx.location.project.id, {
+    session,
+    changes,
+    ...(child === undefined ? {} : { child }),
+    ...(cue === undefined ? {} : { cue }),
+  });
+};
 
 interface ObserveContext {
   readonly root: string;
@@ -442,13 +461,7 @@ const applyObservation = (
       remember(ctx, event.sessionID, decision.next);
     }
 
-    yield* writeChanges(
-      ctx.storage,
-      ctx.location.project.id,
-      event.sessionID,
-      [...base, observation.change],
-      observation.child,
-    );
+    yield* writeChanges(ctx, event.sessionID, [...base, observation.change], observation.child);
 
     const memory = memoriesOf(ctx).get(event.sessionID);
     if (memory !== undefined) {
@@ -466,12 +479,12 @@ const observe = (
       context.shuntChange === undefined ? [] : [context.shuntChange];
     const observation = readEvent(event, context.root);
     if (observation === undefined) {
-      yield* writeChanges(ctx.storage, ctx.location.project.id, event.sessionID, base);
+      yield* writeChanges(ctx, event.sessionID, base);
       yield* syncEndOfWorkFromMemory(ctx, event.sessionID);
       return;
     }
     if (context.health.kind !== "ready") {
-      yield* writeChanges(ctx.storage, ctx.location.project.id, event.sessionID, base);
+      yield* writeChanges(ctx, event.sessionID, base);
       return;
     }
     yield* applyObservation(ctx, event, observation, context.health, base);
@@ -489,12 +502,7 @@ const observeFiltered = (
     const shuntChange: Change | undefined =
       shuntEvent === undefined ? undefined : { kind: "shunt", ...shuntEvent };
     if (event.tool === "read" && (event.agent !== "spectre" || sessionScope.hasParent)) {
-      yield* writeChanges(
-        ctx.storage,
-        ctx.location.project.id,
-        event.sessionID,
-        shuntChange === undefined ? [] : [shuntChange],
-      );
+      yield* writeChanges(ctx, event.sessionID, shuntChange === undefined ? [] : [shuntChange]);
       yield* syncEndOfWorkFromMemory(ctx, event.sessionID);
       return;
     }
