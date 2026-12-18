@@ -68,7 +68,7 @@ and a rule inside `decide` would claim a policy that no `Ask` describes.
 | `session.context` | the tool list | replaces `grep` with `ripgrep` |
 | `session.compaction` | the compaction event's session and agent | sets one orient bit for the next Spectre context, which writes `spectre.orient` |
 | `tool.execute.before` | `grep`, `ripgrep`, shell, `read`, `edit`, `write`, `subagent` | reroutes a search, counts worker spawns and refuses a third without a pack once, and refuses a gate once |
-| `tool.execute.after` | a completed call, and an edited code file | writes the durable usage record, and appends one contract receipt line after a code `edit` |
+| `tool.execute.after` | a completed call, and an edited code file | writes the durable usage record, replaces a large `read` result with a signature map or, for a huge code file, an outline of the top three ranked symbols, and appends one contract receipt line after a code `edit` |
 | `tools.spectre.ripwire` | edited code (`check`), the task (`pack`), or the usage record (`report`) | runs `--quality-delta --scope` and `--test-gate --json`, carves a task into `partition` slices, or names the session and the missing verb |
 
 Every hook row above runs only when the session's agent is one `agents/index.ts`

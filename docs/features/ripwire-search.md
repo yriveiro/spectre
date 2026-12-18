@@ -44,7 +44,7 @@ A session asks where a symbol lives and the only instrument it holds is `ripgrep
 | Reroute | a `ripgrep` or shell search renamed in place to `spectre_search`, once per pattern | `tools/definitions/search/apply.ts:133` |
 | Gate | a refusal that spends once and then passes every later call | `tools/definitions/search/policy.ts:1226` |
 | Memory | one per-session record of asks, reads, edits, and measurements, held in process | `tools/definitions/search/state.ts:7` |
-| Shunt | a large file `read` whose result the host replaces with a summary for the next turn | `tools/definitions/search/apply.ts:678` |
+| Shunt | a large file `read` whose result the host replaces for the next turn with a signature map, or with an outline of the top three ranked symbols when the file is huge and code; a markdown read keeps the signature map | `tools/definitions/search/apply.ts:678` |
 
 ```mermaid Architecture
 flowchart TD
@@ -71,7 +71,7 @@ The guard reads every tool call, and `decide` turns one ask into one verdict. A 
 | --- | --- | --- |
 | `ctx.tool.transform` | two `Tool.Info` values, `search` and `ripwire`, added to the `spectre` namespace | `packages/plugin/src/effect/tool.ts:64` |
 | `ctx.tool.hook("execute.before")` | the guard, which reroutes and refuses before a tool runs | `packages/plugin/src/effect/tool.ts:26` |
-| `ctx.tool.hook("execute.after")` | the usage record, the legend-seen write, the shunt summary, and the post-edit contract receipt | `packages/plugin/src/effect/tool.ts:36` |
+| `ctx.tool.hook("execute.after")` | the usage record, the legend-seen write, the shunt signature map or outline, and the post-edit contract receipt | `packages/plugin/src/effect/tool.ts:36` |
 | `ctx.session.hook("context")` | the search rule as the last system part, and `grep` renamed to `ripgrep` in the request | `packages/plugin/src/effect/session.ts:226` |
 | `ctx.session.hook("compaction")` | one orient bit for the next Spectre context, which writes the handoff | `packages/plugin/src/effect/session.ts:227` |
 | `ctx.permission.assert` | a `read` assert on the scoped path, and the two asserts a reroute needs | `packages/plugin/src/effect/permission.ts:32` |
@@ -228,7 +228,7 @@ export const attachSearch = (ctx: Plugin.Context): Effect.Effect<void, never, Sc
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `SPECTRE_RIPWIRE` | string | unset | the binary path, which wins over `Bun.which("ripwire")` (`tools/definitions/search/binary.ts:6`) |
-| `SPECTRE_SHUNT_MIN_LINES` | integer string | 350 | the line count at or above which a `read` result becomes a summary (`tools/definitions/search/shunt.ts:20`) |
+| `SPECTRE_SHUNT_MIN_LINES` | integer string | 350 | the line count at or above which a `read` result becomes a summary (`tools/definitions/search/shunt.ts:21`) |
 | `TMPDIR` | string | `/tmp` | where the legend-seen file lives, at `spectre-ripwire-seen/<sessionID>.txt`, and the batch file is written (`tools/definitions/search/legend.ts:15`, `tools/definitions/search/service.ts:290`) |
 
 ## 6. Lifecycle
@@ -275,6 +275,7 @@ A `check` call is durable (`tools/definitions/search/ripwire.ts:986`). `start` m
 | the same binary path changes version within one plugin scope | `probe` keeps its `ready` cache and reports the old version until the scope closes (`tools/definitions/search/probe.ts:48-62`) | reload the plugin, or point `SPECTRE_RIPWIRE` at a new path |
 | a gate spent itself | the second call passes, by design (`tools/definitions/search/policy.ts:1237`) | none needed, the refusal was advisory |
 | a receipt probe fails or passes 2,000 ms, or an edit skips | the hook appends nothing and never throws (`tools/definitions/search/receipt.ts:89`) | none needed, the receipt is advisory and capped at 16 attempts |
+| a huge code read has no ranked names, or its outline spawn fails | the shunt serves the signature map from the first answer (`tools/definitions/search/shunt.ts:602`) | none needed, the signature map stays |
 
 ## 8. Evidence
 
@@ -393,7 +394,7 @@ Checks 1 to 7 from the gap lens: check 1 passes, because each job uses the named
 ## 10. References
 
 - **Entry points:** `tools/definitions/search/index.ts:13`, `tools/definitions/search/index.ts:33`, `tools/definitions/search/ripwire.ts:982`, `tools/index.ts:93`, `skills/definitions/ripwire/SKILL.md:1`
-- **Internals:** `tools/scoped.ts:27`, `tools/definitions/search/apply.ts:747`, `tools/definitions/search/apply.ts:731`, `tools/definitions/search/measure.ts:508`, `tools/definitions/search/receipt.ts:89`, `tools/definitions/search/wire.ts:529`, `tools/definitions/search/policy.ts:1075`, `tools/definitions/search/contract.ts:11`, `tools/definitions/search/probe.ts:61`, `tools/definitions/search/state.ts:61`, `tools/definitions/search/legend.ts:62`, `tools/definitions/search/run.ts:56`, `tools/definitions/search/root.ts:10`, `tools/definitions/search/signals.ts:62`, `tools/definitions/search/shunt.ts:696`
+- **Internals:** `tools/scoped.ts:27`, `tools/definitions/search/apply.ts:747`, `tools/definitions/search/apply.ts:731`, `tools/definitions/search/measure.ts:508`, `tools/definitions/search/receipt.ts:89`, `tools/definitions/search/wire.ts:529`, `tools/definitions/search/policy.ts:1075`, `tools/definitions/search/contract.ts:11`, `tools/definitions/search/probe.ts:61`, `tools/definitions/search/state.ts:61`, `tools/definitions/search/legend.ts:62`, `tools/definitions/search/run.ts:56`, `tools/definitions/search/root.ts:10`, `tools/definitions/search/signals.ts:62`, `tools/definitions/search/shunt.ts:732`
 - **Tests:** `test/lifecycle/scope.test.ts`, `test/search/guard.test.ts`, `test/search/land-gate.test.ts`, `test/search/read-gate.test.ts`, `test/search/tool.test.ts`, `test/search/measure.test.ts`, `test/search/report.test.ts`, `test/search/pack.test.ts`, `test/search/fanout-gate.test.ts`, `test/search/receipt.test.ts`, `test/search/shunt.test.ts`, `test/search/legend.test.ts`, `test/ripwire-first.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/tool.ts:36`, `packages/plugin/src/effect/session.ts:226`, `packages/plugin/src/effect/permission.ts:32`, `packages/plugin/src/effect/storage.ts:5`, `packages/plugin/src/effect/registration.ts:12`, `packages/schema/src/tool.ts:80`, `packages/schema/src/location.ts:22`, `packages/core/src/session/model-request.ts:485`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Tool registration](./tools-system.md), [The plugin entrypoint](./plugin-entrypoint.md), [Lifecycle hooks](./lifecycle-hooks.md)
