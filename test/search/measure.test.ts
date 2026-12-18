@@ -463,50 +463,56 @@ describe("recordPackOnce is idempotent per checkID", () => {
 });
 
 describe("a spawn is counted and a follow-up is not", () => {
-  test("a spawn increments Memory.subagents and seeds the child's parent", async () => {
+  test("a worker spawn increments Memory.subagents and seeds the child's parent", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
-      const name = "ses_measure_spawn";
-      await Effect.runPromise(
-        after.callback(
-          afterEvent("subagent", { agent: "spectre", prompt: "x" }, name, "call_m_spawn", {
-            sessionID: "ses_measure_child",
-            status: "completed",
-            output: "done",
-          }),
-        ),
-      );
+      for (const [index, agent] of ["spectre", "spectre-lean", "operator", "wraith"].entries()) {
+        const name = `ses_measure_spawn_${index}`;
+        const childId = `ses_measure_child_${index}`;
+        await Effect.runPromise(
+          after.callback(
+            afterEvent("subagent", { agent, prompt: "x" }, name, `call_m_spawn_${index}`, {
+              sessionID: childId,
+              status: "completed",
+              output: "done",
+            }),
+          ),
+        );
 
-      expect(memoryOf(Session.ID.make(name)).subagents).toBe(1);
-      expect((await stored(after, name))?.subagents).toBe(1);
-      const child = await stored(after, "ses_measure_child");
-      expect(child?.parent).toBe(name);
-      expect(child?.edits).toBe(0);
-      memories.delete(Session.ID.make(name));
+        expect(memoryOf(Session.ID.make(name)).subagents).toBe(1);
+        expect((await stored(after, name))?.subagents).toBe(1);
+        const child = await stored(after, childId);
+        expect(child?.parent).toBe(name);
+        expect(child?.edits).toBe(0);
+        memories.delete(Session.ID.make(name));
+      }
     });
   });
 
-  test("a stock child is counted and seeds no row", async () => {
+  test("explore and mnemonic spawns write no row, count or seed", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
-      const name = "ses_measure_stock_spawn";
+      for (const [index, agent] of ["explore", "mnemonic"].entries()) {
+        const name = `ses_measure_stock_spawn_${index}`;
+        const child = `ses_measure_stock_child_${index}`;
+        await Effect.runPromise(
+          after.callback(
+            afterEvent("subagent", { agent, prompt: "x" }, name, `call_m_stock_spawn_${index}`, {
+              sessionID: child,
+              status: "completed",
+              output: "done",
+            }),
+          ),
+        );
 
-      await Effect.runPromise(
-        after.callback(
-          afterEvent("subagent", { agent: "explore", prompt: "x" }, name, "call_m_stock_spawn", {
-            sessionID: "ses_measure_stock_child",
-            status: "completed",
-            output: "done",
-          }),
-        ),
-      );
-
-      expect((await stored(after, name))?.subagents).toBe(1);
-      expect(await stored(after, "ses_measure_stock_child")).toBeUndefined();
-      expect((await records(after)).length).toBe(1);
-      memories.delete(Session.ID.make(name));
+        expect((await stored(after, name))?.subagents).toBeUndefined();
+        expect(await stored(after, child)).toBeUndefined();
+        expect(memories.get(Session.ID.make(name))).toBeUndefined();
+        memories.delete(Session.ID.make(name));
+      }
+      expect(await records(after)).toEqual([]);
     });
   });
 
@@ -634,7 +640,7 @@ describe("execute.after reconciles spectre.end-of-work after Code Mode ripwire c
 });
 
 describe("cue and first-touch are optional record fields", () => {
-  test("legacy rows decode without cue or firstTouch", async () => {
+  test("legacy rows decode without cue or firstTouch and keep their subagents count", async () => {
     const values = new Map();
     values.set(
       `usage:${PROJECT}`,
@@ -646,7 +652,7 @@ describe("cue and first-touch are optional record fields", () => {
             lookups: 1,
             reads: 0,
             edits: 0,
-            subagents: 0,
+            subagents: 2,
             packed: 0,
             measured: {},
           },
@@ -655,6 +661,7 @@ describe("cue and first-touch are optional record fields", () => {
     );
     const rows = await Effect.runPromise(recordsOf(makeStorage(values), PROJECT));
     expect(rows[0]?.session).toBe("ses_measure_legacy");
+    expect(rows[0]?.subagents).toBe(2);
     expect(rows[0]?.cue).toBeUndefined();
     expect(rows[0]?.firstTouch).toBeUndefined();
   });

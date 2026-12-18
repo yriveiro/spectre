@@ -29,6 +29,33 @@ const SAME_CHECK =
   '<edit-check schema="ripwire.edit-check/v1" sym="same" t="fn" p="src/a.ts:1" status="contract-change" callers="1" incompatible="1" at="abc" graph_ambiguous="0" graph_unresolved="0" graph_unindexed="0" counts_floor="1"><c n="caller" p="src/b.ts:4" incompatible="1"/></edit-check>';
 const SAME_RECEIPT =
   "edit-check: contract-change sym=same callers=1 incompatible=1 sites=src/b.ts:4 g=0/0/0 floor=1";
+const DUPLICATED_NEW = "  if (x) return 1;";
+const DUPLICATED_SOURCE = [
+  "export function helper(x: number): number {",
+  "  if (x) return 1;",
+  "  const gap = 0;",
+  "  const other = 1;",
+  "  if (x) return 1;",
+  "  return x;",
+  "}",
+  "",
+].join("\n");
+const DUPLICATED_PATCH = [
+  "@@ -1,7 +1,7 @@",
+  " export function helper(x: number): number {",
+  "   if (x) return 1;",
+  "   const gap = 0;",
+  "   const other = 1;",
+  "-  if (y) return 2;",
+  "+  if (x) return 1;",
+  "   return x;",
+  " }",
+].join("\n");
+const DELETE_ONLY_PATCH = [
+  "@@ -1,2 +1,1 @@",
+  " export function helper(x: number): number {",
+  "-  if (y) return 2;",
+].join("\n");
 
 afterEach(cleanupDirs);
 
@@ -83,6 +110,7 @@ interface ReceiptEvent {
 interface RunOptions {
   readonly agent?: string;
   readonly codemode?: boolean;
+  readonly metadata?: Record<string, unknown>;
 }
 
 const runEvent = async (
@@ -96,6 +124,7 @@ const runEvent = async (
   const event = afterEvent(tool, input, session, id, ORIGINAL, options?.agent ?? "spectre", {
     content: [{ type: "text", text: ORIGINAL }],
     ...(options?.codemode === undefined ? {} : { codemode: options.codemode }),
+    ...(options?.metadata === undefined ? {} : { metadata: options.metadata }),
   }) as ReceiptEvent;
   await Effect.runPromise(after.callback(event));
   return event;
@@ -161,6 +190,52 @@ describe("post-edit contract receipt", () => {
       const raw = calls.join("\n");
       expect(raw).not.toContain("--edit-target-file");
       expect(raw).not.toContain("--json");
+    });
+  });
+
+  test("a duplicated newString uses the host edit patch line and not the first occurrence", async () => {
+    const root = await rootWith({ "src/helper.ts": DUPLICATED_SOURCE });
+    const log = `${tempDir()}/calls.log`;
+    const bin = await stubRipwire({ log, checkFixture: contractFixture() });
+    await withBinary(bin, async () => {
+      const after = await afterIn(root);
+      const event = await runEvent(
+        after,
+        "edit",
+        { path: "src/helper.ts", newString: DUPLICATED_NEW },
+        "ses_receipt_patch",
+        "call_receipt_patch",
+        { metadata: { files: [{ patch: DUPLICATED_PATCH }] } },
+      );
+
+      expect(appendedOf(event)).toBe(`\n${CONTRACT_RECEIPT}`);
+      expect(await callsOf(log)).toEqual([
+        `${root}|${root} --at=src/helper.ts:5`,
+        `${root}|${root} --edit-check=src/helper.ts:helper`,
+      ]);
+    });
+  });
+
+  test("metadata without a usable added patch line falls back to the first newString occurrence", async () => {
+    const root = await rootWith({ "src/helper.ts": DUPLICATED_SOURCE });
+    const log = `${tempDir()}/calls.log`;
+    const bin = await stubRipwire({ log, checkFixture: contractFixture() });
+    await withBinary(bin, async () => {
+      const after = await afterIn(root);
+      const event = await runEvent(
+        after,
+        "edit",
+        { path: "src/helper.ts", newString: DUPLICATED_NEW },
+        "ses_receipt_patch_fallback",
+        "call_receipt_patch_fallback",
+        { metadata: { files: [{ patch: DELETE_ONLY_PATCH }] } },
+      );
+
+      expect(appendedOf(event)).toBe(`\n${CONTRACT_RECEIPT}`);
+      expect(await callsOf(log)).toEqual([
+        `${root}|${root} --at=src/helper.ts:2`,
+        `${root}|${root} --edit-check=src/helper.ts:helper`,
+      ]);
     });
   });
 

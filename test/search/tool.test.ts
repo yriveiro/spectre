@@ -28,6 +28,15 @@ describe("search tool declaration", () => {
     expect(tool.description).toBe(CONTRACT.search);
     expect(tool.description).toContain("ripgrep");
   });
+
+  test("the at schema description names the innermost enclosing symbol and not outermost first", () => {
+    const document = Schema.toJsonSchemaDocument(SearchInput).schema as {
+      readonly properties?: Record<string, { readonly description?: string }>;
+    };
+    const description = document.properties?.at?.description ?? "";
+    expect(description).toContain("innermost enclosing symbol");
+    expect(description.toLowerCase()).not.toContain("outermost first");
+  });
 });
 
 describe("search execute scoping", () => {

@@ -8,7 +8,7 @@ import { legendSeenFile, recordLegendSeen } from "./legend";
 import { recordCheckOnce, recordPackOnce, recordsOf, type UsageRecord } from "./measure";
 import { codeMutationOf, type Health } from "./policy";
 import { rootOf } from "./root";
-import { scope } from "./run";
+import { relativeScope, scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { codePath } from "./signals";
 import { cueFor, memoryOf, remember } from "./state";
@@ -22,6 +22,7 @@ import {
   viewPlanOf,
 } from "./views";
 import {
+  type Delta,
   type Pack,
   parseDelta,
   parsePack,
@@ -276,7 +277,7 @@ const spawnRipwire = Effect.fn("spectre.search.ripwire.spawn")(function* (
       timedOut: false,
     } satisfies SpawnOutcome;
   const raced = yield* Effect.result(
-    process.run({ command: binary, args: rest, cwd }).pipe(
+    process.run({ command: binary, args: rest, cwd, env: { ...Bun.env } }).pipe(
       Effect.timeoutOrElse({
         duration: Duration.millis(timeoutMs),
         orElse: () => Effect.succeed(undefined),
@@ -359,6 +360,20 @@ type SelectedPaths =
   | { readonly kind: "empty" }
   | { readonly kind: "ready"; readonly paths: Array<string> };
 
+type NormalizedEdited =
+  | { readonly kind: "ready"; readonly paths: Set<string> }
+  | { readonly kind: "refused"; readonly path: string };
+
+const normalizeEditedCode = (root: string, editedCode: ReadonlySet<string>): NormalizedEdited => {
+  const paths = new Set<string>();
+  for (const path of editedCode) {
+    const normalized = relativeScope(root, path);
+    if (normalized === undefined) return { kind: "refused", path };
+    paths.add(normalized);
+  }
+  return { kind: "ready", paths };
+};
+
 const unquotePorcelainPath = (raw: string): string =>
   raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1).replace(/\\(["\\])/g, "$1") : raw;
 
@@ -373,13 +388,14 @@ const parsePorcelainLine = (line: string): string | undefined => {
   return unquotePorcelainPath(target);
 };
 
-const parsePorcelainCodePaths = (stdout: string, root: string): Array<string> => {
+const parsePorcelainCodePaths = (stdout: string, root: string, prefix: string): Array<string> => {
   const found = new Set<string>();
   for (const line of stdout.split("\n")) {
     const path = parsePorcelainLine(line);
-    if (path !== undefined && codePath(path) && scope(root, path) !== undefined) {
-      found.add(path);
-    }
+    if (path === undefined) continue;
+    if (prefix !== "" && !path.startsWith(prefix)) continue;
+    const local = prefix === "" ? path : path.slice(prefix.length);
+    if (codePath(local) && scope(root, local) !== undefined) found.add(local);
   }
   return [...found].sort();
 };
@@ -387,9 +403,15 @@ const parsePorcelainCodePaths = (stdout: string, root: string): Array<string> =>
 const gitWorkingTreeCodePaths = Effect.fn("spectre.search.ripwire.gitPaths")(function* (
   root: string,
 ) {
-  const outcome = yield* spawnRipwire(["git", "status", "--porcelain", "-uall"], root, 20_000);
-  if (!outcome.ok || outcome.code !== 0) return [];
-  return parsePorcelainCodePaths(outcome.stdout, root);
+  const [prefix, status] = yield* Effect.all(
+    [
+      spawnRipwire(["git", "rev-parse", "--show-prefix"], root, 20_000),
+      spawnRipwire(["git", "status", "--porcelain", "-uall"], root, 20_000),
+    ],
+    { concurrency: "unbounded" },
+  );
+  if (!prefix.ok || prefix.code !== 0 || !status.ok || status.code !== 0) return undefined;
+  return parsePorcelainCodePaths(status.stdout, root, prefix.stdout.trim());
 });
 
 const selectTargetPaths = (
@@ -405,23 +427,53 @@ const selectTargetPaths = (
         summary: `${escaped} is outside ${root}, so no code index was read.`,
       };
     }
-    const paths = [...new Set(inputPaths.filter((candidate) => codePath(candidate)))].sort();
+    const normalized = inputPaths
+      .map((candidate) => relativeScope(root, candidate))
+      .filter((candidate): candidate is string => candidate !== undefined && codePath(candidate));
+    const paths = [...new Set(normalized)].sort();
     return paths.length === 0 ? { kind: "empty" } : { kind: "ready", paths };
   }
   const paths = [...editedCode].sort();
   return paths.length === 0 ? { kind: "empty" } : { kind: "ready", paths };
 };
 
+const editedPathsDirty = (
+  dirtyPaths: ReadonlyArray<string> | undefined,
+  editedCode: ReadonlySet<string>,
+): boolean => {
+  if (dirtyPaths === undefined) return true;
+  const dirty = new Set(dirtyPaths);
+  return [...editedCode].some((path) => dirty.has(path));
+};
+
+const checkPathsOf = (
+  rangePaths: ReadonlyArray<string> | undefined,
+  selectedPaths: ReadonlyArray<string>,
+): {
+  readonly targetPaths: Array<string>;
+  readonly measuredPaths: ReadonlyArray<string>;
+  readonly scopeText: string | undefined;
+} => {
+  const targetPaths =
+    rangePaths === undefined
+      ? [...selectedPaths]
+      : [...new Set([...rangePaths, ...selectedPaths])].sort();
+  const measuredPaths = rangePaths ?? targetPaths;
+  return { targetPaths, measuredPaths, scopeText: scopeArgOf(measuredPaths) };
+};
+
 const resolveTargetPaths = (
   root: string,
   inputPaths: ReadonlyArray<string> | undefined,
   editedCode: ReadonlySet<string>,
+  skipWorkingTree: boolean,
 ): Effect.Effect<SelectedPaths, never, Process> =>
   Effect.gen(function* () {
     const selected = selectTargetPaths(root, inputPaths, editedCode);
-    if (selected.kind !== "empty" || inputPaths !== undefined) return selected;
+    if (skipWorkingTree || selected.kind !== "empty" || inputPaths !== undefined) return selected;
     const gitPaths = yield* gitWorkingTreeCodePaths(root);
-    return gitPaths.length === 0 ? { kind: "empty" } : { kind: "ready", paths: gitPaths };
+    if (gitPaths === undefined || gitPaths.length === 0) return { kind: "empty" };
+    return { kind: "ready", paths: gitPaths };
   });
 
 const validRange = (range: string): boolean =>
@@ -436,7 +488,7 @@ const checkStatus = (code: number, gating: number): "ok" | "gating" | "partial" 
   return code === 6 ? "partial" : "ok";
 };
 
-const formatCheckExtras = (parsed: ReturnType<typeof parseDelta>): string => {
+const formatCheckExtras = (parsed: Delta): string => {
   const parts: Array<string> = [];
   if (parsed.baseline) parts.push(`baseline=${parsed.baseline}`);
   if (parsed.stale.kind === "reported" && parsed.stale.value > 0)
@@ -460,7 +512,7 @@ const rowSummary = (row: TestRunRow): string => {
   return `[${attrs.join(" ")}] ${row.paths.join(", ")}`;
 };
 
-const deltaSummary = (parsed: ReturnType<typeof parseDelta>, coversSession: boolean): string => {
+const deltaSummary = (parsed: Delta, coversSession: boolean): string => {
   const parts: Array<string> = [];
   if (parsed.scope.kind === "reported") parts.push(`scope=${parsed.scope.value}`);
   if (parsed.scopedOut.kind === "reported") parts.push(`scoped_out=${parsed.scopedOut.value}`);
@@ -543,17 +595,33 @@ const buildCheckCommands = (
   return { deltaArgs, gateArgs, commands };
 };
 
-const buildCheckOutput = (
-  delta: SpawnOutcome,
-  gate: SpawnOutcome | undefined,
-  parsedGate: ReturnType<typeof parseTestGate> | undefined,
-  root: string,
-  edited: ReadonlySet<string>,
-  scopeText: string | undefined,
-  paths: Array<string>,
-  commands: Array<string>,
-): CheckOutput => {
-  const parsed = parseDelta(delta.stdout, delta.code);
+interface CheckOutputInput {
+  readonly delta: SpawnOutcome;
+  readonly parsed: Delta;
+  readonly gate: SpawnOutcome | undefined;
+  readonly parsedGate: ReturnType<typeof parseTestGate> | undefined;
+  readonly root: string;
+  readonly edited: ReadonlySet<string>;
+  readonly scopeText: string | undefined;
+  readonly paths: Array<string>;
+  readonly measuredPaths: ReadonlyArray<string>;
+  readonly rangeDirty: boolean;
+  readonly commands: Array<string>;
+}
+
+const buildCheckOutput = ({
+  delta,
+  parsed,
+  gate,
+  parsedGate,
+  root,
+  edited,
+  scopeText,
+  paths,
+  measuredPaths,
+  rangeDirty,
+  commands,
+}: CheckOutputInput): CheckOutput => {
   const status = checkStatus(delta.code, parsed.gating);
   const gateValue = parsedGate?.kind === "parsed" ? parsedGate.gate : undefined;
   const obligation = gate?.code === 4;
@@ -561,10 +629,11 @@ const buildCheckOutput = (
     scopeText !== undefined && parsed.scope.kind === "reported" && parsed.scope.value === scopeText;
   const coversSession =
     status !== "partial" &&
+    !rangeDirty &&
     scopeText !== undefined &&
     scopeMatches &&
     gateValue !== undefined &&
-    coversEditedPaths(root, paths, edited);
+    coversEditedPaths(root, measuredPaths, edited);
   const rows =
     gateValue === undefined
       ? undefined
@@ -669,6 +738,9 @@ const executeCheckSpawns = Effect.fn("spectre.search.ripwire.executeCheck")(func
   root: string,
   sessionID: Tool.Context["sessionID"],
   targetPaths: Array<string>,
+  measuredPaths: ReadonlyArray<string>,
+  edited: ReadonlySet<string>,
+  rangeDirty: boolean,
   scopeText: string | undefined,
   range?: string,
 ) {
@@ -699,6 +771,9 @@ const executeCheckSpawns = Effect.fn("spectre.search.ripwire.executeCheck")(func
     );
   if (!delta.ok || ![0, 2, 6].includes(delta.code))
     return fail("refused", failureMessage("ripwire --quality-delta", delta));
+  const deltaParse = parseDelta(delta.stdout, delta.code);
+  if (deltaParse.kind !== "parsed")
+    return fail("partial", "ripwire --quality-delta answer could not be parsed.");
   let parsedGate: ReturnType<typeof parseTestGate> | undefined;
   if (gate !== undefined) {
     if (!gate.ok || (gate.code !== 0 && gate.code !== 4))
@@ -714,16 +789,19 @@ const executeCheckSpawns = Effect.fn("spectre.search.ripwire.executeCheck")(func
     ],
     { concurrency: "unbounded", discard: true },
   );
-  const output = buildCheckOutput(
+  const output = buildCheckOutput({
     delta,
+    parsed: deltaParse.delta,
     gate,
     parsedGate,
     root,
-    memoryOf(ctx, sessionID).editedCode,
+    edited,
     scopeText,
-    targetPaths,
+    paths: targetPaths,
+    measuredPaths,
+    rangeDirty,
     commands,
-  );
+  });
   return { ok: true as const, output };
 });
 
@@ -997,6 +1075,42 @@ const runPack = (
     return { output, content: `${output.summary}\n\n${answer}` };
   });
 
+type RangeOutcome =
+  | { readonly kind: "ready"; readonly paths: Array<string> }
+  | { readonly kind: "stop"; readonly output: CheckOutput };
+
+const rangeOutcomeOf = (
+  root: string,
+  range: string,
+  gitCommand: string,
+  outcome: SpawnOutcome,
+): RangeOutcome => {
+  if (!outcome.ok || outcome.code !== 0) {
+    return {
+      kind: "stop",
+      output: emptyCheck(
+        "refused",
+        failureMessage("git diff --name-only --relative", outcome),
+        [],
+        [gitCommand],
+      ),
+    };
+  }
+  const diffPaths = parseDiffCodePaths(outcome.stdout, root);
+  if (diffPaths.length > RANGE_CODE_CAP) {
+    return {
+      kind: "stop",
+      output: emptyCheck(
+        "partial",
+        `Range ${range} changed ${diffPaths.length} code files, over the ${RANGE_CODE_CAP}-file cap; pass explicit paths instead.`,
+        [],
+        [gitCommand],
+      ),
+    };
+  }
+  return { kind: "ready", paths: diffPaths };
+};
+
 const runCheck = (
   ctx: Plugin.Context,
   input: typeof RipwireInput.Type,
@@ -1038,51 +1152,51 @@ const runCheck = (
 
     let rangePaths: Array<string> | undefined;
     if (input.range !== undefined) {
-      const gitCommand = `git diff --name-only ${input.range}`;
+      const gitCommand = `git diff --name-only --relative ${input.range}`;
       const outcome = yield* spawnRipwire(
-        ["git", "diff", "--name-only", input.range],
+        ["git", "diff", "--name-only", "--relative", input.range],
         root,
         20_000,
       );
-      if (!outcome.ok || outcome.code !== 0) {
-        return finish(
-          emptyCheck("refused", failureMessage("git diff --name-only", outcome), [], [gitCommand]),
-        );
-      }
-      const diffPaths = parseDiffCodePaths(outcome.stdout, root);
-      if (diffPaths.length > RANGE_CODE_CAP) {
-        return finish(
-          emptyCheck(
-            "partial",
-            `Range ${input.range} changed ${diffPaths.length} code files, over the ${RANGE_CODE_CAP}-file cap; pass explicit paths instead.`,
-            [],
-            [gitCommand],
-          ),
-        );
-      }
-      rangePaths = diffPaths;
+      const rangeResult = rangeOutcomeOf(root, input.range, gitCommand, outcome);
+      if (rangeResult.kind === "stop") return finish(rangeResult.output);
+      rangePaths = rangeResult.paths;
     }
+    const normalized = normalizeEditedCode(root, memory.editedCode);
+    if (normalized.kind === "refused") {
+      return finish(
+        emptyCheck("refused", `${normalized.path} is outside ${root}, so no code index was read.`),
+      );
+    }
+    const editedCode = normalized.paths;
 
-    const selected = yield* resolveTargetPaths(root, input.paths, memory.editedCode);
-    if (selected.kind === "refused") {
-      return finish(emptyCheck("refused", selected.summary));
-    }
+    const selected = yield* resolveTargetPaths(
+      root,
+      input.paths,
+      editedCode,
+      input.range !== undefined,
+    );
+    if (selected.kind === "refused") return finish(emptyCheck("refused", selected.summary));
     if (selected.kind === "empty" && input.range === undefined) {
       return finish(emptyCheck("nothing-edited", "No code files were edited in this session."));
     }
 
+    let rangeDirty = false;
+    if (input.range !== undefined && editedCode.size > 0) {
+      rangeDirty = editedPathsDirty(yield* gitWorkingTreeCodePaths(root), editedCode);
+    }
+
     const selectedPaths = selected.kind === "ready" ? selected.paths : [];
-    const targetPaths =
-      rangePaths === undefined
-        ? selectedPaths
-        : [...new Set([...rangePaths, ...selectedPaths])].sort();
-    const scopeText = scopeArgOf(targetPaths);
+    const { targetPaths, measuredPaths, scopeText } = checkPathsOf(rangePaths, selectedPaths);
     const run = yield* executeCheckSpawns(
       ctx,
       health.binary,
       root,
       context.sessionID,
       targetPaths,
+      measuredPaths,
+      editedCode,
+      rangeDirty,
       scopeText,
       input.range,
     );

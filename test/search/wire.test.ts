@@ -28,11 +28,18 @@ const EDIT_AMBIGUOUS_FIXTURE = "edit-check-ambiguous.xml";
 
 const fixture = (name: string) => Bun.file(`${FIXTURES}/${name}`).text();
 
-const parsedGate = (raw: string) => {
-  const parsed = parseTestGate(raw);
-  if (parsed.kind !== "parsed") throw new Error("expected the test gate to parse");
-  return parsed.gate;
+const parsedOrThrow = <A extends { readonly kind: string }>(
+  parsed: A,
+  label: string,
+): Extract<A, { readonly kind: "parsed" }> => {
+  if (parsed.kind !== "parsed") throw new Error(`expected the ${label} to parse`);
+  return parsed as Extract<A, { readonly kind: "parsed" }>;
 };
+
+const parsedGate = (raw: string) => parsedOrThrow(parseTestGate(raw), "test gate").gate;
+
+const parsedDelta = (raw: string, code: number) =>
+  parsedOrThrow(parseDelta(raw, code), "delta").delta;
 
 const paths64 = Array.from({ length: 64 }, (_, index) => `src/f${index}.ts`);
 const paths65 = Array.from({ length: 65 }, (_, index) => `src/f${index}.ts`);
@@ -194,8 +201,19 @@ describe("parseTestGate", () => {
 });
 
 describe("parseDelta", () => {
+  test("returns unparsed for empty, malformed JSON and non-XML answers", () => {
+    expect(parseDelta("", 0)).toEqual({ kind: "unparsed" });
+    expect(parseDelta('{"gating":', 0)).toEqual({ kind: "unparsed" });
+    expect(parseDelta("not json", 0)).toEqual({ kind: "unparsed" });
+  });
+
+  test("keeps an XML header with missing attributes parsed", () => {
+    const parsed = parseDelta('<quality-delta baseline="git-HEAD"></quality-delta>', 0);
+    expect(parsed.kind).toBe("parsed");
+  });
+
   test("reads scope/ack attributes from XML", async () => {
-    const delta = parseDelta(await fixture(DELTA_XML_FIXTURE), 0);
+    const delta = parsedDelta(await fixture(DELTA_XML_FIXTURE), 0);
     expect(delta.scope).toEqual({ kind: "reported", value: "tools/definitions/search/*" });
     expect(delta.scopedOut).toEqual({ kind: "reported", value: 0 });
     expect(delta.scopedOutGating).toEqual({ kind: "reported", value: 0 });
@@ -213,7 +231,7 @@ describe("parseDelta", () => {
   });
 
   test("reads the same from JSON", async () => {
-    const delta = parseDelta(await fixture(DELTA_JSON_FIXTURE), 0);
+    const delta = parsedDelta(await fixture(DELTA_JSON_FIXTURE), 0);
     expect(delta.scope).toEqual({ kind: "reported", value: "tools/definitions/search/*" });
     expect(delta.scopedOut).toEqual({ kind: "reported", value: 0 });
     expect(delta.scopedOutGating).toEqual({ kind: "reported", value: 0 });
@@ -233,7 +251,7 @@ describe("parseDelta", () => {
   test("missing ack fields stay missing, not zero", () => {
     const xml =
       '<quality-delta schema="ripwire.quality-delta/v1" baseline="git-HEAD" at="abc" gating="0" regressions="0" new-symbol="0"></quality-delta>';
-    const fromXml = parseDelta(xml, 0);
+    const fromXml = parsedDelta(xml, 0);
     expect(fromXml.scope).toEqual({ kind: "missing" });
     expect(fromXml.scopedOut).toEqual({ kind: "missing" });
     expect(fromXml.scopedOutGating).toEqual({ kind: "missing" });
@@ -249,7 +267,7 @@ describe("parseDelta", () => {
       regressions: 0,
       "new-symbol": 0,
     });
-    const fromJson = parseDelta(json, 0);
+    const fromJson = parsedDelta(json, 0);
     expect(fromJson.scope).toEqual({ kind: "missing" });
     expect(fromJson.scopedOut).toEqual({ kind: "missing" });
     expect(fromJson.scopedOutGating).toEqual({ kind: "missing" });
@@ -260,7 +278,7 @@ describe("parseDelta", () => {
   });
 
   test("keeps today's header fields and new-symbol rows", async () => {
-    const xml = parseDelta(await fixture(DELTA_XML_FIXTURE), 0);
+    const xml = parsedDelta(await fixture(DELTA_XML_FIXTURE), 0);
     expect(xml.sha).toBe("44ef5af94+dirty");
     expect(xml.verdict).toBe("pass");
     expect(xml.gating).toBe(0);
@@ -275,7 +293,7 @@ describe("parseDelta", () => {
     expect(xml.memoryNeed).toBeUndefined();
     expect(xml.churn).toBeUndefined();
 
-    const xmlWithRows = parseDelta(
+    const xmlWithRows = parsedDelta(
       '<quality-delta baseline="git-HEAD" at="abc" gating="0" regressions="1" new-symbol="2"><r kind="dead-code" sym="fresh" p="tools/x.ts" l="3" origin="new-symbol" gating="0"/><r origin="new-symbol" kind="duplication"><x/></r><r kind="dead-code" origin="preexisting-worse" p="tools/y.ts"/></quality-delta>',
       0,
     );
@@ -288,7 +306,7 @@ describe("parseDelta", () => {
       '<r origin="new-symbol" kind="duplication"><x/></r>',
     ]);
 
-    const json = parseDelta(await fixture(DELTA_JSON_FIXTURE), 0);
+    const json = parsedDelta(await fixture(DELTA_JSON_FIXTURE), 0);
     expect(json.sha).toBe("44ef5af94+dirty");
     expect(json.verdict).toBeUndefined();
     expect(json.gating).toBe(0);
@@ -297,7 +315,7 @@ describe("parseDelta", () => {
     expect(json.newSymbolRows).toEqual([]);
     expect(json.baseline).toBe("git-HEAD");
 
-    const jsonWithRows = parseDelta(
+    const jsonWithRows = parsedDelta(
       JSON.stringify({
         at: "abc",
         gating: 0,

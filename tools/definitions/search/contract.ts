@@ -78,7 +78,8 @@ export const SearchInput = Schema.Struct({
     description: "Ego graph around a symbol at the default depth and fanout.",
   }),
   at: Schema.optionalKey(Schema.String).annotate({
-    description: "Enclosing definitions at FILE:LINE, outermost first.",
+    description:
+      "Enclosing definition at FILE:LINE: the innermost enclosing symbol, with enclosing spans from outermost to innermost.",
   }),
   queries: Schema.optionalKey(
     Schema.Array(Schema.Struct({ verb: Schema.String, arg: Schema.String })),

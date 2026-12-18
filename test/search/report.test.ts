@@ -245,7 +245,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
 
       await Effect.runPromise(
         after.callback(
-          afterEvent("subagent", { agent: "explore", prompt: "x" }, name, "call_report_spawn_1", {
+          afterEvent("subagent", { agent: "spectre", prompt: "x" }, name, "call_report_spawn_1", {
             sessionID: "ses_report_child_1",
             status: "completed",
             output: "done",
@@ -256,7 +256,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
 
       await Effect.runPromise(
         after.callback(
-          afterEvent("subagent", { agent: "explore", prompt: "y" }, name, "call_report_spawn_2", {
+          afterEvent("subagent", { agent: "operator", prompt: "y" }, name, "call_report_spawn_2", {
             sessionID: "ses_report_child_2",
             status: "completed",
             output: "done",
@@ -322,42 +322,29 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
     });
   });
 
-  test("a stock child writes no row of its own", async () => {
+  test("explore and mnemonic spawns write no row, count or fanout finding", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
       const parent = "ses_report_stock_parent";
       const child = "ses_report_stock_child";
-      await Effect.runPromise(
-        after.callback(
-          afterEvent(
-            "subagent",
-            { agent: "explore", prompt: "x" },
-            parent,
-            "call_report_stock_birth",
-            {
-              sessionID: child,
-              status: "completed",
-              output: "done",
-            },
+      for (const [index, agent] of ["explore", "mnemonic"].entries()) {
+        await Effect.runPromise(
+          after.callback(
+            afterEvent(
+              "subagent",
+              { agent, prompt: "x" },
+              parent,
+              `call_report_stock_birth_${index}`,
+              {
+                sessionID: index === 0 ? child : `${child}_2`,
+                status: "completed",
+                output: "done",
+              },
+            ),
           ),
-        ),
-      );
-      await Effect.runPromise(
-        after.callback(
-          afterEvent(
-            "subagent",
-            { agent: "explore", prompt: "y" },
-            parent,
-            "call_report_stock_birth_2",
-            {
-              sessionID: "ses_report_stock_child_2",
-              status: "completed",
-              output: "done",
-            },
-          ),
-        ),
-      );
+        );
+      }
       await Effect.runPromise(
         after.callback(
           afterEvent(
@@ -372,8 +359,8 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
       );
 
       const out = (await readReport(after.values)).output;
-      expect(out.sessions).toBe(1);
-      expect(out.findings).toEqual([{ session: parent, count: 2, missing: FANOUT }]);
+      expect(out.sessions).toBe(0);
+      expect(out.findings).toEqual([]);
       memories.delete(Session.ID.make(parent));
       memories.delete(Session.ID.make(child));
     });

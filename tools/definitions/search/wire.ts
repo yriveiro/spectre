@@ -146,6 +146,33 @@ export const parseTestGate = (raw: string): TestGateParse => {
 
 type DeltaVerdict = "block" | "warn" | "pass";
 
+export interface Delta {
+  readonly sha: string;
+  readonly verdict?: DeltaVerdict;
+  readonly gating: number;
+  readonly regressions: number;
+  readonly newSymbols: number;
+  readonly newSymbolRows: ReadonlyArray<string>;
+  readonly baseline?: string;
+  readonly stale: Reported<number>;
+  readonly scope: Reported<string>;
+  readonly scopedOut: Reported<number>;
+  readonly scopedOutGating: Reported<number>;
+  readonly acked: Reported<number>;
+  readonly staleByKind: Reported<string>;
+  readonly staleNext: Reported<string>;
+  readonly kindsSkipped?: string;
+  readonly kindsNext?: string;
+  readonly alsoSkipped?: string;
+  readonly ingestScope?: string;
+  readonly memoryNeed?: string;
+  readonly churn?: string;
+}
+
+export type DeltaParse =
+  | { readonly kind: "parsed"; readonly delta: Delta }
+  | { readonly kind: "unparsed" };
+
 const DeltaJson = Schema.Struct({
   baseline: Schema.optionalKey(Schema.String),
   regressions: Schema.optionalKey(Schema.Number),
@@ -173,7 +200,7 @@ const DeltaJson = Schema.Struct({
 
 const decodeDeltaJson = Schema.decodeUnknownOption(Schema.fromJsonString(DeltaJson));
 
-const parseDeltaJson = (raw: string, code: number) => {
+const parseDeltaJson = (raw: string, code: number): Delta | undefined => {
   const decoded = Option.getOrUndefined(decodeDeltaJson(raw));
   if (decoded === undefined) return undefined;
   const newSymbolRows = (decoded.r ?? [])
@@ -205,7 +232,7 @@ const parseDeltaJson = (raw: string, code: number) => {
   };
 };
 
-const parseDeltaXml = (xml: string, code: number) => {
+const parseDeltaXml = (xml: string, code: number): Delta => {
   const header = /<quality-delta\b([^>]*)>/.exec(xml)?.[1] ?? "";
   const attr = (name: string): string | undefined =>
     new RegExp(`\\b${name}="([^"]*)"`).exec(header)?.[1];
@@ -266,12 +293,16 @@ const parseDeltaXml = (xml: string, code: number) => {
   };
 };
 
-export const parseDelta = (raw: string, code: number) => {
+export const parseDelta = (raw: string, code: number): DeltaParse => {
+  if (raw.trim() === "") return { kind: "unparsed" };
   if (raw.trimStart().startsWith("{")) {
     const parsed = parseDeltaJson(raw, code);
-    if (parsed !== undefined) return parsed;
+    if (parsed !== undefined) return { kind: "parsed", delta: parsed };
   }
-  return parseDeltaXml(raw, code);
+  if (/<quality-delta\b[^>]*>/.test(raw)) {
+    return { kind: "parsed", delta: parseDeltaXml(raw, code) };
+  }
+  return { kind: "unparsed" };
 };
 
 const SCOPE_LIMIT = 64;

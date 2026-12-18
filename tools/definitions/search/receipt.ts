@@ -38,6 +38,51 @@ export const lineOfNewString = (text: string, newString: string): number | undef
   return index === -1 ? undefined : index + 1;
 };
 
+export const lineOfPatch = (patch: string, newString: string): number | undefined => {
+  const firstLine = newString
+    .replaceAll("\r\n", "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line !== "");
+  let newLine = 0;
+  let firstAdded: number | undefined;
+  let matching: number | undefined;
+  for (const raw of patch.split("\n")) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const header = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (header !== null) {
+      newLine = Number(header[1]);
+      continue;
+    }
+    if (line.startsWith("+++")) continue;
+    if (line.startsWith("+")) {
+      if (firstAdded === undefined) firstAdded = newLine;
+      if (matching === undefined && firstLine !== undefined && line.slice(1).trim() === firstLine) {
+        matching = newLine;
+      }
+      newLine += 1;
+      continue;
+    }
+    if (line.startsWith("-") || line.startsWith("\\")) continue;
+    if (line.startsWith(" ")) newLine += 1;
+  }
+  return matching ?? firstAdded;
+};
+
+const patchOfFile = (metadata: unknown, relPath: string): string | undefined => {
+  if (typeof metadata !== "object" || metadata === null || !("files" in metadata)) return undefined;
+  const entries: ReadonlyArray<unknown> = Array.isArray(metadata.files) ? metadata.files : [];
+  for (const item of entries) {
+    if (typeof item !== "object" || item === null || !("patch" in item)) continue;
+    if (typeof item.patch !== "string") continue;
+    if ("file" in item && typeof item.file === "string") {
+      if (item.file !== relPath && !item.file.endsWith(`/${relPath}`)) continue;
+    }
+    return item.patch;
+  }
+  return undefined;
+};
+
 const lineAt = (text: string, index: number): number => text.slice(0, index).split("\n").length;
 
 const readText = (resolved: string): Effect.Effect<string | undefined> =>
@@ -107,7 +152,11 @@ export const receiptAfter = (
     if ((memoryOf(ctx, event.sessionID).receipts ?? 0) >= MAX_RECEIPTS) return;
     const text = yield* readText(resolved);
     if (text === undefined) return;
-    const lineNumber = lineOfNewString(text, input.newString);
+    const relPath = relative(root, resolved);
+    const metadata = "metadata" in event.result ? event.result.metadata : undefined;
+    const patch = patchOfFile(metadata, relPath);
+    const patchLine = patch === undefined ? undefined : lineOfPatch(patch, input.newString);
+    const lineNumber = patchLine ?? lineOfNewString(text, input.newString);
     if (lineNumber === undefined) return;
     const health = yield* probeWith(ctx);
     if (health.kind !== "ready") return;
@@ -115,7 +164,6 @@ export const receiptAfter = (
     const used = latest.receipts ?? 0;
     if (used >= MAX_RECEIPTS) return;
     remember(ctx, event.sessionID, { ...latest, receipts: used + 1 });
-    const relPath = relative(root, resolved);
     const at = yield* runProbe(health.binary, root, `--at=${relPath}:${lineNumber}`);
     if (at === undefined) return;
     const target = parseAt(at);

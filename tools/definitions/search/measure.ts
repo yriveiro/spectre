@@ -2,7 +2,6 @@ import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { type Context, Effect, Option, Schema, type Scope, Semaphore } from "effect";
 import type { Process } from "#tools/process";
-import { isSpectre } from "./agents";
 import {
   envOf,
   isShuntAgent,
@@ -13,7 +12,7 @@ import {
   type ToolAfter,
 } from "./apply";
 import { recordLegendSeen } from "./legend";
-import { decide, type Health, type Outcome, type SurfaceAsk } from "./policy";
+import { decide, type Health, isWorkerAgent, type Outcome, type SurfaceAsk } from "./policy";
 import { receiptAfter } from "./receipt";
 import { sessionScopeOf } from "./root";
 import { scope } from "./run";
@@ -391,14 +390,12 @@ const readEvent = (event: ToolAfter, root: string): Observation | undefined => {
       return readMutate(event, root);
     case "subagent": {
       const ask = subagentAsk(event.input, outputOf(event));
-      if (ask === undefined || ask.agent === "nocturna" || ask.agent === "sicko") return undefined;
-      // A stock child never writes a row, so a seed would be a tombstone: it
-      // inflates the report's session count and takes a slot at the cap.
-      const seed = ask.agent !== undefined && isSpectre(ask.agent);
+      if (ask === undefined || ask.agent === undefined || !isWorkerAgent(ask.agent))
+        return undefined;
       return {
         change: { kind: "spawn" },
         ask,
-        ...(seed ? { child: Session.ID.make(ask.child) } : {}),
+        child: Session.ID.make(ask.child),
       };
     }
     default:

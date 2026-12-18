@@ -252,13 +252,13 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--impact` | tool arm, on the search surface | `spectre_search({ impact })`, transitive blast radius with `covered_d=` and `stop=` |
 | `--uses` | tool arm, on the search surface | `spectre_search({ uses })`, every read, write, import and extend |
 | `--around` | tool arm, on the search surface | `spectre_search({ around })`, ego graph at the default depth and fanout |
-| `--at` | tool arm, on the search surface, and read by the post-edit receipt | `spectre_search({ at })`, enclosing definitions at FILE:LINE, outermost first; the receipt uses `--at=FILE:LINE` to name the edited symbol |
+| `--at` | tool arm, on the search surface, and read by the post-edit receipt | `spectre_search({ at })`, the innermost enclosing symbol at FILE:LINE with enclosing spans from outermost to innermost; the receipt uses `--at=FILE:LINE` to name the edited symbol |
 | `--batch` | tool arm, on the search surface | `spectre_search({ queries })`, up to 8 `{ verb, arg }` lookups in one call |
 | `--grep` | enforced, on the search surface | `spectre_search({ pattern })`, and the literal reroute |
 | `--regex` | enforced, on the search surface | `spectre_search({ pattern, kind: "regex" })` |
 | `--legend-seen` | enforced, on search and check | `legend.ts` tracks 16-hex hashes via `--legend-dict=seen` from `spectre_search`, `tools.spectre.ripwire`, and shell `ripwire` calls |
-| `--quality-delta` | enforced, via `check` | `tools.spectre.ripwire({ action: "check", range? })` (16 kinds, dirty-tree `<verdict>`, exit 5 and 6 `partial`) |
-| `--scope` | enforced, via `check` | safe comma-free paths up to 64. Unsafe paths run unscoped and leave `coversSession` false |
+| `--quality-delta` | enforced, via `check` | `tools.spectre.ripwire({ action: "check", range? })` (16 kinds, dirty-tree `<verdict>`, exit 5 and 6 `partial`, unparsed stdout `partial`; a range scopes to `git diff --name-only --relative`, and a dirty edited path leaves `coversSession` false) |
+| `--scope` | enforced, via `check` | safe comma-free paths up to 64, with absolute and `..` paths normalised relative to the session. Unsafe paths run unscoped and leave `coversSession` false |
 | `--test-gate` | enforced, via `check` | `tools.spectre.ripwire({ action: "check" })` reports graded rows, floors, caps and graph gauges |
 | `--edit-check` | enforced, via the `execute.after` receipt | `tools/definitions/search/receipt.ts` runs `--at` then `--edit-check=<path>:<sym>` after an edit, never refuses, caps attempts at 16 per session, and appends one line on a contract change only |
 | `--edit-target-file` | taught only | probed ignored by `--edit-check` on 0.7.2, which still exits 1 `ambiguous`, so the receipt qualifies the selector as `path:sym` |
@@ -266,7 +266,7 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--lego` | taught | the `contextRule(ready)` new-symbol cue |
 | `--stray-content` | taught | the `contextRule(ready)` branch-cleanup cue |
 | `--doctor` | taught, and surfaced by the probe | the `absent` and `stale` notes, and `ripwire/SKILL.md` |
-| `--pack-task --partition` | enforced, via `pack` and the spawn gate | `tools.spectre.ripwire({ action: "pack", task, partition })` before a third worker spawn; the report measures it against the subagent count |
+| `--pack-task --partition` | enforced, via `pack` and the spawn gate | `tools.spectre.ripwire({ action: "pack", task, partition })` before a third worker spawn; the report measures it against the worker spawn count |
 | `--pr-context`, `--merge-scout`, `--plan-lanes` | taught only, via `action: "review"` | `tools.spectre.ripwire({ action: "review", verb })`; one view per call, never injected into a hook or rule, writes no usage row |
 | `--report`, `--mermaid`, `--communities`, `--zoom`, `--owners`, `--tree` | taught only, via `action: "map"` | `tools.spectre.ripwire({ action: "map", verb })`; one view per call, never injected into a hook or rule, writes no usage row |
 | `--handoff --token-budget=400` | enforced, via the compaction handoff | `tools/definitions/search/handoff.ts` runs `ripwire . --handoff --token-budget=400` in the next Spectre `session.context` and puts the answer under `spectre.orient` |

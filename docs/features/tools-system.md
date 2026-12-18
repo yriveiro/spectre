@@ -182,7 +182,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `papercuts` | `true` | `papercuts` | Log, query, and resolve cross-project friction. | `tools/definitions/papercuts/index.ts:28` |
 | `pr` | `true` | `pr` | Compose, push, and open a pull request. | `tools/definitions/pr/index.ts:11` |
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:10` |
-| `ripwire` | `true` | absent | Run quality-delta, test-gate, and usage audits. | `tools/definitions/search/ripwire.ts:1109` |
+| `ripwire` | `true` | absent | Run quality-delta, test-gate, and usage audits. | `tools/definitions/search/ripwire.ts:1241` |
 | `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:11` |
 | `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/index.ts:13` |
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:9` |
@@ -206,7 +206,7 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 | `impact` | `string` | no | A symbol selector. Returns the transitive blast radius with `covered_d=` and `stop=`. |
 | `uses` | `string` | no | A symbol selector. Returns every read, write, import and extend, grouped by role. |
 | `around` | `string` | no | A symbol selector. Returns the ego graph at the default depth and fanout. |
-| `at` | `string` | no | A `FILE:LINE` selector. Returns the enclosing definitions, outermost first. |
+| `at` | `string` | no | A `FILE:LINE` selector. Returns the innermost enclosing symbol, with enclosing spans from outermost to innermost. |
 | `queries` | `{ verb, arg }[]` | no | Up to 8 read-only lookups in one `--batch` call. Lower precedence than the single-selector keys. |
 | `kind` | `"task" \| "literal" \| "regex"` | no | How to read `pattern`. A `query` is always a task. |
 | `path` | `string` | no | Scopes the search to a path inside the project root. |
@@ -218,7 +218,7 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 | `caseSensitive` | `boolean` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 | `limit` | `number` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 
-- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:124`). `verb` is one of `for`, `grep`, `regex`, `expand`, `impact`, `uses`, `around`, `at`, or `batch`.
+- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:125`). `verb` is one of `for`, `grep`, `regex`, `expand`, `impact`, `uses`, `around`, `at`, or `batch`.
 - **Errors:** a status of `refused` with `outside-root` (`tools/definitions/search/service.ts:351`), `invalid-budget` or `invalid-page` (`tools/definitions/search/service.ts:369`), `invalid-arg` (`tools/definitions/search/service.ts:376`), `empty-query` (`tools/definitions/search/service.ts:415`), `invalid-queries` (`tools/definitions/search/service.ts:382`), or `batch-file` (`tools/definitions/search/service.ts:399`) in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/service.ts:153`).
 
 ## 6. Lifecycle

@@ -53,7 +53,7 @@ const arm = (
   });
 
 describe("findingsOf", () => {
-  test("names edits without a fresh delta, reads without a lookup, and two spawns without a pack", () => {
+  test("names edits without a fresh delta, reads without a lookup, and two worker spawns without a pack", () => {
     expect(
       findingsOf([
         record("ses_edits", { edits: 3 }),
@@ -70,6 +70,12 @@ describe("findingsOf", () => {
       { session: "ses_stale", count: 2, missing: DELTA },
       { session: "ses_reads", count: 2, missing: LOOKUP },
       { session: "ses_fanout", count: 2, missing: FANOUT },
+    ]);
+  });
+
+  test("a legacy record with two counted subagents still names worker fanout", () => {
+    expect(findingsOf([record("ses_legacy_fanout", { subagents: 2 })])).toEqual([
+      { session: "ses_legacy_fanout", count: 2, missing: FANOUT },
     ]);
   });
 

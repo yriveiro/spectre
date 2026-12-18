@@ -76,6 +76,12 @@ export const scope = (root: string, path?: string): string | undefined => {
   return undefined;
 };
 
+export const relativeScope = (root: string, path?: string): string | undefined => {
+  const resolved = scope(root, path);
+  if (resolved === undefined) return undefined;
+  return relative(resolve(root), resolved) || undefined;
+};
+
 /**
  * Run the argv the policy built, with the binary prepended and `--no-cache`
  * appended when `fresh` is true. `command` is the full argv joined, which is
