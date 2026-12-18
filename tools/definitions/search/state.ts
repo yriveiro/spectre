@@ -10,6 +10,7 @@ interface SearchState {
   readonly memories: Map<Session.ID, Memory>;
   readonly rerouted: Map<Tool.CallID, "grep" | "shell">;
   readonly endOfWorkSynced: Set<Session.ID>;
+  readonly orientDue: Set<Session.ID>;
 }
 
 const searchState = (ctx: Plugin.Context): SearchState =>
@@ -17,6 +18,7 @@ const searchState = (ctx: Plugin.Context): SearchState =>
     memories: new Map(),
     rerouted: new Map(),
     endOfWorkSynced: new Set(),
+    orientDue: new Set(),
   }));
 
 export const memoriesOf = (ctx: Plugin.Context): Map<Session.ID, Memory> =>
@@ -28,10 +30,25 @@ export const reroutedOf = (ctx: Plugin.Context): Map<Tool.CallID, "grep" | "shel
 export const endOfWorkSyncedOf = (ctx: Plugin.Context): Set<Session.ID> =>
   searchState(ctx).endOfWorkSynced;
 
-const evictOldest = <Key, Value>(map: Map<Key, Value>, cap: number): void => {
-  if (map.size < cap) return;
-  const oldest = map.keys().next();
-  if (!oldest.done) map.delete(oldest.value);
+export const orientDueOf = (ctx: Plugin.Context): Set<Session.ID> => searchState(ctx).orientDue;
+
+export const markOrientDue = (ctx: Plugin.Context, sessionID: Session.ID): void => {
+  const orientDue = orientDueOf(ctx);
+  if (orientDue.has(sessionID)) return;
+  evictOldest(orientDue, MAX_SESSIONS);
+  orientDue.add(sessionID);
+};
+
+export const takeOrientDue = (ctx: Plugin.Context, sessionID: Session.ID): boolean =>
+  orientDueOf(ctx).delete(sessionID);
+
+const evictOldest = <Key>(
+  collection: { readonly size: number; keys(): IterableIterator<Key>; delete(value: Key): boolean },
+  cap: number,
+): void => {
+  if (collection.size < cap) return;
+  const oldest = collection.keys().next();
+  if (!oldest.done) collection.delete(oldest.value);
 };
 
 const unseenMemory = (): Memory => ({

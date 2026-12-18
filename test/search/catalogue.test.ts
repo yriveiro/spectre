@@ -49,8 +49,8 @@ const captureContextWithEntries = async () => {
   const stored = new Map<string, string>();
   const ctx = {
     session: {
-      hook: (_name: string, cb: (event: unknown) => Effect.Effect<void, never>) => {
-        callback = cb;
+      hook: (name: string, cb: (event: unknown) => Effect.Effect<void, never>) => {
+        if (name === "context") callback = cb;
         return Effect.succeed({ dispose: Effect.void });
       },
       instructions: {

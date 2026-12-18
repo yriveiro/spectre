@@ -8,6 +8,7 @@ import type { Process } from "#tools/process";
 import { isSpectre } from "./agents";
 import { shape } from "./catalogue";
 import { CONTRACT, END_OF_WORK } from "./contract";
+import { orientOnCompaction, writeOrient } from "./handoff";
 import { legendSeenFile, recordLegendSeen } from "./legend";
 import {
   type Ask,
@@ -48,7 +49,14 @@ import {
   shellAsk,
   spawnAsk,
 } from "./signals";
-import { endOfWorkSyncedOf, markRerouted, memoriesOf, memoryOf, remember } from "./state";
+import {
+  endOfWorkSyncedOf,
+  markRerouted,
+  memoriesOf,
+  memoryOf,
+  remember,
+  takeOrientDue,
+} from "./state";
 
 /** The `execute.before` event, as far as the applier reads it. */
 export interface ToolBefore {
@@ -759,6 +767,7 @@ export const attachCatalogue = (
         Effect.gen(function* () {
           const svc = yield* Search;
           if (!isSpectre(event.agent)) return;
+          const pending = takeOrientDue(ctx, event.sessionID);
 
           const ask = contextAsk(event);
           if (ask === undefined) return shape(event);
@@ -777,6 +786,9 @@ export const attachCatalogue = (
             event.sessionID,
             health.kind === "ready" && verdict.kind === "prose" && verdict.key === "end-of-work",
           );
+          if (pending && health.kind === "ready") {
+            yield* writeOrient(ctx, event.sessionID, health);
+          }
         }).pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("search context failed", { cause }).pipe(Effect.asVoid),
@@ -786,4 +798,7 @@ export const attachCatalogue = (
     );
 
     yield* Effect.logInfo("Registered search context", { trigger: "session.context" });
+
+    yield* ctx.session.hook("compaction", (event) => orientOnCompaction(ctx, event));
+    yield* Effect.logInfo("Registered search orient", { trigger: "session.compaction" });
   });

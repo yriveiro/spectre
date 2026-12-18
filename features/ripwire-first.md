@@ -66,6 +66,7 @@ and a rule inside `decide` would claim a policy that no `Ask` describes.
 | ------- | ------------- | ------------ |
 | `session.context` | the request tools, the code edits, the measurements, probe health | writes `contextRule(health)` with ready moment cues or the native fallback, plus the end-of-work nudge |
 | `session.context` | the tool list | replaces `grep` with `ripgrep` |
+| `session.compaction` | the compaction event's session and agent | sets one orient bit for the next Spectre context, which writes `spectre.orient` |
 | `tool.execute.before` | `grep`, `ripgrep`, shell, `read`, `edit`, `write`, `subagent` | reroutes a search, counts worker spawns and refuses a third without a pack once, and refuses a gate once |
 | `tool.execute.after` | a completed call, and an edited code file | writes the durable usage record, and appends one contract receipt line after a code `edit` |
 | `tools.spectre.ripwire` | edited code (`check`), the task (`pack`), or the usage record (`report`) | runs `--quality-delta --scope` and `--test-gate --json`, carves a task into `partition` slices, or names the session and the missing verb |
@@ -78,7 +79,7 @@ model's own.
 `execute`, while the host renders a direct tool in full, beside `ripgrep`, where
 the search choice happens. `tools.spectre.ripwire` stays unpinned in Code Mode.
 
-## The six flows
+## The eight flows
 
 ### 1. A fresh primary session
 
@@ -159,6 +160,25 @@ git commit      pass, nothing-edited
 
 A doc edit is not a code edit. It never asks for a measurement and it never
 blocks a landing.
+
+### 8. Compaction handoff
+
+```text
+session.compaction   set the orient bit for a Spectre session
+session.context      take the bit, run ripwire . --handoff --token-budget=400, put spectre.orient
+session.context      the entry arrives with the next step, with no second put
+session.compaction   set the bit again for the next handoff
+```
+
+The compaction hook writes no entry and starts no process. The next
+`session.context` consumes the bit once, runs `ripwire . --handoff
+--token-budget=400` with a five second timeout, and puts the trimmed raw answer
+under `spectre.orient`. The raw answer keeps the schema legend and its
+attributes, so at budget 400 a 0.7.2 probe reports `over_ceiling="1"` with
+`withheld="1"` and `withheld_rows="4"`. That attribute is a count of dropped
+heuristic rows, not their names. Absent or stale ripwire, an empty answer, a
+refusal, a timeout, or a missing entry API logs a warning and writes nothing.
+`event.system` stays byte-identical.
 
 ## The rule table
 
@@ -247,6 +267,7 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--stray-content` | taught | the `contextRule(ready)` branch-cleanup cue |
 | `--doctor` | taught, and surfaced by the probe | the `absent` and `stale` notes, and `ripwire/SKILL.md` |
 | `--pack-task --partition` | enforced, via `pack` and the spawn gate | `tools.spectre.ripwire({ action: "pack", task, partition })` before a third worker spawn; the report measures it against the subagent count |
+| `--handoff --token-budget=400` | enforced, via the compaction handoff | `tools/definitions/search/handoff.ts` runs `ripwire . --handoff --token-budget=400` in the next Spectre `session.context` and puts the answer under `spectre.orient` |
 
 No row claims that a hook enforces a verb it cannot see. The landing gate
 enforces that both measurements ran after the last change. It does not claim the

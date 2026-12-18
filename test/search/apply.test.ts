@@ -224,7 +224,7 @@ describe("the catalogue's verdict", () => {
 });
 
 describe("attachSearch composes the surfaces", () => {
-  test("it registers the context and both tool hooks", async () => {
+  test("it registers the context, compaction, and both tool hooks", async () => {
     const names: Array<string> = [];
     const hook =
       (surface: string) =>
@@ -239,7 +239,12 @@ describe("attachSearch composes the surfaces", () => {
     } as unknown as Plugin.Context;
 
     await Effect.runPromise(Effect.scoped(attachSearch(ctx)));
-    expect(names).toEqual(["session:context", "tool:execute.before", "tool:execute.after"]);
+    expect(names).toEqual([
+      "session:context",
+      "session:compaction",
+      "tool:execute.before",
+      "tool:execute.after",
+    ]);
   });
 });
 
