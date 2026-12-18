@@ -16,39 +16,51 @@ const theme = {
   border: { base: FAINT },
 } as unknown as Plugin.Context["theme"];
 
-const messages: ReadonlyArray<SessionMessageInfo> = [
-  {
-    id: "msg_1",
-    time: { created: 1 },
-    type: "assistant",
-    agent: "build",
-    model: { providerID: "opencode-go", id: "glm-5.3" },
-    content: [
-      {
-        type: "tool",
-        id: "call_tdd",
-        name: "skill",
-        state: {
-          status: "completed",
-          input: { id: "tdd" },
-          content: [{ type: "text", text: "ok" }] as [ToolContent, ...ToolContent[]],
-        },
-        time: { created: 1 },
+const tddCall = {
+  id: "msg_1",
+  time: { created: 1 },
+  type: "assistant",
+  agent: "build",
+  model: { providerID: "opencode-go", id: "glm-5.3" },
+  content: [
+    {
+      type: "tool",
+      id: "call_tdd",
+      name: "skill",
+      state: {
+        status: "completed",
+        input: { id: "tdd" },
+        content: [{ type: "text", text: "ok" }] as [ToolContent, ...ToolContent[]],
       },
-    ],
-  } as SessionMessageInfo,
-  {
-    id: "msg_2",
-    time: { created: 2 },
-    type: "skill",
-    skill: "gone-skill",
-    name: "gone-skill",
-    text: "body",
-  } as SessionMessageInfo,
-];
+      time: { created: 1 },
+    },
+  ],
+} as SessionMessageInfo;
+
+const goneLoad = {
+  id: "msg_2",
+  time: { created: 2 },
+  type: "skill",
+  skill: "gone-skill",
+  name: "gone-skill",
+  text: "body",
+} as SessionMessageInfo;
+
+const tddPrompt = {
+  id: "msg_3",
+  time: { created: 3 },
+  type: "user",
+  text: "load tdd",
+  skills: [{ id: "tdd", name: "tdd" }],
+} as SessionMessageInfo;
+
+const messages: ReadonlyArray<SessionMessageInfo> = [tddCall, goneLoad, tddPrompt];
+
+const DESCRIPTION =
+  "Turn a bug or requirement into a failing executable test first, then fix to green";
 
 const catalog: ReadonlyArray<SkillInfo> = [
-  { id: "tdd", name: "tdd", description: "Failing test first", path: "/s/tdd", content: "" },
+  { id: "tdd", name: "tdd", description: DESCRIPTION, path: "/s/tdd", content: "" },
   { id: "how", name: "how", path: "/s/how", content: "" },
 ] as unknown as ReadonlyArray<SkillInfo>;
 
@@ -60,27 +72,46 @@ const panel = {
   close: () => undefined,
 };
 
-const context = {
-  theme,
-  data: {
-    session: {
-      get: () => ({ title: "draft session" }),
-      message: { list: () => messages },
+type Command = { readonly bind?: false | string; readonly run: () => void };
+
+const contextFor = (
+  source: ReadonlyArray<SessionMessageInfo>,
+  onCommands?: (commands: ReadonlyArray<Command>) => void,
+): Plugin.Context =>
+  ({
+    theme,
+    data: {
+      session: {
+        get: () => ({ title: "draft session" }),
+        message: { list: () => source },
+      },
     },
-  },
-  keymap: {
-    layer: () => () => undefined,
-    shortcuts: () => ["s"],
-  },
-} as unknown as Plugin.Context;
+    keymap: {
+      layer: (factory: () => { commands?: ReadonlyArray<Command> }) => {
+        onCommands?.(factory().commands ?? []);
+        return () => undefined;
+      },
+      shortcuts: () => ["s"],
+    },
+  }) as unknown as Plugin.Context;
+
+const context = contextFor(messages);
 
 describe("skills blade layout", () => {
-  test("loaded skills sit above available ones, with the tally in the footer", async () => {
+  test("loaded rows show via breakdowns, summary bands, and wrapped detail description", async () => {
+    let registered: ReadonlyArray<Command> = [];
     const setup = await testRender(
       () =>
-        skillsBlade({ context, panel, catalog: () => catalog, report: () => skillUsage(messages) }),
+        skillsBlade({
+          context: contextFor(messages, (commands) => {
+            registered = commands;
+          }),
+          panel: { ...panel, width: 64 },
+          catalog: () => catalog,
+          report: () => skillUsage(messages),
+        }),
       {
-        width: 60,
+        width: 64,
         height: 24,
       },
     );
@@ -90,48 +121,45 @@ describe("skills blade layout", () => {
 
     expect(lines[0]).toContain("Skills");
     expect(lines[0]).toContain("draft session");
-    expect(frame).toContain("skill");
-    expect(frame).toContain("status");
-    expect(frame).toContain("loads");
+    const head = lines.findIndex(
+      (line) => line.includes("skill") && line.includes("loads") && line.includes("via"),
+    );
+    expect(head).toBeGreaterThan(-1);
+    expect(frame).not.toContain("status");
 
     const tdd = lines.findIndex((line) => line.includes("tdd"));
     const gone = lines.findIndex((line) => line.includes("gone-skill"));
-    const how = lines.findIndex((line) => line.includes("how"));
     expect(tdd).toBeGreaterThan(-1);
-    expect(gone).toBeGreaterThan(-1);
-    expect(how).toBeGreaterThan(Math.max(tdd, gone));
-    expect(lines[tdd]).toContain("● loaded");
-    expect(lines[how]).toContain("○");
+    expect(gone).toBeGreaterThan(tdd);
+    expect(frame).not.toContain("how");
+    expect(lines[tdd]).toContain("tool ×1 · prompt ×1");
+    expect(lines[gone]).toContain("direct ×1");
 
-    expect(frame).toContain("Σ 2/3 skills loaded · 2 loads");
+    expect(frame).toContain("Σ 1/2 catalog skills loaded · 3 loads");
     expect(frame).toContain("1 loaded skill not in catalog");
-    expect(frame).toContain("esc close (s)");
+    expect(frame).toContain("tool = skill call · prompt = attachment · direct = host");
+
+    const about = lines.findIndex((line) => line.includes("about"));
+    expect(about).toBeGreaterThan(-1);
+    expect(lines[about]).toContain("Turn a bug or requirement into a failing");
+    expect(lines[about + 1]).toContain("executable test first, then fix to green");
+
+    expect(frame).toContain("↑↓ select");
+    expect(frame).not.toContain("↵ expand");
+    expect(registered.map((one) => one.bind)).toEqual(["escape", "/", "up", "down"]);
+    expect(registered.some((one) => one.bind === "enter")).toBe(false);
 
     await setup.dispose();
   });
 
   test("the filter row renders and / is bound", async () => {
-    type Captured = { readonly bind?: false | string; readonly run: () => void };
-    let captured: ReadonlyArray<Captured> = [];
-    const filterContext = {
-      theme,
-      data: {
-        session: {
-          get: () => ({ title: "draft session" }),
-          message: { list: () => messages },
-        },
-      },
-      keymap: {
-        layer: (factory: () => { commands?: ReadonlyArray<Captured> }) => {
-          captured = factory().commands ?? [];
-        },
-        shortcuts: () => ["/"],
-      },
-    } as unknown as Plugin.Context;
+    let registered: ReadonlyArray<Command> = [];
     const setup = await testRender(
       () =>
         skillsBlade({
-          context: filterContext,
+          context: contextFor(messages, (commands) => {
+            registered = commands;
+          }),
           panel,
           catalog: () => catalog,
           report: () => skillUsage(messages),
@@ -139,29 +167,30 @@ describe("skills blade layout", () => {
       { width: 60, height: 24 },
     );
     await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("Filter skills");
-    expect(setup.captureCharFrame()).toContain("/ filter");
-
-    expect(captured.some((one) => one.bind === "/")).toBe(true);
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("Filter loaded skills…");
+    expect(frame).toContain("/ filter");
+    expect(registered.some((one) => one.bind === "/")).toBe(true);
 
     await setup.dispose();
   });
 
-  test("the skills predicate matches id, name, and description", () => {
+  test("the skills predicate matches only loaded rows by id, name, and description", () => {
     const all = skillRows(catalog, skillUsage(messages));
+    expect(filterRows(all, "how", skillMatches)).toEqual([]);
     expect(filterRows(all, "TDD", skillMatches).map((one) => one.id)).toEqual(["tdd"]);
     expect(filterRows(all, "failing", skillMatches).map((one) => one.id)).toEqual(["tdd"]);
     expect(filterRows(all, "gone", skillMatches).map((one) => one.id)).toEqual(["gone-skill"]);
     expect(filterRows(all, "zzz", skillMatches)).toEqual([]);
   });
 
-  test("an empty catalog and an untouched session show the empty line", async () => {
+  test("an untouched session shows the empty line even when the catalog lists skills", async () => {
     const setup = await testRender(
       () =>
         skillsBlade({
           context,
           panel,
-          catalog: () => [],
+          catalog: () => catalog,
           report: () => skillUsage([]),
         }),
       {
@@ -170,23 +199,56 @@ describe("skills blade layout", () => {
       },
     );
     await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("No skills available here yet.");
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("No skills loaded in this session yet.");
+    expect(frame).not.toContain("tdd");
+    expect(frame).not.toContain("how");
     await setup.dispose();
   });
 
-  test("an unsynced catalog shows loading, not an empty catalog", async () => {
+  test("an undefined catalog still shows loaded rows", async () => {
     const setup = await testRender(
       () =>
         skillsBlade({
           context,
           panel,
           catalog: () => undefined,
-          report: () => skillUsage([]),
+          report: () => skillUsage(messages),
         }),
       { width: 60, height: 24 },
     );
     await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("Loading skills…");
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("tdd");
+    expect(frame).toContain("gone-skill");
+    expect(frame).toContain("tool ×1 · prompt ×1");
+    expect(frame).toContain("Σ 2 loaded · 3 loads");
+    expect(frame).not.toContain("catalog skills loaded");
+    expect(frame).not.toContain("not in catalog");
+    expect(frame).toContain("No description.");
+    await setup.dispose();
+  });
+
+  test("an orphan row shows the catalog fallback in its about band", async () => {
+    const orphanMessages: ReadonlyArray<SessionMessageInfo> = [goneLoad];
+    const setup = await testRender(
+      () =>
+        skillsBlade({
+          context,
+          panel,
+          catalog: () => catalog,
+          report: () => skillUsage(orphanMessages),
+        }),
+      { width: 60, height: 24 },
+    );
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("gone-skill");
+    expect(frame).not.toContain("tdd");
+    expect(frame).toContain("about");
+    expect(frame).toContain("Loaded in this session, not in the catalog.");
+    expect(frame).toContain("Σ 0/2 catalog skills loaded · 1 loads");
+    expect(frame).toContain("1 loaded skill not in catalog");
     await setup.dispose();
   });
 

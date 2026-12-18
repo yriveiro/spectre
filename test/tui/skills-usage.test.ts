@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SessionMessageInfo, SkillInfo, ToolContent } from "@opencode/client";
-import { skillRows, skillUsage } from "../../tui/skills/usage.ts";
+import { skillCounts, skillRows, skillUsage } from "../../tui/skills/usage.ts";
 
 let seq = 0;
 const stamp = () => ({ created: seq++ });
@@ -65,7 +65,6 @@ describe("skill usage accounting", () => {
     ]);
     const tdd = report.loaded[0];
     expect(tdd?.byTrigger).toEqual({ tool: 2, prompt: 0, direct: 0 });
-    expect(tdd?.last).toBe("tool");
   });
 
   test("failed, streaming, and non-skill calls load nothing", () => {
@@ -96,7 +95,6 @@ describe("skill usage accounting", () => {
         name: "tdd",
         loads: 2,
         byTrigger: { tool: 0, prompt: 2, direct: 0 },
-        last: "prompt",
       },
     ]);
   });
@@ -108,11 +106,10 @@ describe("skill usage accounting", () => {
       name: "Spectre mode",
       loads: 1,
       byTrigger: { tool: 0, prompt: 0, direct: 1 },
-      last: "direct",
     });
   });
 
-  test("triggers accumulate on one skill and the last one wins the via slot", () => {
+  test("triggers accumulate on one skill across trigger kinds", () => {
     const report = skillUsage([
       user(["tdd"]),
       assistant([skillToolPart("tdd")]),
@@ -120,7 +117,6 @@ describe("skill usage accounting", () => {
     ]);
     expect(report.loaded[0]?.loads).toBe(3);
     expect(report.loaded[0]?.byTrigger).toEqual({ tool: 1, prompt: 1, direct: 1 });
-    expect(report.loaded[0]?.last).toBe("direct");
   });
 
   test("loaded skills sort by loads, then by name", () => {
@@ -157,36 +153,94 @@ describe("skill usage accounting", () => {
 });
 
 describe("skill rows", () => {
-  test("catalog skills join with their loads, loaded first, rest by name", () => {
-    const report = skillUsage([assistant([skillToolPart("tdd"), skillToolPart("tdd")])]);
+  test("only loaded skills become rows, joined to catalog entries by id", () => {
+    const report = skillUsage([
+      assistant([skillToolPart("tdd"), skillToolPart("tdd")]),
+      assistant([skillToolPart("how")]),
+    ]);
     const rows = skillRows(
       [info("how", "Walkthroughs"), info("tdd", "Failing test first"), info("arena")],
       report,
     );
     expect(rows.map((one) => [one.id, one.loads])).toEqual([
       ["tdd", 2],
-      ["arena", 0],
-      ["how", 0],
+      ["how", 1],
     ]);
+    expect(rows.map((one) => one.name)).toEqual(["tdd", "how"]);
     expect(rows[0]?.description).toBe("Failing test first");
     expect(rows[0]?.inCatalog).toBe(true);
-    expect(rows[1]?.byTrigger).toEqual({ tool: 0, prompt: 0, direct: 0 });
-    expect(rows[1]?.last).toBeUndefined();
+    expect(rows[0]?.byTrigger).toEqual({ tool: 2, prompt: 0, direct: 0 });
+    expect(rows[1]?.description).toBe("Walkthroughs");
+    expect(rows[1]?.inCatalog).toBe(true);
   });
 
   test("a loaded skill missing from the catalog keeps its own row", () => {
-    const report = skillUsage([activated("gone-skill", "Gone skill")]);
-    const rows = skillRows([info("tdd")], report);
+    const report = skillUsage([
+      activated("gone-skill", "Gone skill"),
+      assistant([skillToolPart("tdd")]),
+    ]);
+    const rows = skillRows([info("tdd", "Failing test first")], report);
     expect(rows.map((one) => [one.id, one.inCatalog, one.loads])).toEqual([
       ["gone-skill", false, 1],
-      ["tdd", true, 0],
+      ["tdd", true, 1],
     ]);
     expect(rows[0]?.name).toBe("Gone skill");
     expect(rows[0]?.description).toBeUndefined();
+    expect(rows[1]?.description).toBe("Failing test first");
   });
 
-  test("an empty catalog and an untouched session yield no rows", () => {
+  test("an undefined catalog keeps loaded rows without catalog metadata", () => {
+    const report = skillUsage([assistant([skillToolPart("tdd")])]);
+    const rows = skillRows(undefined, report);
+    expect(rows).toEqual([
+      {
+        id: "tdd",
+        name: "tdd",
+        inCatalog: false,
+        loads: 1,
+        byTrigger: { tool: 1, prompt: 0, direct: 0 },
+      },
+    ]);
+  });
+
+  test("an untouched session yields no rows even when the catalog lists skills", () => {
     expect(skillRows([], skillUsage([]))).toEqual([]);
-    expect(skillRows([info("tdd")], skillUsage([])).map((one) => one.loads)).toEqual([0]);
+    expect(skillRows([info("tdd")], skillUsage([]))).toEqual([]);
+    expect(skillRows(undefined, skillUsage([]))).toEqual([]);
+  });
+});
+
+describe("skill counts", () => {
+  test("catalog size, loaded catalog skills, and orphans count separately", () => {
+    const report = skillUsage([
+      assistant([skillToolPart("tdd")]),
+      activated("gone-skill", "Gone skill"),
+    ]);
+    expect(skillCounts([info("how"), info("tdd")], report)).toEqual({
+      loaded: 2,
+      catalog: 2,
+      inCatalog: 1,
+      orphans: 1,
+    });
+  });
+
+  test("an empty catalog counts every loaded skill as an orphan", () => {
+    const report = skillUsage([assistant([skillToolPart("tdd")])]);
+    expect(skillCounts([], report)).toEqual({
+      loaded: 1,
+      catalog: 0,
+      inCatalog: 0,
+      orphans: 1,
+    });
+  });
+
+  test("an unknown catalog reports zero catalog size and zero orphans", () => {
+    const report = skillUsage([assistant([skillToolPart("tdd")])]);
+    expect(skillCounts(undefined, report)).toEqual({
+      loaded: 1,
+      catalog: 0,
+      inCatalog: 0,
+      orphans: 0,
+    });
   });
 });
