@@ -146,7 +146,7 @@ Delegate bounded work to `operator` profiles:
 - `search`: call-site discovery, blast-radius sweeps, and unfamiliar code across `>=3` files.
 - `worker`: generic execution that is not mechanical, search, or a refactor.
 
-A refactor is not operator work. Route restructures (rename, move, extract, split, consolidate, port) through the `refactor` profile with `routing({ task: "<the refactor brief>" })` or `routing({ profile: "refactor" })`. Then spawn `agent: profile.agent` (`spectre`) with `model: profile.model.ref`. Never name `worker` for a refactor.
+A refactor is not operator work. Route restructures (rename, move, extract, split, consolidate, reorganize, port) through the `refactor` profile with `routing({ task: "<the refactor brief>" })` or `routing({ profile: "refactor" })`. Then spawn `agent: profile.agent` (`spectre`) with `model: profile.model.ref`. Never name `worker` for a refactor.
 
 Include four fields in every `operator` brief:
 

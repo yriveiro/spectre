@@ -31,6 +31,6 @@ describe("refactor routing contract", () => {
     expect(body).not.toContain("tools.spectre.routing({})");
     expect(body).toContain("agent: profile.agent");
     expect(body).toContain("model: profile.model.ref");
-    expect(body).toContain("never on `worker`");
+    expect(body).toContain("Never name `worker` for it");
   });
 });

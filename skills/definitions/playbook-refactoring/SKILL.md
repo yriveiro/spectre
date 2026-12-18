@@ -78,7 +78,7 @@ The answer now names the calls it could not bind as `<dc>` rows, so a zero with
 a `<dc>` row above it is a call the resolver declined, not a call that is not
 there.
 
-Delegate the behaviour-preserving edits to a `subagent` with the file paths, the names to move, and the behaviour to hold. Route the restructure through `tools.spectre.routing({ task: "<the refactor brief>" })` or `tools.spectre.routing({ profile: "refactor" })`. Spawn with `agent: profile.agent` and `model: profile.model.ref` from the `refactor` row. `refactor` runs on `spectre`, never on `worker`.
+Delegate the behaviour-preserving edits to a `subagent` with the file paths, the names to move, and the behaviour to hold. Route the restructure through `tools.spectre.routing({ task: "<the refactor brief>" })` or `tools.spectre.routing({ profile: "refactor" })`. Spawn with `agent: profile.agent` and `model: profile.model.ref` from the `refactor` row. `refactor` runs on `spectre`. Never name `worker` for it.
 
 ## Phase E: Prove
 
