@@ -293,14 +293,14 @@ describe("decide, the shell rows above the search", () => {
     expect(shell("ripwire --version").next.touched).toBe(0);
   });
 
-  test("a lookup counts and records each measurement at the current code edit count", () => {
+  test("a shell ripwire lookup counts one lookup and leaves measured untouched", () => {
     const decision = shell("ripwire . --quality-delta --test-gate=src/a.ts", {
       mutation: 5,
       editedCode: new Set(["src/a.ts", "src/b.ts", "src/c.ts"]),
     });
     expect(decision.verdict).toEqual({ kind: "pass", why: "not-a-search" });
     expect(decision.next.touched).toBe(1);
-    expect(decision.next.measured).toEqual({ delta: 3, testGate: 3, coversSession: false });
+    expect(decision.next.measured).toEqual({ coversSession: false });
   });
 
   test("a ripwire call with no measurement flag records only the lookup", () => {

@@ -260,7 +260,7 @@ describe("the guard remembers every allow", () => {
       );
       const after = memories.get(session(name));
       expect(after?.touched).toBe(1);
-      expect(after?.measured.delta).toBe(4);
+      expect(after?.measured).toEqual({ coversSession: false });
       forget(ctx, name);
     });
   });

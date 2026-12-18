@@ -171,8 +171,6 @@ export type ShellAsk =
       readonly kind: "ripwire";
       readonly command: string;
       readonly lookup: boolean;
-      readonly delta: boolean;
-      readonly testGate: boolean;
       readonly fanout: boolean;
     }
   | {
@@ -1014,8 +1012,6 @@ const classifySegment = (segment: string, command: string, single: boolean): She
       kind: "ripwire",
       command,
       lookup: !words.some((word) => word === "--help" || word === "--version"),
-      delta: hasFlag(words, "--quality-delta"),
-      testGate: hasFlag(words, "--test-gate"),
       fanout: hasFlag(words, "--pack-task") || hasFlag(words, "--partition"),
     };
   }
@@ -1041,8 +1037,6 @@ const mergeRipwireSegments = (
   kind: "ripwire",
   command,
   lookup: items.some((one) => one.lookup),
-  delta: items.some((one) => one.delta),
-  testGate: items.some((one) => one.testGate),
   fanout: items.some((one) => one.fanout),
 });
 
@@ -1103,7 +1097,7 @@ const MOMENTS = [
   "- Contract edit: `ripwire . --impact=<sym> --uses=<sym>`, then `--edit-check=<file:sym>`.",
   "- Subagent fan-out: `ripwire . --pack-task=<task> --partition=<n>`.",
   "- Branch cleanup: `ripwire . --stray-content` before `--plan`.",
-  '- Before commit/PR: call `tools.spectre.ripwire({ action: "check" })` in `execute` (pass `range` for a branch, or run `ripwire . --quality-delta --scope=<paths>` and `ripwire . --test-gate=<paths> --json`).',
+  '- Before commit/PR: call `tools.spectre.ripwire({ action: "check" })` in `execute` (pass `range` for a branch).',
 ].join("\n");
 
 /** The rule the context part carries. Ready sessions carry the moment cues; native sessions carry the fallback note. */
@@ -1224,16 +1218,9 @@ const onShell = (
       return onShellSearch(parsed, memory);
     case "ripwire": {
       if (!parsed.lookup) return passed("not-a-search", memory);
-      const code = codeMutationOf(memory);
-      const measured: Measured = {
-        ...memory.measured,
-        ...(parsed.delta ? { delta: code } : {}),
-        ...(parsed.testGate ? { testGate: code } : {}),
-        ...(parsed.delta || parsed.testGate ? { coversSession: false } : {}),
-      };
       return {
         verdict: { kind: "pass", why: "not-a-search" },
-        next: { ...memory, touched: memory.touched + 1, measured },
+        next: { ...memory, touched: memory.touched + 1 },
       };
     }
     case "landing":

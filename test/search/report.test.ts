@@ -124,7 +124,7 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
     });
   });
 
-  test("a delta after the last edit clears the finding", async () => {
+  test("a shell delta does not clear the finding", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
@@ -139,25 +139,35 @@ describe("the report arm names edits, reads, and spawns that skipped verbs", () 
         ),
       );
 
-      expect((await readReport(after.values)).output.findings).toEqual([]);
+      expect((await readReport(after.values)).output.findings).toEqual([
+        { session: name, count: 2, missing: DELTA },
+      ]);
       memories.delete(Session.ID.make(name));
     });
   });
 
-  test("a delta older than the last edit still names the session", async () => {
+  test("a legacy record with a delta below its edits still names the session", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
       const name = "ses_report_stale_delta";
-      await edit(after, name, 0);
-      await Effect.runPromise(
-        after.callback(
-          afterEvent("shell", { command: "ripwire . --quality-delta" }, name, "call_report_stale", {
-            output: "clean",
-          }),
-        ),
+      after.values.set(
+        `usage:${after.project}`,
+        JSON.stringify({
+          records: [
+            {
+              session: name,
+              project: after.project,
+              lookups: 0,
+              reads: 0,
+              edits: 2,
+              subagents: 0,
+              packed: 0,
+              measured: { delta: 1 },
+            },
+          ],
+        }),
       );
-      await edit(after, name, 1);
 
       expect((await readReport(after.values)).output.findings).toEqual([
         { session: name, count: 2, missing: DELTA },

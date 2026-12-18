@@ -275,7 +275,7 @@ describe("a completed search is a lookup", () => {
 });
 
 describe("a ripwire lookup records its measurement", () => {
-  test("a delta after two edits records the edit count it ran at", async () => {
+  test("a shell ripwire delta counts a lookup and leaves measured unchanged", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
@@ -297,8 +297,35 @@ describe("a ripwire lookup records its measurement", () => {
       const row = await stored(after, name);
       expect(row?.edits).toBe(2);
       expect(row?.lookups).toBe(1);
-      expect(row?.measured.delta).toBe(2);
-      expect(row?.measured.testGate).toBeUndefined();
+      expect(row?.measured).toEqual({});
+      memories.delete(Session.ID.make(name));
+    });
+  });
+
+  test("a shell ripwire test-gate counts a lookup and leaves measured unchanged", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_test_gate";
+      await Effect.runPromise(
+        after.callback(afterEvent("edit", { path: "src/a.ts" }, name, "call_m_tg1")),
+      );
+      await Effect.runPromise(
+        after.callback(
+          afterEvent(
+            "shell",
+            { command: "ripwire . --test-gate=src/a.ts --json" },
+            name,
+            "call_m_test_gate",
+            { output: "clean" },
+          ),
+        ),
+      );
+
+      const row = await stored(after, name);
+      expect(row?.edits).toBe(1);
+      expect(row?.lookups).toBe(1);
+      expect(row?.measured).toEqual({});
       memories.delete(Session.ID.make(name));
     });
   });

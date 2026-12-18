@@ -156,6 +156,12 @@ describe("decide, the context row above the landing", () => {
     if (decision.verdict.kind !== "prose") throw new Error("expected prose");
     expect(decision.verdict.key).toBe("end-of-work");
   });
+
+  test("END_OF_WORK names only the check tool", () => {
+    expect(END_OF_WORK).toContain('tools.spectre.ripwire({ action: "check" })');
+    expect(END_OF_WORK).not.toContain("--quality-delta");
+    expect(END_OF_WORK).not.toContain("--test-gate");
+  });
 });
 
 describe("decide, the landing passes", () => {
@@ -262,7 +268,7 @@ describe("decide, the landing refusal", () => {
     ).toBe("refuse");
   });
 
-  test("the message names the check tool and both measurements", () => {
+  test("the message names the check tool and no shell command", () => {
     const decision = decideShell("git commit -m land", {
       mutation: 3,
       edited: new Set(["README.md", "src/retry.ts", "src/attach.ts"]),
@@ -270,17 +276,20 @@ describe("decide, the landing refusal", () => {
     });
     if (decision.verdict.kind !== "refuse") throw new Error("expected a refusal");
     expect(decision.verdict.message).toContain('tools.spectre.ripwire({ action: "check" })');
-    expect(decision.verdict.message).toContain("--quality-delta --scope=<paths>");
-    expect(decision.verdict.message).toContain("--test-gate=<paths> --json");
-    expect(decision.verdict.message).not.toContain("README.md");
+    expect(decision.verdict.message).toContain("pass `range` for a branch");
     expect(decision.verdict.message).toContain("advisory");
+    expect(decision.verdict.message).not.toContain("--quality-delta");
+    expect(decision.verdict.message).not.toContain("--test-gate");
+    expect(decision.verdict.message).not.toContain("README.md");
   });
 });
 
 describe("landRefusal is deterministic", () => {
-  test("it names the check tool and both flags", () => {
-    expect(landRefusal(["b.ts", "a.ts"])).toContain("--quality-delta --scope=<paths>");
-    expect(landRefusal(["b.ts", "a.ts"])).toContain("--test-gate=<paths> --json");
+  test("it names the check tool and no shell command", () => {
+    expect(landRefusal(["b.ts", "a.ts"])).toContain('tools.spectre.ripwire({ action: "check" })');
+    expect(landRefusal(["b.ts", "a.ts"])).toContain("pass `range` for a branch");
+    expect(landRefusal(["b.ts", "a.ts"])).not.toContain("--quality-delta");
+    expect(landRefusal(["b.ts", "a.ts"])).not.toContain("--test-gate");
   });
 
   test("it does not depend on the path list", () => {
@@ -338,7 +347,7 @@ describe("the landing gate on the host", () => {
     });
   });
 
-  test("a shell pair leaves the session uncovered so the landing refuses", async () => {
+  test("a shell pair writes no measurement and the landing refuses", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const { callback } = await guardOn();
@@ -361,11 +370,7 @@ describe("the landing gate on the host", () => {
           ),
         ),
       );
-      expect(memories.get(Session.ID.make(name))?.measured).toEqual({
-        delta: 1,
-        testGate: 1,
-        coversSession: false,
-      });
+      expect(memories.get(Session.ID.make(name))?.measured).toEqual({ coversSession: false });
       const asked = toolEvent("shell", { command: "git push" }, name, "call_land_push");
       const exit = await Effect.runPromiseExit(callback(asked));
       expect(Exit.isFailure(exit)).toBe(true);
@@ -395,7 +400,7 @@ describe("the landing gate on the host", () => {
     });
   });
 
-  test("a code edit after a measurement refuses until the measurement reruns", async () => {
+  test("a shell pair recorded before an edit still refuses at landing", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const { callback } = await guardOn();
@@ -436,7 +441,7 @@ describe("the landing gate on the host", () => {
     });
   });
 
-  test("a repeated edit to the same code file invalidates both shell ripwire and tools.spectre.ripwire freshness", async () => {
+  test("a repeated edit invalidates the check's freshness", async () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
@@ -472,8 +477,6 @@ exit 1
         ),
       );
       expect(memories.get(Session.ID.make(shellSession))?.measured).toEqual({
-        delta: 1,
-        testGate: 1,
         coversSession: false,
       });
 

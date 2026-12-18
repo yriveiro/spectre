@@ -27,7 +27,7 @@ syntax or literal text matching. For a symbol, a definition, a call site, or
 Default action=check runs ripwire --quality-delta (16 kinds, coupling included) scoped to the edited paths and --test-gate --json over them, returning the done verdict, gating regressions, new-symbol debt rows, the measured at SHA, tests to run with hops and run_unknown, floors, caps, graph gauges and untested blast radius before commit or PR. Pass action=report to list project sessions that skipped ripwire verbs.`,
 };
 
-export const END_OF_WORK = `This session holds code edits and no measurement since the last one. Before the change lands, call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\`, or run \`ripwire . --quality-delta --scope=<paths>\` and \`ripwire . --test-gate=<paths> --json\`. The landing gate refuses the first commit, push or PR until both ran after the last mutation.`;
+export const END_OF_WORK = `This session holds code edits and no measurement since the last one. Before the change lands, call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\`. The landing gate refuses the first commit, push or PR until the check ran after the last mutation and covered every edited path.`;
 
 export const INSTALL = `RIPWIRE_REPO=redhat-et/ripwire bash -c "$(curl -fsSL https://raw.githubusercontent.com/redhat-et/ripwire/main/scripts/install.sh)"`;
 
@@ -37,7 +37,7 @@ export const readRefusal = (path: string): string =>
 
 /** The landing gate's one refusal: the reach-grade check it needs, then advisory. */
 export const landRefusal = (_paths: ReadonlyArray<string>): string =>
-  `This change cannot land yet: the tree holds code edits and no fresh reach-grade check covers them. Call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\` (or run \`ripwire . --quality-delta --scope=<paths>\` and \`ripwire . --test-gate=<paths> --json\`), then re-issue. The gate checks that both measured exits ran after the last mutation and the scope covered every edited path. It refuses once, then it is advisory, because a blocked model must be able to land.`;
+  `This change cannot land yet: the tree holds code edits and no fresh reach-grade check covers them. Call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\` (pass \`range\` for a branch), then re-issue. The gate checks that the check's two exits ran after the last mutation and its scope covered every edited path. It refuses once, then it is advisory, because a blocked model must be able to land.`;
 
 export const shellReadRefusal = (path: string, ready: boolean): string => {
   const alternatives = ready

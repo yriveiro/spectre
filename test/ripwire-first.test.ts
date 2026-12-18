@@ -250,7 +250,7 @@ describe("the first code read refuses once", () => {
 });
 
 describe("a landing waits for the two measurements", () => {
-  test("a code edit refuses the commit and a shell pair never covers the session", async () => {
+  test("a code edit refuses the commit and a shell pair writes no measurement", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const { callback } = await guardOn();
@@ -277,11 +277,7 @@ describe("a landing waits for the two measurements", () => {
           ),
         ),
       );
-      expect(memories.get(session(name))?.measured).toEqual({
-        delta: 1,
-        testGate: 1,
-        coversSession: false,
-      });
+      expect(memories.get(session(name))?.measured).toEqual({ coversSession: false });
 
       const commit = await Effect.runPromiseExit(
         callback(

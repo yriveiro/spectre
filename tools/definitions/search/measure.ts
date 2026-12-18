@@ -97,8 +97,6 @@ type Change =
   | {
       readonly kind: "ripwire";
       readonly lookup: boolean;
-      readonly delta: boolean;
-      readonly testGate: boolean;
       readonly fanout: boolean;
     }
   | {
@@ -161,17 +159,10 @@ const merged = (record: UsageRecord, change: Change): UsageRecord => {
       return { ...record, lookups: record.lookups + 1, outcome: change.outcome };
     case "ripwire": {
       if (!change.lookup) return record;
-      const wrote = change.delta || change.testGate;
       return {
         ...record,
         lookups: record.lookups + 1,
         packed: record.packed + (change.fanout ? 1 : 0),
-        measured: {
-          ...record.measured,
-          ...(change.delta ? { delta: record.edits } : {}),
-          ...(change.testGate ? { testGate: record.edits } : {}),
-          ...(wrote ? { coversSession: false } : {}),
-        },
       };
     }
     case "check":
@@ -337,8 +328,8 @@ const readEvent = (event: ToolAfter, root: string): Observation | undefined => {
     case "shell": {
       const ask = shellAsk(event.input);
       if (ask === undefined || ask.parsed.kind !== "ripwire") return undefined;
-      const { lookup, delta, testGate, fanout } = ask.parsed;
-      return { change: { kind: "ripwire", lookup, delta, testGate, fanout } };
+      const { lookup, fanout } = ask.parsed;
+      return { change: { kind: "ripwire", lookup, fanout } };
     }
     case "read": {
       const ask = readAsk(event.input, root);

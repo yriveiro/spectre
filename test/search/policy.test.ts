@@ -324,14 +324,24 @@ describe("decide, the context surface", () => {
     expect(rule).toContain("--stray-content");
     expect(rule).toContain('tools.spectre.ripwire({ action: "check" })');
     expect(rule).toContain("pass `range` for a branch");
-    expect(rule).toContain("--quality-delta --scope=<paths>");
-    expect(rule).toContain("--test-gate=<paths> --json");
     expect(rule).not.toContain("this session is native");
     expect(decide({ surface: "context", tools: [] }, held(), env()).verdict).toEqual({
       kind: "prose",
       key: "rule",
       text: rule,
     });
+  });
+
+  test("the ready rule offers only the check tool to clear landing", () => {
+    const rule = contextRule(ready);
+    expect(rule).toContain('tools.spectre.ripwire({ action: "check" })');
+    expect(rule).not.toContain("--quality-delta");
+    expect(rule).not.toContain("--test-gate");
+  });
+
+  test("the ready rule stays at or below 1,184 chars and the native rule at or below 475", () => {
+    expect(contextRule(ready).length).toBeLessThanOrEqual(1184);
+    expect(contextRule(absent).length).toBeLessThanOrEqual(475);
   });
 
   test("a session with no instrument is told that it is native and carries zero CLI cues", () => {
@@ -359,14 +369,14 @@ describe("decide, the shell surface", () => {
   const shell = (command: string, overrides?: Partial<Memory>) =>
     decide({ surface: "shell", command, parsed: shellParse(command) }, held(overrides), env());
 
-  test("a ripwire lookup counts and records the measurement at the current code edit count", () => {
+  test("a shell ripwire lookup passes and leaves measured untouched", () => {
     const decision = shell("ripwire . --quality-delta --test-gate=src/a.ts", {
       mutation: 5,
       editedCode: new Set(["src/a.ts", "src/b.ts", "src/c.ts"]),
     });
     expect(decision.verdict).toEqual({ kind: "pass", why: "not-a-search" });
     expect(decision.next.touched).toBe(1);
-    expect(decision.next.measured).toEqual({ delta: 3, testGate: 3, coversSession: false });
+    expect(decision.next.measured).toEqual({ coversSession: false });
   });
 
   test("a ripwire help call is not a lookup", () => {

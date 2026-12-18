@@ -36,8 +36,8 @@ Three parts of the design follow from that shape:
   first commit, push or PR of a session that holds an unmeasured code edit. A
   completed `tools.spectre.ripwire({ action: "check" })` clears it, while an
   exit 5 or 6 answer returns `status: "partial"` and records no measurement. A
-  shell call to `ripwire . --quality-delta` or `ripwire . --test-gate=` never
-  covers the session, so the landing gate stays closed.
+  shell `ripwire` call counts a lookup without writing a measurement, so the
+  landing gate stays closed until `check` runs.
 
 Two candidates lost. Prompt attachment of a `ripwire-first` skill paid ~856
 persisted tokens on every primary and child session, including native machines
@@ -93,7 +93,7 @@ git commit        pass, measured
 ```
 
 The context rule gave the policy and moment cues, and the search tool gave the
-answer. One `check` call (or the two CLI flags) cleared the landing gate.
+answer. One `check` call cleared the landing gate.
 
 ### 2. A first read before any search
 
@@ -172,7 +172,7 @@ First match wins, in `decide`. Rows 1 to 3 sit above every other row.
 | 16 | shell · this pattern was asked before | pass, `already-asked` |
 | 17 | shell · the request holds no `spectre_search` | pass, `search-unavailable` |
 | 18 | shell · one pattern and at most one path | reroute, origin `shell` |
-| 19 | shell · a `ripwire` lookup | pass, `not-a-search`, and the two measurement flags count |
+| 19 | shell · a `ripwire` lookup | pass, `not-a-search`, and the lookup counts without writing a measurement |
 | 20 | shell · a landing command with no code edit / a spent gate / a fresh measurement | pass `nothing-edited` / pass `gate-spent` / pass `measured` |
 | 21 | shell · `git commit`, `git push`, `gh pr create`, `git merge`, `git rebase --continue` | refuse `land` once |
 | 22 | read · not code, outside the root, after a lookup, after a pass, after an edit, or the gate spent | pass with that reason |
@@ -197,7 +197,7 @@ not count, and a doc edit does not invalidate it.
 | shell `rg`, `git grep`, `grep` | reroute, pass | a pipe, a metacharacter or a second path passes | `test/search/shell.test.ts` "bare `rg` reroutes; `rg | head` passes" |
 | shell landing | refuse once, pass | no code edit, gate spent, measurement fresh | `test/search/land-gate.test.ts` "doc only passes; delta only refuses; both fresh passes" |
 | `read` | refuse once, pass | not code, outside root, lookup, pass, edit, gate spent | `test/search/read-gate.test.ts` "a README passes; the first code read refuses; the second passes" |
-| shell `ripwire` | pass, observe | `--help` and `--version` count nothing | `test/search/land-gate.test.ts` "the two flags record the code-edit count" |
+| shell `ripwire` | pass, observe | `--help` and `--version` count nothing | `test/search/land-gate.test.ts` "a shell pair writes no measurement and the landing refuses" |
 | `tools.spectre.ripwire` | check, report | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating` | `test/search/report.test.ts` "check runs delta and test-gate; report audits sessions" |
 | `edit`, `write` | pass, observe | no gate; the record is the only output | `test/search/measure.test.ts` "mutation counts and the record holds the path" |
 | `subagent` | pass, observe | no gate; the count feeds the report | `test/search/measure.test.ts` "a child counts once; a follow-up does not" |
@@ -243,9 +243,9 @@ defect: the plugin has no measurement of a report's quality, so a second refusal
 would block on something it cannot check.
 
 The landing gate checks the act, not the answer. A model can run
-`ripwire . --quality-delta` or `tools.spectre.ripwire({ action: "check" })` with
-gating rows and still pass the landing gate. Both `status: "gating"` and the
-usage report surface those details explicitly.
+`tools.spectre.ripwire({ action: "check" })` with gating rows and still pass
+the landing gate. Both `status: "gating"` and the usage report surface those
+details explicitly.
 
 ## The task list
 
