@@ -24,7 +24,7 @@ Three parts of the design follow from that shape:
 - **The search surface moves the call and widens thin task reads.** The plugin
   renames a code-shaped `grep` or a bare shell `rg` to `spectre_search` and
   rewrites its input, so the model gets the answer in the same turn.
-  `spectre_search` uses ripwire 0.7.1's answer-first `--for` default
+  `spectre_search` uses ripwire 0.7.2's answer-first `--for` default
   (a page 1 capped at 7,000 B for a lookup and 10,000 B for an exploratory
   question, inline key bodies, `<act read="path:l-e,..."/>`, `rows=lines`, and
   `--qsubject` routing), continues pages with `page`, serves symbol bodies via
@@ -216,7 +216,7 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--grep` | enforced, on the search surface | `spectre_search({ pattern })`, and the literal reroute |
 | `--regex` | enforced, on the search surface | `spectre_search({ pattern, kind: "regex" })` |
 | `--legend-seen` | enforced, on search and check | `legend.ts` tracks 16-hex hashes via `--legend-dict=seen` from `spectre_search`, `tools.spectre.ripwire`, and shell `ripwire` calls |
-| `--quality-delta` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check", range? })` (14 kinds, exit 5 and 6 `partial`), or the shell flag after the last code edit |
+| `--quality-delta` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check", range? })` (16 kinds, dirty-tree `<verdict>`, exit 5 and 6 `partial`), or the shell flag after the last code edit |
 | `--affected` | enforced, via `check` or shell | `tools.spectre.ripwire({ action: "check" })`, or the shell flag after the last code edit; `<g pf=>` folds are brace-expanded |
 | `--impact` | taught | the `contextRule(ready)` contract-edit cue; no hook can name the symbol a change touches |
 | `--uses` | taught | the `contextRule(ready)` contract-edit cue |

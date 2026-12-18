@@ -14,7 +14,7 @@ import {
  * on the other.
  */
 
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.2" };
 
 const held = (): Memory => ({
   search: true,

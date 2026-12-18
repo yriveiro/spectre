@@ -11,7 +11,7 @@ import {
   reroutedOf,
 } from "../../tools/definitions/search/state";
 
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.2" };
 
 const context = (): Plugin.Context => ({}) as Plugin.Context;
 

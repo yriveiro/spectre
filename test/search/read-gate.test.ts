@@ -24,7 +24,7 @@ import {
  * means a read after a pass, and the post-refusal pass is `gate-spent`.
  */
 
-const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.1" };
+const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.2" };
 const absent: Health = { kind: "absent", why: "ripwire is not on PATH" };
 
 const held = (overrides?: Partial<Memory>): Memory => ({

@@ -50,7 +50,7 @@ always stays on `ripgrep`.
 ## The map
 
 Keyed on the test, not the name. The test is the falsifiable half. The map is
-checked against ripwire 0.7.1, and an older install fails
+checked against ripwire 0.7.2, and an older install fails
 `test/skills/ripwire-map.test.ts`.
 
 | Leaf | Its test | The verb that answers it |
@@ -64,7 +64,7 @@ checked against ripwire 0.7.1, and an older install fails
 | `principle-migrate-callers-then-delete-legacy-apis` | does any caller still reach the old path | `--defs=NAME` to pin which definition a name binds; each row carries its signature in `sig=`. Then `--callers` `--whereis`. A caller block graded `set="exact"` is every caller and says `stop=`; a floor names `why=`, and `unproven=` when calls were unproven. A cut block names its next page in `next=` or `next_offset=`, so the follow-up starts where the page stopped. |
 | `principle-test-behavior-not-implementation` | would this test pass if every import returned undefined | `--test-gate` names the tests; the mutation itself has no verb here. `--seams` gives the complement, which is the test that should exist and does not. |
 | `principle-test-for-truth` | which defect does this test catch, and what does it cost to keep it | `--exercises=FILE` says what one test file reaches, and `--safe-delete=SYM` says what reaches the code when it goes, which is how you price the test that guards it. `--test-gate` names the tests a change has to run and the untested blast radius it leaves. The mutation, the triage order, the floor and the judgement about a low-probability scenario have no verb here. |
-| `principle-outcome-oriented-execution` | is the named end reached, and did a check at the boundary | none. Whether a declared end was reached is a fact about a plan and a diff, not about a graph. The reachability half has an instrument: `--callers` on what the end says should be gone, and `--test-gate` for the check the boundary was supposed to run. Whether the plan still means anything is a person reading it. |
+| `principle-outcome-oriented-execution` | is the named end reached, and did a check at the boundary | none. Whether a declared end was reached is a fact about a plan and a diff, not about a graph. The reachability half has an instrument: `--callers` on what the end says should be gone, and `--test-gate` for the check the boundary was supposed to run. On a dirty tree `--quality-delta` opens with a `<verdict>` (`block`, `warn` or `pass`), which says whether the change is done as far as the call graph and test gate see. Whether the plan still means anything is a person reading it. |
 | `principle-make-operations-idempotent` | does the second run converge to the same end state | none. Convergence is a property of a run, not of a graph. The reachability half has a floor with `--exercises=FILE`; whether the second run agrees with the first has no oracle here. The check is running the thing twice, and crashing it on purpose. |
 | `code-hygiene` | does the comment say what the name does not | `--comment-coherence` |
 | `principle-guard-the-context-window` | what did this cost | `--token-budget` and `--pack-task`, whose answer states `est_tokens=` against `budget_tokens=`. `--pack-top-n` is the detail ladder's body packer, not a budget alias: it prints the top N symbols' bodies. `--recall=TASK` is the doc side and serves six documents by default, so `--top-k=8` restores the old eight. On `--for` an explicit `--token-budget` is a soft target, not a cut: every row it drops stays reachable through `next=`. `--partition=N` carves the same task into N minimally-overlapping slices for N agents; read `overlap_max` before trusting them. |
@@ -104,7 +104,7 @@ set and neither is obvious from its name:
 
 ## Two ways in
 
-The direct `spectre_search` tool is the front door because the Code Mode catalog renders MCP namespaces behind `execute`. Before landing code edits, call `tools.spectre.ripwire` in `execute` to run `--quality-delta` (14 kinds, including `tangle` and `coupling`) and `--affected`. Pass `range` to check `--quality-delta=<range>`, or pass `action: "report"` to audit session usage. The `ripgrep` tool is the renamed built-in `grep` tool which already runs ripgrep.
+The direct `spectre_search` tool is the front door because the Code Mode catalog renders MCP namespaces behind `execute`. Before landing code edits, call `tools.spectre.ripwire` in `execute` to run `--quality-delta` (16 kinds, including `tangle`, `coupling`, `super-linear` and `perf-shape`) and `--affected`. A dirty-tree answer opens with a `<verdict>` row (`block`, `warn` or `pass`). Pass `range` to check `--quality-delta=<range>`, or pass `action: "report"` to audit session usage. The `ripgrep` tool is the renamed built-in `grep` tool which already runs ripgrep.
 
 **The MCP server**, as `tools.ripwire.*`. Thirty-three tools: seventeen read,
 thirteen reflex and three edit verbs, with lazy handles. `batch` runs sixteen read
@@ -151,7 +151,7 @@ in `covered_d=` and `stop=`. The graph verbs also publish three gauges beside
 the count, so a floor can be read rather than assumed: `graph_ambiguous=` is the
 calls split over several definitions, `graph_unresolved=` the ones with in-tree
 evidence and no edge, and `graph_unindexed=` the files no grammar could read.
-Measured with `--seams` on this repository at 0.7.1 they read 1, 879 and 32. The
+Measured with `--seams` on this repository at 0.7.2 they read 46, 1977 and 32. The
 gauge is per-verb rather than per-tree, because each verb resolves the edges it
 needs: `--safe-delete` reports its own `graph_unresolved=` here, not the seams
 verb's. The three move with the tree, so read the gauge on the verb you ran
@@ -210,7 +210,7 @@ A package that ships types only keeps its rank.
 
 **Some lenses are disclosed approximations, and the help says which.**
 `--biggest-first` runs one token-class table across every language.
-`--readability` is its deprecated alias: 0.7.1 warns and still answers, but
+`--readability` is its deprecated alias: 0.7.2 warns and still answers, but
 `--help` no longer lists it, so use `--biggest-first`.
 `--metrics` states in its own text that coupling is the validated
 signal and complexity is a size-correlated one, so treat a complexity number as a
@@ -225,7 +225,7 @@ projects. When the question is where the risk sits, rank by churn with
 
 **A quality family can be unavailable, and absence from the report is not health.**
 `--quality-panel` joins six evidence families and names the ones it could not
-measure, with a reason each. Measured here at 0.7.1: it reports
+measure, with a reason each. Measured here at 0.7.2: it reports
 `unavailable="confusion,state"` and says why, because the `confusion` family is an
 atom pack that reads C/C++/ObjC/CUDA paths only and the `state` family analyses
 C++/ObjC only. This tree is TypeScript and indexed no such file, so four of six
@@ -234,9 +234,9 @@ Read `unavailable=` before quoting `ranked=`.
 
 **`--help-task` abstains more often than its description suggests.** It is the one
 flag whose job is to name the verb for a task, and it answers
-`status="abstain" confidence="none"`. Measured here at 0.7.1: it abstained on
+`status="abstain" confidence="none"`. Measured here at 0.7.2: it abstained on
 "which ripwire command answers can I delete this symbol" and on "is it safe to
-delete ledger", the second with `resolved_symbols="0"`, so naming an indexed
+delete ledger", both with `resolved_symbols="0"`, so naming an indexed
 symbol did not buy a recommendation. Ask it, and treat an abstention as the
 answer it is. This map is the fallback for the questions it declines.
 
@@ -248,13 +248,13 @@ extends the list. A dead-code hit in a test-heavy tree is worth one look before
 you delete anything.
 
 **A path in a doc is not always a claim about this repo.** Measured here at
-0.7.1: `ripwire . --doc-drift` on this repository reports 184 failed anchors
-across 321 markdown documents, and most name a path or symbol that is not this
-repo's. `features/model-routing.md` carries 21 of them, and it cites
+0.7.2: `ripwire . --doc-drift` on this repository reports 679 failed anchors
+in 65 of 489 scanned markdown documents, and most name a path or symbol that is not this
+repo's. `features/model-routing.md` carries 23 of them, and it cites
 `packages/core/src/tool/plugin/subagent.ts` at several rows of its table, which
-are OpenCode's source paths and not this repo's. Two name a symbol this repo
-does not define (`noImplicitOverride` and `exactOptionalPropertyTypes`, a
-TypeScript compiler option each).
+are OpenCode's source paths and not this repo's. Among them,
+`noImplicitOverride` and `exactOptionalPropertyTypes` name a symbol this repo
+does not define (a TypeScript compiler option each).
 `communication/SKILL.md` quotes two paths that are examples inside a prose rule
 (`src/auth.ts:42` and `auth.spec.ts:42`), and this file quotes both to show the
 class, so it keeps reporting two of its own. The verb reads a path in

@@ -214,7 +214,7 @@ describe("ripwire across a suspend", () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in

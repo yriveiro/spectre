@@ -37,6 +37,7 @@ const CheckResult = Schema.Struct({
   action: Schema.Literals(["check"]),
   status: Schema.Literals(["ok", "gating", "partial", "nothing-edited", "absent", "refused"]),
   sha: Schema.String,
+  verdict: Schema.optionalKey(Schema.Literals(["block", "warn", "pass"])),
   gating: Schema.Number,
   regressions: Schema.Number,
   newSymbols: Schema.Number,
@@ -183,8 +184,15 @@ const parseDelta = (xml: string, code: number) => {
   const ingestScope = attr("ingest_scope");
   const memoryNeed = attr("memory_need");
   const churn = attr("churn");
+  const content = xml.replace(/<!--[\s\S]*?-->/g, "");
+  const verdictRaw = /<verdict\b[^>]*\bv="([^"]*)"/.exec(content)?.[1];
+  const verdict: CheckOutput["verdict"] =
+    verdictRaw === "block" || verdictRaw === "warn" || verdictRaw === "pass"
+      ? verdictRaw
+      : undefined;
   return {
     sha,
+    verdict,
     gating,
     regressions,
     newSymbols,
@@ -200,7 +208,7 @@ const parseDelta = (xml: string, code: number) => {
   };
 };
 
-// ripwire 0.7.1 folds a run of paths with equal attributes into one <g pf=> row.
+// ripwire folds a run of paths with equal attributes into one <g pf=> row.
 // PRE{A,B}SUF expands to PREASUF,PREBSUF, and braces nest.
 const matchingBrace = (pattern: string, open: number): number => {
   let depth = 0;
@@ -412,13 +420,15 @@ const buildCheckOutput = (
   const testsToRun = parseAffected(affectedXml);
   const status = checkStatus(delta.code, parsed.gating);
   const at = parsed.sha === "" ? "" : ` at=${parsed.sha}`;
+  const verdict = parsed.verdict === undefined ? "" : `, verdict=${parsed.verdict}`;
   const tests = testsToRun.length === 0 ? "none" : testsToRun.join(", ");
   const extraText = formatCheckExtras(parsed);
-  const summary = `ripwire check (${status}${at}): gating=${parsed.gating} regressions=${parsed.regressions} new-symbol=${parsed.newSymbols}${extraText}; tests to run: ${tests}`;
+  const summary = `ripwire check (${status}${at}${verdict}): gating=${parsed.gating} regressions=${parsed.regressions} new-symbol=${parsed.newSymbols}${extraText}; tests to run: ${tests}`;
   return {
     action: "check",
     status,
     sha: parsed.sha,
+    ...(parsed.verdict === undefined ? {} : { verdict: parsed.verdict }),
     gating: parsed.gating,
     regressions: parsed.regressions,
     newSymbols: parsed.newSymbols,
@@ -550,7 +560,7 @@ const recordCompletedCheck = (
 
 const absentSummary = (health: Exclude<Health, { readonly kind: "ready" }>): string =>
   health.kind === "stale"
-    ? `${health.binary} is version ${health.version}, older than 0.7.1. Run ripwire --doctor.`
+    ? `${health.binary} is version ${health.version}, older than 0.7.2. Run ripwire --doctor.`
     : `${health.why}. Install it:\n${INSTALL}`;
 
 const runCheck = (

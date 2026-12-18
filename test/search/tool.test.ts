@@ -34,7 +34,7 @@ describe("search execute scoping", () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
+  echo "ripwire 0.7.2 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
   exit 0
 fi
 printf '%s' '<grep pattern="hello" hits="1"><f p="a.ts"><hit l="1" in="hello">function hello() { return 1; }</hit></f></grep>'
@@ -77,7 +77,7 @@ exit 1
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 echo "must not run" >&2
@@ -99,7 +99,7 @@ exit 1
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
+  echo "ripwire 0.7.2 (Release, AppleClang 21.0.0.21000101, emit=std::print, built_from=test)"
   exit 0
 fi
 printf '%s' "$1"
@@ -138,7 +138,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 exit 0
@@ -160,7 +160,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' '<grep pattern="hello" hits="1"/>'
@@ -184,7 +184,7 @@ describe("search expand and thin-coverage auto-widening", () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "args:$*|<expand sym="src/a.ts:hello">function hello() { return 42; }</expand>"
@@ -208,7 +208,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -261,7 +261,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -292,7 +292,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
@@ -367,7 +367,7 @@ exit 0
     const worktreeDir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "cwd:$(pwd)|target:$1"
@@ -396,7 +396,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "args:$*|"
@@ -420,7 +420,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 echo "must not run" >&2
@@ -454,7 +454,7 @@ describe("search kind routing", () => {
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "args:$*"
@@ -493,7 +493,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 printf '%s' "args:$*"
@@ -519,7 +519,7 @@ exit 0
     const dir = tempDir();
     const bin = await makeBin(`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "ripwire 0.7.1 (Release, built_from=test)"
+  echo "ripwire 0.7.2 (Release, built_from=test)"
   exit 0
 fi
 case "$*" in
