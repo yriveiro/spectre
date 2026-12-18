@@ -23,9 +23,13 @@ any file the code index does not hold. It takes ripgrep's regular expression
 syntax or literal text matching. For a symbol, a definition, a call site, or
 "where is this implemented", call \`spectre_search\` first. Pass one existing file or directory in \`path\`; put multi-folder globs such as \`{test,scripts}/**\` in \`include\`.`,
   sentinel: `[spectre_search] this ripgrep was a code search, so spectre_search answered it.`,
-  ripwire: `Run pre-landing ripwire quality-delta and test-gate checks, pack before fan-out, or audit session ripwire usage.
-Default action=check runs ripwire --quality-delta (16 kinds, coupling included) scoped to the edited paths and --test-gate --json over them, returning the done verdict, gating regressions, new-symbol debt rows, the measured at SHA, tests to run with hops and run_unknown, floors, caps, graph gauges and untested blast radius before commit or PR. Pass action=pack with task and partition (2 to 16) before a third worker spawn. Pass action=report to list project sessions that skipped ripwire verbs.`,
+  ripwire: `Run pre-commit ripwire quality-delta, test-gate, pack, review and map checks, or audit session usage.
+Default action=check runs ripwire --quality-delta (16 kinds) scoped to edited paths and --test-gate --json over them, returning the done verdict, gating regressions, new-symbol debt rows, measured SHA, tests to run, floors, caps, graph gauges and untested blast radius before commit or PR. Pass action=pack with task and partition (2 to 16) before a third worker spawn. Pass action=report to list project sessions that skipped ripwire verbs. action=review runs pr-context, merge-scout or plan-lanes; action=map runs report, mermaid, communities, zoom, owners or tree.`,
 };
+
+export const REVIEW_USAGE = `review needs verb "pr-context" with base, "merge-scout" with refs, or "plan-lanes" with lanes from 2 to 16 and task: tools.spectre.ripwire({ action: "review", verb: "pr-context", base: "HEAD~1" })`;
+
+export const MAP_USAGE = `map needs verb "report", "mermaid", "communities", "zoom" with depth, "owners" with symbol, or "tree": tools.spectre.ripwire({ action: "map", verb: "mermaid" })`;
 
 export const PACK_USAGE = `pack needs a non-blank task and an integer partition from 2 to 16: tools.spectre.ripwire({ action: "pack", task: "<task>", partition: 2 })`;
 

@@ -3,6 +3,7 @@ import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { search } from "../../tools/definitions/search";
 import { CONTRACT, SearchInput, SearchOutput } from "../../tools/definitions/search/contract";
 import { RipwireInput, RipwireOutput } from "../../tools/definitions/search/ripwire";
+import { MapResult, ReviewResult } from "../../tools/definitions/search/views";
 import {
   cleanupDirs,
   makeBin,
@@ -554,11 +555,115 @@ describe("ripwire wire optionalKey boundary", () => {
   test("RipwireInput optionals refuse explicit undefined both ways", () => {
     expect(Schema.decodeUnknownOption(RipwireInput)({})._tag).toBe("Some");
     const encoded = Schema.encodeSync(RipwireInput)({}) as Record<string, unknown>;
-    for (const field of ["action", "paths", "range"]) {
+    for (const field of [
+      "action",
+      "paths",
+      "range",
+      "task",
+      "partition",
+      "verb",
+      "base",
+      "refs",
+      "lanes",
+      "symbol",
+      "depth",
+    ]) {
       expect(field in encoded).toBe(false);
       expect(Schema.decodeUnknownOption(RipwireInput)({ [field]: undefined })._tag).toBe("None");
       expect(() => Schema.encodeSync(RipwireInput)({ [field]: undefined } as never)).toThrow();
     }
+  });
+
+  test("RipwireInput decodes the review and map action fields and refuses an unknown verb", () => {
+    const cases = [
+      { action: "review", verb: "pr-context", base: "HEAD~1" },
+      { action: "review", verb: "merge-scout", refs: ["main", "dev"] },
+      { action: "review", verb: "plan-lanes", lanes: 2, task: "split" },
+      { action: "map", verb: "owners", symbol: "apply" },
+      { action: "map", verb: "zoom", depth: 1 },
+    ];
+    for (const entry of cases) {
+      const decoded = Schema.decodeUnknownOption(RipwireInput)(entry);
+      expect(decoded._tag).toBe("Some");
+      const encoded = Schema.encodeSync(RipwireInput)(entry as never) as Record<string, unknown>;
+      expect(encoded).toMatchObject(entry);
+    }
+    expect(Schema.decodeUnknownOption(RipwireInput)({ action: "review", verb: "bogus" })._tag).toBe(
+      "None",
+    );
+  });
+
+  test("ReviewResult and MapResult decode their shapes and refuse explicit undefined optionals", () => {
+    const review = {
+      action: "review" as const,
+      verb: "pr-context" as const,
+      status: "ok" as const,
+      bytes: 13,
+      answer: "<pr-context/>",
+      commands: ["ripwire . --pr-context=HEAD~1"],
+      summary: "ripwire review pr-context (ok): bytes=13",
+    };
+    const map = {
+      action: "map" as const,
+      verb: "zoom" as const,
+      status: "partial" as const,
+      bytes: 8,
+      truncated: true,
+      answer: "12345678",
+      commands: ["ripwire . --zoom=1"],
+      summary: "ripwire map zoom (partial): bytes=8 truncated from 20",
+    };
+    const refused = {
+      action: "review" as const,
+      status: "refused" as const,
+      bytes: 0,
+      answer: "",
+      commands: [],
+      summary: "review needs a verb",
+    };
+
+    for (const one of [review, refused]) {
+      const decoded = Schema.decodeUnknownOption(ReviewResult)(one);
+      expect(decoded._tag).toBe("Some");
+    }
+    expect(Schema.decodeUnknownOption(MapResult)(map)._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(RipwireOutput)(review)._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(RipwireOutput)(map)._tag).toBe("Some");
+
+    const encodedReview = Schema.encodeSync(ReviewResult)(review) as Record<string, unknown>;
+    expect(encodedReview).toEqual(review);
+    expect("truncated" in encodedReview).toBe(false);
+    const encodedMap = Schema.encodeSync(MapResult)(map) as Record<string, unknown>;
+    expect(encodedMap).toEqual(map);
+    expect(encodedMap.truncated).toBe(true);
+    const encodedRefused = Schema.encodeSync(ReviewResult)(refused) as Record<string, unknown>;
+    expect("verb" in encodedRefused).toBe(false);
+
+    expect(Schema.decodeUnknownOption(ReviewResult)({ ...review, action: "map" })._tag).toBe(
+      "None",
+    );
+    expect(Schema.decodeUnknownOption(MapResult)({ ...map, action: "review" })._tag).toBe("None");
+    expect(Schema.decodeUnknownOption(ReviewResult)({ ...review, verb: undefined })._tag).toBe(
+      "None",
+    );
+    expect(Schema.decodeUnknownOption(ReviewResult)({ ...review, truncated: undefined })._tag).toBe(
+      "None",
+    );
+    expect(Schema.decodeUnknownOption(MapResult)({ ...map, verb: undefined })._tag).toBe("None");
+    expect(Schema.decodeUnknownOption(MapResult)({ ...map, truncated: undefined })._tag).toBe(
+      "None",
+    );
+    expect(Schema.decodeUnknownOption(ReviewResult)({ ...refused, verb: undefined })._tag).toBe(
+      "None",
+    );
+    expect(() =>
+      Schema.encodeSync(ReviewResult)({ ...review, verb: undefined } as never),
+    ).toThrow();
+    expect(() =>
+      Schema.encodeSync(ReviewResult)({ ...review, truncated: undefined } as never),
+    ).toThrow();
+    expect(() => Schema.encodeSync(MapResult)({ ...map, verb: undefined } as never)).toThrow();
+    expect(() => Schema.encodeSync(MapResult)({ ...map, truncated: undefined } as never)).toThrow();
   });
 
   test("a report finding without parent encodes absent and refuses explicit undefined", () => {

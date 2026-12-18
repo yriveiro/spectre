@@ -322,6 +322,105 @@ exit 1
       memoriesOf(ctx).delete(session);
     });
   });
+
+  test("a completed review replays from wire input with the same answer and writes no usage", async () => {
+    const dir = tempDir();
+    const log = `${dir}/review.log`;
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+printf '%s\\n' "$*" >> '${log}'
+printf '%s' '<pr-context/>'
+exit 0
+`);
+    await withBinary(bin, async () => {
+      const values = new Map<string, Schema.Json>();
+      const ctx = readingContext(PROJECT, values, dir);
+      const found = phases(ripwire(ctx));
+      const reviewContext = toolContext("ses_durable_review");
+      const session = reviewContext.sessionID;
+
+      const data = await run(
+        found.start(
+          { action: "review", verb: "pr-context", base: "HEAD~1" } as never,
+          reviewContext,
+        ),
+      );
+      const first = await run(found.wait(data, reviewContext));
+      expect(first.output).toMatchObject({
+        action: "review",
+        verb: "pr-context",
+        status: "ok",
+        answer: "<pr-context/>",
+      });
+      expect(await Effect.runPromise(recordsOf(makeStorage(values), PROJECT))).toEqual([]);
+      expect(memoriesOf(ctx).has(session)).toBe(false);
+
+      const wire = JSON.parse(
+        JSON.stringify({
+          job: "job_absent_ripwire_review",
+          input: (data as { input: unknown }).input,
+        }),
+      );
+      const fresh = await run(found.wait(wire as never, reviewContext));
+      expect(fresh.output).toEqual(first.output);
+
+      expect(await Effect.runPromise(recordsOf(makeStorage(values), PROJECT))).toEqual([]);
+      expect(memoriesOf(ctx).has(session)).toBe(false);
+      const lines = (await Bun.file(log).text()).trim().split("\n");
+      expect(lines).toEqual([`${dir} --pr-context=HEAD~1`, `${dir} --pr-context=HEAD~1`]);
+    });
+  });
+
+  test("a completed map replays from wire input with the same answer and writes no usage", async () => {
+    const dir = tempDir();
+    const log = `${dir}/map.log`;
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+printf '%s\\n' "$*" >> '${log}'
+printf '%s' '<zoom/>'
+exit 0
+`);
+    await withBinary(bin, async () => {
+      const values = new Map<string, Schema.Json>();
+      const ctx = readingContext(PROJECT, values, dir);
+      const found = phases(ripwire(ctx));
+      const mapContext = toolContext("ses_durable_map_view");
+      const session = mapContext.sessionID;
+
+      const data = await run(
+        found.start({ action: "map", verb: "zoom", depth: 1 } as never, mapContext),
+      );
+      const first = await run(found.wait(data, mapContext));
+      expect(first.output).toMatchObject({
+        action: "map",
+        verb: "zoom",
+        status: "ok",
+        answer: "<zoom/>",
+      });
+      expect(await Effect.runPromise(recordsOf(makeStorage(values), PROJECT))).toEqual([]);
+      expect(memoriesOf(ctx).has(session)).toBe(false);
+
+      const wire = JSON.parse(
+        JSON.stringify({
+          job: "job_absent_ripwire_map",
+          input: (data as { input: unknown }).input,
+        }),
+      );
+      const fresh = await run(found.wait(wire as never, mapContext));
+      expect(fresh.output).toEqual(first.output);
+
+      expect(await Effect.runPromise(recordsOf(makeStorage(values), PROJECT))).toEqual([]);
+      expect(memoriesOf(ctx).has(session)).toBe(false);
+      const lines = (await Bun.file(log).text()).trim().split("\n");
+      expect(lines).toEqual([`${dir} --zoom=1`, `${dir} --zoom=1`]);
+    });
+  });
 });
 
 describe("canvas across a suspend", () => {

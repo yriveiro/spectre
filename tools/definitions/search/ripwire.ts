@@ -2,7 +2,7 @@ import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { type Context, Duration, Effect, Schema } from "effect";
 import { durableTool, jsonCodec } from "#tools/jobs";
 import { Process } from "#tools/process";
-import { CONTRACT, INSTALL, PACK_USAGE } from "./contract";
+import { CONTRACT, INSTALL, MAP_USAGE, PACK_USAGE, REVIEW_USAGE } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
 import { recordCheckOnce, recordPackOnce, recordsOf, type UsageRecord } from "./measure";
 import { codeMutationOf, type Health } from "./policy";
@@ -11,6 +11,15 @@ import { scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { codePath } from "./signals";
 import { memoryOf, remember } from "./state";
+import {
+  isViewVerb,
+  MapResult,
+  ReviewResult,
+  type ViewPlan,
+  type ViewVerb,
+  viewOutcomeOf,
+  viewPlanOf,
+} from "./views";
 import {
   type Pack,
   parseDelta,
@@ -22,9 +31,11 @@ import {
 } from "./wire";
 
 export const RipwireInput = Schema.Struct({
-  action: Schema.optionalKey(Schema.Literals(["check", "report", "pack"])).annotate({
+  action: Schema.optionalKey(
+    Schema.Literals(["check", "report", "pack", "review", "map"]),
+  ).annotate({
     description:
-      "Defaults to `check` (run --quality-delta --scope and --test-gate --json on edited code). `pack` carves `task` into `partition` slices for fan-out. `report` audits session usage records.",
+      "Defaults to `check` (run --quality-delta --scope and --test-gate --json on edited code). `pack` carves `task` into `partition` slices for fan-out. `report` audits session usage records. `review` runs `verb` from pr-context, merge-scout, plan-lanes. `map` runs `verb` from report, mermaid, communities, zoom, owners, tree.",
   }),
   paths: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
     description: "Optional project-relative code paths to check instead of session memory.",
@@ -34,10 +45,42 @@ export const RipwireInput = Schema.Struct({
       "Optional git revision or two-dot range (such as `main..HEAD`) for `--quality-delta=<range>`.",
   }),
   task: Schema.optionalKey(Schema.String).annotate({
-    description: 'Required for `action: "pack"`: the task text to carve into slices.',
+    description:
+      'Required for `action: "pack"` and `review` verb `plan-lanes`: the task text to carve into slices or plan lanes for.',
   }),
   partition: Schema.optionalKey(Schema.Number).annotate({
     description: 'Required for `action: "pack"`: an integer slice count from 2 to 16.',
+  }),
+  verb: Schema.optionalKey(
+    Schema.Literals([
+      "pr-context",
+      "merge-scout",
+      "plan-lanes",
+      "report",
+      "mermaid",
+      "communities",
+      "zoom",
+      "owners",
+      "tree",
+    ]),
+  ).annotate({
+    description:
+      'Required for `action: "review"` (pr-context, merge-scout, plan-lanes) or `action: "map"` (report, mermaid, communities, zoom, owners, tree): the one view flag to run.',
+  }),
+  base: Schema.optionalKey(Schema.String).annotate({
+    description: "For `review` verb `pr-context`: the base ref to compare against.",
+  }),
+  refs: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+    description: "For `review` verb `merge-scout`: one or more refs to compare.",
+  }),
+  lanes: Schema.optionalKey(Schema.Number).annotate({
+    description: "For `review` verb `plan-lanes`: an integer lane count from 2 to 16.",
+  }),
+  symbol: Schema.optionalKey(Schema.String).annotate({
+    description: "For `map` verb `owners`: the symbol to inspect.",
+  }),
+  depth: Schema.optionalKey(Schema.Number).annotate({
+    description: "For `map` verb `zoom`: an integer depth of at least 1.",
   }),
 });
 
@@ -128,7 +171,13 @@ const PackResult = Schema.Struct({
   summary: Schema.String,
 });
 
-export const RipwireOutput = Schema.Union([CheckResult, ReportResult, PackResult]);
+export const RipwireOutput = Schema.Union([
+  CheckResult,
+  ReportResult,
+  PackResult,
+  ReviewResult,
+  MapResult,
+]);
 
 type Finding = typeof Finding.Type;
 type CheckOutput = typeof CheckResult.Type;
@@ -717,6 +766,80 @@ const absentSummary = (health: Exclude<Health, { readonly kind: "ready" }>): str
     ? `${health.binary} is version ${health.version}, older than 0.7.2. Run ripwire --doctor.`
     : `${health.why}. Install it:\n${INSTALL}`;
 
+const viewRefusal = (action: "review" | "map", plan: Extract<ViewPlan, { readonly ok: false }>) => {
+  const common = {
+    ...(plan.verb === undefined ? {} : { verb: plan.verb }),
+    status: "refused" as const,
+    bytes: 0,
+    answer: "",
+    commands: [],
+    summary: plan.message,
+  };
+  const output =
+    action === "review"
+      ? { action: "review" as const, ...common }
+      : { action: "map" as const, ...common };
+  return { output, content: output.summary };
+};
+
+const viewVerbOf = (plan: Extract<ViewPlan, { readonly ok: true }>): ViewVerb | undefined =>
+  isViewVerb(plan.verb) ? plan.verb : undefined;
+
+const runView = (
+  ctx: Plugin.Context,
+  input: typeof RipwireInput.Type,
+  context: Tool.Context,
+  action: "review" | "map",
+) =>
+  Effect.gen(function* () {
+    const plan = viewPlanOf({ ...input, action });
+    if (!plan.ok) return viewRefusal(action, plan);
+    const root = yield* rootOf(ctx, context.sessionID);
+    yield* ctx.permission.assert({
+      sessionID: context.sessionID,
+      agent: context.agent,
+      action: "read",
+      resources: [root],
+      source: { type: "tool", messageID: context.messageID, id: context.id },
+    });
+    const svc = yield* Search;
+    const health = yield* svc.probe();
+    const verb = viewVerbOf(plan);
+    if (verb === undefined) {
+      const usage = action === "review" ? REVIEW_USAGE : MAP_USAGE;
+      return viewRefusal(action, { ok: false, action, message: usage });
+    }
+    if (health.kind !== "ready") {
+      const output = viewOutcomeOf({
+        action,
+        verb,
+        outcome: { ok: false, code: -1, stdout: "", stderr: "", timedOut: false },
+        command: "",
+        absent: absentSummary(health),
+      });
+      return { output, content: output.summary };
+    }
+    const argv = [health.binary, root, ...plan.flags];
+    const seen = legendSeenFile(ctx, context.sessionID);
+    const fullArgv = seen === undefined ? argv : [...argv, `--legend-seen=${seen}`];
+    const command = fullArgv.join(" ");
+    const outcome = yield* spawnRipwire(fullArgv, root, 20_000);
+    if (outcome.ok && outcome.code === 0 && outcome.stdout.trim() !== "") {
+      yield* recordLegendSeen(ctx, health.binary, context.sessionID, outcome.stdout);
+    }
+    const output = viewOutcomeOf({ action, verb, outcome, command });
+    return {
+      output,
+      content: output.answer === "" ? output.summary : `${output.summary}\n\n${output.answer}`,
+    };
+  });
+
+const runReview = (ctx: Plugin.Context, input: typeof RipwireInput.Type, context: Tool.Context) =>
+  runView(ctx, input, context, "review");
+
+const runMap = (ctx: Plugin.Context, input: typeof RipwireInput.Type, context: Tool.Context) =>
+  runView(ctx, input, context, "map");
+
 const recordCompletedPack = (
   ctx: Plugin.Context,
   sessionID: Tool.Context["sessionID"],
@@ -974,6 +1097,10 @@ const runRipwire = (
       return runPack(ctx, payload.input, context, payload.checkID);
     case "report":
       return runReport(ctx);
+    case "review":
+      return runReview(ctx, payload.input, context);
+    case "map":
+      return runMap(ctx, payload.input, context);
     default:
       return runCheck(ctx, payload.input, context, payload.checkID);
   }

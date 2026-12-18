@@ -69,7 +69,7 @@ and a rule inside `decide` would claim a policy that no `Ask` describes.
 | `session.compaction` | the compaction event's session and agent | sets one orient bit for the next Spectre context, which writes `spectre.orient` |
 | `tool.execute.before` | `grep`, `ripgrep`, shell, `read`, `edit`, `write`, `subagent` | reroutes a search, counts worker spawns and refuses a third without a pack once, and refuses a gate once |
 | `tool.execute.after` | a completed call, and an edited code file | writes the durable usage record, replaces a large `read` result with a signature map or, for a huge code file, an outline of the top three ranked symbols, and appends one contract receipt line after a code `edit` |
-| `tools.spectre.ripwire` | edited code (`check`), the task (`pack`), or the usage record (`report`) | runs `--quality-delta --scope` and `--test-gate --json`, carves a task into `partition` slices, or names the session and the missing verb |
+| `tools.spectre.ripwire` | edited code (`check`), the task (`pack`), the usage record (`report`), or a view verb (`review`/`map`) | runs `--quality-delta --scope` and `--test-gate --json`, carves a task into `partition` slices, names the session and the missing verb, or runs one taught-only review or map view |
 
 Every hook row above runs only when the session's agent is one `agents/index.ts`
 registers. The tools themselves are the exception, because a call to them is the
@@ -232,7 +232,7 @@ not count, and a doc edit does not invalidate it.
 | shell landing | refuse once, pass | no code edit, gate spent, measurement fresh | `test/search/land-gate.test.ts` "doc only passes; delta only refuses; both fresh passes" |
 | `read` | refuse once, pass | not code, outside root, lookup, pass, edit, gate spent | `test/search/read-gate.test.ts` "a README passes; the first code read refuses; the second passes" |
 | shell `ripwire` | pass, observe | `--help` and `--version` count nothing | `test/search/land-gate.test.ts` "a shell pair writes no measurement and the landing refuses" |
-| `tools.spectre.ripwire` | check, pack, report | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating`, refused invalid pack input | `test/search/report.test.ts` "check runs delta and test-gate; report audits sessions", `test/search/pack.test.ts` "fields, answer, summary, Memory.packed and usage packed are recorded" |
+| `tools.spectre.ripwire` | check, pack, report, review, map | `absent` without ripwire, `nothing-edited` on empty code set, exit `2` reported as `gating`, refused invalid pack input or view shape | `test/search/report.test.ts` "check runs delta and test-gate; report audits sessions", `test/search/pack.test.ts` "fields, answer, summary, Memory.packed and usage packed are recorded", `test/search/views.test.ts` "ripwire review and map handler" |
 | `edit`, `write` | pass, observe | no gate; the record is the only output | `test/search/measure.test.ts` "mutation counts and the record holds the path" |
 | `edit` receipt | pass, observe | the after hook appends one line on a contract change, never refuses, and caps attempts at 16 per session; a failed or timed-out probe is silent | `test/search/receipt.test.ts` "a contract-change edit appends one receipt line and runs the qualified probes" |
 | `subagent` spawn | refuse once, pass | resumes, non-workers and native sessions pass; a pack clears the gate | `test/search/fanout-gate.test.ts` "the third spawn refuses, the fourth passes" |
@@ -267,6 +267,8 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | `--stray-content` | taught | the `contextRule(ready)` branch-cleanup cue |
 | `--doctor` | taught, and surfaced by the probe | the `absent` and `stale` notes, and `ripwire/SKILL.md` |
 | `--pack-task --partition` | enforced, via `pack` and the spawn gate | `tools.spectre.ripwire({ action: "pack", task, partition })` before a third worker spawn; the report measures it against the subagent count |
+| `--pr-context`, `--merge-scout`, `--plan-lanes` | taught only, via `action: "review"` | `tools.spectre.ripwire({ action: "review", verb })`; one view per call, never injected into a hook or rule, writes no usage row |
+| `--report`, `--mermaid`, `--communities`, `--zoom`, `--owners`, `--tree` | taught only, via `action: "map"` | `tools.spectre.ripwire({ action: "map", verb })`; one view per call, never injected into a hook or rule, writes no usage row |
 | `--handoff --token-budget=400` | enforced, via the compaction handoff | `tools/definitions/search/handoff.ts` runs `ripwire . --handoff --token-budget=400` in the next Spectre `session.context` and puts the answer under `spectre.orient` |
 
 No row claims that a hook enforces a verb it cannot see. The landing gate
