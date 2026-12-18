@@ -265,7 +265,7 @@ export const decide = (
 ### `model-router`
 
 - **Kind:** skill
-- **Signature:** `SKILL.md` plus four references: `answer-shape.md`, `subagent-call.md`, `routing-flow.md`, `worked-example.md` (`skills/definitions/model-router/SKILL.md:166`)
+- **Signature:** `SKILL.md` plus four references: `answer-shape.md`, `subagent-call.md`, `routing-flow.md`, `worked-example.md` (`skills/definitions/model-router/SKILL.md:168`)
 - **Parameters / properties:** the caller-facing procedure. Evaluate the task, ask the tool, choose from `judge` or the `match` lines, then spawn on `model.ref` (`skills/definitions/model-router/SKILL.md:7`).
 - **Returns / effects:** none. It instructs a session, and the tool does the work.
 - **Errors:** none at load.

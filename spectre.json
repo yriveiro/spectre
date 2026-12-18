@@ -36,8 +36,8 @@
         "effort": "high",
         "model": "beam"
       },
-      "match": "Use when the change is already decided and the task is to carry it out across several files: add the field, write the test, make the edits. Not for choosing between two defensible designs.",
-      "why": "A change that is already decided and has to be executed across several files. The model holds one plan while editing it, so it takes a high effort rather than the floor. A second family at the same effort gives a second opinion on the change."
+      "match": "Use when the task is generic execution that is not a refactor, a mechanical command, or a search: apply an already-decided change, add a field, write a test, or update config and docs. Not for restructuring existing code or choosing between designs.",
+      "why": "Generic execution that belongs to neither mechanical nor search, and is not a refactor. The change is already decided and spans files, so it is applied directly; the second family checks the plan."
     },
     "judgment": {
       "effort": "high",
@@ -76,8 +76,8 @@
         "effort": "max",
         "model": "beam"
       },
-      "match": "Use when the task is to restructure code that already works, across files, without changing behaviour: rename, move, extract, split. Not for a new behaviour.",
-      "why": "Restructure code that already works, across files, without changing behaviour. It needs thinking plus breadth of reading, so it takes the top effort. The second opinion comes from another family at the top effort."
+      "match": "Use when the task is to refactor code that already exists, across files: rename, move, extract, split, consolidate, reorganize, or port it. Use this profile even when the edit plan is already decided or the refactor updates tests and callers. Not for generic feature work.",
+      "why": "Every restructure of existing code, even when the edit plan is already decided. Reshaping across files needs reading and judgement, so it runs on the spectre agent. The second opinion comes from another family at the top effort."
     }
   },
   "judge": {
