@@ -1,0 +1,48 @@
+{
+  "changed": 1,
+  "impacted": 22,
+  "tests": 10,
+  "untested": 2,
+  "untested_modscope": 2,
+  "shown_tests": 10,
+  "tests_capped": false,
+  "shown_untested": 2,
+  "untested_capped": false,
+  "script_gates_unmodelled": 0,
+  "script_gates_registered": 0,
+  "script_gates_mapped": 0,
+  "script_gates_unresolved_dynamic": 0,
+  "ccx_bar": 15,
+  "run_first": 8,
+  "graph_ambiguous": 46,
+  "graph_unresolved": 1982,
+  "graph_unindexed": 32,
+  "counts_floor": true,
+  "at": "44ef5af94+dirty",
+  "root": ".",
+  "declined_calls": 5,
+  "next": "--callers=register",
+  "tests_to_run": [
+    {
+      "p": [
+        "test/durable/lifecycle.test.ts",
+        "test/durable/remaining.test.ts",
+        "test/ripwire-first.test.ts",
+        "test/search/land-gate.test.ts",
+        "test/search/report.test.ts",
+        "test/tools/catalog-routing.test.ts",
+        "test/tools/reachable.test.ts",
+        "test/tools/schema-boundary.test.ts"
+      ],
+      "hops": 1,
+      "n": 8,
+      "run_unknown": true
+    },
+    { "p": "test/issues/read.test.ts", "hops": 6, "run_unknown": true },
+    { "p": "test/permissions/tool-gate.test.ts", "hops": 8, "run_unknown": true }
+  ],
+  "untested_blast_radius": [
+    { "sym": "register", "p": "tools/index.ts", "l": 25, "ccx": 0 },
+    { "sym": "update", "p": "tools/index.ts", "l": 121, "ccx": 0 }
+  ]
+}

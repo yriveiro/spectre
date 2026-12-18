@@ -11,6 +11,7 @@ import { scope } from "./run";
 import { provideSearch, Search } from "./service";
 import { codePath } from "./signals";
 import { memoryOf, remember } from "./state";
+import { parseDelta } from "./wire";
 
 export const RipwireInput = Schema.Struct({
   action: Schema.optionalKey(Schema.Literals(["check", "report"])).annotate({
@@ -162,51 +163,6 @@ const spawnRipwire = Effect.fn("spectre.search.ripwire.spawn")(function* (
   const { out, err, code } = raced.success;
   return { ok: true, code, stdout: out, stderr: err, timedOut: false } satisfies SpawnOutcome;
 });
-
-const parseDelta = (xml: string, code: number) => {
-  const header = /<quality-delta\b([^>]*)>/.exec(xml)?.[1] ?? "";
-  const attr = (name: string): string | undefined =>
-    new RegExp(`\\b${name}="([^"]*)"`).exec(header)?.[1];
-  const newSymbolRows = [
-    ...xml.matchAll(/<r\b[^>]*\borigin="new-symbol"[^>]*?(?:\/>|>[\s\S]*?<\/r>)/g),
-  ].map((match) => match[0].trim());
-  const gatingRaw = attr("gating");
-  const gating = gatingRaw !== undefined ? Number(gatingRaw) : code === 2 ? 1 : 0;
-  const regressions = Number(attr("regressions") ?? "0");
-  const newSymbolsRaw = attr("new-symbol") ?? attr("new_symbol");
-  const newSymbols = newSymbolsRaw !== undefined ? Number(newSymbolsRaw) : newSymbolRows.length;
-  const sha = attr("at") ?? attr("target_ref") ?? "";
-  const baseline = attr("baseline");
-  const stale = Number(attr("stale") ?? "0");
-  const kindsSkipped = attr("kinds_skipped");
-  const kindsNext = attr("kinds_next");
-  const alsoSkipped = attr("also_skipped");
-  const ingestScope = attr("ingest_scope");
-  const memoryNeed = attr("memory_need");
-  const churn = attr("churn");
-  const content = xml.replace(/<!--[\s\S]*?-->/g, "");
-  const verdictRaw = /<verdict\b[^>]*\bv="([^"]*)"/.exec(content)?.[1];
-  const verdict: CheckOutput["verdict"] =
-    verdictRaw === "block" || verdictRaw === "warn" || verdictRaw === "pass"
-      ? verdictRaw
-      : undefined;
-  return {
-    sha,
-    verdict,
-    gating,
-    regressions,
-    newSymbols,
-    newSymbolRows,
-    baseline,
-    stale,
-    kindsSkipped,
-    kindsNext,
-    alsoSkipped,
-    ingestScope,
-    memoryNeed,
-    churn,
-  };
-};
 
 // ripwire folds a run of paths with equal attributes into one <g pf=> row.
 // PRE{A,B}SUF expands to PREASUF,PREBSUF, and braces nest.
@@ -400,7 +356,10 @@ const checkStatus = (code: number, gating: number): "ok" | "gating" | "partial" 
 const formatCheckExtras = (parsed: ReturnType<typeof parseDelta>): string => {
   const parts: Array<string> = [];
   if (parsed.baseline) parts.push(`baseline=${parsed.baseline}`);
-  if (parsed.stale > 0) parts.push(`stale-acks=${parsed.stale}`);
+  if (parsed.stale.kind === "reported" && parsed.stale.value > 0)
+    parts.push(`stale-acks=${parsed.stale.value}`);
+  if (parsed.scopedOutGating.kind === "reported" && parsed.scopedOutGating.value > 0)
+    parts.push(`outside-gating=${parsed.scopedOutGating.value}`);
   if (parsed.kindsSkipped) parts.push(`kinds_skipped=${parsed.kindsSkipped}`);
   if (parsed.alsoSkipped) parts.push(`also_skipped=${parsed.alsoSkipped}`);
   if (parsed.ingestScope) parts.push(`ingest_scope=${parsed.ingestScope}`);

@@ -1,0 +1,403 @@
+import { describe, expect, test } from "bun:test";
+import {
+  batchLines,
+  parseDelta,
+  parseTestGate,
+  scopeArgOf,
+  testRowPaths,
+} from "../../tools/definitions/search/wire";
+
+const FIXTURES = `${import.meta.dir}/fixtures`;
+
+// ripwire . --test-gate=tools/definitions/search/ripwire.ts --json (exit 4)
+const EXIT4_FIXTURE = "test-gate-exit4.json";
+// ripwire . --test-gate=README.md --json (exit 0)
+const ZERO_FIXTURE = "test-gate-zero.json";
+// ripwire . --test-gate=README.md,no/such.ts --json (exit 6)
+const PARTIAL_FIXTURE = "test-gate-partial.json";
+// ripwire . --quality-delta --scope=tools/definitions/search/* (exit 0)
+const DELTA_XML_FIXTURE = "delta-scoped.xml";
+// ripwire . --quality-delta --scope=tools/definitions/search/* --json (exit 0)
+const DELTA_JSON_FIXTURE = "delta-scoped.json";
+
+const fixture = (name: string) => Bun.file(`${FIXTURES}/${name}`).text();
+
+const parsedGate = (raw: string) => {
+  const parsed = parseTestGate(raw);
+  if (parsed.kind !== "parsed") throw new Error("expected the test gate to parse");
+  return parsed.gate;
+};
+
+const paths64 = Array.from({ length: 64 }, (_, index) => `src/f${index}.ts`);
+const paths65 = Array.from({ length: 65 }, (_, index) => `src/f${index}.ts`);
+
+const verbs = [
+  "for",
+  "grep",
+  "find_symbol",
+  "find_referencing_symbols",
+  "impact",
+  "uses",
+  "mentions",
+  "analyze",
+  "lego",
+  "owners",
+  "cochange",
+  "path_between",
+  "exemplar",
+  "fetch_body",
+  "slice",
+  "edit_check",
+  "callers",
+  "callees",
+];
+
+describe("parseTestGate", () => {
+  test("decodes exit-4 answer with rows, gauges and at", async () => {
+    const gate = parsedGate(await fixture(EXIT4_FIXTURE));
+    expect(gate.changed).toEqual({ kind: "reported", value: 1 });
+    expect(gate.impacted).toEqual({ kind: "reported", value: 22 });
+    expect(gate.tests).toEqual({ kind: "reported", value: 10 });
+    expect(gate.untested).toEqual({ kind: "reported", value: 2 });
+    expect(gate.shownTests).toEqual({ kind: "reported", value: 10 });
+    expect(gate.testsCapped).toEqual({ kind: "reported", value: false });
+    expect(gate.shownUntested).toEqual({ kind: "reported", value: 2 });
+    expect(gate.untestedCapped).toEqual({ kind: "reported", value: false });
+    expect(gate.ccxBar).toEqual({ kind: "reported", value: 15 });
+    expect(gate.runFirst).toEqual({ kind: "reported", value: 8 });
+    expect(gate.graphAmbiguous).toEqual({ kind: "reported", value: 46 });
+    expect(gate.graphUnresolved).toEqual({ kind: "reported", value: 1982 });
+    expect(gate.graphUnindexed).toEqual({ kind: "reported", value: 32 });
+    expect(gate.countsFloor).toEqual({ kind: "reported", value: true });
+    expect(gate.declinedCalls).toEqual({ kind: "reported", value: 5 });
+    expect(gate.at).toEqual({ kind: "reported", value: "44ef5af94+dirty" });
+    expect(gate.testsToRun.kind).toBe("reported");
+    if (gate.testsToRun.kind === "reported") expect(gate.testsToRun.value).toHaveLength(3);
+    expect(gate.untestedBlastRadius.kind).toBe("reported");
+    if (gate.untestedBlastRadius.kind === "reported")
+      expect(gate.untestedBlastRadius.value).toHaveLength(2);
+  });
+
+  test("keeps reported zero distinct from missing", async () => {
+    const gate = parsedGate(await fixture(ZERO_FIXTURE));
+    expect(gate.tests).toEqual({ kind: "reported", value: 0 });
+    expect(gate.impacted).toEqual({ kind: "reported", value: 0 });
+    expect(gate.untested).toEqual({ kind: "reported", value: 0 });
+    expect(gate.shownTests).toEqual({ kind: "reported", value: 0 });
+    expect(gate.shownUntested).toEqual({ kind: "reported", value: 0 });
+    expect(gate.testsCapped).toEqual({ kind: "reported", value: false });
+    expect(gate.untestedCapped).toEqual({ kind: "reported", value: false });
+    expect(gate.runFirst).toEqual({ kind: "missing" });
+    expect(gate.declinedCalls).toEqual({ kind: "missing" });
+    expect(gate.testsToRun).toEqual({ kind: "reported", value: [] });
+    expect(gate.untestedBlastRadius).toEqual({ kind: "reported", value: [] });
+  });
+
+  test("preserves folded p, hops, n and run_unknown", async () => {
+    const gate = parsedGate(await fixture(EXIT4_FIXTURE));
+    const rows = gate.testsToRun;
+    if (rows.kind !== "reported") throw new Error("expected tests_to_run rows");
+    expect(rows.value).toEqual([
+      {
+        p: [
+          "test/durable/lifecycle.test.ts",
+          "test/durable/remaining.test.ts",
+          "test/ripwire-first.test.ts",
+          "test/search/land-gate.test.ts",
+          "test/search/report.test.ts",
+          "test/tools/catalog-routing.test.ts",
+          "test/tools/reachable.test.ts",
+          "test/tools/schema-boundary.test.ts",
+        ],
+        hops: { kind: "reported", value: 1 },
+        n: { kind: "reported", value: 8 },
+        runUnknown: { kind: "reported", value: true },
+      },
+      {
+        p: "test/issues/read.test.ts",
+        hops: { kind: "reported", value: 6 },
+        n: { kind: "missing" },
+        runUnknown: { kind: "reported", value: true },
+      },
+      {
+        p: "test/permissions/tool-gate.test.ts",
+        hops: { kind: "reported", value: 8 },
+        n: { kind: "missing" },
+        runUnknown: { kind: "reported", value: true },
+      },
+    ]);
+    const folded = rows.value[0];
+    const unfolded = rows.value[1];
+    if (folded === undefined || unfolded === undefined)
+      throw new Error("expected three tests_to_run rows");
+    expect(testRowPaths(folded)).toEqual([
+      "test/durable/lifecycle.test.ts",
+      "test/durable/remaining.test.ts",
+      "test/ripwire-first.test.ts",
+      "test/search/land-gate.test.ts",
+      "test/search/report.test.ts",
+      "test/tools/catalog-routing.test.ts",
+      "test/tools/reachable.test.ts",
+      "test/tools/schema-boundary.test.ts",
+    ]);
+    expect(testRowPaths(unfolded)).toEqual(["test/issues/read.test.ts"]);
+  });
+
+  test("decodes untested blast radius rows", async () => {
+    const gate = parsedGate(await fixture(EXIT4_FIXTURE));
+    expect(gate.untestedBlastRadius).toEqual({
+      kind: "reported",
+      value: [
+        { sym: "register", p: "tools/index.ts", l: 25, ccx: 0 },
+        { sym: "update", p: "tools/index.ts", l: 121, ccx: 0 },
+      ],
+    });
+  });
+
+  test("refuses malformed JSON and wrong types", () => {
+    expect(parseTestGate("")).toEqual({ kind: "unparsed" });
+    expect(parseTestGate("not json")).toEqual({ kind: "unparsed" });
+    expect(parseTestGate('{"changed":"one"}')).toEqual({ kind: "unparsed" });
+    expect(parseTestGate('{"tests_to_run":"none"}')).toEqual({ kind: "unparsed" });
+    expect(parseTestGate('{"tests_to_run":[{"p":"a.ts","hops":"1"}]}')).toEqual({
+      kind: "unparsed",
+    });
+    expect(parseTestGate('{"tests_to_run":[{"p":3}]}')).toEqual({ kind: "unparsed" });
+    expect(parseTestGate('{"untested_blast_radius":[{"sym":"x","p":"a.ts","l":1}]}')).toEqual({
+      kind: "unparsed",
+    });
+  });
+
+  test("decodes exit-6 partial", async () => {
+    const gate = parsedGate(await fixture(PARTIAL_FIXTURE));
+    expect(gate.changed).toEqual({ kind: "reported", value: 1 });
+    expect(gate.impacted).toEqual({ kind: "reported", value: 0 });
+    expect(gate.tests).toEqual({ kind: "reported", value: 0 });
+    expect(gate.untested).toEqual({ kind: "reported", value: 0 });
+    expect(gate.ccxBar).toEqual({ kind: "reported", value: 15 });
+    expect(gate.graphAmbiguous).toEqual({ kind: "reported", value: 46 });
+    expect(gate.graphUnresolved).toEqual({ kind: "reported", value: 2000 });
+    expect(gate.graphUnindexed).toEqual({ kind: "reported", value: 32 });
+    expect(gate.countsFloor).toEqual({ kind: "reported", value: true });
+    expect(gate.at).toEqual({ kind: "reported", value: "44ef5af94+dirty" });
+    expect(gate.runFirst).toEqual({ kind: "missing" });
+    expect(gate.declinedCalls).toEqual({ kind: "missing" });
+    expect(gate.testsToRun).toEqual({ kind: "reported", value: [] });
+    expect(gate.untestedBlastRadius).toEqual({ kind: "reported", value: [] });
+  });
+});
+
+describe("parseDelta", () => {
+  test("reads scope/ack attributes from XML", async () => {
+    const delta = parseDelta(await fixture(DELTA_XML_FIXTURE), 0);
+    expect(delta.scope).toEqual({ kind: "reported", value: "tools/definitions/search/*" });
+    expect(delta.scopedOut).toEqual({ kind: "reported", value: 0 });
+    expect(delta.scopedOutGating).toEqual({ kind: "reported", value: 0 });
+    expect(delta.acked).toEqual({ kind: "reported", value: 0 });
+    expect(delta.stale).toEqual({ kind: "reported", value: 46 });
+    expect(delta.staleByKind).toEqual({
+      kind: "reported",
+      value:
+        "api-surface:2,dead-code:1,duplication:24,new-clone-of-reused-helper:13,params:1,short-horizon-churn:5",
+    });
+    expect(delta.staleNext).toEqual({
+      kind: "reported",
+      value: "--quality-delta --scope='tools/definitions/search/*' --show-stale",
+    });
+  });
+
+  test("reads the same from JSON", async () => {
+    const delta = parseDelta(await fixture(DELTA_JSON_FIXTURE), 0);
+    expect(delta.scope).toEqual({ kind: "reported", value: "tools/definitions/search/*" });
+    expect(delta.scopedOut).toEqual({ kind: "reported", value: 0 });
+    expect(delta.scopedOutGating).toEqual({ kind: "reported", value: 0 });
+    expect(delta.acked).toEqual({ kind: "reported", value: 0 });
+    expect(delta.stale).toEqual({ kind: "reported", value: 46 });
+    expect(delta.staleByKind).toEqual({
+      kind: "reported",
+      value:
+        "api-surface:2,dead-code:1,duplication:24,new-clone-of-reused-helper:13,params:1,short-horizon-churn:5",
+    });
+    expect(delta.staleNext).toEqual({
+      kind: "reported",
+      value: "--quality-delta --scope='tools/definitions/search/*' --show-stale --json",
+    });
+  });
+
+  test("missing ack fields stay missing, not zero", () => {
+    const xml =
+      '<quality-delta schema="ripwire.quality-delta/v1" baseline="git-HEAD" at="abc" gating="0" regressions="0" new-symbol="0"></quality-delta>';
+    const fromXml = parseDelta(xml, 0);
+    expect(fromXml.scope).toEqual({ kind: "missing" });
+    expect(fromXml.scopedOut).toEqual({ kind: "missing" });
+    expect(fromXml.scopedOutGating).toEqual({ kind: "missing" });
+    expect(fromXml.acked).toEqual({ kind: "missing" });
+    expect(fromXml.stale).toEqual({ kind: "missing" });
+    expect(fromXml.staleByKind).toEqual({ kind: "missing" });
+    expect(fromXml.staleNext).toEqual({ kind: "missing" });
+
+    const json = JSON.stringify({
+      baseline: "git-HEAD",
+      at: "abc",
+      gating: 0,
+      regressions: 0,
+      "new-symbol": 0,
+    });
+    const fromJson = parseDelta(json, 0);
+    expect(fromJson.scope).toEqual({ kind: "missing" });
+    expect(fromJson.scopedOut).toEqual({ kind: "missing" });
+    expect(fromJson.scopedOutGating).toEqual({ kind: "missing" });
+    expect(fromJson.acked).toEqual({ kind: "missing" });
+    expect(fromJson.stale).toEqual({ kind: "missing" });
+    expect(fromJson.staleByKind).toEqual({ kind: "missing" });
+    expect(fromJson.staleNext).toEqual({ kind: "missing" });
+  });
+
+  test("keeps today's header fields and new-symbol rows", async () => {
+    const xml = parseDelta(await fixture(DELTA_XML_FIXTURE), 0);
+    expect(xml.sha).toBe("44ef5af94+dirty");
+    expect(xml.verdict).toBe("pass");
+    expect(xml.gating).toBe(0);
+    expect(xml.regressions).toBe(0);
+    expect(xml.newSymbols).toBe(0);
+    expect(xml.newSymbolRows).toEqual([]);
+    expect(xml.baseline).toBe("git-HEAD");
+    expect(xml.kindsSkipped).toBeUndefined();
+    expect(xml.kindsNext).toBeUndefined();
+    expect(xml.alsoSkipped).toBeUndefined();
+    expect(xml.ingestScope).toBeUndefined();
+    expect(xml.memoryNeed).toBeUndefined();
+    expect(xml.churn).toBeUndefined();
+
+    const xmlWithRows = parseDelta(
+      '<quality-delta baseline="git-HEAD" at="abc" gating="0" regressions="1" new-symbol="2"><r kind="dead-code" sym="fresh" p="tools/x.ts" l="3" origin="new-symbol" gating="0"/><r origin="new-symbol" kind="duplication"><x/></r><r kind="dead-code" origin="preexisting-worse" p="tools/y.ts"/></quality-delta>',
+      0,
+    );
+    expect(xmlWithRows.sha).toBe("abc");
+    expect(xmlWithRows.gating).toBe(0);
+    expect(xmlWithRows.regressions).toBe(1);
+    expect(xmlWithRows.newSymbols).toBe(2);
+    expect(xmlWithRows.newSymbolRows).toEqual([
+      '<r kind="dead-code" sym="fresh" p="tools/x.ts" l="3" origin="new-symbol" gating="0"/>',
+      '<r origin="new-symbol" kind="duplication"><x/></r>',
+    ]);
+
+    const json = parseDelta(await fixture(DELTA_JSON_FIXTURE), 0);
+    expect(json.sha).toBe("44ef5af94+dirty");
+    expect(json.verdict).toBeUndefined();
+    expect(json.gating).toBe(0);
+    expect(json.regressions).toBe(0);
+    expect(json.newSymbols).toBe(0);
+    expect(json.newSymbolRows).toEqual([]);
+    expect(json.baseline).toBe("git-HEAD");
+
+    const jsonWithRows = parseDelta(
+      JSON.stringify({
+        at: "abc",
+        gating: 0,
+        "new-symbol": 1,
+        r: [
+          { origin: "new-symbol", kind: "dead-code", sym: "fresh", p: "tools/x.ts", l: 3 },
+          { origin: "preexisting-worse", kind: "dead-code", sym: "old", p: "tools/y.ts", l: 4 },
+        ],
+      }),
+      0,
+    );
+    expect(jsonWithRows.newSymbolRows).toHaveLength(1);
+  });
+});
+
+describe("scopeArgOf", () => {
+  test("joins sorted unique paths as CSV", () => {
+    expect(
+      scopeArgOf([
+        "tools/definitions/search/ripwire.ts",
+        "tools/definitions/search/wire.ts",
+        "tools/definitions/search/ripwire.ts",
+      ]),
+    ).toBe("tools/definitions/search/ripwire.ts,tools/definitions/search/wire.ts");
+    expect(scopeArgOf(["b.ts", "a.ts"])).toBe("a.ts,b.ts");
+  });
+
+  test("returns undefined for empty and over 64 paths", () => {
+    expect(scopeArgOf([])).toBeUndefined();
+    expect(scopeArgOf(paths65)).toBeUndefined();
+  });
+
+  test("returns undefined on comma, star, question, bracket, whitespace and XML metacharacters", () => {
+    const invalid = [
+      "tools/a,b.ts",
+      "tools/*.ts",
+      "tools/?.ts",
+      "tools/[a].ts",
+      "tools/a]b.ts",
+      "tools/a b.ts",
+      "tools/a\tb.ts",
+      "tools/a\nb.ts",
+      "tools/a<b.ts",
+      "tools/a>b.ts",
+      "tools/a&b.ts",
+      'tools/a"b.ts',
+      "tools/a'b.ts",
+    ];
+    for (const path of invalid) {
+      expect(scopeArgOf(["tools/ok.ts", path])).toBeUndefined();
+    }
+  });
+
+  test("returns undefined for exact diff", () => {
+    expect(scopeArgOf(["diff"])).toBeUndefined();
+    expect(scopeArgOf(["diff", "tools/ok.ts"])).toBeUndefined();
+  });
+
+  test("accepts 64 paths", () => {
+    expect(scopeArgOf(paths64)).toBe(paths64.join(","));
+  });
+});
+
+describe("batchLines", () => {
+  test("builds newline-delimited verb:arg payload", () => {
+    expect(
+      batchLines([
+        { verb: "for", arg: "a.ts" },
+        { verb: "grep", arg: "needle" },
+      ]),
+    ).toEqual({ ok: true, payload: "for:a.ts\ngrep:needle", count: 2 });
+  });
+
+  test("accepts all 18 verbs", () => {
+    expect(verbs).toHaveLength(18);
+    const queries = verbs.map((verb, index) => ({ verb, arg: `arg-${index}` }));
+    const batches = [queries.slice(0, 8), queries.slice(8, 16), queries.slice(16)];
+    for (const batch of batches) {
+      const built = batchLines(batch);
+      expect(built.ok).toBe(true);
+      if (built.ok) {
+        expect(built.count).toBe(batch.length);
+        expect(built.payload).toBe(batch.map(({ verb, arg }) => `${verb}:${arg}`).join("\n"));
+      }
+    }
+  });
+
+  test("rejects empty, over 8, unknown verb, empty arg, newline, CR", () => {
+    expect(batchLines([])).toMatchObject({ ok: false, why: "empty" });
+    expect(
+      batchLines(Array.from({ length: 9 }, (_, index) => ({ verb: "for", arg: `f${index}.ts` }))),
+    ).toMatchObject({ ok: false, why: "too-many" });
+    expect(batchLines([{ verb: "nope", arg: "x" }])).toMatchObject({
+      ok: false,
+      why: "unknown-verb",
+    });
+    expect(batchLines([{ verb: "for", arg: "" }])).toMatchObject({ ok: false, why: "empty-arg" });
+    expect(batchLines([{ verb: "for", arg: "a\nb" }])).toMatchObject({ ok: false, why: "newline" });
+    expect(batchLines([{ verb: "for", arg: "a\rb" }])).toMatchObject({ ok: false, why: "newline" });
+  });
+
+  test("keeps a colon in the arg", () => {
+    expect(batchLines([{ verb: "for", arg: "a:b" }])).toEqual({
+      ok: true,
+      payload: "for:a:b",
+      count: 1,
+    });
+  });
+});
