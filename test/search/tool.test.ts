@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { Effect, Schema } from "effect";
 import { search } from "../../tools/definitions/search";
-import { CONTRACT } from "../../tools/definitions/search/contract";
+import { CONTRACT, SearchInput, SearchOutput } from "../../tools/definitions/search/contract";
 import { RipwireInput, RipwireOutput } from "../../tools/definitions/search/ripwire";
 import {
   cleanupDirs,
@@ -581,5 +581,441 @@ describe("ripwire wire optionalKey boundary", () => {
     };
     expect(Schema.decodeUnknownOption(RipwireOutput)(withUndefined)._tag).toBe("None");
     expect(() => Schema.encodeSync(RipwireOutput)(withUndefined as never)).toThrow();
+  });
+});
+
+describe("graph verbs", () => {
+  const atNote = "`at` needs FILE:LINE, for example src/a.ts:12.";
+
+  const argsBin = () =>
+    makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+printf '%s' "args:$*"
+exit 0
+`);
+
+  test("each graph key runs its flag with the matching verb and reason", async () => {
+    const dir = tempDir();
+    const bin = await argsBin();
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const cases: ReadonlyArray<{
+        readonly input: typeof SearchInput.Type;
+        readonly verb: (typeof SearchOutput.Type)["verb"];
+        readonly reason: string;
+        readonly expectedArgs: string;
+      }> = [
+        {
+          input: { impact: "parseAffected" },
+          verb: "impact",
+          reason: "impact",
+          expectedArgs: "--impact=parseAffected",
+        },
+        {
+          input: { uses: "parseAffected" },
+          verb: "uses",
+          reason: "uses",
+          expectedArgs: "--uses=parseAffected",
+        },
+        {
+          input: { around: "parseAffected" },
+          verb: "around",
+          reason: "around",
+          expectedArgs: "--around=parseAffected",
+        },
+        {
+          input: { at: "tools/definitions/search/policy.ts:1385" },
+          verb: "at",
+          reason: "at",
+          expectedArgs: "--at=tools/definitions/search/policy.ts:1385",
+        },
+      ];
+      for (const [index, entry] of cases.entries()) {
+        const result = await Effect.runPromise(
+          tool.execute(entry.input, calling(`call_graph_verb_${index}`)),
+        );
+        expect(result.output?.status).toBe("answered");
+        expect(result.output?.verb).toBe(entry.verb);
+        expect(result.output?.reason).toBe(entry.reason);
+        expect(result.output?.command).toBe(`${bin} ${dir} ${entry.expectedArgs}`);
+        expect(result.output?.answer).toBe(`args:${dir} ${entry.expectedArgs}`);
+      }
+    });
+  });
+
+  test("graph keys ignore budget and page and never add limit or widening flags", async () => {
+    const dir = tempDir();
+    const bin = await argsBin();
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const result = await Effect.runPromise(
+        tool.execute(
+          { impact: "parseAffected", budget: 1500, page: 2 },
+          calling("call_graph_no_budget_page"),
+        ),
+      );
+      expect(result.output?.status).toBe("answered");
+      expect(result.output?.command).toBe(`${bin} ${dir} --impact=parseAffected`);
+      expect(result.output?.command).not.toContain("--token-budget");
+      expect(result.output?.command).not.toContain("--page-bytes");
+      expect(result.output?.command).not.toContain("--limit");
+    });
+  });
+
+  test("fixed precedence: at wins, impact beats query, and query plus pattern stays for", async () => {
+    const dir = tempDir();
+    const bin = await argsBin();
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const all = await Effect.runPromise(
+        tool.execute(
+          {
+            at: "src/a.ts:12",
+            impact: "imp",
+            uses: "use",
+            around: "ar",
+            expand: "ex",
+            query: "q",
+            pattern: "p",
+          },
+          calling("call_precedence_all"),
+        ),
+      );
+      expect(all.output?.verb).toBe("at");
+      expect(all.output?.reason).toBe("at");
+      expect(all.output?.command).toBe(`${bin} ${dir} --at=src/a.ts:12`);
+
+      const impactOverUses = await Effect.runPromise(
+        tool.execute({ impact: "imp", uses: "use" }, calling("call_precedence_impact_uses")),
+      );
+      expect(impactOverUses.output?.verb).toBe("impact");
+      expect(impactOverUses.output?.reason).toBe("impact");
+      expect(impactOverUses.output?.command).toBe(`${bin} ${dir} --impact=imp`);
+
+      const usesOverAround = await Effect.runPromise(
+        tool.execute({ uses: "use", around: "ar" }, calling("call_precedence_uses_around")),
+      );
+      expect(usesOverAround.output?.verb).toBe("uses");
+      expect(usesOverAround.output?.reason).toBe("uses");
+      expect(usesOverAround.output?.command).toBe(`${bin} ${dir} --uses=use`);
+
+      const aroundOverExpand = await Effect.runPromise(
+        tool.execute({ around: "ar", expand: "ex" }, calling("call_precedence_around_expand")),
+      );
+      expect(aroundOverExpand.output?.verb).toBe("around");
+      expect(aroundOverExpand.output?.reason).toBe("around");
+      expect(aroundOverExpand.output?.command).toBe(`${bin} ${dir} --around=ar`);
+
+      const expandOverQuery = await Effect.runPromise(
+        tool.execute({ expand: "ex", query: "q" }, calling("call_precedence_expand_query")),
+      );
+      expect(expandOverQuery.output?.verb).toBe("expand");
+      expect(expandOverQuery.output?.reason).toBe("expand");
+      expect(expandOverQuery.output?.command).toBe(`${bin} ${dir} --expand=ex`);
+
+      const impactOverQuery = await Effect.runPromise(
+        tool.execute({ impact: "imp", query: "q" }, calling("call_precedence_impact_query")),
+      );
+      expect(impactOverQuery.output?.verb).toBe("impact");
+      expect(impactOverQuery.output?.reason).toBe("impact");
+      expect(impactOverQuery.output?.command).toBe(`${bin} ${dir} --impact=imp`);
+
+      const task = await Effect.runPromise(
+        tool.execute({ query: "q", pattern: "p" }, calling("call_precedence_query_pattern")),
+      );
+      expect(task.output?.verb).toBe("for");
+      expect(task.output?.reason).toBe("query");
+      expect(task.output?.command).toBe(`${bin} ${dir} --for=q`);
+
+      const literal = await Effect.runPromise(
+        tool.execute({ pattern: "p" }, calling("call_precedence_pattern")),
+      );
+      expect(literal.output?.verb).toBe("grep");
+      expect(literal.output?.reason).toBe("pattern");
+      expect(literal.output?.command).toBe(`${bin} ${dir} --grep=p --limit=50`);
+    });
+  });
+
+  test("path scopes the root operand for every graph verb", async () => {
+    const dir = tempDir();
+    const bin = await argsBin();
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const cases: ReadonlyArray<{
+        readonly input: typeof SearchInput.Type;
+        readonly expectedArgs: string;
+      }> = [
+        {
+          input: { impact: "parseAffected", path: "tools/definitions/search" },
+          expectedArgs: "tools/definitions/search --impact=parseAffected",
+        },
+        {
+          input: { uses: "parseAffected", path: "tools/definitions/search" },
+          expectedArgs: "tools/definitions/search --uses=parseAffected",
+        },
+        {
+          input: { around: "parseAffected", path: "tools/definitions/search" },
+          expectedArgs: "tools/definitions/search --around=parseAffected",
+        },
+        {
+          input: { at: "src/a.ts:12", path: "src" },
+          expectedArgs: "src --at=src/a.ts:12",
+        },
+      ];
+      for (const [index, entry] of cases.entries()) {
+        const result = await Effect.runPromise(
+          tool.execute(entry.input, calling(`call_graph_path_${index}`)),
+        );
+        expect(result.output?.status).toBe("answered");
+        expect(result.output?.command).toBe(`${bin} ${dir}/${entry.expectedArgs}`);
+      }
+    });
+  });
+
+  test("blank and whitespace selectors refuse as invalid-arg without a search spawn", async () => {
+    const dir = tempDir();
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+touch "${0}.ran"
+echo "search must not run" >&2
+exit 1
+`);
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const cases: ReadonlyArray<{
+        readonly input: typeof SearchInput.Type;
+        readonly note: string;
+      }> = [
+        { input: { impact: "" }, note: "`impact` needs a non-empty symbol selector." },
+        { input: { impact: "   " }, note: "`impact` needs a non-empty symbol selector." },
+        { input: { impact: " \t " }, note: "`impact` needs a non-empty symbol selector." },
+        { input: { uses: "" }, note: "`uses` needs a non-empty symbol selector." },
+        { input: { uses: "   " }, note: "`uses` needs a non-empty symbol selector." },
+        { input: { around: "" }, note: "`around` needs a non-empty symbol selector." },
+        { input: { around: "   " }, note: "`around` needs a non-empty symbol selector." },
+        { input: { at: "" }, note: atNote },
+        { input: { at: "   " }, note: atNote },
+        { input: { at: " \t " }, note: atNote },
+      ];
+      for (const [index, entry] of cases.entries()) {
+        const result = await Effect.runPromise(
+          tool.execute(entry.input, calling(`call_graph_blank_${index}`)),
+        );
+        expect(result.output?.status).toBe("refused");
+        expect(result.output?.reason).toBe("invalid-arg");
+        expect(result.output?.command).toBe("");
+        expect(result.output?.answer).toBe("");
+        expect(result.output?.note).toBe(entry.note);
+      }
+      expect(await Bun.file(`${bin}.ran`).exists()).toBe(false);
+    });
+  });
+
+  test("newlines and carriage returns refuse as invalid-arg without a search spawn", async () => {
+    const dir = tempDir();
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+touch "${0}.ran"
+echo "search must not run" >&2
+exit 1
+`);
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const cases: ReadonlyArray<{
+        readonly input: typeof SearchInput.Type;
+        readonly note: string;
+      }> = [
+        {
+          input: { impact: "parse\nAffected" },
+          note: "`impact` must not contain a newline.",
+        },
+        {
+          input: { impact: "parse\rAffected" },
+          note: "`impact` must not contain a newline.",
+        },
+        {
+          input: { uses: "parse\nAffected" },
+          note: "`uses` must not contain a newline.",
+        },
+        {
+          input: { uses: "parse\rAffected" },
+          note: "`uses` must not contain a newline.",
+        },
+        {
+          input: { around: "parse\nAffected" },
+          note: "`around` must not contain a newline.",
+        },
+        {
+          input: { around: "parse\rAffected" },
+          note: "`around` must not contain a newline.",
+        },
+        {
+          input: { at: "src/a.ts:12\n" },
+          note: "`at` must not contain a newline.",
+        },
+        {
+          input: { at: "src/a.ts:12\r" },
+          note: "`at` must not contain a newline.",
+        },
+      ];
+      for (const [index, entry] of cases.entries()) {
+        const result = await Effect.runPromise(
+          tool.execute(entry.input, calling(`call_graph_newline_${index}`)),
+        );
+        expect(result.output?.status).toBe("refused");
+        expect(result.output?.reason).toBe("invalid-arg");
+        expect(result.output?.command).toBe("");
+        expect(result.output?.answer).toBe("");
+        expect(result.output?.note).toBe(entry.note);
+      }
+      expect(await Bun.file(`${bin}.ran`).exists()).toBe(false);
+    });
+  });
+
+  test("malformed at selectors refuse as invalid-arg without a search spawn", async () => {
+    const dir = tempDir();
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+touch "${0}.ran"
+echo "search must not run" >&2
+exit 1
+`);
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const malformed = ["a", "a:", "a:0", "a:-1", "a:1.5", ":12"];
+      for (const [index, location] of malformed.entries()) {
+        const result = await Effect.runPromise(
+          tool.execute({ at: location }, calling(`call_graph_bad_at_${index}`)),
+        );
+        expect(result.output?.status).toBe("refused");
+        expect(result.output?.reason).toBe("invalid-arg");
+        expect(result.output?.command).toBe("");
+        expect(result.output?.answer).toBe("");
+        expect(result.output?.note).toBe(atNote);
+      }
+      expect(await Bun.file(`${bin}.ran`).exists()).toBe(false);
+    });
+  });
+
+  test("an unresolved selector exit 1 is refused and keeps the answer and stderr note", async () => {
+    const dir = tempDir();
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+printf '%s' '<impact symbol="no_such_symbol_xyz" found="0" covered_d="0"/>'
+echo "no symbol no_such_symbol_xyz in the code index" >&2
+exit 1
+`);
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const result = await Effect.runPromise(
+        tool.execute({ impact: "no_such_symbol_xyz" }, calling("call_graph_unresolved")),
+      );
+      expect(result.output?.status).toBe("refused");
+      expect(result.output?.verb).toBe("impact");
+      expect(result.output?.reason).toBe("impact");
+      expect(result.output?.command).toBe(`${bin} ${dir} --impact=no_such_symbol_xyz`);
+      expect(result.output?.answer).toBe(
+        '<impact symbol="no_such_symbol_xyz" found="0" covered_d="0"/>',
+      );
+      expect(result.output?.note).toBe("no symbol no_such_symbol_xyz in the code index");
+      expect(result.content).toBe(
+        '<impact symbol="no_such_symbol_xyz" found="0" covered_d="0"/>\n[no symbol no_such_symbol_xyz in the code index]',
+      );
+    });
+  });
+
+  test("exit 0 with empty stdout is empty, not refused", async () => {
+    const dir = tempDir();
+    const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+exit 0
+`);
+    await withBinary(bin, async () => {
+      const tool = search(contextAt(dir));
+      const result = await Effect.runPromise(
+        tool.execute({ impact: "parseAffected" }, calling("call_graph_empty")),
+      );
+      expect(result.output?.status).toBe("empty");
+      expect(result.output?.verb).toBe("impact");
+      expect(result.output?.reason).toBe("impact");
+      expect(result.output?.command).toBe(`${bin} ${dir} --impact=parseAffected`);
+      expect(result.output?.answer).toBe("");
+      expect(result.output?.note).toContain("No hits in the indexed tree");
+    });
+  });
+
+  test("SearchInput decodes every graph key and refuses explicit undefined", () => {
+    const encoded = Schema.encodeSync(SearchInput)({}) as Record<string, unknown>;
+    const cases: ReadonlyArray<{
+      readonly key: "impact" | "uses" | "around" | "at";
+      readonly value: string;
+    }> = [
+      { key: "impact", value: "parseAffected" },
+      { key: "uses", value: "parseAffected" },
+      { key: "around", value: "parseAffected" },
+      { key: "at", value: "src/a.ts:12" },
+    ];
+    for (const entry of cases) {
+      expect(entry.key in encoded).toBe(false);
+      const decoded = Schema.decodeUnknownOption(SearchInput)({ [entry.key]: entry.value });
+      expect(decoded._tag).toBe("Some");
+      if (decoded._tag === "Some") {
+        expect((decoded.value as Record<string, unknown>)[entry.key]).toBe(entry.value);
+      }
+      const round = Schema.encodeSync(SearchInput)({ [entry.key]: entry.value } as never) as Record<
+        string,
+        unknown
+      >;
+      expect(round[entry.key]).toBe(entry.value);
+      expect(Schema.decodeUnknownOption(SearchInput)({ [entry.key]: undefined })._tag).toBe("None");
+      expect(() => Schema.encodeSync(SearchInput)({ [entry.key]: undefined } as never)).toThrow();
+    }
+  });
+
+  test("SearchOutput accepts all four graph verbs and refuses explicit undefined", () => {
+    const base = {
+      tool: "spectre_search" as const,
+      status: "answered" as const,
+      command: "ripwire --impact=parseAffected",
+      answer: "<impact/>",
+      reason: "impact",
+    };
+    const verbs = ["impact", "uses", "around", "at"] as const;
+    for (const verb of verbs) {
+      const decoded = Schema.decodeUnknownOption(SearchOutput)({ ...base, verb });
+      expect(decoded._tag).toBe("Some");
+      if (decoded._tag === "Some") expect(decoded.value.verb).toBe(verb);
+      const encoded = Schema.encodeSync(SearchOutput)({ ...base, verb });
+      expect(encoded.verb).toBe(verb);
+    }
+    expect(Schema.decodeUnknownOption(SearchOutput)({ ...base, verb: "bogus" })._tag).toBe("None");
+    expect(
+      Schema.decodeUnknownOption(SearchOutput)({ ...base, verb: "impact", note: undefined })._tag,
+    ).toBe("None");
+    expect(
+      Schema.decodeUnknownOption(SearchOutput)({ ...base, verb: "impact", rerouted: undefined })
+        ._tag,
+    ).toBe("None");
+    expect(() =>
+      Schema.encodeSync(SearchOutput)({ ...base, verb: "impact", note: undefined } as never),
+    ).toThrow();
   });
 });

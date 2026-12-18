@@ -274,6 +274,45 @@ describe("a completed search is a lookup", () => {
   });
 });
 
+describe("a graph search records its selector text", () => {
+  test("each graph key stores its symbol or location as the asked text", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const cases: ReadonlyArray<{
+        readonly key: string;
+        readonly input: Record<string, string>;
+        readonly selector: string;
+      }> = [
+        { key: "impact", input: { impact: "parseAffected" }, selector: "parseAffected" },
+        { key: "uses", input: { uses: "parseAffected" }, selector: "parseAffected" },
+        { key: "around", input: { around: "parseAffected" }, selector: "parseAffected" },
+        { key: "at", input: { at: "src/a.ts:12" }, selector: "src/a.ts:12" },
+      ];
+      for (const entry of cases) {
+        const name = `ses_measure_graph_${entry.key}`;
+        await Effect.runPromise(
+          after.callback(
+            afterEvent("spectre_search", entry.input, name, `call_m_graph_${entry.key}`, {
+              status: "answered",
+            }),
+          ),
+        );
+
+        const memory = memories.get(Session.ID.make(name));
+        expect(memory?.touched).toBe(1);
+        expect(memory?.asked.get(entry.selector)).toEqual({
+          kind: "answered",
+          outcome: "answered",
+        });
+        expect((await stored(after, name))?.lookups).toBe(1);
+        expect((await stored(after, name))?.outcome).toBe("answered");
+        memories.delete(Session.ID.make(name));
+      }
+    });
+  });
+});
+
 describe("a ripwire lookup records its measurement", () => {
   test("a shell ripwire delta counts a lookup and leaves measured unchanged", async () => {
     const bin = await makeBin(READY_BIN);

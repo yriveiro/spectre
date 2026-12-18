@@ -4,7 +4,7 @@ import { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
 import { CONTRACT, INSTALL, type SearchInputValue, type SearchOutput } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
-import { argv, type Health, type Route } from "./policy";
+import { argv, type Health, type SearchRoute } from "./policy";
 import { probeWith } from "./probe";
 import { rootOf } from "./root";
 import { type RunResult, run, scope } from "./run";
@@ -13,14 +13,62 @@ import { reroutedOf } from "./state";
 type SearchResult = Tool.Result<typeof SearchOutput>;
 
 interface SelectedRoute {
-  readonly route: Route;
-  readonly verb: "for" | "grep" | "regex" | "expand";
+  readonly route: SearchRoute;
+  readonly verb: (typeof SearchOutput.Type)["verb"];
   readonly reason: string;
 }
 
 const HEADER_AT = 8_192;
 
+const GRAPH_KEYS = ["at", "impact", "uses", "around"] as const;
+
+const atProblem = (location: string): string | undefined => {
+  if (location.trim() === "") return "`at` needs FILE:LINE, for example src/a.ts:12.";
+  if (location.includes("\n") || location.includes("\r")) return "`at` must not contain a newline.";
+  const colon = location.lastIndexOf(":");
+  if (colon === -1) return "`at` needs FILE:LINE, for example src/a.ts:12.";
+  const file = location.slice(0, colon);
+  const line = location.slice(colon + 1);
+  if (file === "" || !/^[1-9][0-9]*$/.test(line)) {
+    return "`at` needs FILE:LINE, for example src/a.ts:12.";
+  }
+  return undefined;
+};
+
+const argProblemOf = (input: SearchInputValue): string | undefined => {
+  for (const key of GRAPH_KEYS) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (key === "at") {
+      const problem = atProblem(value);
+      if (problem !== undefined) return problem;
+      continue;
+    }
+    if (value.trim() === "") return `\`${key}\` needs a non-empty symbol selector.`;
+    if (value.includes("\n") || value.includes("\r")) {
+      return `\`${key}\` must not contain a newline.`;
+    }
+  }
+  return undefined;
+};
+
 const routeOf = (input: SearchInputValue): SelectedRoute | undefined => {
+  if (input.at !== undefined && input.at !== "") {
+    return { route: { kind: "at", location: input.at }, verb: "at", reason: "at" };
+  }
+  if (input.impact !== undefined && input.impact !== "") {
+    return {
+      route: { kind: "impact", symbol: input.impact },
+      verb: "impact",
+      reason: "impact",
+    };
+  }
+  if (input.uses !== undefined && input.uses !== "") {
+    return { route: { kind: "uses", symbol: input.uses }, verb: "uses", reason: "uses" };
+  }
+  if (input.around !== undefined && input.around !== "") {
+    return { route: { kind: "around", symbol: input.around }, verb: "around", reason: "around" };
+  }
   if (input.expand !== undefined && input.expand !== "") {
     return { route: { kind: "expand", symbol: input.expand }, verb: "expand", reason: "expand" };
   }
@@ -162,7 +210,7 @@ const runSearchRoute = Effect.fn("spectre.search.route")(function* (params: {
   readonly sessionID: string;
   readonly root: string;
   readonly scoped: string;
-  readonly route: Route;
+  readonly route: SearchRoute;
   readonly budget?: number;
   readonly page?: number;
   readonly fresh?: boolean;
@@ -243,6 +291,9 @@ const runSearch = (ctx: Plugin.Context) =>
     if (input.page !== undefined && (!Number.isInteger(input.page) || input.page < 1)) {
       return refusedOutput("invalid-page", "`page` must be a positive integer.");
     }
+
+    const problem = argProblemOf(input);
+    if (problem !== undefined) return refusedOutput("invalid-arg", problem);
 
     const selected = routeOf(input);
     if (selected === undefined) {

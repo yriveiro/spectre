@@ -58,6 +58,19 @@ export const SearchInput = Schema.Struct({
     description:
       "Symbol selector (such as path:name or path::scope::name) to fetch a symbol body via ripwire --expand. A long body comes as its first window; the answer's `next=` serves the rest and `full_next=` the whole body.",
   }),
+  impact: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Transitive blast radius of a symbol: what breaks if it changes, with `covered_d=` and `stop=`.",
+  }),
+  uses: Schema.optionalKey(Schema.String).annotate({
+    description: "Every read, write, import and extend of a symbol, grouped by role.",
+  }),
+  around: Schema.optionalKey(Schema.String).annotate({
+    description: "Ego graph around a symbol at the default depth and fanout.",
+  }),
+  at: Schema.optionalKey(Schema.String).annotate({
+    description: "Enclosing definitions at FILE:LINE, outermost first.",
+  }),
   kind: Schema.optionalKey(Schema.Literals(["task", "literal", "regex"])).annotate({
     description: "How to read `pattern`. `query` is always a task. Omit for a literal.",
   }),
@@ -95,9 +108,18 @@ export const SearchInput = Schema.Struct({
 
 export const SearchOutput = Schema.Struct({
   tool: Schema.Literals(["spectre_search"]),
-  verb: Schema.Literals(["for", "grep", "regex", "expand"]).annotate({
+  verb: Schema.Literals([
+    "for",
+    "grep",
+    "regex",
+    "expand",
+    "impact",
+    "uses",
+    "around",
+    "at",
+  ]).annotate({
     description:
-      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body.",
+      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body, `impact` a blast radius, `uses` every reference, `around` an ego graph, `at` enclosing definitions.",
   }),
   status: Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
   command: Schema.String.annotate({

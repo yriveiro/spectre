@@ -184,7 +184,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `prose` | `{ idempotent: true }` | `read` | Check Markdown against ASD-STE100 and a dictionary. | `tools/definitions/prose/index.ts:10` |
 | `ripwire` | `true` | absent | Run quality-delta, test-gate, and usage audits. | `tools/definitions/search/ripwire.ts:804` |
 | `routing` | `true` | `edit` | Resolve subagent models from `spectre.json` profiles. | `tools/definitions/routing/index.ts:11` |
-| `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/service.ts:196` |
+| `search` | `false` | `read` | Direct code search as `spectre_search`. | `tools/definitions/search/index.ts:13` |
 | `skills` | `{ idempotent: true }` | `read` | Search, list, and inspect Spectre skills by BM25. | `tools/definitions/skills/index.ts:9` |
 | `solidjs` | `{ idempotent: true }` | `read` | Detect Solid 1 or 2 and audit JSX reactivity. | `tools/definitions/solidjs/index.ts:22` |
 | `stack` | `{ idempotent: true }` | `read` | Evaluate stacked pull requests for merge order. | `tools/definitions/stack/index.ts:11` |
@@ -196,13 +196,17 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 ### `spectre_search`
 
 - **Kind:** tool (`codemode: false`)
-- **Signature:** `export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({ ... })` (`tools/definitions/search/service.ts:196`)
+- **Signature:** `export const search = (ctx: Plugin.Context): Tool.Info<typeof SearchInput, typeof SearchOutput> => ({ ... })` (`tools/definitions/search/index.ts:13`)
 
 | Parameter | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `query` | `string` | no | A code question in words, answered with the enclosing symbol. |
 | `pattern` | `string` | no | A symbol, literal, or regex already in hand. |
 | `expand` | `string` | no | A symbol selector such as `path:name`. Returns the body. |
+| `impact` | `string` | no | A symbol selector. Returns the transitive blast radius with `covered_d=` and `stop=`. |
+| `uses` | `string` | no | A symbol selector. Returns every read, write, import and extend, grouped by role. |
+| `around` | `string` | no | A symbol selector. Returns the ego graph at the default depth and fanout. |
+| `at` | `string` | no | A `FILE:LINE` selector. Returns the enclosing definitions, outermost first. |
 | `kind` | `"task" \| "literal" \| "regex"` | no | How to read `pattern`. A `query` is always a task. |
 | `path` | `string` | no | Scopes the search to a path inside the project root. |
 | `budget` | `number` | no | Token budget for a task answer. A positive integer. |
@@ -213,8 +217,8 @@ Measured totals: 19 registered, 18 Code Mode tools, 1 direct tool, 8 idempotent,
 | `caseSensitive` | `boolean` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 | `limit` | `number` | no | Declared for a rerouted `ripgrep` payload and ignored. |
 
-- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:90`).
-- **Errors:** a status of `refused` with `outside-root`, `invalid-budget`, `invalid-page`, or `empty-query` in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/index.ts:13`).
+- **Returns:** the `SearchOutput` struct, with `tool`, `verb`, `status`, `command`, `answer`, `reason`, and optional `rerouted` and `note`. Each field is a literal or a string (`tools/definitions/search/contract.ts:109`). `verb` is one of `for`, `grep`, `regex`, `expand`, `impact`, `uses`, `around`, or `at`.
+- **Errors:** a status of `refused` with `outside-root` (`tools/definitions/search/service.ts:270`), `invalid-budget` or `invalid-page` (`tools/definitions/search/service.ts:288`), `invalid-arg` (`tools/definitions/search/service.ts:295`), or `empty-query` (`tools/definitions/search/service.ts:299`) in the `reason` field. The status is `absent` when the ripwire probe is not ready (`tools/definitions/search/service.ts:131`).
 
 ## 6. Lifecycle
 
@@ -249,8 +253,9 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 | The model sends JSON to a class-instance schema | the call fails with formatted input issues | declare a JSON-safe schema | OpenCode `v2.6.3` `packages/core/src/tool/runtime.ts:140-145` |
 | A program calls a path the catalog does not hold | `UnknownTool` diagnostic inside `execute` | find the tool with `search` | `node_modules/@opencode/codemode/dist/codemode/codemode.d.ts:96` |
 | A suspend lands during a writer call | the suspend fails and the run continues | end the writer call first | `node_modules/psychoscript/dist/host-function.d.ts:46` |
-| `spectre_search` gets a path outside the root | `refused` with the `outside-root` reason | pass a path inside the project | `tools/definitions/search/service.ts:211` |
-| `spectre_search` gets a non-integer `budget` or `page` | `refused` with the `invalid-budget` or `invalid-page` reason | send a positive integer | `tools/definitions/search/index.ts:13` |
+| `spectre_search` gets a path outside the root | `refused` with the `outside-root` reason | pass a path inside the project | `tools/definitions/search/service.ts:270` |
+| `spectre_search` gets a non-integer `budget` or `page` | `refused` with the `invalid-budget` or `invalid-page` reason | send a positive integer | `tools/definitions/search/service.ts:288` |
+| `spectre_search` gets a blank, multiline, or malformed graph selector | `refused` with the `invalid-arg` reason, and no spawn | send a non-empty symbol or `FILE:LINE` | `tools/definitions/search/service.ts:295` |
 
 ## 8. Evidence
 

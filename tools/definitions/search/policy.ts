@@ -18,6 +18,14 @@ export type Route =
   | { readonly kind: "regex"; readonly pattern: string }
   | { readonly kind: "expand"; readonly symbol: string };
 
+export type GraphRoute =
+  | { readonly kind: "impact"; readonly symbol: string }
+  | { readonly kind: "uses"; readonly symbol: string }
+  | { readonly kind: "around"; readonly symbol: string }
+  | { readonly kind: "at"; readonly location: string };
+
+export type SearchRoute = Route | GraphRoute;
+
 export type AllowWhy = "plain-text" | "too-broad" | "already-asked" | "no-instrument";
 export type JudgeVerdict =
   | { readonly kind: "allow"; readonly why: AllowWhy }
@@ -1372,7 +1380,7 @@ export const decideShellRead = (
 };
 
 export type ArgvInput = {
-  readonly route: Route;
+  readonly route: SearchRoute;
   readonly root: string;
   readonly budget?: number;
   readonly page?: number;
@@ -1399,5 +1407,13 @@ export const argv = ({ route, root, budget, page, legendSeen }: ArgvInput): stri
       return withLegendSeen([root, `--grep=${route.text}`, "--limit=50"], legendSeen);
     case "regex":
       return withLegendSeen([root, `--regex=${route.pattern}`, "--limit=50"], legendSeen);
+    case "impact":
+      return withLegendSeen([root, `--impact=${route.symbol}`], legendSeen);
+    case "uses":
+      return withLegendSeen([root, `--uses=${route.symbol}`], legendSeen);
+    case "around":
+      return withLegendSeen([root, `--around=${route.symbol}`], legendSeen);
+    case "at":
+      return withLegendSeen([root, `--at=${route.location}`], legendSeen);
   }
 };

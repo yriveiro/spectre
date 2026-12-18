@@ -233,6 +233,122 @@ describe("argv", () => {
   });
 });
 
+describe("graph routes build argv", () => {
+  const legendSeen = "/tmp/seen.txt";
+
+  test("an impact route builds --impact without budget or page flags", () => {
+    expect(
+      argv({
+        route: { kind: "impact", symbol: "parseAffected" },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", "--impact=parseAffected"]);
+    expect(argv({ route: { kind: "impact", symbol: "parseAffected" }, root: "/root" })).toEqual([
+      "/root",
+      "--impact=parseAffected",
+    ]);
+    expect(
+      argv({
+        route: { kind: "impact", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen,
+      }),
+    ).toEqual(["/root", "--impact=parseAffected", `--legend-seen=${legendSeen}`]);
+    expect(
+      argv({
+        route: { kind: "impact", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen: "",
+      }),
+    ).toEqual(["/root", "--impact=parseAffected"]);
+  });
+
+  test("a uses route builds --uses without budget or page flags", () => {
+    expect(
+      argv({
+        route: { kind: "uses", symbol: "parseAffected" },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", "--uses=parseAffected"]);
+    expect(argv({ route: { kind: "uses", symbol: "parseAffected" }, root: "/root" })).toEqual([
+      "/root",
+      "--uses=parseAffected",
+    ]);
+    expect(
+      argv({
+        route: { kind: "uses", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen,
+      }),
+    ).toEqual(["/root", "--uses=parseAffected", `--legend-seen=${legendSeen}`]);
+    expect(
+      argv({
+        route: { kind: "uses", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen: "",
+      }),
+    ).toEqual(["/root", "--uses=parseAffected"]);
+  });
+
+  test("an around route builds --around with default flags and no budget or page", () => {
+    expect(
+      argv({
+        route: { kind: "around", symbol: "parseAffected" },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", "--around=parseAffected"]);
+    expect(argv({ route: { kind: "around", symbol: "parseAffected" }, root: "/root" })).toEqual([
+      "/root",
+      "--around=parseAffected",
+    ]);
+    expect(
+      argv({
+        route: { kind: "around", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen,
+      }),
+    ).toEqual(["/root", "--around=parseAffected", `--legend-seen=${legendSeen}`]);
+    expect(
+      argv({
+        route: { kind: "around", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen: "",
+      }),
+    ).toEqual(["/root", "--around=parseAffected"]);
+  });
+
+  test("an at route builds --at without budget or page flags", () => {
+    const location = "tools/definitions/search/policy.ts:1385";
+    expect(
+      argv({
+        route: { kind: "at", location },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", `--at=${location}`]);
+    expect(argv({ route: { kind: "at", location }, root: "/root" })).toEqual([
+      "/root",
+      `--at=${location}`,
+    ]);
+    expect(argv({ route: { kind: "at", location }, root: "/root", legendSeen })).toEqual([
+      "/root",
+      `--at=${location}`,
+      `--legend-seen=${legendSeen}`,
+    ]);
+    expect(argv({ route: { kind: "at", location }, root: "/root", legendSeen: "" })).toEqual([
+      "/root",
+      `--at=${location}`,
+    ]);
+  });
+});
+
 describe("decide, the text surface", () => {
   const text = (pattern: string, overrides?: Partial<Memory>) =>
     decide({ surface: "text", id: "ripgrep", ask: { pattern } }, held(overrides), env());

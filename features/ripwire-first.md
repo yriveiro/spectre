@@ -213,14 +213,16 @@ The shell row is a tool rename on `tool.execute.before`, not a rewrite in
 | ---- | ------------------ | ----------- |
 | `--for` | enforced, on the search surface | `spectre_search({ query, page?, budget? })`, class-capped answer-first page 1 with file-grain `--limit=40` widening under `50` `coverage` on a ranked page only |
 | `--expand` | tool arm, on the search surface | `spectre_search({ expand })` |
+| `--impact` | tool arm, on the search surface | `spectre_search({ impact })`, transitive blast radius with `covered_d=` and `stop=` |
+| `--uses` | tool arm, on the search surface | `spectre_search({ uses })`, every read, write, import and extend |
+| `--around` | tool arm, on the search surface | `spectre_search({ around })`, ego graph at the default depth and fanout |
+| `--at` | tool arm, on the search surface | `spectre_search({ at })`, enclosing definitions at FILE:LINE, outermost first |
 | `--grep` | enforced, on the search surface | `spectre_search({ pattern })`, and the literal reroute |
 | `--regex` | enforced, on the search surface | `spectre_search({ pattern, kind: "regex" })` |
 | `--legend-seen` | enforced, on search and check | `legend.ts` tracks 16-hex hashes via `--legend-dict=seen` from `spectre_search`, `tools.spectre.ripwire`, and shell `ripwire` calls |
 | `--quality-delta` | enforced, via `check` | `tools.spectre.ripwire({ action: "check", range? })` (16 kinds, dirty-tree `<verdict>`, exit 5 and 6 `partial`) |
 | `--scope` | enforced, via `check` | safe comma-free paths up to 64. Unsafe paths run unscoped and leave `coversSession` false |
 | `--test-gate` | enforced, via `check` | `tools.spectre.ripwire({ action: "check" })` reports graded rows, floors, caps and graph gauges |
-| `--impact` | taught | the `contextRule(ready)` contract-edit cue; no hook can name the symbol a change touches |
-| `--uses` | taught | the `contextRule(ready)` contract-edit cue |
 | `--edit-check` | taught | the `contextRule(ready)` contract-edit cue, because the hook cannot name the symbol |
 | `--exemplar` | taught | the `contextRule(ready)` new-symbol cue |
 | `--lego` | taught | the `contextRule(ready)` new-symbol cue |

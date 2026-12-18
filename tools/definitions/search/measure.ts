@@ -270,6 +270,10 @@ const SearchInput = Schema.Struct({
   query: Schema.optional(Schema.String),
   pattern: Schema.optional(Schema.String),
   expand: Schema.optional(Schema.String),
+  impact: Schema.optional(Schema.String),
+  uses: Schema.optional(Schema.String),
+  around: Schema.optional(Schema.String),
+  at: Schema.optional(Schema.String),
 });
 
 const SearchAnswer = Schema.Struct({
@@ -307,7 +311,15 @@ const readSearch = (event: ToolAfter): Observation | undefined => {
   const answer = Option.getOrUndefined(decodeSearchAnswer(outputOf(event)));
   if (answer === undefined) return undefined;
   const input = Option.getOrUndefined(decodeSearchInput(event.input));
-  const text = input?.expand ?? input?.pattern ?? input?.query ?? "";
+  const text =
+    input?.expand ??
+    input?.pattern ??
+    input?.query ??
+    input?.impact ??
+    input?.uses ??
+    input?.around ??
+    input?.at ??
+    "";
   return {
     ask: { surface: "complete", text, outcome: answer.status },
     change: { kind: "search", outcome: answer.status },
