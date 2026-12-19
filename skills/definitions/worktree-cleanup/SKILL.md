@@ -90,6 +90,22 @@ So `safe` is the list to work from, in this order:
    delete an unmerged branch, which is the guard you want. `-D` overrides it and
    is how work disappears. `tools.spectre.worktrees` never deletes a branch —
    removal reclaims a directory, and a branch is somebody's work.
+6. **Squash-merged branches.** Match the local branch tip against merged pull
+   request head SHAs with
+   `gh pr list --state merged --limit 500 --json headRefName,headRefOid`.
+   Delete the branch with `git branch -D <branch>` only when its tip matches a
+   merged pull request head. Record the pull request number and SHA as the
+   proof. Keep the branch when no merged pull request matches.
+7. **Detached verification worktrees.** When `tools.spectre.worktrees` rejects a
+   detached worktree because no branch contains its commit, compare that commit
+   with merged pull request head SHAs. For a match, create an archive branch
+   with `git -C <path> switch -c <branch>-archive`, then call
+   `tools.spectre.worktrees({ action: "remove", directory: path })`. Keep a
+   detached worktree whose commit does not match a merged pull request.
+
+Verify the proof before each deletion: run `git -C <path> rev-parse HEAD` and
+confirm the SHA matches the recorded pull request head. If the match fails, stop
+and keep the worktree and branch.
 
 ## Phase D: Report what you did not do
 
