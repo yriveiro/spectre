@@ -64,9 +64,9 @@ you cannot reconstruct afterwards.
   uncommitted work. Do not read a diff out of curiosity. Read the ones the handover
   points at.
 
-Also look for a resume note on disk. `playbook-pause-safely` writes one, and it is
-the part of a transcript that survives here. `/tmp/<slug>-resume.md` from a previous
-session may be gone. A note committed to the branch will not be.
+Also look for a resume note. `playbook-pause-safely` writes one in the commit
+body and at `RESUME.md` or a named scratch path. A note committed to the branch
+survives the session. Read both the commit body and the named file.
 
 A child `sessionID` in a note is a record, not a handle. This session cannot continue
 another session's child. Continue the work from the report.
@@ -97,9 +97,9 @@ prior summary.
 
 ## Phase E: Route the rest
 
-This procedure ends at the resume point. Hand the remaining work to whatever owns it:
-`playbook-hillclimb` for a measured target with iterations left, a bug fix for one
-defect, `tdd` for a change with untested behaviour.
+This procedure ends at the resume point. Send the remaining work to whatever owns it:
+`playbook-hillclimb` for a measured target with iterations left,
+`playbook-bug-fix` for one defect, `tdd` for a change with untested behaviour.
 
 Four verdicts exist for inherited work and they are different outcomes: continue the
 execution, ship a finished recommendation, ratify or override a prior conclusion, or

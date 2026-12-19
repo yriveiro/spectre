@@ -267,8 +267,8 @@ const applyTddStripEdits = async (
   await replaceExactAnchor(
     pluginDir,
     "skills/definitions/playbook-session-pickup/SKILL.md",
-    "`playbook-hillclimb` for a measured target with iterations left, a bug fix for one\ndefect, `tdd` for a change with untested behaviour.",
-    "`playbook-hillclimb` for a measured target with iterations left, or a bug fix for one\ndefect.",
+    "`playbook-hillclimb` for a measured target with iterations left,\n`playbook-bug-fix` for one defect, `tdd` for a change with untested behaviour.",
+    "`playbook-hillclimb` for a measured target with iterations left,\n`playbook-bug-fix` for one defect.",
     "remove tdd cue from playbook-session-pickup body",
     edits,
   );
