@@ -55,13 +55,13 @@ describe("tools.spectre.skills description states its scope", () => {
 });
 
 describe("tools.spectre.skills execution", () => {
-  test("default list returns all 56 pull-tier skills (31 playbooks + 25 domain) sorted alphabetically", async () => {
+  test("default list returns all 57 pull-tier skills (31 playbooks + 26 domain) sorted alphabetically", async () => {
     const out = await run({});
     expect(out.status).toBe("listed");
     if (out.status !== "listed") return;
 
     expect(out.tier).toBe("pull");
-    expect(out.count).toBe(56);
+    expect(out.count).toBe(57);
     expect(out.items[0]?.id).toBe("architect");
     expect(out.items.map((item) => item.tier).every((tier) => tier === "pull")).toBe(true);
   });
@@ -91,7 +91,7 @@ describe("tools.spectre.skills execution", () => {
     expect(leavesOut.status).toBe("listed");
     if (leavesOut.status === "listed") {
       expect(leavesOut.tier).toBe("push");
-      expect(leavesOut.count).toBe(32);
+      expect(leavesOut.count).toBe(33);
     }
 
     const contradictory = await run({ group: "leaf", category: "stack" });

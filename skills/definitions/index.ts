@@ -78,6 +78,7 @@ import { principleMinimizeReaderLoad } from "./principle-minimize-reader-load";
 import { principleModelTheDomain } from "./principle-model-the-domain";
 import { principleNeverBlockOnTheHuman } from "./principle-never-block-on-the-human";
 import { principleOutcomeOrientedExecution } from "./principle-outcome-oriented-execution";
+import { principleProgressiveDisclosure } from "./principle-progressive-disclosure";
 import { principleProveItWorks } from "./principle-prove-it-works";
 import { principleRedesignFromFirstPrinciples } from "./principle-redesign-from-first-principles";
 import { principleSeparateBeforeSerializingSharedState } from "./principle-separate-before-serializing-shared-state";
@@ -99,6 +100,7 @@ import { technicalWriting } from "./technical-writing";
 import { typescriptBestPractices } from "./typescript-best-practices";
 import { why } from "./why";
 import { worktreeCleanup } from "./worktree-cleanup";
+import { writeTheDocs } from "./write-the-docs";
 
 export const definitions: ReadonlyArray<Definition> = [
   architect,
@@ -116,6 +118,7 @@ export const definitions: ReadonlyArray<Definition> = [
   tdd,
   teach,
   technicalWriting,
+  writeTheDocs,
   typescriptBestPractices,
   effectBestPractices,
   elysiaBestPractices,
@@ -186,6 +189,7 @@ export const definitions: ReadonlyArray<Definition> = [
   principleMakeStatesUnrepresentable,
   principleMigrateCallersThenDeleteLegacyApis,
   principleOutcomeOrientedExecution,
+  principleProgressiveDisclosure,
   principleTestBehaviorNotImplementation,
   principleTestForTruth,
   principleVerification,

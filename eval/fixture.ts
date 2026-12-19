@@ -913,6 +913,21 @@ export const tuned: ReadonlyArray<Row> = [
     label: "refine-prompt",
     provenance: "judged",
   },
+  {
+    prompt: "the docs folder is a pile of notes and nobody can find the install step",
+    label: "write-the-docs",
+    provenance: "judged",
+  },
+  {
+    prompt: "the readme puts every config flag before the first install command",
+    label: "principle-progressive-disclosure",
+    provenance: "judged",
+  },
+  {
+    prompt: "rename the changelog file to changes dot md",
+    label: "none",
+    provenance: "neg",
+  },
 ];
 
 export const heldOut: ReadonlyArray<Row> = [

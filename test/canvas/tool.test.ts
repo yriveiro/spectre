@@ -843,7 +843,7 @@ describe("publish and update through the host artifact tools", () => {
         call: (name: string, input: unknown) => {
           names.push(name);
           const recorded = (input ?? {}) as RecordedInput;
-          if (name === "artifact_read")
+          if (name === "opencode_artifact_read")
             return Effect.succeed({
               output: {
                 info: info(stored.title === "" ? "Untitled" : stored.title, stored.id),
@@ -897,10 +897,10 @@ describe("publish and update through the host artifact tools", () => {
     );
 
     expect(names).toEqual([
-      "artifact_create",
-      "artifact_update",
-      "artifact_read",
-      "artifact_update",
+      "opencode_artifact_create",
+      "opencode_artifact_update",
+      "opencode_artifact_read",
+      "opencode_artifact_update",
     ]);
   });
 

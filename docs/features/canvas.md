@@ -277,7 +277,7 @@ The content kinds and their write behaviour:
 - **Kind:** config
 - **Signature:** host flag `experimental.artifacts: true` in `opencode.json`, or `OPENCODE_FLAGS=artifacts`
 - **Parameters / properties:** the flag controls whether `artifact_create`, `artifact_update`, and `artifact_read` exist at all
-- **Returns / effects:** with the flag off, `diff` still works and `publish`/`update` refuse with the flag name (`tools/definitions/canvas/artifact.ts:105`)
+- **Returns / effects:** with the flag off, `diff` still works and `publish`/`update` refuse with the flag name (`tools/definitions/canvas/artifact.ts:138`)
 - **Errors:** no `spectre.json` key exists for this feature
 
 ## 6. Lifecycle
@@ -314,7 +314,7 @@ The tool is durable (`tools/definitions/canvas/index.ts:20`). `start` completes 
 
 | Failure | Surfaces as | Recovers by |
 | --- | --- | --- |
-| artifact flag off | `refused` naming `experimental.artifacts` and `OPENCODE_FLAGS=artifacts` before permission or collection (`tools/definitions/canvas/artifact.ts:105`) | turn on `experimental.artifacts` or set `OPENCODE_FLAGS=artifacts` |
+| artifact flag off | `refused` naming `experimental.artifacts` and `OPENCODE_FLAGS=artifacts` before permission or collection (`tools/definitions/canvas/artifact.ts:138`) | turn on `experimental.artifacts` or set `OPENCODE_FLAGS=artifacts` |
 | empty title or body | `refused` with `canvas/empty` naming the field (`tools/definitions/canvas/contract.ts:2170`) | set the title and body |
 | layout block invalid | `refused` with `canvas/layout-block` and the offending field (`tools/definitions/canvas/contract.ts:2076`) | satisfy the block brand or non-empty list named |
 | invalid or missing patch state | `refused` naming `.spectre-canvas.json` and `update` (`tools/definitions/canvas/patch.ts:48`) | run `update` once, then `patch` |
@@ -390,7 +390,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tools/definitions/canvas/index.ts:20`, `tools/definitions/canvas/service.ts:502`, `tools/definitions/canvas/contract.ts:1274`, `skills/definitions/canvas/index.ts:4`, `skills/definitions/diagram/index.ts:4`, `skills/definitions/pr-canvas/index.ts:4`, `commands/definitions/brain/index.ts:26`, `commands/definitions/session-dag/index.ts:10`
-- **Internals:** `tools/definitions/canvas/contract.ts:1137`, `tools/definitions/canvas/contract.ts:1257`, `tools/definitions/canvas/contract.ts:2170`, `tools/definitions/canvas/document.ts:63`, `tools/definitions/canvas/verify.ts:273`, `tools/definitions/canvas/artifact.ts:105`, `tools/definitions/canvas/patch.ts:367`, `tools/definitions/canvas/assets.ts:256`, `tools/definitions/canvas/render/design.ts:1464`, `tools/definitions/canvas/render/layout.ts:954`, `tools/definitions/canvas/render/documents.ts:14`, `tools/definitions/canvas/producers/board.ts:372`, `tools/definitions/canvas/producers/pr.ts:604`, `tools/definitions/canvas/producers/brain.ts:226`, `tools/definitions/canvas/producers/session.ts:74`, `tools/definitions/canvas/producers/nocturna.ts:244`, `tools/definitions/canvas/diff/evidence.ts:113`, `tools/definitions/canvas/diff/read.ts:360`
+- **Internals:** `tools/definitions/canvas/contract.ts:1137`, `tools/definitions/canvas/contract.ts:1257`, `tools/definitions/canvas/contract.ts:2170`, `tools/definitions/canvas/document.ts:63`, `tools/definitions/canvas/verify.ts:273`, `tools/definitions/canvas/artifact.ts:138`, `tools/definitions/canvas/patch.ts:367`, `tools/definitions/canvas/assets.ts:256`, `tools/definitions/canvas/render/design.ts:1464`, `tools/definitions/canvas/render/layout.ts:954`, `tools/definitions/canvas/render/documents.ts:14`, `tools/definitions/canvas/producers/board.ts:372`, `tools/definitions/canvas/producers/pr.ts:604`, `tools/definitions/canvas/producers/brain.ts:226`, `tools/definitions/canvas/producers/session.ts:74`, `tools/definitions/canvas/producers/nocturna.ts:244`, `tools/definitions/canvas/diff/evidence.ts:113`, `tools/definitions/canvas/diff/read.ts:360`
 - **Tests:** `test/canvas/`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:67`, `packages/plugin/src/effect/permission.ts:32`, `packages/schema/src/artifact.ts:89`, `packages/schema/src/config/flag.ts:15`, `packages/core/src/tool/plugin/artifact.ts:205`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)
