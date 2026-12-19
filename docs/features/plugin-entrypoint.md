@@ -237,9 +237,9 @@ console.log("skills:", count(skills, /export const definitions[^=]*= \[([\s\S]*?
 console.log("tools:", (tools.match(/editor\.add\(/g) ?? []).length);
 console.log("commands:", count(commands, /const definitions = \[([^\]]+)\]/));
 '
-# agents: 6
+# agents: 7
 # skills: 89
-# tools: 17
+# tools: 19
 # commands: 7
 ```
 

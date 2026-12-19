@@ -274,7 +274,7 @@ sequenceDiagram
   E->>H: ctx.agent.transform(spectre system)
   E->>S: skills.update(ctx)
   S->>S: load() reads 89 bodies
-  S->>R: ctx.skill.transform(add x85)
+  S->>R: ctx.skill.transform(add x89)
   S->>H: session hooks (prompt, context, compaction)
   S->>H: tool hook (execute.after)
   T->>R: resolve(id)

@@ -5,13 +5,13 @@ export const refinePrompt: Definition = {
   id: Skill.ID.make("refine-prompt"),
   name: Skill.Name.make("refine-prompt"),
   description:
-    "Rewrite a rough prompt into a specification another agent can execute without guessing. Reach for it when the prompt is vague, missing details, or has two readings; when the user asks what is missing from an instruction, to make a request unambiguous, or to make a prompt more robust; or when a one-line ask is expected to steer a large change. It fills the slots a prompt needs (outcome, inputs, constraints, acceptance check, output shape, blocked behaviour), removes double readings, marks every gap it fills as an assumption, and asks one question instead of inventing a fact. The refined prompt is the deliverable; it does not do the work it describes. You call it. Nothing in this set calls it for you.",
+    'Rewrite a rough description of a problem or task as a structured prompt. Reach for it when someone says "organize this request", "clean up this prompt", "this task description is vague", or "I want to ask a model for something but do not know what to include", and whenever a one-line ask needs scope, inputs, output format, and a check of done to survive a fresh session. It picks a problem-type template, fills missing fields with sensible defaults from what the model knows about similar work, marks those defaults as assumptions, and injects the Spectre skills that match the requirements from the skill catalog. You call it. Nothing in this set calls it for you.',
   autoinvoke: false,
   catalog: {
     tier: "pull",
     category: "writing",
     summary:
-      "Rewrite a vague prompt with filled gaps, one-reading requirements, and labelled assumptions",
+      "Structure a rough task prompt with a type template, filled defaults, and matched skills",
   },
   path: anchor(import.meta.dir),
 };

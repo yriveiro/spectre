@@ -1,145 +1,153 @@
 # Refine prompt
 
-Rewrite a rough request into a prompt another agent can execute without guessing.
-A refined prompt names its outcome, inputs, constraints, and the check that
-proves the result, and it separates what the caller said from what the rewrite
-added.
+Turn a rough description of a problem or task into a structured prompt another
+model can act on without guessing. The input can be one sentence, a paragraph of
+notes, or a disorganized list. The output is the same request in clear fields,
+with gaps filled from what the model knows about similar work and the best
+matching Spectre skills injected.
 
-This is the `spectre-mode` contract applied to the prompt itself: a guess never
-takes the present tense. A gap becomes a labelled assumption or a question, never
-a silent fact. `technical-writing` owns the prose of a finished document and
-`grammar` owns the sentence. This file owns the slots a prompt must fill and the
-readings it must remove. It does not do the work the prompt describes.
+This skill is general. It applies to coding, writing, analysis, planning,
+research, comparison, or any other task. It does not do the task it describes.
 
 ## Start
 
-1. Fix the target and outcome
-2. List gaps and double readings
-3. Decide each gap
-4. Rewrite
-5. Verify
-6. Hand back
+1. Read the request
+2. Recognize the task type
+3. Fill the gaps with model knowledge
+4. Match skills from the catalog
+5. Write the structured prompt
+6. Verify
+7. Hand back
 
-## Phase A: Fix the target and outcome
+## Phase A: Read the request
 
-Read the prompt as written and name the deliverable and the executor. A prompt
-for a coding agent names the repository or path, the target files or symbols
-when known, and the output the caller receives. Do not invent any of them.
+Read the description as written. In one sentence, state the goal and the
+deliverable: a file change, a document, an answer, a plan, a comparison, or a
+decision. Keep every explicit requirement, constraint, and reference. Do not
+swap the goal, widen the scope, or drop the user's words where they are already
+precise.
 
-When the prompt names a path, symbol, command, or version, read it at source
-before writing it back: `spectre_search` for code, `tools.spectre.history` for
-why the code has its shape. A rewrite that guesses a path or flag replaces one
-ambiguity with a false fact.
+When the request names a file, source, command, or version you can access, read
+it instead of describing it from memory.
 
-If the prompt already fills these slots and has one reading, return it unchanged
-and name the checks it satisfies. Adding sections to look thorough is scope the
-caller did not ask for.
+If the request already states a clear goal, inputs, output shape, and quality
+bar, return it with light cleanup and say it is ready.
 
-## Phase B: List gaps and double readings
+## Phase B: Recognize the task type
 
-Check the slots below against the prompt. An empty slot is a gap. A sentence
-with two readings is a double reading. Keep the exact words of each and write
-the candidate meanings beside it.
+Classify what kind of work the description asks for, then pick its template from
+`references/templates.md`:
 
-- **Outcome:** what is different when the work lands, stated as a result that
-  can come out false.
-- **Targets:** repository, paths, symbols, versions, and the executor.
-- **Inputs:** the data, examples, references, or commands the executor starts
-  from.
-- **Constraints:** tools, versions, conventions, limits, and must-nots.
-- **Scope edges:** what is out, so the executor does not widen the task.
-- **Acceptance:** the check that proves the outcome: a command, a test, a
-  number, a diff.
-- **Output:** the shape, destination, and length the executor returns.
-- **When blocked:** what the executor does on an unclear or missing input.
+- **Debug:** a defect, crash, failing test, or wrong output.
+- **Code change:** a new behaviour, endpoint, flag, or field.
+- **Refactor:** the same behaviour with a cleaner structure.
+- **Performance:** a slow path, latency, memory, or bundle size.
+- **Investigate:** a question about an existing codebase or system.
+- **Compare:** two or more options with a decision to make.
+- **Write:** a document, message, or rewrite for a known reader.
+- **Research:** an explanation or answer from outside the repository.
+- **Plan:** an ordered set of steps for a multi-part job.
+- **Brainstorm:** a set of options before a choice.
 
-## Phase C: Decide each gap
+The type tells you which fields a useful prompt usually needs. Use the template
+as the starting outline, not a rigid format. When a task spans two types, take
+the fields from both templates and keep the overlap once.
 
-Take the first move that applies to each gap.
+## Phase C: Fill the gaps with model knowledge
 
-1. **Derivable and verified.** The answer is in the prompt, the repository, the
-   caller's earlier words, or a file read at source. Fill it as a fact and name
-   the source in one clause where the executor needs it.
-2. **Safe default.** Two readings lead to the same work, or being wrong is cheap
-   to reverse. Write the reading into the prompt and record it under
-   `Assumptions` with one line saying why it is safe.
-3. **Material ambiguity.** Two readings produce different work, and the wrong
-   guess wastes a run. Ask one question that puts both readings to the caller,
-   then stop. Do not pick one.
+Check the slots below. A missing slot is a gap. For each gap, use what you know
+about similar tasks to fill it with the most likely and useful default, and mark
+that default as an assumption.
 
-Never invent an input, path, version, constraint, or acceptance check to make
-the prompt look complete. If a second gap blocks too, keep it as an open
-question instead of stacking questions.
+- **Goal and deliverable:** what must exist after the work.
+- **Context:** the situation, audience, artifact, and why the task matters.
+- **Inputs:** files, links, data, examples, versions, and references.
+- **Requirements:** numbered outcomes the result must satisfy.
+- **Constraints and non-goals:** tools, formats, limits, and what stays out.
+- **Output:** the shape, length, language, and destination.
+- **Done when:** the check or condition that makes the result acceptable.
 
-## Phase D: Rewrite
+Fill a gap when the default will very likely hold for this kind of task, or when
+the user can easily correct a wrong default. Examples: add acceptance checks to
+a code task, a structure to a planning request, and a length plus audience to a
+writing request. State each filled value as an assumption so the user can accept
+or change it.
 
-Write the prompt in the caller's language. Keep their words where they already
-say the thing precisely, cut repetition, and give each requirement one line.
-Drop a section the prompt does not need rather than filling it with filler.
+Never present private facts as known: a name, number, path, deadline, secret, or
+decision only the user holds stays an open question. Ask a question when a
+missing answer changes the deliverable and no default can recover it. One
+question is enough to unblock. Otherwise choose the best default and continue.
 
-```markdown
-# Goal
-<the result, one sentence>
+Avoid overfilling. A small task gets a short prompt with the slots it needs, not
+every heading in the template.
 
-# Inputs
-<paths, versions, references, data>
+## Phase D: Match skills from the catalog
 
-# Requirements
-1. <one testable requirement>
+When the Spectre skill catalog is available, query it with the task type and the
+core requirements before you draft:
 
-# Constraints and non-goals
-- <limit or thing that is out>
-
-# Acceptance
-<the command or check that can come out false>
-
-# Output
-<format, destination, length>
-
-# If blocked
-Ask one question with the candidate readings; do not guess.
-
-# Assumptions
-- Assumption 1: <what this prompt fills in and why it is safe>
+```js
+const found = await tools.spectre.skills({ query: "<task type and requirements>" })
 ```
 
-Rules for the rewrite:
+Read the returned `items` and pick at most three skills whose descriptions cover
+a stated requirement. Prefer a playbook for a multi-step job and a leaf for a
+single check. Drop a match that only shares words with the request. Copy each id
+exactly from the answer and never write an id from memory.
 
-- Aim each requirement at an outcome the executor can verify, not an action
-  that can be completed in name only.
-- Replace a vague word such as "better", "clean", "robust", "fast", "handle
-  it", or "improve" with a measurable condition or a named target. When no
-  condition exists, the word becomes an open question.
-- Name the actor and the object: "the endpoint returns 404 for a deleted id",
-  not "handle the case".
-- Give each requirement one reading. Keep `only` and `at least` beside the word
-  they change, repeat the noun instead of `it`, `this`, or `they`, and replace
-  `and/or` with `both` or `either`.
-- State the executor's freedom: what it may choose and what it must not decide.
-- Keep the task undone. The prompt is the deliverable.
+Put the picks in the prompt's `# Skills` section as
+`- skill({ id: "<id>" }) — <the requirement it covers>`, marked for use when the
+Spectre plugin is available. When no returned skill covers the work, omit the
+section and say no catalog match fits. When the tool is unavailable, omit the
+section and name that in the hand-back.
 
-## Phase E: Verify
+## Phase E: Write the structured prompt
 
-Each line can come out false against the rewritten prompt:
+Start from the template for the task type in `references/templates.md`. Fill its
+sections with the user's facts, the filled gaps, and the picks from Phase D.
+Omit a section that has nothing to say. Keep the heading order from the template.
 
-- Every gap from Phase B is filled from a source, labelled an assumption, or
-  listed as an open question.
-- Every path, symbol, command, and version was read at source or is labelled
-  unverified in the same sentence.
-- No requirement has two readings, and no vague adjective survives without a
-  measurable test.
-- The acceptance check fails unless the outcome holds, and passes when it holds.
-- An executor with no memory of this conversation knows the first action, the
-  inputs, the output shape, and what to do when blocked.
-- The rewrite drops nothing from the original prompt and adds no scope the
-  caller did not ask for.
+Rewrite the request in the user's language and keep their intent. Apply these
+rules to every template:
 
-If a line fails, fix the prompt and run this list once more. If it still fails,
+- Keep one requirement per line and make each requirement testable.
+- Replace a vague word such as "better", "clean", "fast", or "handle it" with
+  the concrete condition that shows it for this task. "Handle errors" becomes
+  "rejects empty input with a 400 response". If no such condition exists, turn
+  the word into an assumption or a question.
+- Name the actor, the object, and the action: "the parser returns 404 for an
+  unknown id", not "handle the case".
+- Give each sentence one reading. Keep "only" and "at least" beside the word
+  they change, replace pronouns with the noun, and write "both" or "either"
+  instead of "and/or".
+- Add an example or a pattern only when it makes the expected output clearer.
+- Keep what the user said. Remove only noise, repetition, and ambiguity.
+
+## Phase F: Verify
+
+Each line can come out false against the refined prompt:
+
+- The prompt uses the template for the task type, with no empty section.
+- The goal and deliverable are clear in one sentence.
+- Every explicit requirement, constraint, and reference from the original
+  survives.
+- Every gap is either a marked assumption, a sensible default, or an open
+  question. Do not invent a private fact.
+- Every injected skill id came from the catalog answer and covers a stated
+  requirement.
+- No requirement has two readings and no vague word survives without a concrete
+  condition.
+- A model with no access to this conversation knows the inputs, output shape,
+  and the condition for done.
+- The prompt is not padded with sections the task does not need.
+- The rewrite adds no scope the user did not ask for.
+
+If a line fails, fix the prompt and run this list once more. If the flaw stays,
 report the failing line instead of shipping the prompt.
 
 ## Outputs
 
-The refined prompt in one fenced block, then the assumptions numbered as in the
-prompt, the open questions if any, and one line naming the gap the rewrite
-filled or the reading it removed. When a question still blocks, lead with it
-and stop before the rewrite.
+The structured prompt in one fenced block, including its `# Skills` section when
+a skill matched. Below it: the assumptions numbered as in the prompt, the open
+questions if any, and one line naming what changed. When a missing answer blocks
+the task, state the question first and stop before the rewrite.
