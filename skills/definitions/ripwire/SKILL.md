@@ -80,6 +80,7 @@ checked against ripwire 0.7.2, and an older install fails
 | `principle-minimize-reader-load` | can a new reader answer where does X come from and what can change X in under thirty seconds | `--context-ratio` and `--nonlocal-state`, the two verbs `principle-laziness-protocol` also claims. Shared rather than duplicated; this leaf is the narrower claim, the two axes named as axes. |
 | `principle-model-the-domain` | does a new feature grow the if/else chain by one branch | `--clones` for the same domain rule hand-written in two places. Which structure a domain wants is a person reading it, and `principle-make-states-unrepresentable` owns the shape half. |
 | `principle-never-block-on-the-human` | is the next action reversible | none. Reversibility is a property of the blast radius, which `--safe-delete=SYM` bounds better than `--callers` alone: it reports the radius, how much of it a test reaches, and a `risk=`, and none of those decide it. The judgement to proceed is a person. |
+| `principle-progressive-disclosure` | can a reader act on the first layer without opening the next link, and does its label say what is there | none. Whether a layer answers the reader is a judgement about that reader. `--doc-drift` catches the broken-link floor, where a path down leads nowhere, and it does not judge the layer split. Whether the first screen answers the arriving question is a person reading it. |
 | `principle-prove-it-works` | was the real artifact checked, or something standing in for it | `--test-gate` names the tests that would have to run and `--seams` names the untested edges where a proxy gets substituted. Whether the check touched the real thing is a person. |
 | `principle-redesign-from-first-principles` | if we were writing this from scratch with this requirement, what would we build | none. The counterfactual is a design nobody wrote, so there is nothing to point a verb at. `--clones` catches the bolted-on special case once it exists. |
 | `principle-separate-before-serializing-shared-state` | is there more than one writer, and is the second one structural | `--nonlocal-state` for the mutable state a symbol can reach. Whether serializing it is a real invariant or a missing split is a person. |
@@ -294,8 +295,8 @@ you have is which measurement would settle a claim you are holding.
   attached is a fact nobody acted on.
 - **Not a claim that the tools are accurate.** Every row here is a place to
   measure, and the section above is the list of ways the measurement misleads.
-- **Not a reason to run ripwire on everything.** The map has thirty-two rows.
-  Nine of them answer `none`, and twenty-three name a verb. Running a verb because
+- **Not a reason to run ripwire on everything.** The map has thirty-three rows.
+  Ten of them answer `none`, and twenty-three name a verb. Running a verb because
   it exists is the same as asserting a principle because it sounds right.
 - **Not portable to a machine without ripwire.** This skill names a tool on
   purpose, which the principles themselves are written not to do, because naming

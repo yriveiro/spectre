@@ -202,7 +202,7 @@ The nine view flags are taught only: no hook, rule, or injected cue names them, 
 - **Signature:** `skills/definitions/ripwire/SKILL.md:1`
 - **Parameters / properties:** none. It maps each principle to the verb that answers it, and it names the moments that belong to a ripwire-shipped skill.
 - **Returns / effects:** a prompt the model loads. It changes no state.
-- **Errors:** none. A machine without the binary makes the skill inapplicable, and the skill says so (`skills/definitions/ripwire/SKILL.md:300`).
+- **Errors:** none. A machine without the binary makes the skill inapplicable, and the skill says so (`skills/definitions/ripwire/SKILL.md:301`).
 
 ### Hook surface
 - **Kind:** plugin hooks, registered by `attachSearch` (`tools/definitions/search/index.ts:33`)
