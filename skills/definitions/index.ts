@@ -42,6 +42,7 @@ import { playbookEval } from "./playbook-eval";
 import { playbookFeature } from "./playbook-feature";
 import { playbookHillclimb } from "./playbook-hillclimb";
 import { playbookInvestigation } from "./playbook-investigation";
+import { playbookIssueTriage } from "./playbook-issue-triage";
 import { playbookMultiPhasePlan } from "./playbook-multi-phase-plan";
 import { playbookNocturnaIssues } from "./playbook-nocturna-issues";
 import { playbookOpeningAPr } from "./playbook-opening-a-pr";
@@ -134,6 +135,7 @@ export const definitions: ReadonlyArray<Definition> = [
   playbookFeature,
   playbookHillclimb,
   playbookInvestigation,
+  playbookIssueTriage,
   playbookMultiPhasePlan,
   playbookOpeningAPr,
   playbookOrchestrate,
