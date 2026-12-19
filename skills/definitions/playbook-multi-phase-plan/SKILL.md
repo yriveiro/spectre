@@ -22,10 +22,12 @@ answer.
 ## Phase B: Settle the open questions
 
 Settle every open question by prototyping it before you write a word of the
-plan. Each prototype is a real run on a real branch, not a design document.
+plan. Load `playbook-prototype` and follow its throwaway scratch contract. A
+prototype is a real run in a scratch directory outside the repository, not a
+design document.
 
-Keep the branch, the SHA, and whatever the run produced. They go in the evidence
-appendix, and they turn a claim into something checkable.
+Record the prototype path, the evidence it produced, and the decision in the
+evidence appendix. They turn a claim into something checkable.
 
 Ask the user only about a product or preference call no run can settle. Offer
 options rather than a recommendation with the decision already made.
@@ -72,7 +74,7 @@ Each pull request section carries:
 - **Review gate**, when the change touches an interaction.
 - **Merge.** What has to be true first.
 
-Then the appendices: prototype evidence with branches and SHAs, the alternatives
+Then the appendices: prototype evidence with paths and results, the alternatives
 rejected and why, the risks with the pull request each lands in, and the reading
 list.
 
