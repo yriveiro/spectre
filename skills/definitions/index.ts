@@ -36,6 +36,7 @@ import { playbookBabysit } from "./playbook-babysit";
 import { playbookBrain } from "./playbook-brain";
 import { playbookBugFix } from "./playbook-bug-fix";
 import { playbookDependencyUpdate } from "./playbook-dependency-update";
+import { playbookDesignStudy } from "./playbook-design-study";
 import { playbookEval } from "./playbook-eval";
 import { playbookFeature } from "./playbook-feature";
 import { playbookHillclimb } from "./playbook-hillclimb";
@@ -126,6 +127,7 @@ export const definitions: ReadonlyArray<Definition> = [
   playbookBrain,
   playbookBugFix,
   playbookDependencyUpdate,
+  playbookDesignStudy,
   playbookEval,
   playbookFeature,
   playbookHillclimb,
