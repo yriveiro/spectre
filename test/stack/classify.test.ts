@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { decide, decideStack, type Snapshot } from "../../tools/definitions/stack/classify";
+import {
+  decide,
+  decideStack,
+  landingOf,
+  type QueueStateName,
+  type Snapshot,
+} from "../../tools/definitions/stack/classify";
 
 /**
  * A clean, open, landable PR. Every test below is this one with exactly the
@@ -179,5 +185,105 @@ describe("the stack is tier-major", () => {
       kind: "clear",
       prs: [4, 9],
     });
+  });
+});
+
+const queued = (number: number, state: QueueStateName): Snapshot =>
+  open({
+    number,
+    queue: {
+      kind: "queued",
+      state,
+      position: 1,
+      enqueuedAt: "2026-12-19T00:00:00Z",
+    },
+  });
+
+describe("merge queue evidence", () => {
+  test("every non-failing queue state waits instead of reading ready", () => {
+    for (const state of ["QUEUED", "AWAITING_CHECKS", "MERGEABLE", "LOCKED"] as const)
+      expect(decide(queued(1, state), false)).toEqual({ kind: "waiting", pr: 1 });
+  });
+
+  test("an UNMERGEABLE entry blocks as a merge gate with the queue detail", () => {
+    expect(decide(queued(1, "UNMERGEABLE"), false)).toEqual({
+      kind: "blocker",
+      blocker: { kind: "merge-gate", pr: 1, detail: "merge-queue-unmergeable" },
+    });
+  });
+
+  test("a conflict still outranks an unmergeable queue entry", () => {
+    const row = queued(1, "UNMERGEABLE");
+    expect(decide({ ...row, mergeable: "CONFLICTING" }, false).kind).toBe("blocker");
+    expect(decide({ ...row, mergeable: "CONFLICTING" }, false)).toEqual({
+      kind: "blocker",
+      blocker: { kind: "merge-conflicts", pr: 1, detail: "CLEAN" },
+    });
+  });
+
+  test("an unknown queue waits and an unavailable queue keeps legacy readiness", () => {
+    expect(decide(open({ queue: { kind: "unknown", why: "bad reply" } }), false)).toEqual({
+      kind: "waiting",
+      pr: 1,
+    });
+    expect(decide(open({ queue: { kind: "unavailable", why: "old host" } }), false)).toEqual({
+      kind: "ready",
+      pr: 1,
+    });
+  });
+
+  test("an unreadable queue blocks as unreadable", () => {
+    expect(decide(open({ queue: { kind: "unreadable", why: "auth failed" } }), false)).toEqual({
+      kind: "blocker",
+      blocker: { kind: "unreadable", pr: 1, detail: "merge queue unreadable: auth failed" },
+    });
+  });
+
+  test("armed auto-merge waits", () => {
+    expect(decide(open({ autoMerge: true }), false)).toEqual({ kind: "waiting", pr: 1 });
+  });
+});
+
+describe("landing helper", () => {
+  test("skips merged rows and returns the ready contiguous ceiling", () => {
+    const rows = [
+      open({ number: 1, kind: "merged", mergedAt: "2026-12-18T00:00:00Z" }),
+      open({ number: 2 }),
+      open({ number: 3 }),
+      open({ number: 4, ci: "pending" }),
+    ];
+    expect(landingOf(rows, [1, 2, 3, 4], false)).toEqual({
+      frontier: 2,
+      ceiling: 3,
+      queued: [],
+    });
+  });
+
+  test("a queued member suppresses a new ceiling and is named", () => {
+    const rows = [open({ number: 1 }), queued(2, "AWAITING_CHECKS"), open({ number: 3 })];
+    expect(landingOf(rows, [1, 2, 3], false)).toEqual({
+      frontier: 1,
+      ceiling: null,
+      queued: [2],
+    });
+  });
+
+  test("a blocked frontier has no ceiling", () => {
+    const rows = [open({ number: 1, threads: 1 }), open({ number: 2 })];
+    expect(landingOf(rows, [1, 2], false)).toEqual({
+      frontier: 1,
+      ceiling: null,
+      queued: [],
+    });
+  });
+
+  test("all merged rows report no frontier", () => {
+    expect(
+      landingOf(
+        [open({ number: 1, kind: "merged", mergedAt: "2026-12-18T00:00:00Z" })],
+        [1],
+        false,
+      ),
+    ).toEqual({ frontier: null, ceiling: null, queued: [] });
   });
 });

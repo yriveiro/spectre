@@ -1,9 +1,16 @@
 import { Effect } from "effect";
 import { Process } from "#tools/process";
-import type { Ci, Mergeability, Snapshot } from "./classify";
+import type {
+  Ci,
+  Mergeability,
+  QueuePlacement,
+  QueueStateName,
+  Snapshot,
+  StackPlacement,
+} from "./classify";
 
 const FIELDS =
-  "number,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,mergedAt";
+  "number,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,mergedAt,baseRefName,headRefName,headRefOid";
 
 type Rollup = {
   readonly status?: string | null;
@@ -20,6 +27,26 @@ type Facts = {
   readonly reviewDecision: string | null;
   readonly statusCheckRollup: ReadonlyArray<Rollup>;
   readonly mergedAt: string | null;
+  readonly baseRefName?: string | null;
+  readonly headRefName?: string | null;
+  readonly headRefOid?: string | null;
+};
+
+export type Capabilities = {
+  readonly stack: boolean;
+  readonly queue: boolean;
+  readonly autoMerge: boolean;
+};
+
+export type Evidence = {
+  readonly stack?: StackPlacement;
+  readonly queue?: QueuePlacement;
+  readonly autoMerge?: boolean;
+  readonly base?: string;
+  readonly head?: string;
+  readonly headSha?: string;
+  readonly capabilities: Capabilities;
+  readonly problems: ReadonlyArray<string>;
 };
 
 export const mergeability = (value: string): Mergeability =>
@@ -72,15 +99,141 @@ type ThreadsReply = {
   readonly nodes?: ReadonlyArray<{ isResolved: boolean }>;
 };
 
-const REVIEW_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved}}}}}`;
+const LEGACY_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved}}}}}`;
 
-/**
- * `first:100` answers one page, so a busy PR hides its later unresolved threads.
- * The loop keeps asking, and stops after a fixed number of pages rather than
- * trusting an unbounded reply; a capped read is reported as truncated, never as
- * a complete count.
- */
+const EXTENDED_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor}nodes{isResolved}} stack{number size baseRefName} stackEntry{position} isInMergeQueue isMergeQueueEnabled mergeQueueEntry{state position enqueuedAt estimatedTimeToMerge} autoMergeRequest{enabledAt} stackAutoMerge:autoMergeRequest(includeStack:true){enabledAt mergeMethod} baseRefName headRefName headRefOid}}}`;
+
 const THREAD_PAGES = 20;
+
+const EMPTY_CAPABILITIES: Capabilities = { stack: false, queue: false, autoMerge: false };
+
+const emptyEvidence = (): Evidence => ({
+  capabilities: EMPTY_CAPABILITIES,
+  problems: [],
+});
+
+const QUEUE_STATES: ReadonlyArray<string> = [
+  "QUEUED",
+  "AWAITING_CHECKS",
+  "MERGEABLE",
+  "UNMERGEABLE",
+  "LOCKED",
+];
+
+const has = (record: Record<string, unknown>, key: string): boolean => Object.hasOwn(record, key);
+
+const recordOf = (value: unknown): Record<string, unknown> | undefined =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+const queueOf = (
+  pr: Record<string, unknown>,
+): { queue?: QueuePlacement; capability: boolean; problem?: string } => {
+  if (!has(pr, "isInMergeQueue") && !has(pr, "isMergeQueueEnabled") && !has(pr, "mergeQueueEntry"))
+    return { capability: false };
+  if (typeof pr.isInMergeQueue !== "boolean")
+    return {
+      queue: { kind: "unknown", why: "isInMergeQueue was not a boolean" },
+      capability: true,
+    };
+  return pr.isInMergeQueue ? queuedOf(pr.mergeQueueEntry) : idleOf(pr);
+};
+
+const stackOf = (
+  pr: Record<string, unknown>,
+): { stack?: StackPlacement; capability: boolean; problem?: string } => {
+  if (!has(pr, "stack") && !has(pr, "stackEntry")) return { capability: false };
+  if (pr.stack === null) return { capability: true };
+  const stack = recordOf(pr.stack);
+  const entryValue = has(pr, "stackEntry") ? pr.stackEntry : null;
+  const entry = entryValue === null || entryValue === undefined ? undefined : recordOf(entryValue);
+  if (
+    stack === undefined ||
+    typeof stack.number !== "number" ||
+    !Number.isInteger(stack.number) ||
+    typeof stack.size !== "number" ||
+    !Number.isInteger(stack.size) ||
+    typeof stack.baseRefName !== "string" ||
+    entry === undefined ||
+    typeof entry.position !== "number" ||
+    !Number.isInteger(entry.position)
+  )
+    return {
+      capability: true,
+      problem: "GraphQL stack fields were malformed",
+    };
+  return {
+    capability: true,
+    stack: {
+      number: stack.number,
+      position: entry.position,
+      size: stack.size,
+      base: stack.baseRefName,
+    },
+  };
+};
+
+const evidenceFrom = (pr: Record<string, unknown>): Evidence => {
+  const problems: Array<string> = [];
+  const queue = queueOf(pr);
+  if (queue.problem !== undefined) problems.push(queue.problem);
+  const stack = stackOf(pr);
+  if (stack.problem !== undefined) problems.push(stack.problem);
+  const autoMergeCapable = has(pr, "autoMergeRequest") || has(pr, "stackAutoMerge");
+  const autoMerge = autoMergeCapable
+    ? (pr.autoMergeRequest !== null && pr.autoMergeRequest !== undefined) ||
+      (pr.stackAutoMerge !== null && pr.stackAutoMerge !== undefined)
+    : undefined;
+  const base = typeof pr.baseRefName === "string" ? pr.baseRefName : undefined;
+  const head = typeof pr.headRefName === "string" ? pr.headRefName : undefined;
+  const headSha = typeof pr.headRefOid === "string" ? pr.headRefOid : undefined;
+  return {
+    ...(stack.stack === undefined ? {} : { stack: stack.stack }),
+    ...(queue.queue === undefined ? {} : { queue: queue.queue }),
+    ...(autoMerge === undefined ? {} : { autoMerge }),
+    ...(base === undefined ? {} : { base }),
+    ...(head === undefined ? {} : { head }),
+    ...(headSha === undefined ? {} : { headSha }),
+    capabilities: {
+      stack: stack.capability,
+      queue: queue.capability,
+      autoMerge: autoMergeCapable,
+    },
+    problems,
+  };
+};
+
+const queryArgs = (
+  owner: string,
+  name: string,
+  number: number,
+  query: string,
+  after: string | null,
+): Array<string> => {
+  const args: Array<string> = [
+    "api",
+    "graphql",
+    "-F",
+    `owner=${owner}`,
+    "-F",
+    `name=${name}`,
+    "-F",
+    `number=${number}`,
+    "-f",
+    `query=${query}`,
+  ];
+  if (after !== null) args.push("-F", `after=${after}`);
+  return args;
+};
+
+type ThreadsRead =
+  | { readonly problem: string }
+  | {
+      readonly count: number;
+      readonly truncated: boolean;
+      readonly evidence: Evidence;
+    };
 
 const reviewThreads = Effect.fn("spectre.stack.threads")(function* (
   cwd: string,
@@ -90,23 +243,28 @@ const reviewThreads = Effect.fn("spectre.stack.threads")(function* (
 ) {
   let after: string | null = null;
   let unresolved = 0;
+  let first = true;
+  let evidence = emptyEvidence();
 
   for (let page = 0; page < THREAD_PAGES; page++) {
-    const args: Array<string> = [
-      "api",
-      "graphql",
-      "-F",
-      `owner=${owner}`,
-      "-F",
-      `name=${name}`,
-      "-F",
-      `number=${number}`,
-      "-f",
-      `query=${REVIEW_THREADS_QUERY}`,
-    ];
-    if (after !== null) args.push("-F", `after=${after}`);
-
-    const found = yield* run(cwd, args);
+    const extended = first;
+    let found = yield* run(
+      cwd,
+      queryArgs(owner, name, number, extended ? EXTENDED_QUERY : LEGACY_QUERY, after),
+    );
+    if (extended && found.code !== 0) {
+      const legacy = yield* run(cwd, queryArgs(owner, name, number, LEGACY_QUERY, after));
+      if (legacy.code === 0) {
+        found = legacy;
+        evidence = {
+          ...evidence,
+          ...(evidence.queue === undefined
+            ? { queue: { kind: "unavailable", why: "host rejected the merge queue fields" } }
+            : {}),
+          capabilities: { ...evidence.capabilities, queue: false },
+        };
+      }
+    }
     if (found.code !== 0) return { problem: found.err.split("\n")[0] ?? `exit ${found.code}` };
 
     let parsed: unknown;
@@ -115,15 +273,21 @@ const reviewThreads = Effect.fn("spectre.stack.threads")(function* (
     } catch {
       return { problem: "the GraphQL reply was not JSON" };
     }
-    const reply = (
+    const pr = (
       parsed as {
         data?: {
           repository?: {
-            pullRequest?: { reviewThreads?: ThreadsReply };
+            pullRequest?: Record<string, unknown>;
           };
         };
       }
-    ).data?.repository?.pullRequest?.reviewThreads;
+    ).data?.repository?.pullRequest;
+    if (pr === undefined) return { problem: "the GraphQL reply had no pullRequest" };
+    if (extended) {
+      evidence = { ...evidence, ...evidenceFrom(pr) };
+      first = false;
+    }
+    const reply = pr.reviewThreads as ThreadsReply | undefined;
 
     if (reply?.nodes === undefined) return { problem: "the GraphQL reply had no reviewThreads" };
     if (
@@ -139,13 +303,14 @@ const reviewThreads = Effect.fn("spectre.stack.threads")(function* (
 
     unresolved += reply.nodes.filter((one) => !one.isResolved).length;
 
-    if (reply.pageInfo?.hasNextPage !== true) return { count: unresolved, truncated: false };
+    if (reply.pageInfo?.hasNextPage !== true)
+      return { count: unresolved, truncated: false, evidence };
     after = reply.pageInfo.endCursor ?? null;
     if (after === null)
       return { problem: "the GraphQL reply promised another page but sent no cursor" };
   }
 
-  return { count: unresolved, truncated: true };
+  return { count: unresolved, truncated: true, evidence };
 });
 
 const threadFacts = Effect.fn("spectre.stack.threadFacts")(function* (
@@ -157,23 +322,30 @@ const threadFacts = Effect.fn("spectre.stack.threadFacts")(function* (
     return {
       threads: -1,
       problem: `#${number}: could not resolve the repository, so review threads were not read`,
+      evidence: emptyEvidence(),
     };
 
   const [owner, name] = slug.split("/");
-  const read = yield* reviewThreads(cwd, owner ?? "", name ?? "", number);
+  const read: ThreadsRead = yield* reviewThreads(cwd, owner ?? "", name ?? "", number);
   if ("problem" in read)
-    return { threads: -1, problem: `#${number}: review threads unreadable, ${read.problem}` };
+    return {
+      threads: -1,
+      problem: `#${number}: review threads unreadable, ${read.problem}`,
+      evidence: emptyEvidence(),
+    };
   if (read.truncated)
     return {
       threads: read.count,
       problem: `#${number}: review threads truncated after ${THREAD_PAGES} pages, so ${read.count} unresolved is a lower bound`,
+      evidence: read.evidence,
     };
-  return { threads: read.count };
+  return { threads: read.count, evidence: read.evidence };
 });
 
 type Read = {
   readonly snapshot: Snapshot;
   readonly problems: ReadonlyArray<string>;
+  readonly capabilities: Capabilities;
 };
 
 const unreadable = (number: number, reason: string): Read => ({
@@ -190,12 +362,15 @@ const unreadable = (number: number, reason: string): Read => ({
     unknown: reason,
   },
   problems: [`#${number}: ${reason}`],
+  capabilities: EMPTY_CAPABILITIES,
 });
 
 const validFacts = (value: unknown): value is Facts => {
   if (value === null || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
   const rollup = row.statusCheckRollup;
+  const optionalString = (field: string) =>
+    row[field] === undefined || row[field] === null || typeof row[field] === "string";
   return (
     typeof row.number === "number" &&
     Number.isInteger(row.number) &&
@@ -213,7 +388,10 @@ const validFacts = (value: unknown): value is Facts => {
         (typeof (one as Rollup).conclusion === "string" || (one as Rollup).conclusion == null) &&
         (typeof (one as Rollup).state === "string" || (one as Rollup).state == null),
     ) &&
-    (typeof row.mergedAt === "string" || row.mergedAt === null)
+    (typeof row.mergedAt === "string" || row.mergedAt === null) &&
+    optionalString("baseRefName") &&
+    optionalString("headRefName") &&
+    optionalString("headRefOid")
   );
 };
 
@@ -243,6 +421,8 @@ export const readPr = Effect.fn("spectre.stack.readPr")(function* (
   }
   const thread = yield* threadFacts(cwd, slug, number);
   if (thread.problem !== undefined) problems.push(thread.problem);
+  const evidence = "evidence" in thread ? thread.evidence : emptyEvidence();
+  problems.push(...evidence.problems);
 
   const kind =
     facts.state === "MERGED" || facts.mergedAt !== null
@@ -250,6 +430,10 @@ export const readPr = Effect.fn("spectre.stack.readPr")(function* (
       : facts.state === "CLOSED"
         ? ("closed" as const)
         : ("open" as const);
+
+  const base = facts.baseRefName ?? evidence.base;
+  const head = facts.headRefName ?? evidence.head;
+  const headSha = facts.headRefOid ?? evidence.headSha;
 
   return {
     snapshot: {
@@ -262,8 +446,68 @@ export const readPr = Effect.fn("spectre.stack.readPr")(function* (
       ci: ci(facts.statusCheckRollup, facts.mergeStateStatus),
       threads: thread.threads,
       mergedAt: facts.mergedAt,
+      ...(base === undefined || base === null ? {} : { base }),
+      ...(head === undefined || head === null ? {} : { head }),
+      ...(headSha === undefined || headSha === null ? {} : { headSha }),
+      ...(evidence.stack === undefined ? {} : { stack: evidence.stack }),
+      ...(evidence.queue === undefined ? {} : { queue: evidence.queue }),
+      ...(evidence.autoMerge === undefined ? {} : { autoMerge: evidence.autoMerge }),
     },
     problems,
+    capabilities: evidence.capabilities,
+  };
+});
+
+export type StackRecord = {
+  readonly number: number;
+  readonly base: string;
+  readonly prs: ReadonlyArray<number>;
+};
+
+export const readStackByNumber = Effect.fn("spectre.stack.byNumber")(function* (
+  cwd: string,
+  number: number,
+) {
+  const found = yield* run(cwd, [
+    "api",
+    "-H",
+    "X-GitHub-Api-Version: 2026-03-10",
+    `repos/{owner}/{repo}/stacks/${number}`,
+  ]);
+  if (found.code !== 0)
+    return {
+      ok: false as const,
+      problem: found.err.split("\n")[0] ?? `gh exited ${found.code}`,
+    };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(found.out);
+  } catch {
+    return { ok: false as const, problem: "stack reply was not JSON" };
+  }
+  const record = recordOf(parsed);
+  const base = recordOf(record?.base);
+  const rows = record?.pull_requests;
+  if (
+    record === undefined ||
+    typeof record.number !== "number" ||
+    !Number.isInteger(record.number) ||
+    base === undefined ||
+    typeof base.ref !== "string" ||
+    !Array.isArray(rows)
+  )
+    return { ok: false as const, problem: "stack reply was malformed" };
+  const prs: Array<number> = [];
+  for (const one of rows) {
+    const row = recordOf(one);
+    if (row === undefined || typeof row.number !== "number" || !Number.isInteger(row.number))
+      return { ok: false as const, problem: "stack pull_requests were malformed" };
+    prs.push(row.number);
+  }
+  if (prs.length === 0) return { ok: false as const, problem: "stack reply had no pull requests" };
+  return {
+    ok: true as const,
+    stack: { number: record.number, base: base.ref, prs } satisfies StackRecord,
   };
 });
 
@@ -315,3 +559,54 @@ export const listingFor = Effect.fn("spectre.stack.listingFor")(function* (
 ) {
   return asked === undefined ? yield* openPullRequests(cwd) : ({ numbers: asked } as const);
 });
+
+type QueueRead = {
+  readonly queue?: QueuePlacement;
+  readonly capability: boolean;
+  readonly problem?: string;
+};
+
+const queueProblem = (why: string): QueueRead => ({
+  queue: { kind: "unknown", why },
+  capability: true,
+});
+
+function queuedOf(entry: unknown): QueueRead {
+  const row = recordOf(entry);
+  if (row === undefined) return queueProblem("queued PR had no mergeQueueEntry");
+  const state = row.state;
+  if (typeof state !== "string" || !QUEUE_STATES.includes(state))
+    return queueProblem("mergeQueueEntry state was outside the documented set");
+  const position = row.position;
+  const enqueuedAt = row.enqueuedAt;
+  const estimate = row.estimatedTimeToMerge;
+  if (
+    typeof position !== "number" ||
+    !Number.isInteger(position) ||
+    typeof enqueuedAt !== "string" ||
+    !(
+      estimate === undefined ||
+      estimate === null ||
+      (typeof estimate === "number" && Number.isFinite(estimate))
+    )
+  )
+    return queueProblem("mergeQueueEntry fields were malformed");
+  return {
+    queue: {
+      kind: "queued",
+      state: state as QueueStateName,
+      position,
+      enqueuedAt,
+      ...(typeof estimate === "number" ? { estimatedTimeToMerge: estimate } : {}),
+    },
+    capability: true,
+  };
+}
+
+function idleOf(pr: Record<string, unknown>): QueueRead {
+  if (pr.mergeQueueEntry !== null && pr.mergeQueueEntry !== undefined)
+    return queueProblem("mergeQueueEntry was present on a PR outside the queue");
+  const enabled = pr.isMergeQueueEnabled;
+  if (typeof enabled !== "boolean") return queueProblem("isMergeQueueEnabled was not a boolean");
+  return { queue: { kind: "not-queued", queueEnabled: enabled }, capability: true };
+}

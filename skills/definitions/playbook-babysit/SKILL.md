@@ -17,9 +17,8 @@ s.rows       // the per-PR evidence behind the verdict
 s.problems   // PRs gh could not read
 ```
 
-**Call and read the verdict.** The same state gives the same answer every time, so a
-verdict you act on is one you can re-derive. Call it, read `stack`, and if it says
-`waiting`, do not sleep, do not re-poll in a loop, and do not hold the turn open.
+**Call and read the verdict.** Call it, read `stack`, and if it says `waiting`,
+do not sleep, do not re-poll in a loop, and do not hold the turn open.
 
 Under a goal, start the wait with the native shell tool:
 
@@ -97,13 +96,15 @@ stop and go back down.
 Read `blocker.pr`. Fixing the oldest pull request in the list is usually wrong:
 the order is tier-major, so a merge conflict on 414 outranks an open thread on
 412, because a blocker anywhere stops everything above it. Read `problems`
-before trusting a `clear`: a stack you cannot see is not a fine one.
+before trusting a `clear`: a stack you cannot see is not a fine one. Read
+`rows[].queue` too: `UNMERGEABLE` is a `merge-queue-unmergeable` blocker and
+other states wait. Never dequeue, requeue, or push a queued branch.
 
 **Never mutate stack topology from inside a babysit.** No base retarget, no
-rebase, no stack-wide submit, no force-push. Fix on the owning branch, report
-anything rebase-shaped upward, and let the owner do it. The one exception: when
-a fix's owning pull request has already merged, it becomes a new pull request on
-top of what is left, never a rewrite of merged history.
+rebase, no stack-wide submit, no force-push, and no mutating `tools.spectre.ghStack`
+call. Fix on the owning branch and report rebase-shaped work upward. After an
+owning pull request merges, a fix becomes a new pull request on top of what is
+left.
 
 ## Phase C: Work the blocker
 

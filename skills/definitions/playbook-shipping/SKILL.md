@@ -14,8 +14,10 @@ than waiting on it:
 const s = await tools.spectre.stack({ prs: [412] })
 s.stack      // "blocker" | "waiting" | "clear"
 s.blocker    // which PR is stopping this one
-s.rows       // per-PR evidence: mergeable, CI, threads, decision
+s.rows       // per-PR evidence: mergeable, CI, threads, decision, queue
 s.problems   // PRs gh could not read
+s.topology   // native stack order or an arbitrary list
+s.landing    // frontier, ceiling, queued members
 ```
 
 **The polling is your job.** A watcher that ran an hour would give a different
@@ -88,25 +90,29 @@ older SHA.
 Prepare one pull request at a time, and only the bottom one. Fetch trunk, rebase
 the lowest verified branch onto the exact trunk tip when it needs it, push with
 `--force-with-lease`, and retarget only that pull request with
-`gh pr edit <pr> --base <trunk>`. Re-run Phase C after the push, because the
-push moved the SHA the verdict was taken at. Do not retarget, arm, or merge
-descendants yet.
+`gh pr edit <pr> --base <trunk>`. For branch maintenance, call
+`tools.spectre.ghStack` with `inspect`, `sync`, `rebase`, or `push`, never a
+shell `gh stack` command. Re-run Phase C after the push, because the push moved
+the SHA the verdict was taken at. Do not retarget, arm, or merge descendants yet.
 
 ## Phase E: Land one
 
 **Only an explicit ask to land or ship authorizes a merge here.** If the bottom
-pull request is mergeable now, squash-merge it. If requirements are still
-running and the user asked for merge-when-ready, arm only that pull request and
-say that you armed it:
+pull request is mergeable now, land it through the tool with the verified head
+SHA:
 
 ```
-gh pr merge <pr> --squash --auto
+await tools.spectre.pr({ action: "land", top: <pr>, sha: <head-sha>, method: "squash" })
 ```
 
-Wait for that pull request to merge before preparing the next one. Auto-merge
-is a request to GitHub for one pull request, and it is not evidence that the
-stack is ready, that a descendant is queued, or that any verdict is current. Say
-so rather than reading readiness into it.
+For a native stack, pass `stackNumber` and the verified SHA. Never call
+`gh pr merge` for a stack member. A `pending` result carries a UUID. Call
+`tools.spectre.pr({ action: "land-status", pr, uuid })` later and never resubmit.
+`queued` means the request sits in the merge queue and is not merged. For
+merge-when-ready, call `tools.spectre.pr({ action: "land", when: "ready", method })`.
+It uses GraphQL `includeStack` on a native stack, so the request covers the
+group below the target. Never arm a stack with `gh pr merge --auto`. Wait for
+that pull request to merge before preparing the next one.
 
 ## Phase F: Recompute
 
@@ -119,8 +125,10 @@ stays outside this chain and ships on its own.
 If the queue stalls, diagnose before you touch anything. A pull request closed
 without merging, a required check that failed with no auto-merge pending, or a
 `mergeStateStatus` of `UNSTABLE` or `DIRTY` is a hard failure and stops the run.
-A `BLOCKED` state while checks are pending, or while auto-merge is armed, is not
-failure and is not a reason to go around the queue.
+A `QUEUED`, `AWAITING_CHECKS`, `MERGEABLE`, or `LOCKED` queue state is waiting.
+An `UNMERGEABLE` queue entry is a `merge-queue-unmergeable` blocker and stops the
+run. A `BLOCKED` state while checks are pending, or while auto-merge is armed,
+is not failure and is not a reason to go around the queue.
 
 ## Phase G: Report
 

@@ -162,7 +162,11 @@ returns `{ status: "composed", title, body }` with zero `git` or `gh` calls.
 
 A branch that splits in Phase C becomes a stack of base branches. Rebase each
 child onto its parent's exact tip and pass `base: "<parent-branch>"` to
-`tools.spectre.pr`.
+`tools.spectre.pr`. After the last layer opens, call
+`tools.spectre.pr({ action: "stack", prs: [bottom, ..., top] })` once to link the
+native stack. A stack refusal does not invalidate the opened pull requests. Use
+`tools.spectre.ghStack` for local `init`, `add`, and `checkout` commands, never a
+shell `gh stack` command.
 
 ## Phase G: Open
 

@@ -6,10 +6,12 @@ import { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
 import { closePullRequest } from "./close";
 import { type Fields, type Input, Input as InputSchema, type Output } from "./fields";
+import { landPullRequests, landStatus } from "./land";
 import { lint } from "./lint";
 import { commitChanges, findingsText, openPullRequest, push, read, write } from "./read";
 import { compose, composeCommit, type Draft } from "./render";
 import { checkReviewers } from "./review";
+import { stackPullRequests } from "./stack";
 
 const Payload = Schema.Struct({
   cwd: Schema.String,
@@ -126,6 +128,9 @@ const work = Effect.fn("spectre.pr.work")(function* (ctx: Plugin.Context, encode
   }
   const { cwd, input, ownerSessionID } = decoded.success;
   if (input.action === "close") return yield* closePullRequest(cwd, input);
+  if (input.action === "stack") return yield* stackPullRequests(cwd, input);
+  if (input.action === "land") return yield* landPullRequests(cwd, input);
+  if (input.action === "land-status") return yield* landStatus(cwd, input);
   return yield* runPipeline(ctx, ownerSessionID, cwd, input);
 });
 

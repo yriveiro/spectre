@@ -96,6 +96,7 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
       (await import("../../tools/definitions/brain")).brain(ctx),
       (await import("../../tools/definitions/canvas")).canvases(ctx),
       (await import("../../tools/definitions/comments")).comments(ctx),
+      (await import("../../tools/definitions/gh-stack")).ghStack(ctx),
       (await import("../../tools/definitions/goal")).goal(ctx),
       historyModule.historyTool(historyBuilt),
       (await import("../../tools/definitions/issues")).issues(ctx),

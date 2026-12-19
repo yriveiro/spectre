@@ -15,7 +15,7 @@ issues: 181
 
 **What you get**
 
-- Seven agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands arrive from one install.
+- Seven agents, eighty-eight skills, twenty namespaced tools, and seven slash commands arrive from one install.
 - The plugin registers once per project instance, and its registrations end with that instance.
 - A registration problem reports one named failure and leaves no half-registered surface.
 
@@ -31,7 +31,7 @@ issues: 181
 
 ## 1. Problem
 
-OpenCode loads a plugin as a module and expects one definition back. Spectre ships seven agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
+OpenCode loads a plugin as a module and expects one definition back. Spectre ships seven agents, eighty-eight skills, twenty namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
 
 ## 2. Mental model
 
@@ -68,7 +68,7 @@ OpenCode resolves the package export `.` to `index.ts` and imports it (`package.
 
 The effect calls four `update` functions in a fixed order: agents, skills, tools, commands (`index.ts:34-37`). Each call registers a transform on one domain and returns a scoped registration. The host does not run the callback at the moment `transform` receives it. It rebuilds the domain from its initial value, then replays every registered callback in insertion order (`packages/core/src/state.ts` L181, L191-212, L243-268). Every read repeats that rebuild. The rebuild that registration triggers means the callback also runs on the line that registers it. So the `editor.update` loop inside `agents.update` runs once per agent-domain rebuild, and each rebuild starts from an empty map.
 
-The effect also does the work that must happen once. It reads skill bodies from disk (`skills/index.ts:14`). It passes a lazy dictionary loader (`tools/index.ts:25`). It attaches scoped hooks and one subscription (`skills/index.ts:24-26`). The subscription watches `filesystem.changed` and runs in the instance scope (`skills/definitions/effect-best-practices/watch.ts` L149-155).
+The effect also does the work that must happen once. It reads skill bodies from disk (`skills/index.ts:14`). It passes a lazy dictionary loader (`tools/index.ts:26`). It attaches scoped hooks and one subscription (`skills/index.ts:24-26`). The subscription watches `filesystem.changed` and runs in the instance scope (`skills/definitions/effect-best-practices/watch.ts` L149-155).
 
 The host owns the registries. Spectre owns the callbacks. A callback that throws disables every registration of that plugin, not one row (`packages/core/src/state.ts` L198-203). The host keeps that blast radius by design, and the next section states the boundary in full.
 
@@ -79,14 +79,14 @@ The host owns the registries. Spectre owns the callbacks. A callback that throws
 | `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
 | `ctx.agent.transform` | seven agent definitions, patched by id | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/agent.ts` L15 |
 | `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/skill.ts` L15 |
-| `ctx.tool.transform` | nineteen tools under the `spectre` namespace | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts` L64 |
+| `ctx.tool.transform` | twenty tools under the `spectre` namespace | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts` L64 |
 | `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/command.ts` L25 |
 
 The order is fixed by the effect body: agents at `index.ts:34`, skills at `index.ts:35`, tools at `index.ts:36`, commands at `index.ts:37`. A registration rebuilds its own domain at once, so the third line runs while the first two already registered. That is harmless here, because no callback reads a domain other than the one it edits. The order is therefore stable and easy to audit, not a dependency chain across domains.
 
 The id is `yriveiro.spectre` (`index.ts:28`). A second loaded copy of that id is not fatal. The host keeps the first generation in boot order and records the later copies as failed with `Duplicate plugin ID` (`packages/core/src/plugin/supervisor.ts` L99-113). Spectre does not choose the winner, and it does not add its own id to a registry.
 
-Spectre does not replace a built-in agent, skill, tool, or command. Every id it registers is its own, and the tool transform registers the `spectre` namespace (`tools/index.ts:79`). The entrypoint starts no timer and no polling loop. The only long-lived work it starts is the scoped `filesystem.changed` subscription named above.
+Spectre does not replace a built-in agent, skill, tool, or command. Every id it registers is its own, and the tool transform registers the `spectre` namespace (`tools/index.ts:82`). The entrypoint starts no timer and no polling loop. The only long-lived work it starts is the scoped `filesystem.changed` subscription named above.
 
 ## 4. Using it
 
@@ -105,7 +105,7 @@ A config edit triggers activation again, debounced by 100 ms (`packages/core/src
 
 ### Confirm the plugin registered
 
-The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:28`), tools (`tools/index.ts:85`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
+The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:28`), tools (`tools/index.ts:88`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
 
 ### Add a registration step
 
@@ -157,9 +157,9 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 ### `tools.update(ctx)`
 
 - **Kind:** internal registration step, exported from `tools/index.ts`
-- **Signature:** `update(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`tools/index.ts:113`)
-- **Parameters / properties:** the full context. The step uses `ctx.location.directory` to build each tool's closure (`tools/index.ts:25-62`).
-- **Returns / effects:** registers one tool transform that adds nineteen tools and names the namespace `spectre` (`tools/index.ts:60`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:106`). It logs the tool ids (`tools/index.ts:85`).
+- **Signature:** `update(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`tools/index.ts:117`)
+- **Parameters / properties:** the full context. The step uses `ctx.location.directory` to build each tool's closure (`tools/index.ts:26-64`).
+- **Returns / effects:** registers one tool transform that adds twenty tools and names the namespace `spectre` (`tools/index.ts:62`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:110`). It logs the tool ids (`tools/index.ts:88`).
 - **Errors:** none typed, because the config read returns problems as data (`tools/definitions/routing/load.ts` L120-131). A JSON syntax error in `spectre.json` reaches the routing tool's output, not a load failure.
 
 ### `commands.update(ctx)`
@@ -239,7 +239,7 @@ console.log("commands:", count(commands, /const definitions = \[([^\]]+)\]/));
 '
 # agents: 7
 # skills: 94
-# tools: 19
+# tools: 20
 # commands: 7
 ```
 
@@ -304,7 +304,7 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
-- **Internals:** `agents/index.ts:99`, `skills/index.ts:12`, `tools/index.ts:113`, `commands/index.ts:13`, `skills/definitions/index.ts:236`
+- **Internals:** `agents/index.ts:99`, `skills/index.ts:12`, `tools/index.ts:117`, `commands/index.ts:13`, `skills/definitions/index.ts:236`
 - **Tests:** `test/barrel-imports.test.ts:26`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts` L70, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L62, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L261-270, `packages/plugin/src/host.ts` L48-73
 - **Related:** [Architecture](../ARCHITECTURE.md)

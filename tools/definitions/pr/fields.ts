@@ -134,12 +134,64 @@ export const Close = Schema.Struct({
 
 export type Close = typeof Close.Type;
 
-export const Input = Schema.Union([Close, Fields]);
+export const StackAction = Schema.Struct({
+  action: Schema.Literals(["stack"]).annotate({
+    description: "Create, link, or extend a native GitHub stack through the REST Stacks API.",
+  }),
+  cwd: Schema.optionalKey(Schema.String).annotate({
+    description: "Repository directory to run in. Defaults to the calling session worktree.",
+  }),
+  prs: Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
+    description:
+      "Open PR numbers in stack order, bottom first. Minimum 2, maximum 100, all distinct.",
+  }),
+  stackNumber: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
+    description: "Existing stack number to append to. Omit to create or converge the stack.",
+  }),
+});
+
+export type StackAction = typeof StackAction.Type;
+
+export const Land = Schema.Struct({
+  action: Schema.Literals(["land"]).annotate({
+    description: "Submit one asynchronous merge request for a PR or native stack group.",
+  }),
+  cwd: Schema.optionalKey(Schema.String).annotate({
+    description: "Repository directory to run in. Defaults to the calling session worktree.",
+  }),
+  stackNumber: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+  prs: Schema.optionalKey(Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)))),
+  top: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+  sha: Schema.String.annotate({
+    description: "Full head SHA of top verified by the caller. Land refuses if the head moved.",
+  }),
+  method: Schema.optionalKey(Schema.Literals(["merge", "squash", "rebase"])),
+  into: Schema.optionalKey(Schema.Literals(["default", "direct", "queue"])),
+  when: Schema.optionalKey(Schema.Literals(["now", "ready"])).annotate({
+    description:
+      "`now` submits merge-async. `ready` enables GraphQL auto-merge with includeStack for a native stack. Default now.",
+  }),
+});
+
+export type Land = typeof Land.Type;
+
+export const LandStatus = Schema.Struct({
+  action: Schema.Literals(["land-status"]).annotate({
+    description: "Read one asynchronous merge result by UUID. Never resubmits.",
+  }),
+  cwd: Schema.optionalKey(Schema.String),
+  pr: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  uuid: Schema.String,
+});
+
+export type LandStatus = typeof LandStatus.Type;
+
+export const Input = Schema.Union([Close, StackAction, Land, LandStatus, Fields]);
 
 export type Input = typeof Input.Type;
 
 export const DESCRIPTION = `Compose, lint, commit, push, open or update, and close GitHub pull requests.
-\`compose\` validates title and body in memory without git or gh. \`open\` stages named files, commits, pushes, and converges idempotently. \`reviewers\` adds explicit IDs; direct child sessions are also gates, and omitted reviewers infer from direct children. Every reviewer must succeed. \`close\` requires \`supersedeReason\` and \`acknowledgedCommits\`. Code changes require \`ripwire . --quality-delta\` and \`ripwire . --test-gate=<paths> --json\` validation entries. A branch that changed no code file states that fact.`;
+\`compose\` validates title and body in memory. \`open\` stages named files, commits, pushes, and converges idempotently. \`reviewers\` adds reviewer gates. \`close\` requires \`supersedeReason\` and \`acknowledgedCommits\`. \`stack\` links a native stack, \`land\` submits one async merge or arms stack auto-merge with a required SHA, and \`land-status\` reads the UUID. Code changes require \`ripwire . --quality-delta\` and \`ripwire . --test-gate=<paths> --json\` validation entries. A branch that changed no code file states that fact.`;
 
 export const Finding = Schema.Struct({
   rule: Schema.String,
@@ -193,6 +245,7 @@ const Closed = Schema.Struct({
   url: Schema.String,
   headRefName: Schema.String,
   title: Schema.String,
+  problems: Schema.optionalKey(Schema.String),
 });
 
 const Failed = Schema.Struct({
@@ -207,6 +260,82 @@ const Failed = Schema.Struct({
   directory: Schema.optionalKey(Schema.String),
 });
 
-export const Output = Schema.Union([Lint, Composed, Verdict, Failed, Closed]);
+const Stacked = Schema.Struct({
+  status: Schema.Literals(["stacked"]),
+  stack: Schema.Number,
+  base: Schema.String,
+  prs: Schema.Array(Schema.Number),
+  changed: Schema.Boolean,
+  url: Schema.String,
+});
+
+const StackFailed = Schema.Struct({
+  status: Schema.Literals(["stack-failed"]),
+  problems: Schema.String,
+  stack: Schema.optionalKey(Schema.Number),
+  prs: Schema.Array(Schema.Number),
+});
+
+const Landed = Schema.Struct({
+  status: Schema.Literals(["landed"]),
+  prs: Schema.Array(Schema.Number),
+  mergeCommit: Schema.String,
+});
+
+const Armed = Schema.Struct({
+  status: Schema.Literals(["armed"]),
+  prs: Schema.Array(Schema.Number),
+  method: Schema.optionalKey(Schema.Literals(["MERGE", "SQUASH", "REBASE"])),
+  stackScoped: Schema.Boolean,
+});
+
+const QueueRow = Schema.Struct({
+  number: Schema.Number,
+  state: Schema.Literals(["QUEUED", "AWAITING_CHECKS", "MERGEABLE", "UNMERGEABLE", "LOCKED"]),
+  position: Schema.optionalKey(Schema.Number),
+  estimatedTimeToMerge: Schema.optionalKey(Schema.Number),
+});
+
+const Queued = Schema.Struct({
+  status: Schema.Literals(["queued"]),
+  prs: Schema.Array(Schema.Number),
+  queue: Schema.Array(QueueRow),
+  problems: Schema.optionalKey(Schema.String),
+});
+
+const Pending = Schema.Struct({
+  status: Schema.Literals(["pending"]),
+  prs: Schema.Array(Schema.Number),
+  uuid: Schema.String,
+});
+
+const LandFailed = Schema.Struct({
+  status: Schema.Literals(["land-failed"]),
+  problems: Schema.String,
+  prs: Schema.Array(Schema.Number),
+  uuid: Schema.optionalKey(Schema.String),
+});
+
+const LandExpired = Schema.Struct({
+  status: Schema.Literals(["land-expired"]),
+  prs: Schema.Array(Schema.Number),
+  problems: Schema.String,
+});
+
+export const Output = Schema.Union([
+  Lint,
+  Composed,
+  Verdict,
+  Failed,
+  Closed,
+  Stacked,
+  StackFailed,
+  Landed,
+  Armed,
+  Queued,
+  Pending,
+  LandFailed,
+  LandExpired,
+]);
 
 export type Output = typeof Output.Type;

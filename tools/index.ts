@@ -4,6 +4,7 @@ import { attach, brain, brainAppLayer } from "./definitions/brain";
 import { canvases, canvasLayer } from "./definitions/canvas";
 import { comments } from "./definitions/comments";
 import { files } from "./definitions/files";
+import { ghStack } from "./definitions/gh-stack";
 import { goal, goalAppLayer } from "./definitions/goal";
 import { historyAppLayer, historyTool } from "./definitions/history";
 import { issues, issuesAppLayer } from "./definitions/issues";
@@ -20,7 +21,7 @@ import { stackProfile } from "./definitions/stack-profile";
 import { sessionReturn, worktrees } from "./definitions/worktrees";
 
 export const NAMESPACE_DESCRIPTION =
-  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), stackProfile (workspace stack to skills, principles, oracles), issues (file deduplicated GitHub issues from audit findings, search issues, list labels), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), files (bounded multi-file read for Code Mode scripts), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and test-gate check, session usage audit), skills (skill routing shortlist, search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
+  "Direct code search: spectre_search. Tools: worktrees (branch isolation, cleanup), pr (compose, open pull requests), stack (stacked PR merge order, blockers), ghStack (gh-stack extension local commands), stackProfile (workspace stack to skills, principles, oracles), issues (file deduplicated GitHub issues from audit findings, search issues, list labels), routing (subagent model selection), brain (project memory: decisions, gotchas, lessons, constraints), history (file git blame, pickaxe rationale), goal (/goal loop contract, ledger), canvas (HTML, diagram, report, PR review artifacts), prose (ASD-STE100 grammar, dictionary check), comments (comment, lint/type suppression inventory), files (bounded multi-file read for Code Mode scripts), solidjs (Solid 1/2 detection, reactivity audit), ripwire (pre-landing quality-delta and test-gate check, session usage audit), skills (skill routing shortlist, search, list, preview), nocturna (rolling session audit digests, storage watermarks), papercuts (cross-project Spectre friction log, known workarounds).";
 
 const register = (ctx: Plugin.Context) =>
   Effect.gen(function* () {
@@ -47,6 +48,7 @@ const register = (ctx: Plugin.Context) =>
     const route = routing(ctx, routingContext);
     const trees = worktrees(ctx);
     const prs = stack(yield* Layer.build(stackAppLayer(ctx.location.directory)));
+    const stackCli = ghStack(ctx);
     const profile = stackProfile(ctx.location.directory);
     const opening = pr(ctx, yield* Layer.build(prAppLayer(ctx)));
     const filed = issues(ctx, yield* Layer.build(issuesAppLayer(ctx)));
@@ -68,6 +70,7 @@ const register = (ctx: Plugin.Context) =>
       editor.add(route);
       editor.add(trees);
       editor.add(prs);
+      editor.add(stackCli);
       editor.add(profile);
       editor.add(opening);
       editor.add(filed);
@@ -95,6 +98,7 @@ const register = (ctx: Plugin.Context) =>
         route,
         trees,
         prs,
+        stackCli,
         profile,
         opening,
         filed,
