@@ -442,11 +442,11 @@ describe("canvas across a suspend", () => {
     );
     const first = await run(found.wait(data, host.context));
     expect(first.output).toMatchObject({ status: "published", id: "art_durable" });
-    expect(calls).toEqual(["artifact_create"]);
+    expect(calls).toEqual(["opencode_artifact_create"]);
 
     const wire = JSON.parse(JSON.stringify(data));
     const fresh = await run(found.wait(wire as never, host.context));
     expect(fresh.output).toEqual(first.output);
-    expect(calls).toEqual(["artifact_create"]);
+    expect(calls).toEqual(["opencode_artifact_create"]);
   });
 });

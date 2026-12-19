@@ -1,10 +1,11 @@
-import { Artifact, type Plugin, type Tool } from "@opencode/plugin/effect";
+import { Artifact, type Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect, Schema } from "effect";
 
 /**
  * The one artifact gateway. Every artifact create, update, and read goes
- * through the host's local artifact tools via `context.tool.call`; the entry
- * is always `index.html` and the provider is always `local`.
+ * through the host's local artifact tools via `context.tool.call`, addressed by
+ * the live registry entry's id; the entry is always `index.html` and the
+ * provider is always `local`.
  */
 
 export const UNAVAILABLE_PROBLEM =
@@ -41,15 +42,28 @@ export type ReadArtifact = {
   readonly files: Readonly<Record<string, string>>;
 };
 
+type ArtifactToolName = "artifact_create" | "artifact_update" | "artifact_read";
+
 type RegistryTool = Tool.Info & { readonly id: string };
+
+type HostArtifactTool = {
+  readonly name: ArtifactToolName;
+  readonly callName: string;
+};
+
+const resolveArtifactTool = (
+  tools: ReadonlyArray<RegistryTool>,
+  name: ArtifactToolName,
+): HostArtifactTool | undefined => {
+  const found = tools.find((tool) => tool.name === name && tool.options?.namespace === "opencode");
+  return found === undefined ? undefined : { name, callName: found.id };
+};
 
 const findArtifactTool = (
   ctx: Plugin.Context,
-  name: "artifact_create" | "artifact_update" | "artifact_read",
-): Effect.Effect<RegistryTool | undefined> =>
-  Effect.map(ctx.tool.list(), (tools) =>
-    tools.find((tool) => tool.name === name && tool.options?.namespace === "opencode"),
-  );
+  name: ArtifactToolName,
+): Effect.Effect<HostArtifactTool | undefined> =>
+  Effect.map(ctx.tool.list(), (tools) => resolveArtifactTool(tools, name));
 
 const hasMessage = (value: unknown): value is { readonly message: string } => {
   if (typeof value !== "object" || value === null) return false;
@@ -58,6 +72,17 @@ const hasMessage = (value: unknown): value is { readonly message: string } => {
 };
 
 const messageOf = (error: unknown): string => (hasMessage(error) ? error.message : String(error));
+
+const missingHostToolMessage = (callName: string) =>
+  `No tool named "${callName}" is available to this call.`;
+
+const isMissingHostTool = (error: unknown, callName: string): boolean =>
+  error instanceof Tool.Error && error.message === missingHostToolMessage(callName);
+
+const artifactFailure = (tool: HostArtifactTool, error: unknown): ArtifactError =>
+  isMissingHostTool(error, tool.callName)
+    ? new ArtifactUnavailable({ message: UNAVAILABLE_PROBLEM })
+    : new ArtifactFailed({ message: messageOf(error) });
 
 const toPublished = (output: unknown): Effect.Effect<Publication, ArtifactFailed> => {
   const decoded = Schema.decodeUnknownOption(Artifact.Info)(output);
@@ -81,16 +106,24 @@ const toPublished = (output: unknown): Effect.Effect<Publication, ArtifactFailed
   });
 };
 
-const runArtifact = (
-  name: string,
+const callArtifactTool = (
+  tool: HostArtifactTool,
   input: Record<string, unknown>,
   context: Tool.Context,
-): Effect.Effect<Publication, ArtifactFailed> =>
+): Effect.Effect<unknown, ArtifactError> =>
   Effect.gen(function* () {
-    const called = yield* Effect.result(context.tool.call(name, input));
-    if (called._tag === "Failure")
-      return yield* Effect.fail(new ArtifactFailed({ message: messageOf(called.failure) }));
-    return yield* toPublished(called.success.output);
+    const called = yield* Effect.result(context.tool.call(tool.callName, input));
+    if (called._tag === "Failure") return yield* Effect.fail(artifactFailure(tool, called.failure));
+    return called.success.output;
+  });
+
+const runArtifact = (
+  tool: HostArtifactTool,
+  input: Record<string, unknown>,
+  context: Tool.Context,
+): Effect.Effect<Publication, ArtifactError> =>
+  Effect.gen(function* () {
+    return yield* toPublished(yield* callArtifactTool(tool, input, context));
   });
 
 export type CreateInput = {
@@ -117,7 +150,7 @@ export const create = Effect.fn("Canvas.artifact.create")(function* (input: Crea
   if (tool === undefined)
     return yield* Effect.fail(new ArtifactUnavailable({ message: UNAVAILABLE_PROBLEM }));
   return yield* runArtifact(
-    tool.name,
+    tool,
     { title: input.title, files: input.files, entry: "index.html", provider: "local" },
     input.context,
   );
@@ -128,7 +161,7 @@ export const update = Effect.fn("Canvas.artifact.update")(function* (input: Upda
   if (tool === undefined)
     return yield* Effect.fail(new ArtifactUnavailable({ message: UNAVAILABLE_PROBLEM }));
   return yield* runArtifact(
-    tool.name,
+    tool,
     { id: input.id, title: input.title, files: input.files, entry: "index.html" },
     input.context,
   );
@@ -169,8 +202,6 @@ export const readArtifact = Effect.fn("Canvas.artifact.read")(function* (input: 
   const tool = yield* findArtifactTool(input.ctx, "artifact_read");
   if (tool === undefined)
     return yield* Effect.fail(new ArtifactUnavailable({ message: UNAVAILABLE_PROBLEM }));
-  const called = yield* Effect.result(input.context.tool.call(tool.name, { id: input.id }));
-  if (called._tag === "Failure")
-    return yield* Effect.fail(new ArtifactFailed({ message: messageOf(called.failure) }));
-  return yield* toReadArtifact(called.success.output);
+  const output = yield* callArtifactTool(tool, { id: input.id }, input.context);
+  return yield* toReadArtifact(output);
 });

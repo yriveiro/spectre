@@ -401,7 +401,7 @@
     "canvas.md|skills/definitions/canvas/index.ts:4-4": "d176f6b130b46d23135e55d908dd1e42af57a9dc170655eef2ce815e62d9bfe3",
     "canvas.md|skills/definitions/diagram/index.ts:4-4": "bfa818df0de6dfa56bd4f08d92d39d77c40b41c9c175cb0af74daf3e835933c2",
     "canvas.md|skills/definitions/pr-canvas/index.ts:4-4": "a4fb4d1ea1fdb6e0f03f064363c1ddf2e27ee32e54f08011c7521e87469e2b26",
-    "canvas.md|tools/definitions/canvas/artifact.ts:105-105": "12385b9fee9764430e14ac16dfc7c2c1e743359139e0ff8bd5c08265d9a3b0ea",
+    "canvas.md|tools/definitions/canvas/artifact.ts:138-138": "12385b9fee9764430e14ac16dfc7c2c1e743359139e0ff8bd5c08265d9a3b0ea",
     "canvas.md|tools/definitions/canvas/assets.ts:224-224": "c90014201cbb5386268dc0cf3c971a17a649699a2169ca61209739abf6fecc8a",
     "canvas.md|tools/definitions/canvas/assets.ts:256-256": "0b24f2e7b927cfa03644971fb102ceb8467dbdac43065843849ea345ac926b33",
     "canvas.md|tools/definitions/canvas/contract.ts:1137-1137": "87f8375c556b5e6de18ed1a1957acc8036cf2381e3c4e60a9b0142cc6261f06b",
