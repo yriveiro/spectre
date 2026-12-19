@@ -34,6 +34,7 @@ import { playbookAutopilotFull } from "./playbook-autopilot-full";
 import { playbookAutopilotStack } from "./playbook-autopilot-stack";
 import { playbookBabysit } from "./playbook-babysit";
 import { playbookBrain } from "./playbook-brain";
+import { playbookBranchSync } from "./playbook-branch-sync";
 import { playbookBugFix } from "./playbook-bug-fix";
 import { playbookDependencyUpdate } from "./playbook-dependency-update";
 import { playbookDesignStudy } from "./playbook-design-study";
@@ -125,6 +126,7 @@ export const definitions: ReadonlyArray<Definition> = [
   playbookAutopilotStack,
   playbookBabysit,
   playbookBrain,
+  playbookBranchSync,
   playbookBugFix,
   playbookDependencyUpdate,
   playbookDesignStudy,
