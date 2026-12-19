@@ -106,8 +106,8 @@ measurement there: baseline, post-fix, delta, and where the artifacts are. A
 perf change without the number in the description is a perf change nobody can
 check.
 
-Sustained improvement against a metric is not this playbook. Write the loop yourself, or route the whole campaign
-to `figure-it-out`.
+Sustained improvement against a metric is not this playbook. Route the whole
+campaign to `playbook-hillclimb` and keep one measured change per iteration.
 
 ## Outputs
 
