@@ -541,16 +541,17 @@ export const PROFILE_GLYPHS: Readonly<Record<string, string | undefined>> = {
 const glyphOf = (name: string): string | undefined =>
   Object.hasOwn(PROFILE_GLYPHS, name) ? PROFILE_GLYPHS[name] : undefined;
 
+export const CUSTOM_PROFILE_GLYPH = "◇";
+
 /** The compact row label shared by the sidebar block and the expanded panel. */
 export const profileRowLabel = (row: ProfileUsage): string => {
   if (row.kind !== "profile" || row.forbidden || row.name === undefined) return profileLabel(row);
-  return `${profileMark(row)} ${glyphOf(row.name) ?? row.name} ${row.agent}`;
+  return `${profileMark(row)} ${glyphOf(row.name) ?? CUSTOM_PROFILE_GLYPH} ${row.agent}`;
 };
 
-/** The expanded band legend: a built-in profile carries its glyph beside its full name. */
+/** The expanded band legend: a profile carries its glyph beside its full name. */
 export const profileLegend = (row: ProfileUsage): string => {
   if (row.kind !== "profile" || row.forbidden || row.name === undefined) return profileLabel(row);
-  const glyph = glyphOf(row.name);
-  if (glyph === undefined) return profileLabel(row);
+  const glyph = glyphOf(row.name) ?? CUSTOM_PROFILE_GLYPH;
   return `${profileMark(row)} ${glyph} ${row.name} · ${row.agent}`;
 };

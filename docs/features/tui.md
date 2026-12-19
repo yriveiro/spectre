@@ -27,7 +27,7 @@ issues: 185, 219, 224
 | OpenCode surface | `context.keymap.layer`, `context.ui.slot`, `context.ui.panel.open`, `context.ui.router`, `context.ui.dialog`, `context.ui.toast`, `context.ui.format`, `context.ui.model`, `context.storage.store`, `context.data.session`, `context.data.location`, `context.data.project`, `context.client`, `context.theme`, `context.renderer` |
 | Entry points | `Routing` in the palette and as `/routing`, `Artifact Search` and `Artifact Gallery` in the palette, five sidebar blocks, five `session.panel` surfaces |
 | Configuration | none for the plugin. The routing editor reads and writes `spectre.json` for the session's directory, and a write follows the linked worktree's main checkout |
-| Tests | `test/tui/` holds 21 files and 233 tests |
+| Tests | `test/tui/` holds 21 files and 234 tests |
 
 ## 1. Problem
 
@@ -253,7 +253,7 @@ registerTranscriptSidebarPanel<Report>(input: {
 | `report` | `{ rootID, family, get, status, messages }` | yes | none | the family walk (`sessionUsage`), grouped by attached profile and agent |
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `left`/`right` for the nested selection |
 
-- **Returns / effects:** two sections, the main agent first and then attached profiles, forbidden runs, and compaction. A child run is booked on the attachment in the child session's metadata whose agent and ref the run spent; the current attachment matches before its history. The panel title and the sidebar title are `Spectre Profile`, the panel's label column is `profile · agent`, and the model column is a measured range with `min: 12`. Panel and sidebar rows carry a one-cell glyph for a built-in profile or the name for a custom profile, followed by the agent without the separator: `→ ⚙ operator`, `⇄ ∴ spectre`, `→ docs operator`; main, compaction, and forbidden rows keep `main · agent`, `compaction`, and `⚠ no profile · agent`. The detail band title keeps the full profile name beside its glyph: `▼ → ⌕ search · operator · 1 run · model`. Each sidebar row shows new tokens as `+`, cached tokens as `↺`, and its cost, so a cache-heavy session does not read as raw spend. A run opens on a user prompt, or on the assistant spend after a synthetic, shell, or compaction wake when no run is open; the run cell names that opener (`↯ subagent report · <description>`, `$ <command>`, `↯ compaction`), the prompt band reads the full wake text, and a run with no recorded opener reads `(no opener in transcript)`.
+- **Returns / effects:** two sections, the main agent first and then attached profiles, forbidden runs, and compaction. A child run is booked on the attachment in the child session's metadata whose agent and ref the run spent; the current attachment matches before its history. The panel title and the sidebar title are `Spectre Profile`, the panel's label column is `profile · agent`, and the model column is a measured range with `min: 12`. Panel and sidebar rows carry a one-cell glyph for every profile — the built-in glyph, or `◇` for a custom profile — followed by the agent without the separator: `→ ⚙ operator`, `⇄ ∴ spectre`, `→ ◇ operator`; main, compaction, and forbidden rows keep `main · agent`, `compaction`, and `⚠ no profile · agent`. The detail band title keeps the full profile name beside its glyph: `▼ → ⌕ search · operator · 1 run · model`, `▼ → ◇ docs · operator · 1 run · model`. Each sidebar row shows new tokens as `+`, cached tokens as `↺`, and its cost, so a cache-heavy session does not read as raw spend. A run opens on a user prompt, or on the assistant spend after a synthetic, shell, or compaction wake when no run is open; the run cell names that opener (`↯ subagent report · <description>`, `$ <command>`, `↯ compaction`), the prompt band reads the full wake text, and a run with no recorded opener reads `(no opener in transcript)`.
 - **Errors:** a child run with no matching attached profile lands in a forbidden row marked `⚠` and keeps its tokens in the totals instead of becoming a normal bucket. The panel reads child metadata, not routing config.
 
 ### `spectre.tools`
@@ -344,8 +344,8 @@ The host keeps the cleanup that `setup` returns and disposes with it when the pl
 ## 8. Evidence
 ```sh
 bun test test/tui
-# 233 pass, 0 fail, 1257 expect() calls
-# Ran 233 tests across 21 files.
+# 234 pass, 0 fail, 1264 expect() calls
+# Ran 234 tests across 21 files.
 bun run docs.check -- docs/features/tui.md
 # docs check: 1 page(s) pass frontmatter, headings, gap tables, mermaid, links, references, citations, length, and prose
 grep -rn "context.options" tui/

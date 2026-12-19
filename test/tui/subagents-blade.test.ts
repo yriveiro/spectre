@@ -181,7 +181,7 @@ describe("subagents blade layout", () => {
     expect((lines[mainRow] ?? "").indexOf("1.3K") + "1.3K".length).toBe(tokensEnd);
     expect((lines[mainRow] ?? "").indexOf("$0.02") + "$0.02".length).toBe(costEnd);
 
-    const profileRow = lines.findIndex((line) => line.trimStart().startsWith("→ explore explore"));
+    const profileRow = lines.findIndex((line) => line.trimStart().startsWith("→ ◇ explore"));
     expect(profileRow).toBeGreaterThan(mainRow);
     // The model column is sized to the longest ref the rows carry, so at
     // this width even the 38-character ref shows whole.
