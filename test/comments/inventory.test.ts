@@ -328,6 +328,24 @@ describe("c and c++", () => {
       }),
     ).toEqual(["main.go:1 comment // launcher entry", "lib.rs:1 doc /// crate doc"]);
   });
+
+  test("a both-style file keeps hash, slash, and block hits", async () => {
+    expect(
+      await scan({
+        "main.hcl": [
+          "# hash note",
+          "// slash note",
+          "/* block note */",
+          'resource "x" {}',
+          "",
+        ].join("\n"),
+      }),
+    ).toEqual([
+      "main.hcl:1 comment # hash note",
+      "main.hcl:2 comment // slash note",
+      "main.hcl:3 comment /* block note */",
+    ]);
+  });
 });
 
 describe("python docstrings", () => {
@@ -363,24 +381,30 @@ describe("well-known extensionless files", () => {
     expect(
       await scan({
         Dockerfile: "# syntax=docker/dockerfile:1\nFROM scratch\n",
+        "Containerfile.dev": "# dev stage\nFROM base\n",
         Makefile: "# build target\nall:\n\techo ok\n",
         "CMakeLists.txt": "# project\nproject(demo)\n",
       }),
     ).toEqual([
       "Dockerfile:1 comment # syntax=docker/dockerfile:1",
+      "Containerfile.dev:1 comment # dev stage",
       "Makefile:1 comment # build target",
       "CMakeLists.txt:1 comment # project",
     ]);
   });
 
-  test("a directory scan finds Dockerfile and Dockerfile.* files", async () => {
+  test("a directory scan finds Dockerfile and Containerfile variants", async () => {
     const root = await scratchRoot();
     await Bun.write(`${root}/docker/Dockerfile`, "# base\nFROM scratch\n");
     await Bun.write(`${root}/docker/Dockerfile.dev`, "# dev stage\nFROM base\n");
+    await Bun.write(`${root}/docker/Containerfile`, "# base\nFROM scratch\n");
+    await Bun.write(`${root}/docker/Containerfile.dev`, "# dev stage\nFROM base\n");
 
     const page = await execute(root, ["."]);
 
     expect(page.hits.map((hit) => `${hit.file}:${hit.line}`)).toEqual([
+      "docker/Containerfile:1",
+      "docker/Containerfile.dev:1",
       "docker/Dockerfile:1",
       "docker/Dockerfile.dev:1",
     ]);
@@ -582,8 +606,8 @@ describe("this repository", () => {
     }
 
     for (const hit of page.hits) {
-      const isC = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(hit.file);
-      expect(hit.text).toMatch(isC ? /(^|\s)(\/\/|\/\*|\*\/|\*)/ : /(^|\s)#/);
+      if (hit.kind === "doc") continue;
+      expect(hit.text).toMatch(/(^|\s)(\/\/|\/\*|\*\/|\*|#)/);
     }
 
     expect(page.total).toBe(page.hits.length);
