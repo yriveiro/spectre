@@ -576,3 +576,219 @@ describe("row blocker boundary", () => {
     ).toThrow();
   });
 });
+
+const facts = (number: number): string =>
+  JSON.stringify({
+    number,
+    state: "OPEN",
+    isDraft: false,
+    mergeable: "MERGEABLE",
+    mergeStateStatus: "CLEAN",
+    reviewDecision: null,
+    statusCheckRollup: [],
+    mergedAt: null,
+  });
+
+const graphqlReply = (pullRequest: Record<string, unknown>): string =>
+  JSON.stringify({
+    data: {
+      repository: {
+        pullRequest: {
+          reviewThreads: { nodes: [] },
+          ...pullRequest,
+        },
+      },
+    },
+  });
+
+const runStubbed = async (
+  run: (input: {
+    command: string;
+    args: ReadonlyArray<string>;
+    cwd: string;
+  }) => Effect.Effect<{ out: string; err: string; code: number }, SpawnError>,
+  input: Record<string, unknown>,
+) => {
+  const stub = Layer.succeed(Process)({
+    available: () => Effect.succeed(true),
+    run: (request) => run(request),
+  });
+  const built = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        return yield* Layer.build(stackLayer("/repo-work").pipe(Layer.provideMerge(stub)));
+      }),
+    ),
+  );
+  return Effect.runPromise(stack(built).execute(input as never, {} as never));
+};
+
+const combinedPr = (number: number, over: Record<string, unknown> = {}) => ({
+  stack: { number: 7, size: 2, baseRefName: "main" },
+  stackEntry: { position: number === 11 ? 1 : 2 },
+  isInMergeQueue: false,
+  isMergeQueueEnabled: false,
+  mergeQueueEntry: null,
+  autoMergeRequest: null,
+  baseRefName: "main",
+  headRefName: `feat-${number}`,
+  headRefOid: `sha-${number}`,
+  ...over,
+});
+
+describe("native stack and queue evidence", () => {
+  test("a queued stacked PR waits, carries placement, and suppresses landing", async () => {
+    const res = await runStubbed(
+      (request) => {
+        if (request.args[0] === "repo")
+          return Effect.succeed({ out: "acme/repo", err: "", code: 0 });
+        if (request.args[0] === "pr") return Effect.succeed({ out: facts(11), err: "", code: 0 });
+        return Effect.succeed({
+          out: graphqlReply(
+            combinedPr(11, {
+              isInMergeQueue: true,
+              isMergeQueueEnabled: true,
+              mergeQueueEntry: {
+                state: "AWAITING_CHECKS",
+                position: 1,
+                enqueuedAt: "2026-12-19T00:00:00Z",
+                estimatedTimeToMerge: 60,
+              },
+            }),
+          ),
+          err: "",
+          code: 0,
+        });
+      },
+      { prs: [11] },
+    );
+    const row = res.output?.rows[0];
+    expect(row?.decision).toBe("waiting");
+    expect(row?.queue).toEqual({
+      kind: "queued",
+      state: "AWAITING_CHECKS",
+      position: 1,
+      enqueuedAt: "2026-12-19T00:00:00Z",
+      estimatedTimeToMerge: 60,
+    });
+    expect(row?.stack).toEqual({ number: 7, position: 1, size: 2, base: "main" });
+    expect(res.output?.topology).toEqual({
+      kind: "native",
+      stacks: [{ number: 7, base: "main", prs: [11], open: [11], complete: false }],
+    });
+    expect(res.output?.landing).toEqual({ frontier: 11, ceiling: null, queued: [11] });
+    expect(res.output?.capabilities).toEqual({ stack: true, queue: true, autoMerge: true });
+  });
+
+  test("an UNMERGEABLE entry is a merge-gate blocker", async () => {
+    const res = await runStubbed(
+      (request) => {
+        if (request.args[0] === "repo")
+          return Effect.succeed({ out: "acme/repo", err: "", code: 0 });
+        if (request.args[0] === "pr") return Effect.succeed({ out: facts(11), err: "", code: 0 });
+        return Effect.succeed({
+          out: graphqlReply(
+            combinedPr(11, {
+              isInMergeQueue: true,
+              isMergeQueueEnabled: true,
+              mergeQueueEntry: {
+                state: "UNMERGEABLE",
+                position: 1,
+                enqueuedAt: "2026-12-19T00:00:00Z",
+              },
+            }),
+          ),
+          err: "",
+          code: 0,
+        });
+      },
+      { prs: [11] },
+    );
+    expect(res.output?.rows[0]?.blocker).toEqual({
+      kind: "merge-gate",
+      pr: 11,
+      detail: "merge-queue-unmergeable",
+    });
+  });
+
+  test("a host that rejects the extended query falls back to legacy threads", async () => {
+    let apiCalls = 0;
+    const res = await runStubbed(
+      (request) => {
+        if (request.args[0] === "repo")
+          return Effect.succeed({ out: "acme/repo", err: "", code: 0 });
+        if (request.args[0] === "pr") return Effect.succeed({ out: facts(11), err: "", code: 0 });
+        apiCalls += 1;
+        if (apiCalls === 1)
+          return Effect.succeed({ out: "", err: "Field 'stack' doesn't exist", code: 1 });
+        return Effect.succeed({
+          out: '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}',
+          err: "",
+          code: 0,
+        });
+      },
+      { prs: [11] },
+    );
+    expect(apiCalls).toBe(2);
+    expect(res.output?.rows[0]?.decision).toBe("ready");
+    expect(res.output?.capabilities).toEqual({ stack: false, queue: false, autoMerge: false });
+  });
+
+  test("stackNumber selects the REST stack bottom to top", async () => {
+    const res = await runStubbed(
+      (request) => {
+        if (request.args[0] === "repo")
+          return Effect.succeed({ out: "acme/repo", err: "", code: 0 });
+        if (request.args.some((arg) => arg.includes("/stacks/7")))
+          return Effect.succeed({
+            out: JSON.stringify({
+              number: 7,
+              base: { ref: "main" },
+              pull_requests: [{ number: 11 }, { number: 22 }],
+            }),
+            err: "",
+            code: 0,
+          });
+        if (request.args[0] === "pr")
+          return Effect.succeed({ out: facts(Number(request.args[2])), err: "", code: 0 });
+        const numberArg = request.args.find((arg) => arg.startsWith("number="));
+        const number = Number(numberArg?.slice("number=".length));
+        return Effect.succeed({
+          out: graphqlReply(combinedPr(number)),
+          err: "",
+          code: 0,
+        });
+      },
+      { stackNumber: 7 },
+    );
+    expect(res.output?.rows.map((row) => row.number)).toEqual([11, 22]);
+    expect(res.output?.topology).toEqual({
+      kind: "native",
+      stacks: [{ number: 7, base: "main", prs: [11, 22], open: [11, 22], complete: true }],
+    });
+    expect(res.output?.landing).toEqual({ frontier: 11, ceiling: 22, queued: [] });
+  });
+
+  test("passing both prs and stackNumber refuses before any process", async () => {
+    let runs = 0;
+    const stub = Layer.succeed(Process)({
+      available: () => Effect.succeed(true),
+      run: () => {
+        runs += 1;
+        return Effect.succeed({ out: "", err: "", code: 0 });
+      },
+    });
+    const built = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          return yield* Layer.build(stackLayer("/repo-work").pipe(Layer.provideMerge(stub)));
+        }),
+      ),
+    );
+    const result = await Effect.runPromiseExit(
+      stack(built).execute({ prs: [11], stackNumber: 7 }, {} as never),
+    );
+    expect(Exit.isFailure(result)).toBe(true);
+    expect(runs).toBe(0);
+  });
+});

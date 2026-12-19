@@ -142,6 +142,39 @@ describe("closing a pull request as superseded", () => {
     expect(closeCalls(calls)).toHaveLength(0);
   });
 
+  test("closing a stacked pull request warns without refusing", async () => {
+    const calls: Array<Call> = [];
+    const fake: FakeSpawn = async (program, args, _stdin) => {
+      calls.push({ program, args });
+      if (program === "gh" && args[0] === "pr" && args[1] === "view")
+        return { ran: true, out: JSON.stringify(basePr), err: "", code: 0 };
+      if (program === "gh" && args[0] === "pr" && args[1] === "close")
+        return { ran: true, out: "closed", err: "", code: 0 };
+      if (program === "gh" && args[0] === "api" && args.some((arg) => arg.includes("/pulls/227")))
+        return {
+          ran: true,
+          out: JSON.stringify({ stack: { number: 7, position: 2 } }),
+          err: "",
+          code: 0,
+        };
+      return { ran: false, err: `unexpected ${program} ${args.join(" ")}` };
+    };
+    const out = await ask(
+      closePullRequest("/repo", {
+        action: "close",
+        number: 227,
+        supersedeReason: reason,
+        acknowledgedCommits: [first, second],
+      }),
+      fake,
+    );
+    expect(out.status).toBe("closed");
+    if (out.status === "closed") {
+      expect(out.problems).toContain("stack #7");
+      expect(out.problems).toContain("position 2");
+    }
+  });
+
   test("the tool boundary closes through the durable path", async () => {
     const calls: Array<Call> = [];
     const fakeCtx = {

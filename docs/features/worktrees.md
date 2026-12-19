@@ -51,7 +51,7 @@ The moment is when the shared checkout stops being the right place to work.
 | Bucket | One of `hold-wip`, `hold-unpushed`, `safe`, `review`. It says whether deleting the directory loses work. |
 | Stray content | Untracked files, which git reports as `??` lines. The survey counts them apart from tracked edits (`tools/definitions/worktrees/classify.ts:58`). |
 | Goal ledger | `.spectre/run.md`, the one untracked file that a landed tree may keep and still read `safe` (`tools/definitions/worktrees/classify.ts:50`). |
-| Escort | The move that puts a caller standing in the target directory back in `main` before the removal (`tools/definitions/worktrees/classify.ts:360`). |
+| Escort | The move that puts a caller standing in the target directory back in `main` before the removal (`tools/definitions/worktrees/classify.ts:365`). |
 | Session return | The hook path that recovers a session whose directory vanished while it worked (`tools/definitions/worktrees/service.ts:747`). |
 
 ```mermaid Architecture
@@ -85,7 +85,7 @@ All host citations in this page are `@opencode/plugin` `v2.6.3`.
 | `ctx.location.project` | The project root and id that every git read starts from | `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:19` |
 | `Tool.durable` | `start`, `wait`, and `cancel` for all three actions, with the wait phase resumable | `packages/schema/src/tool.ts:212` |
 
-`tools.update` builds the tool and adds it through `ctx.tool.transform` (`tools/index.ts:64`), then registers the session-return hooks at `tools/index.ts:91`. The host removes each hook registration when the plugin scope ends, through the finalizer at `packages/core/src/plugin/hooks.ts:89`. Spectre does not shadow a built-in tool and keeps no worktree store of its own. Git's worktree metadata is the index of directories, and the goal ledger in the repository is the only file the feature writes. The tool declares `permission: "worktree"` (`tools/definitions/worktrees/index.ts:29`), and the host resolves that name as a permission action (`packages/core/src/tool.ts:637`). The tool never re-implements the host's create or remove. It composes them, because the host's create detaches and its remove leaves a session row untouched (`packages/core/src/worktree.ts:270-307`).
+`tools.update` builds the tool and adds it through `ctx.tool.transform` (`tools/index.ts:66`), then registers the session-return hooks at `tools/index.ts:94`. The host removes each hook registration when the plugin scope ends, through the finalizer at `packages/core/src/plugin/hooks.ts:89`. Spectre does not shadow a built-in tool and keeps no worktree store of its own. Git's worktree metadata is the index of directories, and the goal ledger in the repository is the only file the feature writes. The tool declares `permission: "worktree"` (`tools/definitions/worktrees/index.ts:29`), and the host resolves that name as a permission action (`packages/core/src/tool.ts:637`). The tool never re-implements the host's create or remove. It composes them, because the host's create detaches and its remove leaves a session row untouched (`packages/core/src/worktree.ts:270-307`).
 
 ## 4. Using it
 
@@ -170,7 +170,7 @@ export const worktrees = (ctx: Plugin.Context): Tool.Info<typeof Input, typeof O
 | `branch` | `string` | no | `name` | Branch to put the worktree on. An existing branch that no worktree holds is cut from directly |
 | `base` | `string` | no | first of `origin/HEAD`, `origin/main`, `main`, `HEAD` | Ref to branch from (`tools/definitions/worktrees/classify.ts:19`) |
 | `detached` | `boolean` | no | `false` | Open on a detached HEAD at `base`, with no branch |
-| `dependsOn` | `string \| number` | no | none | Branch name or pull request number this work depends on. An unmerged dependency refuses a cut that does not stack on its branch |
+| `dependsOn` | `string \| number` | no | none | Branch name or pull request number this work depends on. An unmerged dependency refuses a cut that does not stack on its branch. A pull request dependency adds stack position and queued context to the refusal when the host reports it |
 | `allowUnmergedReason` | `string` | no | none | Why the work is independent of an unmerged dependency. Required to start without stacking on it or merging it first |
 | `directory` | `string` | for `remove` | none | Absolute path, exactly as a listing reported it |
 
@@ -289,7 +289,7 @@ Durable state lives in git and in the repository. Git holds the worktree rows an
 | `origin/main` is not fetched | A list `problems` line, and `merged` false everywhere | Run `git fetch origin main` and survey again (`tools/definitions/worktrees/survey.ts:172`) |
 | `gh` is absent, unauthenticated, or has no remote | A list `problems` line, `pr` reads `-` | Buckets stay correct, because git decides them (`tools/definitions/worktrees/survey.ts:185-190`) |
 | A worktree directory vanished while git still lists it | A list `problems` line, and the row is dropped | Run `git worktree prune` (`tools/definitions/worktrees/survey.ts:101`) |
-| No worktree on `main` exists | `start` rejects. `remove` rejects when the caller stands in the target. Session return holds | Get one checkout onto `main` first (`tools/definitions/worktrees/classify.ts:241`, `tools/definitions/worktrees/classify.ts:364`) |
+| No worktree on `main` exists | `start` rejects. `remove` rejects when the caller stands in the target. Session return holds | Get one checkout onto `main` first (`tools/definitions/worktrees/classify.ts:241`, `tools/definitions/worktrees/classify.ts:369`) |
 
 ## 8. Evidence
 
@@ -368,7 +368,7 @@ The registration, scope, permission, schema, suspend, and docs checks pass. The 
 ## 10. References
 
 - **Entry points:** `tools/definitions/worktrees/index.ts:16`, `commands/definitions/wt/index.ts:16`, `skills/definitions/playbook-worktree-init/SKILL.md:1`, `skills/definitions/worktree-cleanup/SKILL.md:1`
-- **Internals:** `tools/definitions/worktrees/service.ts:216`, `tools/definitions/worktrees/service.ts:434`, `tools/definitions/worktrees/service.ts:444`, `tools/definitions/worktrees/service.ts:566`, `tools/definitions/worktrees/classify.ts:127`, `tools/definitions/worktrees/classify.ts:231`, `tools/definitions/worktrees/classify.ts:360`, `tools/definitions/worktrees/read.ts:18`, `tools/definitions/worktrees/survey.ts:91`, `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/worktrees/service.ts:747`
+- **Internals:** `tools/definitions/worktrees/service.ts:216`, `tools/definitions/worktrees/service.ts:434`, `tools/definitions/worktrees/service.ts:444`, `tools/definitions/worktrees/service.ts:566`, `tools/definitions/worktrees/classify.ts:127`, `tools/definitions/worktrees/classify.ts:231`, `tools/definitions/worktrees/classify.ts:365`, `tools/definitions/worktrees/read.ts:18`, `tools/definitions/worktrees/survey.ts:91`, `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/worktrees/service.ts:747`
 - **Tests:** `test/worktrees/audit.test.ts`, `test/worktrees/classify.test.ts`, `test/worktrees/lifecycle.test.ts`, `test/worktrees/refusal.test.ts`, `test/worktrees/remove.test.ts`, `test/worktrees/start.test.ts`, `test/durable/phases.test.ts`, `test/commands/wt.test.ts`, `test/hooks/session-return.test.ts`, `test/skills/worktree-rule.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/worktree.ts:6`, `packages/plugin/src/effect/session.ts:257`, `packages/plugin/src/effect/tool.ts:25`, `packages/core/src/session/move.ts:122`, `packages/core/src/worktree.ts:209`, `packages/core/src/git.ts:1407`, `packages/schema/src/worktree.ts:11`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Lifecycle hooks](./lifecycle-hooks.md), [Goal](./goal.md), [Commands](./commands.md), [Skills system](./skills-system.md), [Documentation contract](../TEMPLATE.md)

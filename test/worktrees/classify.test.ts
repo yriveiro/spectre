@@ -312,6 +312,21 @@ describe("a declared dependency gates the cut", () => {
     expect(blocked?.why).toContain("closed");
   });
 
+  test("stack and queue context enriches the refusal without changing its kind", () => {
+    const blocked = refusal(
+      start({
+        dependency: {
+          ...open227,
+          stack: { number: 7, position: 2, size: 3, base: "main" },
+          queued: true,
+        },
+      }),
+    );
+    expect(blocked?.kind).toBe("unmerged-dependency");
+    expect(blocked?.why).toContain("stack #7 position 2/3 targeting main");
+    expect(blocked?.why).toContain("queued for merge");
+  });
+
   test("an unresolvable dependency is refused naming what was given", () => {
     const blocked = refusal(
       start({ dependency: { kind: "missing", given: "nope", why: "no such branch" } }),

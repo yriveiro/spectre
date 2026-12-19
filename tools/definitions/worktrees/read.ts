@@ -328,12 +328,20 @@ export const pullRequests = Effect.fn("worktrees.read.pullRequests")(function* (
   return { ok: true as const, prs: decoded.success };
 });
 
+export type DependencyStack = {
+  readonly number: number;
+  readonly position: number;
+  readonly size: number;
+  readonly base: string;
+};
+
 export type Dependency =
   | {
       readonly kind: "merged";
       readonly given: string | number;
       readonly branch: string;
       readonly number: number | undefined;
+      readonly stack?: DependencyStack;
     }
   | {
       readonly kind: "unmerged";
@@ -341,8 +349,79 @@ export type Dependency =
       readonly branch: string;
       readonly number: number | undefined;
       readonly closed: boolean;
+      readonly stack?: DependencyStack;
+      readonly queued?: boolean;
     }
   | { readonly kind: "missing"; readonly given: string | number; readonly why: string };
+
+const STACK_QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){stack{number size baseRefName} stackEntry{position} isInMergeQueue}}}`;
+
+const dependencyContext = Effect.fn("worktrees.read.dependencyContext")(function* (
+  cwd: string,
+  number: number,
+  url: unknown,
+) {
+  if (typeof url !== "string") return {};
+  const matched = /github\.com\/([^/]+)\/([^/]+)\/pull\//.exec(url);
+  if (matched === null) return {};
+  const owner = matched[1];
+  const name = matched[2];
+  if (owner === undefined || name === undefined) return {};
+  const found = yield* ghRun(cwd, [
+    "api",
+    "graphql",
+    "-F",
+    `owner=${owner}`,
+    "-F",
+    `name=${name}`,
+    "-F",
+    `number=${number}`,
+    "-f",
+    `query=${STACK_QUERY}`,
+  ]);
+  if (!answered(found)) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(found.out);
+  } catch {
+    return {};
+  }
+  const pr = (
+    parsed as {
+      data?: { repository?: { pullRequest?: Record<string, unknown> } };
+    }
+  ).data?.repository?.pullRequest;
+  if (pr === undefined || pr === null || typeof pr !== "object") return {};
+  const stack = pr.stack;
+  const entry = pr.stackEntry;
+  let placement: DependencyStack | undefined;
+  if (stack !== null && typeof stack === "object" && !Array.isArray(stack)) {
+    const stackRow = stack as Record<string, unknown>;
+    const entryRow =
+      entry !== null && typeof entry === "object" && !Array.isArray(entry)
+        ? (entry as Record<string, unknown>)
+        : undefined;
+    if (
+      typeof stackRow.number === "number" &&
+      Number.isInteger(stackRow.number) &&
+      typeof stackRow.size === "number" &&
+      Number.isInteger(stackRow.size) &&
+      typeof stackRow.baseRefName === "string" &&
+      typeof entryRow?.position === "number" &&
+      Number.isInteger(entryRow.position)
+    )
+      placement = {
+        number: stackRow.number,
+        position: entryRow.position,
+        size: stackRow.size,
+        base: stackRow.baseRefName,
+      };
+  }
+  return {
+    ...(placement === undefined ? {} : { stack: placement }),
+    ...(pr.isInMergeQueue === true ? { queued: true } : {}),
+  };
+});
 
 const ghRun = Effect.fn("worktrees.read.gh")(function* (cwd: string, args: ReadonlyArray<string>) {
   const process = yield* Process;
@@ -375,7 +454,7 @@ export const dependencyOf = Effect.fn("worktrees.read.dependency")(function* (
       "view",
       String(given),
       "--json",
-      "number,state,headRefName",
+      "number,state,headRefName,url",
     ]);
     if (!answered(view)) {
       const first = view.err.split("\n").find((line) => line.trim() !== "");
@@ -401,8 +480,15 @@ export const dependencyOf = Effect.fn("worktrees.read.dependency")(function* (
         given,
         "`gh pr view` returned a pull request this tool does not accept",
       );
+    const context = yield* dependencyContext(cwd, given, row.url);
     if (row.state === "MERGED")
-      return { kind: "merged" as const, given, branch: row.headRefName, number: given };
+      return {
+        kind: "merged" as const,
+        given,
+        branch: row.headRefName,
+        number: given,
+        ...(context.stack === undefined ? {} : { stack: context.stack }),
+      };
     if (row.state === "OPEN")
       return {
         kind: "unmerged" as const,
@@ -410,6 +496,8 @@ export const dependencyOf = Effect.fn("worktrees.read.dependency")(function* (
         branch: row.headRefName,
         number: given,
         closed: false,
+        ...(context.stack === undefined ? {} : { stack: context.stack }),
+        ...(context.queued === undefined ? {} : { queued: context.queued }),
       };
     if (row.state === "CLOSED")
       return {
@@ -418,6 +506,8 @@ export const dependencyOf = Effect.fn("worktrees.read.dependency")(function* (
         branch: row.headRefName,
         number: given,
         closed: true,
+        ...(context.stack === undefined ? {} : { stack: context.stack }),
+        ...(context.queued === undefined ? {} : { queued: context.queued }),
       };
     return missingDependency(given, `\`gh pr view ${given}\` reported unknown state ${row.state}`);
   }

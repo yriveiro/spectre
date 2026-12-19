@@ -302,10 +302,15 @@ const dependencyRefusal = (start: Start): Refusal | undefined => {
     dependency.number === undefined
       ? `branch ${dependency.branch}`
       : `pull request #${dependency.number} on ${dependency.branch}`;
+  const stackNote =
+    dependency.stack === undefined
+      ? ""
+      : `, stack #${dependency.stack.number} position ${dependency.stack.position}/${dependency.stack.size} targeting ${dependency.stack.base}`;
+  const queueNote = dependency.queued === true ? ", queued for merge" : "";
   const cut = start.base ?? start.requestedBase ?? "an unresolved base";
   return {
     kind: "unmerged-dependency",
-    why: `dependsOn ${dependency.given} is unmerged (${source}${dependency.closed ? ", closed without merging" : ""}), and this start cuts from ${cut}. Stack on it with base: "${dependency.branch}", merge it first, or pass allowUnmergedReason stating why this work is independent.`,
+    why: `dependsOn ${dependency.given} is unmerged (${source}${dependency.closed ? ", closed without merging" : ""}${stackNote}${queueNote}), and this start cuts from ${cut}. Stack on it with base: "${dependency.branch}", merge it first, or pass allowUnmergedReason stating why this work is independent.`,
   };
 };
 

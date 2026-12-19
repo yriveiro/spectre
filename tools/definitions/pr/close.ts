@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { lintProse } from "../prose";
+import { answered, apiGet, parseJson, recordOf } from "./api";
 import type { Close, Output } from "./fields";
 import { prClose, pullRequestForClose } from "./read";
 
@@ -87,11 +88,21 @@ export const closePullRequest = Effect.fn("spectre.pr.close")(function* (
   const closed = yield* prClose(cwd, facts.number, reason);
   if (!closed.ok) return failed(closed.problems, facts.isDraft);
 
+  const stack = yield* apiGet(cwd, `repos/{owner}/{repo}/pulls/${facts.number}`);
+  const stackRow = answered(stack) ? recordOf(recordOf(parseJson(stack.out))?.stack) : undefined;
+  const stackNumber = stackRow?.number;
+  const stackPosition = stackRow?.position;
+  const warning =
+    typeof stackNumber === "number" && typeof stackPosition === "number"
+      ? `this PR was in stack #${stackNumber} at position ${stackPosition}. The stack keeps the branch. Relink the survivors with action stack.`
+      : undefined;
+
   return {
     status: "closed",
     number: facts.number,
     url: facts.url,
     headRefName: facts.headRefName,
     title: facts.title,
+    ...(warning === undefined ? {} : { problems: warning }),
   } satisfies Output;
 });

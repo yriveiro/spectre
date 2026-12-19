@@ -100,7 +100,7 @@ flowchart TD
 | `Tool.durable` | `pr` declares `start`, `wait`, and `cancel`, and its job data survives a Code Mode suspend | `packages/schema/src/tool.ts:212` |
 | `Tool.Error` | the refusal `stack` raises when `gh` cannot list the pull requests, and the refusal a denied `pr` permission raises | `packages/schema/src/tool.ts:116` |
 
-Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:64`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:49`, while `pr` resolves the directory per call at `tools/definitions/pr/service.ts:136`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
+Spectre supplies values only, and each one is typed against the host `Tool.Info`, so a misspelled field fails typecheck. Registration runs once per plugin scope at `tools/index.ts:66`. `stack` binds `ctx.location.directory` at registration at `tools/index.ts:50`, while `pr` resolves the directory per call at `tools/definitions/pr/service.ts:141`. The `pr` tool prefers an explicit `cwd`, then `ctx.session.get` for the calling session, then the plugin location.
 
 The host reads `options.codemode` to decide whether a call runs inside Code Mode, and it reads `options.permission` to filter the tool by policy. The Code Mode decision reads that option at `packages/core/src/tool.ts:638`. `pr` sets `codemode: true` and `Tool.durable`, because it mutates a remote and can outlive a Code Mode step. `stack` sets `codemode.idempotent`, because it only reads. Neither tool calls `ctx.vcs`. The VCS domain exposes branch, base, status and diff queries at the pin, and the pr tool runs its own `git` reads instead. Section 9 records that difference as a gap.
 
@@ -186,7 +186,7 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 | `supersedeReason` | `string` | for `close` | none | why the pull request is superseded instead of merged. Posted as the closing comment |
 | `acknowledgedCommits` | `string[]` | for `close` | none | every head commit the close abandons, by full or short SHA. The close refuses while any head commit lacks an acknowledgement |
 
-- **Returns / effects:** one of five shapes at `tools/definitions/pr/fields.ts:210`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `closed` carries `number`, `url`, `headRefName` and `title`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
+- **Returns / effects:** one of the output shapes at `tools/definitions/pr/fields.ts:325`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `closed` carries `number`, `url`, `headRefName` and `title`, plus an optional `problems` warning when the closed pull request belonged to a native stack. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
 - **Errors:** a lint finding returns `status: "lint-failed"` and touches nothing. A git or gh failure returns `status: "failed"` with the tool's own message. Neither path throws, so a caller reads `status` rather than catching.
 
 The body renders `## Summary` first. It renders `## How it fixes it` next, with the `fix` prose and then the `scopeItems` bullets. `## Tradeoffs` follows when `tradeoffs` is present. The body then renders `## Validation` and `## Risk and Rollback`. `## Breaking Changes` comes last when `breaking` is present.
@@ -202,10 +202,23 @@ The body renders `## Summary` first. It renders `## How it fixes it` next, with 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `prs` | `number[]` | no | every open PR | numbers in the order to evaluate, lowest first |
+| `stackNumber` | `number` | no | none | native stack number to read bottom to top, exclusive with `prs` |
 | `allowDraft` | `boolean` | no | `false` | treat a draft as landable |
 
-- **Returns / effects:** `stack` is `blocker`, `waiting` or `clear`. `blocker` names one `{ kind, pr, detail }` where `kind` is `merge-conflicts`, `review-threads`, `failing-checks` or `merge-gate`. `ready` lists the numbers that pass on their own. `rows` carries one entry per pull request, with `decision` and an optional `blocker`. `problems` reports rows that `gh` could not fully read.
-- **Errors:** when `gh` cannot list the pull requests, the call fails with `Tool.Error` and the message `gh could not list the open pull requests, so this stack decides nothing`. An empty listing returns `clear` with empty `ready` and `rows`.
+- **Returns / effects:** `stack` is `blocker`, `waiting` or `clear`. `blocker` names one `{ kind, pr, detail }` where `kind` is `merge-conflicts`, `review-threads`, `failing-checks` or `merge-gate`. `ready` lists the numbers that pass on their own. `rows` carries one entry per pull request, with `decision` and an optional `blocker`, `stack`, `queue`, and `autoMerge`. `problems` reports rows that `gh` could not fully read. `topology`, `landing`, and `capabilities` add native stack order, the ready frontier and ceiling, and host field availability.
+- **Errors:** when `gh` cannot list the pull requests, the call fails with `Tool.Error` and the message `gh could not list the open pull requests, so this stack decides nothing`. An empty listing returns `clear` with empty `ready` and `rows`. Passing both `prs` and `stackNumber` fails before any process runs.
+
+A merge-queue entry in `QUEUED`, `AWAITING_CHECKS`, `MERGEABLE`, or `LOCKED` maps to `waiting`. An `UNMERGEABLE` entry maps to the existing `merge-gate` blocker with detail `merge-queue-unmergeable`. An inconsistent queue read maps to `unknown` and waits. A host without the queue fields leaves legacy decisions intact and sets `capabilities.queue` false.
+
+### `tools.spectre.pr` stack and land actions
+
+`action: "stack"` links or extends a native GitHub stack through the REST Stacks API. It validates two to one hundred distinct open pull requests in bottom-to-top order, refuses a broken base chain, creates or appends through fixed REST paths, and returns `stacked` with `changed: false` on an idempotent repeat.
+
+`action: "land"` submits one `merge-async` request with a required caller-verified `sha` when `when` is `now`, the default. It resolves `into: "default"` to direct or queue before preflight, refuses a moved head with `stale-head`, adopts an existing UUID on 409, and returns `pending` plus the UUID without polling. When `when` is `ready`, it calls GraphQL `enablePullRequestAutoMerge` with `includeStack: true` for a native stack and returns `armed`; `gh pr merge --auto` does not arm stacks. `action: "land-status"` reads the merge-async UUID once and returns `landed`, `queued`, `pending`, `land-failed`, or `land-expired` on a 404. Stack auto-merge belongs to the GraphQL mutation, while `merge-async` performs an immediate merge or queue action. A native stack never uses the legacy synchronous merge endpoint.
+
+### `tools.spectre.ghStack`
+
+`tools.spectre.ghStack` wraps the optional `github/gh-stack` extension in typed actions. `inspect` runs `gh stack view --json` and validates the observed shape. `init`, `add`, `checkout`, `navigate`, `sync`, `rebase`, and `push` build fixed argv arrays with no shell string and no raw arguments. Mutating actions check a clean working tree, map extension exit codes to typed outcomes, assert the `worktree` permission, and assert `pr` for push actions. A missing extension or exit 9 returns `unavailable`, and no playbook shells `gh stack`.
 
 ### `/pr`
 
@@ -249,9 +262,9 @@ sequenceDiagram
   Tool-->>Caller: { output }
 ```
 
-Registration happens once. `tools/index.ts:49` binds the directory into `stack`, and `tools/index.ts:64` adds both tools in one transform. Nothing runs until a call arrives. `pr` is a `Tool.durable` call. The host runs `start` and then `wait`. A Code Mode suspend runs `wait` again on resume (`packages/schema/src/tool.ts:212`). `start` asserts the permission and resolves the directory. It then calls `startJob` at `tools/jobs.ts:125`, which launches `run` and returns JSON `{ job, input }`. `wait` calls `waitJob` at `tools/jobs.ts:138`. It awaits the promise `start` launched. When the job id is absent because the resume runs in a fresh process, it runs `run` again from `data.input`. `cancel` calls `cancelJob` at `tools/jobs.ts:162` and drops the job. Cancel interrupts the fiber, and interruption kills the `git` or `gh` child in flight through the Process service.
+Registration happens once. `tools/index.ts:50` binds the directory into `stack`, and `tools/index.ts:66` adds both tools in one transform. Nothing runs until a call arrives. `pr` is a `Tool.durable` call. The host runs `start` and then `wait`. A Code Mode suspend runs `wait` again on resume (`packages/schema/src/tool.ts:212`). `start` asserts the permission and resolves the directory. It then calls `startJob` at `tools/jobs.ts:125`, which launches `run` and returns JSON `{ job, input }`. `wait` calls `waitJob` at `tools/jobs.ts:138`. It awaits the promise `start` launched. When the job id is absent because the resume runs in a fresh process, it runs `run` again from `data.input`. `cancel` calls `cancelJob` at `tools/jobs.ts:162` and drops the job. Cancel interrupts the fiber, and interruption kills the `git` or `gh` child in flight through the Process service.
 
-The job data is the only state that crosses the suspend: `{ job, input: { cwd, input } }`. Everything durable lives in git refs and the GitHub pull-request record, so a re-run converges rather than duplicates. `commitChanges` returns `committed: false` when `HEAD` already carries the message and the named files are clean at `tools/definitions/pr/read.ts:153`. `push` returns `pushed: false` when the upstream holds every commit at `tools/definitions/pr/read.ts:210`. `edit` returns `changed: false` when the title and body match at `tools/definitions/pr/read.ts:414`. A job whose promise settles before `wait` runs stays in the map, so `wait` returns that result instead of re-running it. `stack` keeps no cache and declares `codemode.idempotent`, so it needs none of this. It resolves the repository slug once per listing at `tools/definitions/stack/service.ts:87`. A long-lived process would outlive an auth lapse or a rename, as the comment at `tools/definitions/stack/read.ts:46` states.
+The job data is the only state that crosses the suspend: `{ job, input: { cwd, input } }`. Everything durable lives in git refs and the GitHub pull-request record, so a re-run converges rather than duplicates. `commitChanges` returns `committed: false` when `HEAD` already carries the message and the named files are clean at `tools/definitions/pr/read.ts:153`. `push` returns `pushed: false` when the upstream holds every commit at `tools/definitions/pr/read.ts:210`. `edit` returns `changed: false` when the title and body match at `tools/definitions/pr/read.ts:414`. A job whose promise settles before `wait` runs stays in the map, so `wait` returns that result instead of re-running it. `stack` keeps no cache and declares `codemode.idempotent`, so it needs none of this. It resolves the repository slug once per listing at `tools/definitions/stack/service.ts:164`. A long-lived process would outlive an auth lapse or a rename, as the comment at `tools/definitions/stack/read.ts:73` states.
 
 ## 7. Failure modes
 
@@ -267,9 +280,14 @@ The job data is the only state that crosses the suspend: `{ job, input: { cwd, i
 | the open pull request cannot be read | `failed` with the `gh pr list` message at `tools/definitions/pr/read.ts:271` | fix the `gh` access, then call again |
 | `gh pr create` returns no URL | `failed` with `reported success without a URL` at `tools/definitions/pr/read.ts:378` | read the branch on GitHub, then call again |
 | the edit does not stick | `failed` with `does not carry the composed title and body` at `tools/definitions/pr/read.ts:431` | read the pull request, then call again |
-| `gh` cannot list for `stack` | `Tool.Error` with `so this stack decides nothing` at `tools/definitions/stack/service.ts:77` | authenticate `gh` |
+| `gh` cannot list for `stack` | `Tool.Error` with `so this stack decides nothing` at `tools/definitions/stack/service.ts:157` | authenticate `gh` |
 | a row cannot be read | that row reads `threads: -1` and `ci: "pending"`, so it never becomes `ready` | fix the access and call again |
-| mergeability is `UNKNOWN` | the stack reports `waiting`, not `clear`, at `tools/definitions/stack/classify.ts:51` | call again after GitHub finishes computing |
+| mergeability is `UNKNOWN` | the stack reports `waiting`, not `clear`, at `tools/definitions/stack/classify.ts:85` | call again after GitHub finishes computing |
+| queue fields are absent on an older host | `capabilities.queue` is false, queue reads `unavailable`, and legacy decisions hold | continue, or upgrade the host |
+| the host is GitHub Enterprise Server | stack capability is false, `ghStack` returns `unavailable`, and stack linking refuses | Spectre supports github.com and GitHub Enterprise Cloud only. GHES is unsupported |
+| a queued row reports `UNMERGEABLE` | blocker `merge-gate` with detail `merge-queue-unmergeable` | fix the conflict or check. Dequeue stays an owner action |
+| `land` returns pending or 409 | `pending` carries the request UUID | call `land-status` later. Never resubmit |
+| the gh-stack extension is absent | `ghStack` returns `unavailable` | use the manual git workflow, or run `land` and `stack` through `pr` |
 
 ## 8. Evidence
 
@@ -331,7 +349,7 @@ One claim is unprobed. No live `gh pr create`, `gh api PATCH` or `gh pr list` ra
 | --- | --- | --- |
 | `pr` reads the branch and the default base with raw `git` and `gh`, although `ctx.vcs` exposes `info.branch` and `base` at the pin | `tools/definitions/pr/read.ts:56-97` against `packages/plugin/src/effect/vcs.ts:31-34` | #182 |
 
-The seven checks give one gap. Registration passes: both tools arrive through `ctx.tool.transform` and nothing patches the registry after startup. Permission passes: the host policy reads `options.permission`. `pr` also asks `ctx.permission.assert` in `start`, before it starts a job at `tools/definitions/pr/service.ts:146`. Schema passes: the decode probe accepts `{ prs: [4, 9], allowDraft: true }` and refuses `{ prs: ["4"] }`. Every output field is a JSON-safe primitive. Suspend passes for both tools. `stack` declares `codemode.idempotent` because it only reads. `pr` declares `Tool.durable` with `start`, `wait` and `cancel` at `tools/definitions/pr/index.ts:20`. The scope check passes: both tools hold no hook, timer or subscription, and each process belongs to one call.
+The seven checks give one gap. Registration passes: both tools arrive through `ctx.tool.transform` and nothing patches the registry after startup. Permission passes: the host policy reads `options.permission`. `pr` also asks `ctx.permission.assert` in `start`, before it starts a job at `tools/definitions/pr/service.ts:151`. Schema passes: the decode probe accepts `{ prs: [4, 9], allowDraft: true }` and refuses `{ prs: ["4"] }`. Every output field is a JSON-safe primitive. Suspend passes for both tools. `stack` declares `codemode.idempotent` because it only reads. `pr` declares `Tool.durable` with `start`, `wait` and `cancel` at `tools/definitions/pr/index.ts:20`. The scope check passes: both tools hold no hook, timer or subscription, and each process belongs to one call.
 
 The durable split leaves one tradeoff rather than a gap. `cancel` drops the job. A caller that really aborts learns nothing about a create that landed after the drop. An in-flight `git push` is not killed. That is deliberate: killing a push mid-flight leaves a remote that may or may not hold the branch. The next call converges because commit, push and edit each check before they write. The remaining row is a plain primitive gap, and the fix belongs in `pr/read.ts` rather than in the host.
 
@@ -340,7 +358,7 @@ The durable split leaves one tradeoff rather than a gap. `cancel` drops the job.
 ## 10. References
 
 - **Entry points:** `tools/definitions/pr/index.ts:11`, `tools/definitions/stack/index.ts:11`, `commands/definitions/pr/index.ts:5`
-- **Internals:** `tools/definitions/pr/render.ts:27`, `tools/definitions/pr/lint.ts:229`, `tools/definitions/pr/read.ts:99`, `tools/definitions/pr/read.ts:440`, `tools/definitions/stack/classify.ts:99`, `tools/definitions/stack/read.ts:185`
+- **Internals:** `tools/definitions/pr/render.ts:27`, `tools/definitions/pr/lint.ts:229`, `tools/definitions/pr/read.ts:99`, `tools/definitions/pr/read.ts:440`, `tools/definitions/stack/classify.ts:155`, `tools/definitions/stack/read.ts:398`
 - **Tests:** `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts:30`, `packages/plugin/src/effect/tool.ts:12`, `packages/plugin/src/effect/vcs.ts:31`, `packages/schema/src/tool.ts:79`, `packages/schema/src/session.ts:57`
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [commands.md](./commands.md), [tools-system.md](./tools-system.md)

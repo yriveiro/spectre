@@ -98,7 +98,7 @@ Every OpenCode source below is at `v2.6.3`, the pin in `package.json`.
 | `ctx.location.directory` | the base a relative target resolves against | `packages/plugin/src/effect/plugin.ts:30` |
 | `Tool` re-export | the type the factory returns, imported from `@opencode/plugin/effect` | `packages/plugin/src/effect/index.ts:18` |
 
-OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:24-26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:64`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:79`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
+OpenCode gives one registry transform for tools, and Spectre adds one `Tool.Info` value through it. `tools.update` passes a lazy dictionary loader, then builds the tool from the project directory (`tools/index.ts:26`). It adds that value inside `ctx.tool.transform` (`tools/index.ts:66`). The namespace call that follows makes the dotted name `tools.spectre.prose` (`tools/index.ts:82`). The host types the value against `Tool.Info`, so a misspelled field is a compile error.
 
 Spectre does not patch the registry after startup and registers no hook for this tool. No built-in tool at `v2.6.3` carries the name `prose`, so the registration shadows nothing. The tool holds no session state, and the only file it reads outside its targets is the dictionary the config names.
 
@@ -329,7 +329,7 @@ The other checks pass. The tool reaches the host only through `ctx.tool.transfor
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/prose/index.ts:5`, `tools/index.ts:25`, `skills/definitions/grammar/index.ts:4`
+- **Entry points:** `tools/definitions/prose/index.ts:5`, `tools/index.ts:26`, `skills/definitions/grammar/index.ts:4`
 - **Rules:** `tools/definitions/prose/rules.ts:12`, `tools/definitions/prose/rules.ts:26`, `tools/definitions/prose/rules.ts:81`, `tools/definitions/prose/rules.ts:207`
 - **Dictionary:** `tools/definitions/prose/dictionary.ts:91`, `tools/definitions/prose/dictionary.ts:123`, `tools/definitions/prose/dictionary.ts:177`, `tools/definitions/prose/DICTIONARY.md:7`
 - **Config:** `tools/definitions/routing/load.ts:219`, `spectre.json:75`

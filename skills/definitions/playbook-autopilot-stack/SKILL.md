@@ -99,13 +99,16 @@ The root is the only topology writer. Owners push only their own branches and re
 tip, the current base, and the intended parent. To append a PR: fetch the intended parent,
 rebase the child branch onto that exact parent tip, push with `--force-with-lease` only
 after an `ls-remote` check, then set the PR base with `gh pr edit <pr> --base
-<parent-branch>`. Only the root PR targets trunk. Append in verified order, or in an order
+<parent-branch>`. Link the opened PRs with `tools.spectre.pr({ action: "stack", prs })`.
+Only the root PR targets trunk. Append in verified order, or in an order
 the operator specified, and write the member's row into `.spectre/autopilot-stack.md` in
 the same step.
 
 ## Phase E: Absorb drift at the root
 
-Fetch current trunk and rebase the chain bottom to top. A rebase rewrites every SHA above
+Fetch current trunk and rebase the chain bottom to top with `tools.spectre.ghStack`
+(`sync` or `rebase`), never a shell `gh stack` command. If `ghStack` returns `unavailable`,
+use the manual git fallback. A rebase rewrites every SHA above
 it and voids the verdicts recorded at the old ones, so re-check `tools.spectre.stack({ prs:
 […the chain…] })` after every rewritten push even where the patch is unchanged — the same
 patch can still fail to merge.

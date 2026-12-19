@@ -7,6 +7,7 @@ import { NAMESPACE_DESCRIPTION } from "../../tools";
 import { brain } from "../../tools/definitions/brain";
 import { canvases } from "../../tools/definitions/canvas";
 import { comments } from "../../tools/definitions/comments";
+import { ghStack } from "../../tools/definitions/gh-stack";
 import { goal } from "../../tools/definitions/goal";
 import { historyAppLayer, historyTool } from "../../tools/definitions/history";
 import { issues } from "../../tools/definitions/issues";
@@ -80,6 +81,7 @@ const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
   brain(ctx),
   canvases(ctx),
   comments(ctx),
+  ghStack(ctx),
   goal(ctx),
   historyTool(historyContext),
   issues(ctx),
@@ -311,6 +313,8 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
   ["publish brain graph canvas artifact", "tools.spectre.canvas"],
   ["inventory code comments lint suppressions", "tools.spectre.comments"],
   ["find ts-ignore eslint-disable comments", "tools.spectre.comments"],
+  ["gh stack extension local commands", "tools.spectre.ghStack"],
+  ["sync rebase checkout stack branch", "tools.spectre.ghStack"],
   ["arm autonomous goal loop ledger", "tools.spectre.goal"],
   ["goal loop status rounds predicate", "tools.spectre.goal"],
   ["file git commit history blame", "tools.spectre.history"],
@@ -343,9 +347,9 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
 ];
 
 describe("Code Mode catalog routing surface", () => {
-  test("mounts a 45-tool catalog (17 spectre tools + 28 MCP distractors)", () => {
-    expect(SPECTRE_TOOLS).toHaveLength(17);
-    expect(runtime.catalog).toHaveLength(45);
+  test("mounts a 46-tool catalog (18 spectre tools + 28 MCP distractors)", () => {
+    expect(SPECTRE_TOOLS).toHaveLength(18);
+    expect(runtime.catalog).toHaveLength(46);
   });
 
   test("zero tools.spectre.* tools pin the catalog, at either location", () => {
@@ -379,7 +383,7 @@ describe("Code Mode catalog routing surface", () => {
     expect(NAMESPACE_DESCRIPTION).toContain("spectre_search");
   });
 
-  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 17 tools", async () => {
+  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 18 tools", async () => {
     for (const tool of SPECTRE_TOOLS) {
       const path = `tools.spectre.${tool.name}`;
       const res = await runSearch(path);

@@ -87,11 +87,11 @@ flowchart LR
 | host `skill` tool | the exact-id loader that `loadWith` names | `@opencode/core` `v2.6.3` `packages/core/src/tool/plugin/skill.ts:10` |
 | `Skill.prepare` | samples at most 10 sibling files when the host loads a skill | `@opencode/core` `v2.6.3` `packages/core/src/skill.ts:148` |
 
-The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:60`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:72-79`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
+The tool loads third, after agents and skills, so the definitions array is already validated when `skillsTool()` builds (`tools/index.ts:62`). It ranks the definitions module directly rather than `ctx.skill.list()`, because `toSkillInfo` drops the `catalog` field before registration (`skills/definitions/definition.ts:72-79`). Tier metadata therefore never crosses the host boundary, and the host registry cannot answer a tier query. The tool reports the package's skill definitions, not the host's live registry. A host-side removal or replacement of an id does not appear in its rows. [#227](https://github.com/yriveiro/spectre/issues/227) tracks the upstream plugin-context gap that would let a tool read the live registry.
 
 The registration adds one tool named `skills`, so it does not shadow the built-in `skill` tool. The `permission: "read"` action ties the tool to the read policy: a policy that denies `read` removes it from the snapshot (`packages/core/src/tool.ts:637`). In Code Mode the qualified name is `tools.spectre.skills`. The host offers the built-in `skill` tool only as a direct call, because that tool sets `codemode: false` (`packages/core/src/tool/plugin/skill.ts:41`).
 
-The tool reaches a session through the tool catalog and the agent prompts. The `spectre` namespace description names `skills (skill catalog search, list, preview)` (`tools/index.ts:20`). The `spectre` prompt tells the model to query `tools.spectre.skills` inside `execute` for playbooks and pull-tier skills (`agents/definitions/spectre.ts:15-17`). The `spectre-lean` prompt carries the same instruction without the rendered catalog (`agents/definitions/spectre-lean.ts:12-14`).
+The tool reaches a session through the tool catalog and the agent prompts. The `spectre` namespace description names `skills (skill catalog search, list, preview)` (`tools/index.ts:21`). The `spectre` prompt tells the model to query `tools.spectre.skills` inside `execute` for playbooks and pull-tier skills (`agents/definitions/spectre.ts:15-17`). The `spectre-lean` prompt carries the same instruction without the rendered catalog (`agents/definitions/spectre-lean.ts:12-14`).
 
 ## 4. Using it
 
@@ -269,7 +269,7 @@ Checks 2 to 7 of the gap lens pass. The feature registers through `ctx.tool.tran
 
 ## 10. References
 
-- **Entry points:** `tools/definitions/skills/index.ts:9`, `tools/definitions/skills/index.ts:6`, `tools/definitions/skills/execute.ts:242`, `tools/index.ts:64`
+- **Entry points:** `tools/definitions/skills/index.ts:9`, `tools/definitions/skills/index.ts:6`, `tools/definitions/skills/execute.ts:242`, `tools/index.ts:66`
 - **Internals:** `tools/definitions/skills/rank.ts:243`, `tools/definitions/skills/rank.ts:73`, `tools/definitions/skills/rank.ts:99`, `tools/definitions/skills/rank.ts:111`, `tools/definitions/skills/rank.ts:295`, `skills/catalog.ts:39`, `skills/definitions/index.ts:234`, `skills/definitions/definition.ts:72`, `agents/definitions/spectre.ts:26`
 - **Tests:** `test/tools/skills.test.ts`, `test/skills/catalog.test.ts`, `test/tools/catalog-routing.test.ts`, `test/skills/routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/skill.ts:15`, `@opencode/schema` `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`, `@opencode/core` `packages/core/src/tool.ts:637`, `packages/core/src/tool.ts:638`, `packages/core/src/tool/plugin/skill.ts:10`, `packages/core/src/skill.ts:148`
