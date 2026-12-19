@@ -55,7 +55,8 @@ reach them when the CLI is authenticated, and they are the closest thing here to
 the design discussion behind a decision. When they are not reachable, say that
 in the answer rather than quietly answering from the diff alone.
 
-There is no issue tracker, no chat archive, no error service and no metrics
+Issue lookup uses `tools.spectre.issues` or `gh issue list` when the session has
+tracker access. There is no chat archive, no error service, and no metrics
 service in this setup. A question that needs production telemetry — how often
 this path runs in production, what the p99 is for real users — cannot be answered
 here at all. Name it as the gap and say who would hold the answer.
