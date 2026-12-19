@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { executeGhStack } from "../../tools/definitions/gh-stack/service";
+import { executeGhStack, Input } from "../../tools/definitions/gh-stack/service";
 import { ask, type FakeSpawn, type ProcessCall } from "../stub-process";
+import { Effect, Schema } from "effect";
+import { type Plugin, Tool } from "@opencode/plugin/effect";
+import { ghStack } from "../../tools/definitions/gh-stack";
 
 const VIEW = JSON.stringify({
   trunk: "main",
@@ -43,14 +46,16 @@ const fakeWith =
 
 describe("ghStack inspect", () => {
   test("validates the observed view --json shape with optional head and pr", async () => {
+    const calls: Array<ProcessCall> = [];
     const out = await ask(
       executeGhStack("/repo", { action: "inspect" }),
       fakeWith((args) => {
         if (args[0] === "stack" && args[1] === "view" && args[2] === "--json")
           return { code: 0, out: VIEW, err: "" };
         return { code: 1, out: "", err: "unexpected" };
-      }),
+      }, calls),
     );
+    expect(calls.length).toBeLessThanOrEqual(2);
     expect(out).toEqual({
       status: "inspected",
       trunk: "main",
@@ -212,5 +217,38 @@ describe("ghStack deterministic actions", () => {
       fakeWith(() => ({ code: 0, out: "", err: "" })),
     );
     expect(out.status).toBe("refused");
+  });
+});
+
+describe("ghStack schema and durability", () => {
+  test("modify and unstack are not accepted actions", async () => {
+    for (const action of ["modify", "unstack"]) {
+      const exit = (Effect as unknown as { runSyncExit: (e: unknown) => { _tag: string } }).runSyncExit(
+        (Schema as unknown as { decodeUnknownExit: (s: unknown) => (v: unknown) => unknown }).decodeUnknownExit(Input)({ action }),
+      );
+      const result = { _tag: exit._tag === "Success" ? "Right" : "Left" };
+      expect(result._tag).toBe("Left");
+    }
+  });
+
+  test("durable phases expose start, wait, cancel", () => {
+    const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
+    const found = Tool.durablePhases(ghStack(ctx).execute);
+    expect(found).toBeDefined();
+    expect(typeof found?.start).toBe("function");
+    expect(typeof found?.wait).toBe("function");
+    expect(typeof found?.cancel).toBe("function");
+  });
+
+  test("inspect does not assert a write permission", async () => {
+    // smoke: inspect path runs without worktree permission assertion handled in service start
+    const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
+    const tool = ghStack(ctx);
+    const found = Tool.durablePhases(tool.execute)!;
+    const tc = { sessionID: "ses_test" as never, agent: "build" as never, messageID: "msg" as never, id: "call" as never, progress: () => ({} as never), tool: { call: () => ({} as never) } } as never;
+    const data = await (Effect.runPromise as (e: unknown) => Promise<unknown>)(
+      (found.start as (i: unknown, c: unknown) => unknown)({ action: "inspect" }, tc) as unknown,
+    );
+    expect(data).toBeDefined();
   });
 });
