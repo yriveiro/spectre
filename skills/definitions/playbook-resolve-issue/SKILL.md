@@ -16,9 +16,8 @@ Open a `todowrite` with one entry per phase before touching anything.
 2. Reproduce
 3. Capability
 4. Route, scope, stack profile
-5. Design and blast radius
-6. Build and prove
-7. Hygiene, ship, close
+5. Hand off
+6. Close ledger
 
 ## Phase A: Intake
 
@@ -114,77 +113,41 @@ reproduction output a subagent can execute without the issue thread.
 If the route or the scope is genuinely ambiguous, stop and ask one precise
 question rather than starting a branch on a guess.
 
-## Phase E: Design and blast radius
+## Phase E: Hand off
 
-One clear target: skip `arena` with a stated reason and run `architect` if the
-change crosses a function or module boundary. Two or more honest shapes: run
-`arena`, giving every candidate the same contract, the failing reproduction, and
-the stack profile. They return a plan, not the branch.
+Write the contract from Phase D and route the change. Load the routed shape
+playbook: `playbook-bug-fix` plus `tdd` for a reproducible defect,
+`playbook-feature` for a missing capability, or `playbook-dependency-update`
+when the dependency is the fix. For multi-issue work, load
+`playbook-issue-triage`.
 
-After the pick, run `blast-radius` on the chosen symbols and types. Record the one
-fact the design is safe because of and the cheapest proof of it. High blast means
-a public API, serialized format, database column, shared type, config key,
-feature flag, or cross-module contract. Run `blast-radius` at design time for
-those. For a small local change, run it on the diff in Phase G instead.
-`interrogate` reviews the plan or the diff for correctness and structural fit.
-It does not replace `blast-radius`, and a green interrogate verdict is not a
-blast radius.
+Hand the contract to the routed playbook. The shape playbook owns design,
+execution, verification, and the change. If the capability matrix says the fix
+needs a bump, hand the bump to `playbook-dependency-update` first or stack it.
 
-Verification: run `ripwire . --impact=<sym>` and confirm the blast radius output
-lists every consumer before writing code.
+Confirm the handoff includes the contract, the issue link, the failing
+reproduction, and the stack profile. If the route is unclear, stop and ask one
+precise question instead of starting a branch.
 
-If the safety fact is `unproven` at the gate, return to design or take it to
-`playbook-prototype`. Do not write code on an unproven fact.
+## Phase F: Close ledger
 
-## Phase F: Build and prove
+The routed shape playbook opens the pull request through
+`playbook-opening-a-pr` with `closes: [n]`. Read the pull request URL, the
+failing and passing evidence, and the issue state. For an already-fixed,
+duplicate, not-a-defect, or cannot-reproduce issue, close with the recorded
+evidence and no branch.
 
-Load every `rows[].skill` from the contract with `skill({ id })` and apply every
-`rows[].principles` leaf. If the profile names `effect-best-practices`, load it.
-If it names only SolidJS, do not load Effect. A mixed diff loads both. The stack
-skill's preload is the version oracle: for Effect, read the installed declaration
-before writing the call.
+Record one ledger row per claim: `direct`, `circumstantial`, or `not evidence`.
+`principle-evidence` binds the close. A close without a pull request puts the
+ledger in an issue comment. A stacked child pull request's `Fixes #N` stays
+inert until a default-branch pull request merges.
 
-Load the routed playbook and, when the route names it, `tdd`. Keep one owner for
-the branch. Delegate
-with `tools.spectre.routing`, passing `profile.agent` and `profile.model.ref`.
-Never write a model id by hand. If the matrix says the fix needs a bump, land the
-bump first through `playbook-dependency-update`, or as a stacked prerequisite. Do
-not hide a bump inside the issue fix.
-
-Verification: run the reproduction and the project gate, confirm the
-same-surface failing-then-passing output, and read the diff.
-
-If the probe fails a second time, stop, revert the failed attempt, and re-read the
-safety fact. Two attempts per probe is the cap.
-
-## Phase G: Hygiene, ship, close
-
-Run `code-hygiene` on the diff and `principle-hygiene` on the touched files.
-Delete the workaround the fix replaces, stale comments, compat wrappers with no
-caller, temp files, debug prints, and widened ignores. Re-run `blast-radius` only
-if the diff added or removed a symbol or type.
-
-Run `bun run check`, `ripwire . --quality-delta`, and
-`ripwire . --test-gate=<paths> --json`, and prove the fix on the real surface.
-`principle-prove-it-works` owns that surface. Open the pull request with
-`tools.spectre.pr` and `closes: [n]`. The body carries the claim, root cause,
-capability verdict, fix, verification, and scope. Never shell out to the GitHub
-CLI to open it.
-
-Close ledger: the PR body is the source of truth and the issue gets one line
-linking it. A close without a PR puts the ledger in an issue comment. Label each
-row `direct`, `circumstantial`, or `not evidence`. `principle-evidence` binds the
-close. A stacked child PR's `Fixes #N` is inert until a default-branch PR merges.
-
-Verification: confirm the PR URL and read the failing and passing evidence plus
-the issue state.
-
-If the gate fails, stop and name the failing check. Do not widen an ignore to pass
-it.
+Confirm the live issue state shows closed or routed with the cited evidence.
+If the routed check fails, stop and report the failing check to the shape
+playbook owner. Do not widen an ignore to pass it.
 
 ## Outputs
 
 What was broken or missing, the capability verdict, the route, the stack profile,
-the chosen design and the rejected alternatives, the failing-then-passing
-evidence, the hygiene deletions, the PR URL and issue state, and the follow-ups
-filed.
+the contract, the handoff owner, the closing evidence and issue state, and the
+follow-ups filed.
