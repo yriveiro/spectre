@@ -20,12 +20,13 @@ Mode tool that has no other surface.
    const smoke = await tools.spectre.comments({ targets: ["<any source file>"] })
    ```
 
-   A page comes back. Do not go further if it does not. If `execute` is
-   missing from your tool list, or `search()` has no `spectre` namespace, or the
-   call errors, then Code Mode is off or this plugin is not the copy that got
-   loaded: say which of the two it is and stop. Do not substitute grep, and do
-   not spawn Sicko first. Its report cannot be audited without this, and a
-   report nobody can audit is worse than no report.
+   A page comes back with `scanned` at least 1. Do not go further if it does
+   not or the file is in `unsupported`. If `execute` is missing from your tool
+   list, or `search()` has no `spectre` namespace, or the call errors, then Code
+   Mode is off or this plugin is not the copy that got loaded: say which of the
+   two it is and stop. Do not substitute grep, and do not spawn Sicko first. Its
+   report cannot be audited without this, and a report nobody can audit is
+   worse than no report.
 
 2. Route the model before you spawn Sicko. Load `model-router` and call
    `tools.spectre.routing({ profile: "search" })`. If that returns no row, call
@@ -67,7 +68,9 @@ Mode tool that has no other surface.
    `{file, line, kind, text}`, and `total`, `suppressions` and `scanned` count
    the whole scope, so you can narrow before reading a thing. Page the rest with
    `offset` and `limit` while `truncated` is true. `errors` names a target it
-   could not scan. Narrow and retry it, or report it open. `empty` names a
+   could not scan. Narrow and retry it, or report it open. `unsupported` names
+   a direct file whose language has no lexer. Narrow to a supported source file,
+   or report it open instead of reading its zero hits as clean. `empty` names a
    target with nothing in it, and `empty: []` with `total: 0` means you scanned
    nothing: the scope resolved to no targets, which is a bug in the scope, not a
    clean audit. Fix the scope and call it again.

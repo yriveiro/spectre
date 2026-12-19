@@ -5,7 +5,7 @@ description: Inventory code comments, docblocks, and lint or type suppressions i
 status: built
 owner: tools/definitions/comments/index.ts, skills/definitions/code-hygiene/SKILL.md, skills/definitions/playbook-refactoring/SKILL.md, test/comments/inventory.test.ts
 opencode: 2.6.3
-verified: 2026-12-08
+verified: 2026-12-19
 issues: 196
 ---
 
@@ -26,7 +26,7 @@ issues: 196
 | Status | built. Read-only, with no config, no cache, and no state |
 | OpenCode surface | `ctx.location.directory` supplies the project root, and `ctx.tool.transform` registers the tool (tools/index.ts:24, tools/index.ts:63) |
 | Entry points | `tools.spectre.comments` inside Code Mode, and the `code-hygiene` skill and `playbook-refactoring` playbook that call it |
-| Configuration | none. The page size default is `DEFAULT_LIMIT = 400` (tools/definitions/comments/execute.ts:16) |
+| Configuration | none. The page size default is `DEFAULT_LIMIT = 400` (tools/definitions/comments/execute.ts:89) |
 | Tests | test/comments/inventory.test.ts |
 
 ## 1. Problem
@@ -44,6 +44,8 @@ A comment is a claim that code alone cannot make, and a suppression is a claim t
 | Suppression | a directive that silences a linter or a type checker, such as `eslint-disable` or `@ts-ignore` |
 | Page | the slice of hits that the call returns, bounded by `limit` and `offset` |
 | Scan | the lexical read of one file that yields its hits |
+| Style | `c` for `//` and `/* */`, `hash` for `#`, or `both`, chosen by extension or well-known filename |
+| Unsupported | a direct file target whose style no extension or name maps to, listed in `unsupported` instead of `empty` |
 
 ```mermaid Architecture
 flowchart LR
@@ -58,7 +60,7 @@ flowchart LR
     Files["filesIn"]
     Scan["scanFile"]
     Classify["classify"]
-    Output["Output: hits, counts, errors"]
+    Output["Output: hits, counts, errors, unsupported"]
   end
   Transform -->|"register(comments)"| Input
   Model -->|"call spectre.comments"| Execute
@@ -73,7 +75,7 @@ flowchart LR
   Output -->|"return"| Execute
 ```
 
-The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:63). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/execute.ts:225). The `execute` edge carries the input object, and `inventory` resolves each target against the directory bound at registration (tools/definitions/comments/execute.ts:92). A directory target crosses `walk` to `filesIn`, which globs a fixed extension list, drops the skip set, and sorts the result (tools/definitions/comments/execute.ts:109-127). Each file crosses `read` and `scanFile`, where one regular expression tokenizes comments and string literals together (tools/definitions/comments/execute.ts:53-57). `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/execute.ts:59-64). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/execute.ts:97). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
+The tool registers once and then waits. `ctx.tool.transform` receives the `comments` value and adds it under the `spectre` namespace (tools/index.ts:63). A model call reaches it inside the Code Mode sandbox as `spectre.comments` (tools/definitions/comments/execute.ts:350). The `execute` edge carries the input object, and each target resolves against the directory bound at registration behind the read permission gate (tools/definitions/comments/execute.ts:360-376). A directory target crosses `walk` to `filesIn`. That globs the extension registry and the well-known file names, drops the skip set, and sorts the result (tools/definitions/comments/execute.ts:219-244). Each file's basename picks a style from the registry (tools/definitions/comments/execute.ts:150-156). The `c` style runs one tokenizer over `//` and `/* */`, and `hash` over `#`. The `both` style runs both and keeps one hit per line (tools/definitions/comments/execute.ts:158-217). The tokenizers pair comments with string literals (tools/definitions/comments/execute.ts:127-131), and in Python files a standalone triple-quoted string is a docstring and yields `doc` hits. A direct file with no style lands in `unsupported`. `classify` labels each comment line, and the label travels back into the hit list (tools/definitions/comments/execute.ts:133-138). `inventory` collects every hit from every target, then slices the page at `offset` and `limit` (tools/definitions/comments/execute.ts:288-346). The counts describe the whole scope, so `total` can exceed the page. The `return` edge carries one `Output` object, and the call writes nothing.
 
 ## 3. How it integrates with OpenCode
 
@@ -96,10 +98,10 @@ At the pin, the plugin `Context` exposes no file-read or content-search domain (
 ### Inventory one file before deleting its comments
 
 ```js
-const page = await tools.spectre.comments({ targets: ["tools/definitions/search/probe.ts"] })
+const page = await tools.spectre.comments({ targets: ["tools/definitions/goal/contract.ts"] })
 ```
 
-The call returns six hits, all `doc`, and `total` is 6 (see Evidence).
+The call returns seven hits, all `doc`, and `total` is 7 (see Evidence).
 
 ### Inventory a tree and page through it
 
@@ -117,7 +119,7 @@ while (page.truncated) {
 
 ### Count the suppressions a change adds
 
-Read `suppressions` for the count, and filter `hits` on `kind === "suppression"` for the lines. A target that carries no comment lands in `empty`, so a narrow scope reports itself instead of reading as clean.
+Read `suppressions` for the count, and filter `hits` on `kind === "suppression"` for the lines. A target that carries no comment lands in `empty`. A direct file whose language has no lexer lands in `unsupported`. A narrow scope reports itself instead of reading as clean.
 
 ## 5. Contract
 
@@ -133,8 +135,8 @@ Read `suppressions` for the count, and filter `hits` on `kind === "suppression"`
 | `limit` | integer | no | 400 | hits to return in the page, refused below 0 |
 | `offset` | integer | no | 0 | hits to skip before the page starts, refused below 0 |
 
-- **Returns / effects:** one object wrapped by the host as `{ output }` (tools/definitions/comments/execute.ts:255). The tool writes no file and keeps no state.
-- **Errors:** inventory failures are `errors` entries and the other targets still scan; a permission denial fails the call with `Tool.Error` before any scan (tools/definitions/comments/execute.ts:190-214).
+- **Returns / effects:** one object wrapped by the host as `{ output }` (tools/definitions/comments/execute.ts:380). The tool writes no file and keeps no state.
+- **Errors:** inventory failures are `errors` entries and the other targets still scan; a permission denial fails the call with `Tool.Error` before any scan (tools/definitions/comments/execute.ts:360-376).
 
 The output shape, copied from source:
 
@@ -150,6 +152,7 @@ const Output = Schema.Struct({
   ),
   errors: Schema.Array(Schema.Struct({ target: Schema.String, reason: Schema.String })),
   empty: Schema.Array(Schema.String),
+  unsupported: Schema.Array(Schema.String),
   total: Schema.Number,
   suppressions: Schema.Number,
   scanned: Schema.Number,
@@ -162,12 +165,13 @@ const Output = Schema.Struct({
 | `hits` | the page, in target order, then file order, then line order |
 | `errors` | targets that failed to resolve, each with its reason |
 | `empty` | targets that produced no hit |
+| `unsupported` | direct file targets whose extension or name has no lexer; zero hits there is not evidence of no comments |
 | `total` | hit count across the whole scope, before the page |
 | `suppressions` | hits of kind `suppression` across the whole scope |
-| `scanned` | files that produced at least one hit, not files read (test/comments/inventory.test.ts:274-278) |
+| `scanned` | files that produced at least one hit, not files read (test/comments/inventory.test.ts:492-496) |
 | `truncated` | true when hits remain after this page |
 
-`file` is relative to the project directory, and a target outside that directory yields a path with a leading `..` (tools/definitions/comments/execute.ts:158). `kind` follows three rules in order: a suppression directive wins, then a doc block or a line whose trimmed text starts with `*` or `///`, then `comment` (tools/definitions/comments/execute.ts:59-64).
+`file` is relative to the project directory, and a target outside that directory yields a path with a leading `..` (tools/definitions/comments/execute.ts:270). `kind` follows three rules in order: a suppression directive wins, then a doc block, a Python docstring, or a line whose trimmed text starts with `*` or `///`, then `comment` (tools/definitions/comments/execute.ts:133-138).
 
 ## 6. Lifecycle
 
@@ -189,51 +193,54 @@ sequenceDiagram
   Execute-->>Model: result
 ```
 
-Registration happens once per project instance, and `execute` runs per call. A call reads every file in scope, so work grows with the tree, not with `limit`. `limit` and `offset` only cut the returned array (tools/definitions/comments/execute.ts:182). The tool holds no state between calls, so `codemode.idempotent` is honest here. A suspend and a re-run read the same files and return the same page. Order is deterministic because `filesIn` sorts its result and `inventory` keeps the target order (tools/definitions/comments/execute.ts:124). A file that changes between two calls changes the output, and that is the only source of variation.
+Registration happens once per project instance, and `execute` runs per call. A call reads every file in scope, so work grows with the tree, not with `limit`. `limit` and `offset` only cut the returned array (tools/definitions/comments/execute.ts:335). The tool holds no state between calls, so `codemode.idempotent` is honest here. A suspend and a re-run read the same files and return the same page. Order is deterministic because `filesIn` sorts its result and `inventory` keeps the target order (tools/definitions/comments/execute.ts:243). A file that changes between two calls changes the output, and that is the only source of variation.
 
 ## 7. Failure modes
 
 | Condition | Surface | Recovery |
 | --- | --- | --- |
 | A target does not resolve | an `errors` entry with reason `no such file or directory` (tools/paths.ts:29), and the other targets still scan | fix the path |
-| A target has no supported file | the target name in `empty` (tools/definitions/comments/execute.ts:214) | use a listed extension |
-| A dot directory such as `.github` holds the file | the glob runs with `dot: false` (tools/definitions/comments/execute.ts:118), so the file yields no hit | name the file as a target |
+| A direct file target has an unknown extension or name | the path in `unsupported` (tools/definitions/comments/execute.ts:273) | add the language to the registry, or report it open |
+| A supported file has no comment, or a directory holds no supported file | the target name in `empty` (tools/definitions/comments/execute.ts:331-332) | check the language is listed, or widen the scope |
+| A dot directory such as `.github` holds the file | the glob runs with `dot: false` (tools/definitions/comments/execute.ts:229), so the file yields no hit | name the file as a target |
 | `limit` or `offset` is negative | a decode refusal (`None`) | pass a non-negative integer |
-| Two targets overlap, such as `.` and a file inside it | the same line appears twice and `total` counts both (tools/definitions/comments/execute.ts:177-227) | de-duplicate the target list |
-| A plain block line starts with `*` | the line classifies as `doc`, not `comment` (tools/definitions/comments/execute.ts:59) | read `kind` as a hint |
-| A file cannot be read between the walk and the read | an `errors` row names the file and the read reason (tools/definitions/comments/execute.ts:154-175), and the other targets still scan | fix the permission, or run the call again |
+| Two targets overlap, such as `.` and a file inside it | the same line appears twice and `total` counts both (tools/definitions/comments/execute.ts:302-333) | de-duplicate the target list |
+| A plain block line starts with `*` | the line classifies as `doc`, not `comment` (tools/definitions/comments/execute.ts:135) | read `kind` as a hint |
+| A file cannot be read between the walk and the read | an `errors` row names the file and the read reason (tools/definitions/comments/execute.ts:266-279), and the other targets still scan | fix the permission, or run the call again |
 
 ## 8. Evidence
 
 ```sh
 bun test test/comments
-# 30 pass, 0 fail, 7795 expect() calls, Ran 30 tests across 1 file
+# 48 pass, 0 fail, 7464 expect() calls, Ran 48 tests across 1 file
 ```
 
 ```sh
 bun -e 'import { Effect } from "effect"; import { comments } from "./tools/definitions/comments/index.ts";
-const tool = comments(process.cwd());
-const page = (await Effect.runPromise(tool.execute({ targets: ["tools/definitions/search/probe.ts"] },
+const ctx = { location: { directory: process.cwd() }, permission: { assert: () => Effect.void } };
+const tool = comments(ctx);
+const page = (await Effect.runPromise(tool.execute({ targets: ["tools/definitions/goal/contract.ts"] },
   { progress: () => Effect.void }))).output;
 console.log(JSON.stringify({ total: page.total, scanned: page.scanned, kinds: [...new Set(page.hits.map((h) => h.kind))],
   first: page.hits[0] }))'
-# {"total":6,"scanned":1,"kinds":["doc"],"first":{"line":1,"kind":"doc","text":"/**","file":"tools/definitions/search/probe.ts"}}
+# {"total":7,"scanned":1,"kinds":["doc"],"first":{"line":3,"kind":"doc","text":"/** The host's cap at `packages/core/src/plugin/goal.ts` in OpenCode 2.5.1. */","file":"tools/definitions/goal/contract.ts"}}
 ```
 
 ```sh
 bun -e 'import { Effect } from "effect"; import { comments } from "./tools/definitions/comments/index.ts";
-const run = async (input) => (await Effect.runPromise(comments(process.cwd()).execute(input,
+const ctx = { location: { directory: process.cwd() }, permission: { assert: () => Effect.void } };
+const run = async (input) => (await Effect.runPromise(comments(ctx).execute(input,
   { progress: () => Effect.void }))).output;
-const page = await run({ targets: ["nope.ts", "tools/definitions/search/probe.ts"] });
+const page = await run({ targets: ["nope.ts", "tools/definitions/goal/contract.ts"] });
 console.log(JSON.stringify({ errors: page.errors, total: page.total, scanned: page.scanned }))'
-# {"errors":[{"target":"nope.ts","reason":"no such file or directory"}],"total":6,"scanned":1}
+# {"errors":[{"target":"nope.ts","reason":"no such file or directory"}],"total":7,"scanned":1}
 ```
 
 ```sh
 D=$(mktemp -d); mkdir -p "$D/.github/workflows" "$D/src"
 printf '# ci\n' > "$D/.github/workflows/ci.yml"; printf '// app\n' > "$D/src/app.ts"
 D="$D" bun -e 'import { Effect } from "effect"; import { comments } from "./tools/definitions/comments/index.ts";
-const t = comments(process.env.D);
+const t = comments({ location: { directory: process.env.D }, permission: { assert: () => Effect.void } });
 const page = (await Effect.runPromise(t.execute({ targets: ["."] }, { progress: () => Effect.void }))).output;
 console.log(JSON.stringify({ files: page.hits.map((h) => h.file), total: page.total, empty: page.empty }))'
 # {"files":["src/app.ts"],"total":1,"empty":[]}
@@ -253,7 +260,7 @@ ls skills/definitions | grep -i hygiene
 # principle-hygiene
 ```
 
-The test at test/comments/inventory.test.ts:282 drives an unreadable file and an unreadable directory, and asserts the `errors` rows for both.
+The test at test/comments/inventory.test.ts:500 drives an unreadable file and an unreadable directory, and asserts the `errors` rows for both.
 
 ## 9. Gaps and friction
 
@@ -263,8 +270,8 @@ The seven gap-lens checks return pass for primitive, registration, scope, permis
 
 ## 10. References
 
-- **Entry points:** tools/definitions/comments/execute.ts:231, tools/definitions/comments/execute.ts:134
-- **Internals:** tools/definitions/comments/execute.ts:69, tools/definitions/comments/execute.ts:59, tools/definitions/comments/execute.ts:109, tools/definitions/comments/execute.ts:16, tools/definitions/comments/execute.ts:16, tools/definitions/comments/execute.ts:18
+- **Entry points:** tools/definitions/comments/execute.ts:350, tools/definitions/comments/execute.ts:288
+- **Internals:** tools/definitions/comments/execute.ts:158, tools/definitions/comments/execute.ts:133, tools/definitions/comments/execute.ts:219, tools/definitions/comments/execute.ts:89, tools/definitions/comments/execute.ts:12, tools/definitions/comments/execute.ts:150
 - **Registration:** tools/index.ts:24, tools/index.ts:63, tools/index.ts:79
 - **Tests:** test/comments/inventory.test.ts
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts:28`, `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/registration.ts:27`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:80`, `packages/schema/src/tool.ts:147`, `packages/schema/src/location.ts:20`, `packages/core/src/tool.ts:638`, `packages/core/src/tool/runtime.ts:410`, `packages/core/src/codemode/tool.ts:1477`, `packages/codemode/src/codemode/tool-runtime.ts:133`
