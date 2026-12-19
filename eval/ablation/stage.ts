@@ -258,8 +258,8 @@ const applyTddStripEdits = async (
   await replaceExactAnchor(
     pluginDir,
     "skills/definitions/playbook-resolve-issue/SKILL.md",
-    "Load the routed playbook and, when the route names it, `tdd`. Keep one owner for\nthe branch. Delegate",
-    "Load the routed playbook. Keep one owner for\nthe branch. Delegate",
+    "Load the routed shape\nplaybook: `playbook-bug-fix` plus `tdd` for a reproducible defect,",
+    "Load the routed shape\nplaybook: `playbook-bug-fix` for a reproducible defect,",
     "remove tdd build cue from playbook-resolve-issue body",
     edits,
   );

@@ -6,15 +6,17 @@ const readRepoFile = (relativePath: string) =>
   Bun.file(new URL(`../../${relativePath}`, import.meta.url)).text();
 
 describe("playbook contracts", () => {
-  test("playbook-feature, playbook-bug-fix, and playbook-resolve-issue use tools.spectre.pr instead of gh pr create", async () => {
+  test("shape playbooks route pull request opening and never use gh pr create", async () => {
+    const opening = await readRepoFile("skills/definitions/playbook-opening-a-pr/SKILL.md");
+    expect(opening).toContain("tools.spectre.pr");
     for (const path of [
       "skills/definitions/playbook-feature/SKILL.md",
       "skills/definitions/playbook-bug-fix/SKILL.md",
       "skills/definitions/playbook-resolve-issue/SKILL.md",
     ]) {
       const text = await readRepoFile(path);
-      expect(text).toContain("tools.spectre.pr");
       expect(text).not.toContain("gh pr create");
+      expect(text).toMatch(/tools\.spectre\.pr|playbook-opening-a-pr/);
     }
   });
 
@@ -34,12 +36,11 @@ describe("playbook contracts", () => {
     expect(tdd).toContain("ripwire . --from-trace");
   });
 
-  test("playbook-feature, playbook-bug-fix, playbook-babysit, and playbook-resolve-issue pass profile.agent and profile.model.ref to subagent", async () => {
+  test("playbook-feature, playbook-bug-fix, and playbook-babysit pass profile.agent and profile.model.ref to subagent", async () => {
     for (const path of [
       "skills/definitions/playbook-feature/SKILL.md",
       "skills/definitions/playbook-bug-fix/SKILL.md",
       "skills/definitions/playbook-babysit/SKILL.md",
-      "skills/definitions/playbook-resolve-issue/SKILL.md",
     ]) {
       const text = await readRepoFile(path);
       expect(text).toContain("subagent");
@@ -49,20 +50,22 @@ describe("playbook contracts", () => {
     }
   });
 
-  test("playbook-resolve-issue names the stack profile, blast radius, hygiene, and close surfaces", async () => {
+  test("playbook-resolve-issue names the stack profile, contract handoff, and close ledger", async () => {
     const text = await readRepoFile("skills/definitions/playbook-resolve-issue/SKILL.md");
     for (const surface of [
       "tools.spectre.stackProfile",
-      "blast-radius",
       "principle-evidence",
-      "code-hygiene",
-      "principle-hygiene",
-      "tools.spectre.pr",
+      "playbook-opening-a-pr",
+      "playbook-bug-fix",
+      "playbook-feature",
+      "playbook-dependency-update",
       "closes: [n]",
     ]) {
       expect(text).toContain(surface);
     }
     expect(text).not.toContain("gh pr create");
+    expect(text).not.toContain("blast-radius");
+    expect(text).not.toContain("code-hygiene");
   });
 
   test("playbook-babysit offloads failed CI log triage to read-only operator and fails closed", async () => {
