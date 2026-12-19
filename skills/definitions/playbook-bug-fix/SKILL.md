@@ -96,9 +96,8 @@ Stage the commits so the failing reproduction lands before the fix. Two commits
 read as a story. One commit asks the reviewer to trust you on both halves at
 once.
 
-Order the branch with `tools.spectre.stack`, and open the pull request with
-`tools.spectre.pr`. Say what was broken, the root cause, the fix, and how you
-verified it.
+Hand the branch to `playbook-opening-a-pr` for commit split and pull request
+body. Pass what was broken, the root cause, the fix, and how you verified it.
 
 ## Outputs
 

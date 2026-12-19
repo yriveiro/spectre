@@ -101,9 +101,10 @@ because it is now in the file and the next person has to reason about it.
 
 ## Phase E: Ship
 
-Cite the measurement in the pull request: baseline, post-fix, delta, and where
-the artifacts are. Open it with `tools.spectre.pr`. A perf change without the number
-in the description is a perf change nobody can check.
+Hand the branch to `playbook-opening-a-pr` for the pull request body. Cite the
+measurement there: baseline, post-fix, delta, and where the artifacts are. A
+perf change without the number in the description is a perf change nobody can
+check.
 
 Sustained improvement against a metric is not this playbook. Write the loop yourself, or route the whole campaign
 to `figure-it-out`.
