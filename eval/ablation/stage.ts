@@ -258,8 +258,8 @@ const applyTddStripEdits = async (
   await replaceExactAnchor(
     pluginDir,
     "skills/definitions/playbook-resolve-issue/SKILL.md",
-    "Load the routed playbook and, when the route names it, `tdd`. Keep one owner for\nthe branch. Delegate",
-    "Load the routed playbook. Keep one owner for\nthe branch. Delegate",
+    "Load the routed shape\nplaybook: `playbook-bug-fix` plus `tdd` for a reproducible defect,",
+    "Load the routed shape\nplaybook: `playbook-bug-fix` for a reproducible defect,",
     "remove tdd build cue from playbook-resolve-issue body",
     edits,
   );
@@ -267,8 +267,8 @@ const applyTddStripEdits = async (
   await replaceExactAnchor(
     pluginDir,
     "skills/definitions/playbook-session-pickup/SKILL.md",
-    "`playbook-hillclimb` for a measured target with iterations left, a bug fix for one\ndefect, `tdd` for a change with untested behaviour.",
-    "`playbook-hillclimb` for a measured target with iterations left, or a bug fix for one\ndefect.",
+    "`playbook-hillclimb` for a measured target with iterations left,\n`playbook-bug-fix` for one defect, `tdd` for a change with untested behaviour.",
+    "`playbook-hillclimb` for a measured target with iterations left,\n`playbook-bug-fix` for one defect.",
     "remove tdd cue from playbook-session-pickup body",
     edits,
   );

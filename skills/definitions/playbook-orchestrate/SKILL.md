@@ -136,9 +136,9 @@ Classify every pointer — landed, needs-verify, failed, zombie, noise — write
 message. Never deep-review a diff inside a drain; a completion needing review becomes its
 own verification unit.
 
-Landing is continuous, never a terminal phase, and integration starts with the first
-verified unit. Only one writer touches topology: one stacker per stack, serialised,
-recorded in `preferences.md`. Workers never rebase and never restack.
+Integration starts with the first verified unit. Hand stack landing to
+`playbook-shipping`; keep unit ledgers and verified handoffs here. Only one
+writer touches topology, and workers never rebase or restack.
 
 ## Phase F: Close
 

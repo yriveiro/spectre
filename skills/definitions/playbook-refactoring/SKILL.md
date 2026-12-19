@@ -100,9 +100,9 @@ surface. If the number does not drop somewhere, revert the whole thing. A
 refactor that made the file longer and the call graph deeper has not paid, and
 `principle-minimize-reader-load` is the claim it failed.
 
-Then rebase into small ordered commits: the subtraction, then the reshape, then
-any follow-on cleanup. Order the branch with `tools.spectre.stack` and open it
-with `tools.spectre.pr`.
+Then hand the branch to `playbook-opening-a-pr` for the ordered commits: the
+subtraction, the reshape, then any follow-on cleanup. Carry the reader-load
+delta into the handoff.
 
 ## Outputs
 

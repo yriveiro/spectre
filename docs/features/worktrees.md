@@ -216,7 +216,7 @@ The `list` row (`tools/definitions/worktrees/contract.ts:136`):
 - **Signature:** none. A markdown body (`skills/definitions/playbook-worktree-init/SKILL.md:1`)
 - **Parameters / properties:** three phases: pick the name, open it, read the result
 - **Returns / effects:** the model calls `tools.spectre.worktrees({ action: "start", name })` and reports the status
-- **Errors:** the skill maps each `problems` sentence to the action that answers it (`skills/definitions/playbook-worktree-init/SKILL.md:45-51`)
+- **Errors:** the skill maps each `problems` sentence to the action that answers it (`skills/definitions/playbook-worktree-init/SKILL.md:59-65`)
 
 ### `worktree-cleanup`
 

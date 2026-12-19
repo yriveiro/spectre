@@ -43,6 +43,11 @@ review separation, not lines saved.
 
 If the design is contested before it ships, `interrogate` it.
 
+When the feature touches a user-visible surface such as a TUI, sidebar, or blade,
+produce an interaction mockup before Build. List every state, keybinding, and
+width, include focus and empty states, and get explicit user approval. Use
+`playbook-prototype` when two layouts need a throwaway comparison.
+
 ## Phase C: Split
 
 Write the checkpoint as four `todowrite` entries. A dimension that genuinely does
@@ -85,6 +90,11 @@ deleting the code under it throws the record away with it.
 Verify on the matching surface, the same way `playbook-bug-fix` does.
 "Inconclusive" or the wrong surface is not a pass. Flag it.
 
+For a user-visible surface, prove each affected state and key from a rendered
+frame, screenshot, or TUI test result. A typecheck alone is not proof of a
+layout. Use `playbook-visual-parity` only for baseline migration parity, not a
+new layout.
+
 Work in small units: build one, verify it, commit it, then the next
 (`principle-sequence-verifiable-units`). A branch of twenty commits that were
 each green in turn is a branch a reviewer can take in a week. One commit of
@@ -92,9 +102,9 @@ twenty changes is a branch nobody reads.
 
 ## Phase F: Ship
 
-Rebase into small ordered commits and let `tools.spectre.stack` settle the pull
-request order, then open it with `tools.spectre.pr`. Tables for design
-alternatives, so the rejected options and their reasons travel with the code.
+Hand the finished branch to `playbook-opening-a-pr` for commit split, stack
+order, and pull request body. Carry the design alternatives table into the
+handoff so rejected options and reasons travel with the code.
 
 ## Outputs
 
