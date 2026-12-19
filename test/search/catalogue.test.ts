@@ -23,9 +23,11 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
+  spawns: 0,
+  packed: 0,
   ...overrides,
 });
 
@@ -47,8 +49,8 @@ const captureContextWithEntries = async () => {
   const stored = new Map<string, string>();
   const ctx = {
     session: {
-      hook: (_name: string, cb: (event: unknown) => Effect.Effect<void, never>) => {
-        callback = cb;
+      hook: (name: string, cb: (event: unknown) => Effect.Effect<void, never>) => {
+        if (name === "context") callback = cb;
         return Effect.succeed({ dispose: Effect.void });
       },
       instructions: {
@@ -184,7 +186,7 @@ describe("KV-cache invariant system prefix and durable end-of-work entry", () =>
         held({
           mutation: 2,
           editedCode: new Set(["src/retry.ts", "src/attach.ts"]),
-          measured: { delta: 2, affected: 2 },
+          measured: { delta: 2, testGate: 2, coversSession: true },
         }),
       );
       const afterMeasure = structuredClone(base);

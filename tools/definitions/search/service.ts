@@ -1,26 +1,77 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Context, Effect, Layer } from "effect";
 import { Process } from "#tools/process";
 import { provideWith } from "#tools/result";
 import { CONTRACT, INSTALL, type SearchInputValue, type SearchOutput } from "./contract";
 import { legendSeenFile, recordLegendSeen } from "./legend";
-import { argv, type Health, type Route } from "./policy";
+import { argv, type Health, type SearchRoute } from "./policy";
 import { probeWith } from "./probe";
 import { rootOf } from "./root";
 import { type RunResult, run, scope } from "./run";
 import { reroutedOf } from "./state";
+import { type BatchLines, batchLines, parseBatch } from "./wire";
 
 type SearchResult = Tool.Result<typeof SearchOutput>;
 
 interface SelectedRoute {
-  readonly route: Route;
-  readonly verb: "for" | "grep" | "regex" | "expand";
+  readonly route: SearchRoute;
+  readonly verb: (typeof SearchOutput.Type)["verb"];
   readonly reason: string;
 }
 
 const HEADER_AT = 8_192;
 
+const GRAPH_KEYS = ["at", "impact", "uses", "around"] as const;
+
+const atProblem = (location: string): string | undefined => {
+  if (location.trim() === "") return "`at` needs FILE:LINE, for example src/a.ts:12.";
+  if (location.includes("\n") || location.includes("\r")) return "`at` must not contain a newline.";
+  const colon = location.lastIndexOf(":");
+  if (colon === -1) return "`at` needs FILE:LINE, for example src/a.ts:12.";
+  const file = location.slice(0, colon);
+  const line = location.slice(colon + 1);
+  if (file === "" || !/^[1-9][0-9]*$/.test(line)) {
+    return "`at` needs FILE:LINE, for example src/a.ts:12.";
+  }
+  return undefined;
+};
+
+const argProblemOf = (input: SearchInputValue): string | undefined => {
+  for (const key of GRAPH_KEYS) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (key === "at") {
+      const problem = atProblem(value);
+      if (problem !== undefined) return problem;
+      continue;
+    }
+    if (value.trim() === "") return `\`${key}\` needs a non-empty symbol selector.`;
+    if (value.includes("\n") || value.includes("\r")) {
+      return `\`${key}\` must not contain a newline.`;
+    }
+  }
+  return undefined;
+};
+
 const routeOf = (input: SearchInputValue): SelectedRoute | undefined => {
+  if (input.at !== undefined && input.at !== "") {
+    return { route: { kind: "at", location: input.at }, verb: "at", reason: "at" };
+  }
+  if (input.impact !== undefined && input.impact !== "") {
+    return {
+      route: { kind: "impact", symbol: input.impact },
+      verb: "impact",
+      reason: "impact",
+    };
+  }
+  if (input.uses !== undefined && input.uses !== "") {
+    return { route: { kind: "uses", symbol: input.uses }, verb: "uses", reason: "uses" };
+  }
+  if (input.around !== undefined && input.around !== "") {
+    return { route: { kind: "around", symbol: input.around }, verb: "around", reason: "around" };
+  }
   if (input.expand !== undefined && input.expand !== "") {
     return { route: { kind: "expand", symbol: input.expand }, verb: "expand", reason: "expand" };
   }
@@ -36,6 +87,21 @@ const routeOf = (input: SearchInputValue): SelectedRoute | undefined => {
     return { route: { kind: "task", task: text }, verb: "for", reason: "kind" };
   }
   return { route: { kind: "literal", text }, verb: "grep", reason: "pattern" };
+};
+
+const batchMessage = (built: Extract<BatchLines, { readonly ok: false }>): string => {
+  switch (built.why) {
+    case "empty":
+      return "`queries` is empty; pass at least one { verb, arg } lookup.";
+    case "too-many":
+      return "`queries` holds more than 8 lookups; pass at most 8.";
+    case "unknown-verb":
+      return `\`queries\` index ${built.index ?? 0} has an unknown verb; it is not one of ripwire's 18 read verbs.`;
+    case "empty-arg":
+      return `\`queries\` index ${built.index ?? 0} has an empty arg.`;
+    case "newline":
+      return `\`queries\` index ${built.index ?? 0} has a newline in arg.`;
+  }
 };
 
 const ignoredOf = (input: SearchInputValue): string => {
@@ -67,10 +133,14 @@ const contentOf = (output: {
   return `[spectre_search:${output.status}] (${output.reason}) ${output.note ?? ""}`.trim();
 };
 
-const refusedOutput = (reason: string, note: string) => {
+const refusedOutput = (
+  reason: string,
+  note: string,
+  verb: (typeof SearchOutput.Type)["verb"] = "grep",
+) => {
   const output = {
     tool: "spectre_search" as const,
-    verb: "grep" as const,
+    verb,
     status: "refused" as const,
     command: "",
     answer: "",
@@ -162,7 +232,7 @@ const runSearchRoute = Effect.fn("spectre.search.route")(function* (params: {
   readonly sessionID: string;
   readonly root: string;
   readonly scoped: string;
-  readonly route: Route;
+  readonly route: SearchRoute;
   readonly budget?: number;
   readonly page?: number;
   readonly fresh?: boolean;
@@ -213,6 +283,65 @@ const formatSearchResult = (
   return { output, content: contentOf(output) };
 };
 
+type BatchFile =
+  | { readonly kind: "file"; readonly path: string }
+  | { readonly kind: "write-failed" };
+
+const batchFileOf = (payload: string): Effect.Effect<BatchFile> =>
+  Effect.gen(function* () {
+    const path = join(Bun.env.TMPDIR ?? "/tmp", `spectre-ripwire-batch-${crypto.randomUUID()}.txt`);
+    const wrote = yield* Effect.result(
+      Effect.tryPromise({ try: () => Bun.write(path, payload), catch: (cause) => cause }),
+    );
+    return wrote._tag === "Success" ? { kind: "file", path } : { kind: "write-failed" };
+  });
+
+const removeBatchFile = (file: BatchFile): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    if (file.kind === "write-failed") return;
+    yield* Effect.result(
+      Effect.tryPromise({ try: () => rm(file.path, { force: true }), catch: (cause) => cause }),
+    );
+  });
+
+const formatBatch = (selected: SelectedRoute, result: RunResult, ignored: string) => {
+  let status = result.status;
+  const notes: Array<string> = result.note === undefined || result.note === "" ? [] : [result.note];
+  if (status === "answered" || status === "partial") {
+    const outcome = parseBatch(result.answer);
+    if (outcome === undefined) {
+      status = "partial";
+      notes.push(
+        "ripwire returned a batch answer this tool could not parse, so the sub-answers are untrusted.",
+      );
+    } else {
+      if (outcome.hasMore || !outcome.complete) {
+        status = "partial";
+        notes.push(
+          `ripwire returned ${outcome.shown} of ${outcome.total} sub-answers (has_more=${outcome.hasMore ? 1 : 0}); narrow the sub-queries.`,
+        );
+      }
+      if (outcome.failed.length > 0 && outcome.answered === 0) {
+        status = "refused";
+        notes.push(`All ${outcome.total} queries failed.`);
+      } else if (outcome.failed.length > 0) {
+        notes.push(`${outcome.failed.length} of ${outcome.total} queries failed.`);
+      }
+    }
+  }
+  const note = notes.length === 0 ? undefined : notes.join(" ");
+  const output = {
+    tool: "spectre_search" as const,
+    verb: selected.verb,
+    status,
+    command: result.command,
+    answer: result.answer,
+    reason: selected.reason,
+    ...withIgnored(note, ignored),
+  };
+  return { output, content: contentOf(output) };
+};
+
 const runSearch = (ctx: Plugin.Context) =>
   Effect.fn("spectre.search.run")(function* (input: SearchInputValue, context: Tool.Context) {
     const root = yield* rootOf(ctx, context.sessionID);
@@ -244,7 +373,45 @@ const runSearch = (ctx: Plugin.Context) =>
       return refusedOutput("invalid-page", "`page` must be a positive integer.");
     }
 
+    const problem = argProblemOf(input);
+    if (problem !== undefined) return refusedOutput("invalid-arg", problem);
+
     const selected = routeOf(input);
+    if (selected === undefined && input.queries !== undefined) {
+      const built = batchLines(input.queries);
+      if (!built.ok) return refusedOutput("invalid-queries", batchMessage(built), "batch");
+      const batchArgs = {
+        ctx,
+        binary: health.binary,
+        sessionID: context.sessionID,
+        root,
+        scoped,
+        ...(input.budget === undefined ? {} : { budget: input.budget }),
+        ...(input.page === undefined ? {} : { page: input.page }),
+        ...(input.fresh === undefined ? {} : { fresh: input.fresh }),
+      };
+      return yield* Effect.acquireUseRelease(
+        batchFileOf(built.payload),
+        (file) =>
+          Effect.gen(function* () {
+            if (file.kind === "write-failed") {
+              return refusedOutput(
+                "batch-file",
+                "Could not write the batch lookup file under the temp directory, so nothing ran.",
+                "batch",
+              );
+            }
+            const batchSelected: SelectedRoute = {
+              route: { kind: "batch", file: file.path },
+              verb: "batch",
+              reason: "queries",
+            };
+            const result = yield* runSearchRoute({ ...batchArgs, route: batchSelected.route });
+            return formatBatch(batchSelected, result, ignoredOf(input));
+          }),
+        removeBatchFile,
+      );
+    }
     if (selected === undefined) {
       return refusedOutput(
         "empty-query",

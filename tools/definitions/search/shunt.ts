@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import { Effect } from "effect";
 import type { Health } from "./policy";
 import { run } from "./run";
@@ -582,10 +583,27 @@ const summarizePlain = (rawText: string, rawBytes: number): string => {
 const isRipwireSuccess = (status: string, answer: string): boolean =>
   (status === "answered" || status === "partial") && answer.trim() !== "";
 
+const MAX_OUTLINE_SYMBOLS = 3;
+
+export const parseTopSymbolNames = (answer: string, limit: number): readonly string[] => {
+  if (limit <= 0) return [];
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const match of answer.matchAll(/<s\b[^>]*\bn="([^"]+)"/g)) {
+    const name = match[1];
+    if (name === undefined || seen.has(name)) continue;
+    seen.add(name);
+    names.push(name);
+    if (names.length >= limit) break;
+  }
+  return names;
+};
+
 const summarizeWithRipwire = Effect.fn("spectre.search.shunt.ripwire")(function* (params: {
   readonly root: string;
   readonly resolvedPath: string;
   readonly huge: boolean;
+  readonly shape?: "signatures" | "outline";
   readonly legendSeenFile?: string;
   readonly runner: typeof run;
 }) {
@@ -603,7 +621,24 @@ const summarizeWithRipwire = Effect.fn("spectre.search.shunt.ripwire")(function*
   if (!isRipwireSuccess(res.status, res.answer)) {
     return { ok: false as const, reason: `ripwire-${res.status}` };
   }
-  return { ok: true as const, body: res.answer.trim(), legendXml: res.answer };
+  const signatures = { ok: true as const, body: res.answer.trim(), legendXml: res.answer };
+  if (params.shape !== "outline") return signatures;
+
+  const names = parseTopSymbolNames(res.answer, MAX_OUTLINE_SYMBOLS);
+  if (names.length === 0) return signatures;
+
+  const rel = relative(params.root, params.resolvedPath);
+  const selectors = names.map((name) => `${rel}:${name}`).join(",");
+  const outlined = yield* Effect.exit(
+    params.runner(params.root, [".", `--outline=${selectors}`, "--top-k=0", ...legendArgs]),
+  );
+  if (outlined._tag === "Failure") return signatures;
+  if (!isRipwireSuccess(outlined.value.status, outlined.value.answer)) return signatures;
+  return {
+    ok: true as const,
+    body: outlined.value.answer.trim(),
+    legendXml: outlined.value.answer,
+  };
 });
 
 const summarizeCodeOrMarkdown = Effect.fn("spectre.search.shunt.codeOrMarkdown")(
@@ -631,6 +666,7 @@ const summarizeCodeOrMarkdown = Effect.fn("spectre.search.shunt.codeOrMarkdown")
       root: params.root,
       resolvedPath: params.resolvedPath,
       huge: params.format.huge,
+      shape: params.format.kind === "code" && params.format.huge ? "outline" : "signatures",
       legendSeenFile: params.legendSeenFile,
       runner: params.runRipwire ?? run,
     });

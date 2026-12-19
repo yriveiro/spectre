@@ -33,9 +33,11 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
+  spawns: 0,
+  packed: 0,
   ...overrides,
 });
 
@@ -260,7 +262,7 @@ describe("the guard remembers every allow", () => {
       );
       const after = memories.get(session(name));
       expect(after?.touched).toBe(1);
-      expect(after?.measured.delta).toBe(4);
+      expect(after?.measured).toEqual({ coversSession: false });
       forget(ctx, name);
     });
   });

@@ -15,8 +15,43 @@ export interface RunResult {
 const EMPTY_NOTE =
   "No hits in the indexed tree. That is not proof of absence. Re-issue the text search with a path or include for raw text.";
 
-const TRUNCATE_BYTES = 32_000;
+export const TRUNCATE_BYTES = 32_000;
 const HEADER_AT = 8_192;
+
+export interface TruncatedText {
+  readonly answer: string;
+  readonly bytes: number;
+  readonly truncated: boolean;
+  readonly totalBytes: number;
+}
+
+/**
+ * Keep the first `limit` encoded bytes of `text`, backing off over a cut
+ * multi-byte sequence so the slice stays valid UTF-8. Only the last character
+ * can be cut: the encoder never emits anything else incomplete.
+ */
+export const truncateUtf8 = (text: string, limit: number = TRUNCATE_BYTES): TruncatedText => {
+  const encoded = new TextEncoder().encode(text);
+  const totalBytes = encoded.length;
+  if (totalBytes <= limit) {
+    return { answer: text, bytes: totalBytes, truncated: false, totalBytes };
+  }
+  let end = Math.max(0, Math.min(limit, totalBytes));
+  while (end > 0) {
+    let start = end - 1;
+    let lead = encoded[start];
+    while (start > 0 && lead !== undefined && (lead & 0xc0) === 0x80) {
+      start -= 1;
+      lead = encoded[start];
+    }
+    if (lead === undefined) break;
+    const width = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+    if (start + width <= end) break;
+    end = start;
+  }
+  const answer = new TextDecoder().decode(encoded.slice(0, end));
+  return { answer, bytes: end, truncated: true, totalBytes };
+};
 
 const expandHome = (path: string): string | undefined => {
   if (path !== "~" && !path.startsWith("~/") && !path.startsWith("~\\")) return path;
@@ -39,6 +74,12 @@ export const scope = (root: string, path?: string): string | undefined => {
     return resolved;
   }
   return undefined;
+};
+
+export const relativeScope = (root: string, path?: string): string | undefined => {
+  const resolved = scope(root, path);
+  if (resolved === undefined) return undefined;
+  return relative(resolve(root), resolved) || undefined;
 };
 
 /**
@@ -105,29 +146,11 @@ export const run = Effect.fn("spectre.search.run")(function* (
 
   if (out.trim() === "") return { status: "empty" as const, command, answer: "", note: EMPTY_NOTE };
 
-  let answer = out;
-  let note: string | undefined;
-  const encoded = new TextEncoder().encode(answer);
-  if (encoded.length > TRUNCATE_BYTES) {
-    // Back off over a cut multi-byte sequence so the slice stays valid
-    // UTF-8. Only the last character can be cut: the encoder never emits
-    // anything else incomplete.
-    let end = TRUNCATE_BYTES;
-    while (end > 0) {
-      let start = end - 1;
-      let lead = encoded[start];
-      while (start > 0 && lead !== undefined && (lead & 0xc0) === 0x80) {
-        start -= 1;
-        lead = encoded[start];
-      }
-      if (lead === undefined) break;
-      const width = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
-      if (start + width <= end) break;
-      end = start;
-    }
-    answer = new TextDecoder().decode(encoded.slice(0, end));
-    note = `Output exceeded ${TRUNCATE_BYTES} bytes and was truncated.`;
-  }
+  const capped = truncateUtf8(out);
+  const answer = capped.answer;
+  const note = capped.truncated
+    ? `Output exceeded ${TRUNCATE_BYTES} bytes and was truncated.`
+    : undefined;
 
   const unresolved = /(?:graph_unresolved|unresolved)\s*=\s*"?(0|[1-9][0-9]*)"?/.exec(
     answer.slice(0, HEADER_AT),

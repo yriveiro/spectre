@@ -6,6 +6,7 @@ import {
   mutateAsk,
   readAsk,
   shellAsk,
+  spawnAsk,
   subagentAsk,
 } from "../../tools/definitions/search/signals";
 
@@ -55,9 +56,6 @@ describe("shellAsk reads the command", () => {
         kind: "ripwire",
         command: "ripwire . --quality-delta",
         lookup: true,
-        delta: true,
-        affected: false,
-        fanout: false,
       },
     });
   });
@@ -168,6 +166,37 @@ describe("subagentAsk reads the child a spawn created", () => {
     expect(subagentAsk({}, { sessionID: 3 })).toBeUndefined();
     expect(subagentAsk({ sessionID: 3 }, { sessionID: "ses_child" })).toBeUndefined();
     expect(subagentAsk(null, undefined)).toBeUndefined();
+  });
+});
+
+describe("spawnAsk reads a new worker spawn", () => {
+  test("every worker agent names a spawn", () => {
+    for (const agent of ["spectre", "spectre-lean", "operator", "wraith"] as const) {
+      expect(spawnAsk({ agent })).toEqual({ surface: "spawn", agent });
+    }
+    expect(spawnAsk({ agent: "spectre", sessionID: "" })).toEqual({
+      surface: "spawn",
+      agent: "spectre",
+    });
+  });
+
+  test("a resume is not a spawn", () => {
+    expect(spawnAsk({ sessionID: "ses_child", agent: "spectre" })).toBeUndefined();
+  });
+
+  test("non-worker agents do not read as worker spawns", () => {
+    for (const agent of ["nocturna", "sicko", "mnemonic", "explore"]) {
+      expect(spawnAsk({ agent })).toBeUndefined();
+    }
+  });
+
+  test("a missing agent or bad payload reads nothing", () => {
+    expect(spawnAsk({})).toBeUndefined();
+    expect(spawnAsk({ sessionID: "" })).toBeUndefined();
+    expect(spawnAsk(null)).toBeUndefined();
+    expect(spawnAsk("spectre")).toBeUndefined();
+    expect(spawnAsk({ agent: 3 })).toBeUndefined();
+    expect(spawnAsk({ agent: "spectre", sessionID: 3 })).toBeUndefined();
   });
 });
 

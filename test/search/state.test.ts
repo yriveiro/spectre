@@ -23,9 +23,11 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
+  spawns: 0,
+  packed: 0,
   ...overrides,
 });
 
@@ -60,6 +62,13 @@ describe("one Memory per session", () => {
     const next = held({ reads: 4 });
     remember(ctx, id, next);
     expect(memoryOf(ctx, id)).toBe(next);
+    memoriesOf(ctx).delete(id);
+  });
+
+  test("a fresh memory starts with zero edit receipts", () => {
+    const ctx = context();
+    const id = Session.ID.make("ses_state_test_receipts");
+    expect(memoryOf(ctx, id).receipts).toBe(0);
     memoriesOf(ctx).delete(id);
   });
 

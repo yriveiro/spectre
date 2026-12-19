@@ -9,6 +9,7 @@ import {
   countLines,
   DEFAULT_SHUNT_CONFIG,
   formatShuntEnvelope,
+  parseTopSymbolNames,
   readShuntConfig,
   summarizeFile,
   utf8Bytes,
@@ -107,6 +108,50 @@ describe("formatShuntEnvelope", () => {
   });
 });
 
+describe("parseTopSymbolNames", () => {
+  test("returns the first 3 unique symbol names in rank order", () => {
+    const answer = [
+      '<r root="/repo"><f p="/repo/src/a.ts">',
+      '<s t="fn" n="alpha" k="0.5"></s>',
+      '<s t="fn" n="beta" k="0.4"></s>',
+      '<s t="fn" n="alpha" k="0.3"></s>',
+      '<s t="fn" n="gamma" k="0.2"></s>',
+      '<s t="fn" n="delta" k="0.1"></s>',
+      "</f></r>",
+    ].join("");
+    expect(parseTopSymbolNames(answer, 3)).toEqual(["alpha", "beta", "gamma"]);
+  });
+
+  test("honors the limit and ignores non-row <d> and <sigs> tags", () => {
+    const answer = [
+      "<sigs>",
+      '<d l="1" n="fromSigs">const fromSigs = 1</d>',
+      "</sigs>",
+      '<r root="/repo"><f p="/repo/src/a.ts">',
+      '<s t="fn" n="alpha" k="0.5"></s>',
+      '<s t="fn" n="beta" k="0.4"></s>',
+      '<s t="fn" n="gamma" k="0.3"></s>',
+      "</f></r>",
+    ].join("");
+    expect(parseTopSymbolNames(answer, 2)).toEqual(["alpha", "beta"]);
+  });
+
+  test("returns an empty array when no <s> rows carry names", () => {
+    expect(parseTopSymbolNames("<legend>L1</legend>\nfn foo()", 3)).toEqual([]);
+    expect(parseTopSymbolNames('<sigs><d l="1" n="bar">fn bar()</d></sigs>', 3)).toEqual([]);
+    expect(parseTopSymbolNames("", 3)).toEqual([]);
+  });
+
+  test("is pure: repeated calls agree and do not mutate the answer", () => {
+    const answer = '<s t="fn" n="alpha"></s><s t="fn" n="beta"></s>';
+    const first = parseTopSymbolNames(answer, 3);
+    const second = parseTopSymbolNames(answer, 3);
+    expect(first).toEqual(["alpha", "beta"]);
+    expect(second).toEqual(["alpha", "beta"]);
+    expect(answer).toBe('<s t="fn" n="alpha"></s><s t="fn" n="beta"></s>');
+  });
+});
+
 describe("summarizeFile", () => {
   test("code: invokes ripwire --pack-signatures with --legend-seen when ready", async () => {
     const calls: Array<{ root: string; argv: readonly string[] }> = [];
@@ -188,6 +233,237 @@ describe("summarizeFile", () => {
     if (res.kind === "summarized") {
       expect(res.legendXml).toBe("<legend>L2</legend>\nfn bar()");
       expect(res.text).toContain("fn bar()");
+    }
+  });
+
+  test("code huge: outlines the top 3 ranked symbols in a second spawn", async () => {
+    const calls: Array<{ root: string; argv: readonly string[] }> = [];
+    const rawText = "export function bar() {}\n".repeat(1600);
+    const signatureAnswer = [
+      '<r root="/repo"><f p="/repo/src/bar.ts">',
+      '<s t="fn" n="alpha" k="0.5"></s>',
+      '<s t="fn" n="beta" k="0.4"></s>',
+      '<s t="fn" n="alpha" k="0.3"></s>',
+      '<s t="fn" n="gamma" k="0.2"></s>',
+      "</f></r>",
+      "<sigs>signature-body-marker</sigs>",
+    ].join("");
+    const outlineAnswer = '<r root="/repo"><f p="/repo/src/bar.ts">outline-body-marker</f></r>';
+    const res = await summarize({
+      root: "/repo",
+      resolvedPath: "/repo/src/bar.ts",
+      displayPath: "src/bar.ts",
+      format: { kind: "code", huge: true },
+      rawText,
+      rawBytes: utf8Bytes(rawText),
+      lines: 1600,
+      health: ready,
+      legendSeenFile: "/tmp/seen-outline.txt",
+      runRipwire: (root: string, argv: readonly string[]) =>
+        Effect.sync(() => {
+          calls.push({ root, argv });
+          return calls.length === 1
+            ? { status: "answered" as const, command: "ripwire", answer: signatureAnswer }
+            : { status: "answered" as const, command: "ripwire", answer: outlineAnswer };
+        }),
+    });
+
+    expect(calls).toEqual([
+      {
+        root: "/repo",
+        argv: [
+          "/repo/src/bar.ts",
+          "--pack-signatures",
+          "--max-tokens=1200",
+          "--legend-seen=/tmp/seen-outline.txt",
+        ],
+      },
+      {
+        root: "/repo",
+        argv: [
+          ".",
+          "--outline=src/bar.ts:alpha,src/bar.ts:beta,src/bar.ts:gamma",
+          "--top-k=0",
+          "--legend-seen=/tmp/seen-outline.txt",
+        ],
+      },
+    ]);
+    expect(res.kind).toBe("summarized");
+    if (res.kind === "summarized") {
+      expect(res.text).toContain("outline-body-marker");
+      expect(res.text).not.toContain("signature-body-marker");
+    }
+  });
+
+  const outlineFailures = [
+    {
+      name: "exit 1",
+      result: {
+        status: "refused" as const,
+        command: "ripwire",
+        answer: "outline-failure-marker",
+        note: "ripwire exited 1.",
+      },
+    },
+    {
+      name: "timeout",
+      result: {
+        status: "refused" as const,
+        command: "ripwire",
+        answer: "",
+        note: "ripwire did not answer within 20000ms.",
+      },
+    },
+    {
+      name: "empty output",
+      result: { status: "empty" as const, command: "ripwire", answer: "", note: "" },
+    },
+  ];
+
+  for (const failure of outlineFailures) {
+    test(`code huge: falls back to signatures when the outline spawn fails (${failure.name})`, async () => {
+      const calls: Array<{ root: string; argv: readonly string[] }> = [];
+      const rawText = "export function bar() {}\n".repeat(1600);
+      const signatureAnswer = [
+        '<r root="/repo"><f p="/repo/src/bar.ts">',
+        '<s t="fn" n="alpha" k="0.5"></s>',
+        '<s t="fn" n="beta" k="0.4"></s>',
+        '<s t="fn" n="gamma" k="0.3"></s>',
+        "</f></r>",
+        "<sigs>signature-body-marker</sigs>",
+      ].join("");
+      const res = await summarize({
+        root: "/repo",
+        resolvedPath: "/repo/src/bar.ts",
+        displayPath: "src/bar.ts",
+        format: { kind: "code", huge: true },
+        rawText,
+        rawBytes: utf8Bytes(rawText),
+        lines: 1600,
+        health: ready,
+        runRipwire: (root: string, argv: readonly string[]) =>
+          Effect.sync(() => {
+            calls.push({ root, argv });
+            return calls.length === 1
+              ? { status: "answered" as const, command: "ripwire", answer: signatureAnswer }
+              : failure.result;
+          }),
+      });
+
+      expect(calls).toEqual([
+        {
+          root: "/repo",
+          argv: ["/repo/src/bar.ts", "--pack-signatures", "--max-tokens=1200"],
+        },
+        {
+          root: "/repo",
+          argv: [".", "--outline=src/bar.ts:alpha,src/bar.ts:beta,src/bar.ts:gamma", "--top-k=0"],
+        },
+      ]);
+      expect(res.kind).toBe("summarized");
+      if (res.kind === "summarized") {
+        expect(res.text).toContain("signature-body-marker");
+        expect(res.text).not.toContain("outline-failure-marker");
+      }
+    });
+  }
+
+  test("code huge: serves signatures in one spawn when the first answer has no ranked names", async () => {
+    const calls: Array<{ root: string; argv: readonly string[] }> = [];
+    const rawText = "export function bar() {}\n".repeat(1600);
+    const signatureAnswer =
+      '<legend>L1</legend><r root="/repo"></r><sigs><f p="/repo/src/bar.ts"><d l="1" n="bar">fn bar() signature-body-marker</d></f></sigs>';
+    const res = await summarize({
+      root: "/repo",
+      resolvedPath: "/repo/src/bar.ts",
+      displayPath: "src/bar.ts",
+      format: { kind: "code", huge: true },
+      rawText,
+      rawBytes: utf8Bytes(rawText),
+      lines: 1600,
+      health: ready,
+      runRipwire: (root: string, argv: readonly string[]) =>
+        Effect.sync(() => {
+          calls.push({ root, argv });
+          return { status: "answered" as const, command: "ripwire", answer: signatureAnswer };
+        }),
+    });
+
+    expect(calls).toEqual([
+      {
+        root: "/repo",
+        argv: ["/repo/src/bar.ts", "--pack-signatures", "--max-tokens=1200"],
+      },
+    ]);
+    expect(res.kind).toBe("summarized");
+    if (res.kind === "summarized") {
+      expect(res.text).toContain("signature-body-marker");
+    }
+  });
+
+  test("code non-huge: makes one pack-signatures spawn even with ranked rows present", async () => {
+    const calls: Array<{ root: string; argv: readonly string[] }> = [];
+    const rawText = "export function foo() {}\n".repeat(400);
+    const signatureAnswer =
+      '<r><f p="/repo/src/foo.ts"><s t="fn" n="foo" k="0.5"></s></f></r><sigs>signature-body-marker</sigs>';
+    const res = await summarize({
+      root: "/repo",
+      resolvedPath: "/repo/src/foo.ts",
+      displayPath: "src/foo.ts",
+      format: { kind: "code", huge: false },
+      rawText,
+      rawBytes: utf8Bytes(rawText),
+      lines: 400,
+      health: ready,
+      runRipwire: (root: string, argv: readonly string[]) =>
+        Effect.sync(() => {
+          calls.push({ root, argv });
+          return { status: "answered" as const, command: "ripwire", answer: signatureAnswer };
+        }),
+    });
+
+    expect(calls).toEqual([
+      {
+        root: "/repo",
+        argv: ["/repo/src/foo.ts", "--pack-signatures", "--max-tokens=2000"],
+      },
+    ]);
+    expect(res.kind).toBe("summarized");
+    if (res.kind === "summarized") {
+      expect(res.text).toContain("signature-body-marker");
+    }
+  });
+
+  test("markdown huge: keeps the single-spawn signature path because outline is code-only", async () => {
+    const calls: Array<{ root: string; argv: readonly string[] }> = [];
+    const rawText = "# Guide\nBody line\n".repeat(800);
+    const signatureAnswer =
+      '<r><f p="/repo/docs/guide.md"><s t="fn" n="heading" k="0.5"></s></f></r><sigs>signature-body-marker</sigs>';
+    const res = await summarize({
+      root: "/repo",
+      resolvedPath: "/repo/docs/guide.md",
+      displayPath: "docs/guide.md",
+      format: { kind: "markdown", huge: true },
+      rawText,
+      rawBytes: utf8Bytes(rawText),
+      lines: 1600,
+      health: ready,
+      runRipwire: (root: string, argv: readonly string[]) =>
+        Effect.sync(() => {
+          calls.push({ root, argv });
+          return { status: "answered" as const, command: "ripwire", answer: signatureAnswer };
+        }),
+    });
+
+    expect(calls).toEqual([
+      {
+        root: "/repo",
+        argv: ["/repo/docs/guide.md", "--pack-signatures", "--max-tokens=1200"],
+      },
+    ]);
+    expect(res.kind).toBe("summarized");
+    if (res.kind === "summarized") {
+      expect(res.text).toContain("signature-body-marker");
     }
   });
 

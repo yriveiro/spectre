@@ -12,7 +12,7 @@ export const MAX_OBJECTIVE = 4_000;
 export const FORBIDDEN = ["&", "<", ">"] as const;
 
 const MEASUREMENTS =
-  "Run `ripwire . --quality-delta` and `ripwire . --affected=PATH` on the tree after the last code edit of the round, and quote both outputs. A round that changed no file skips both.";
+  "Run `ripwire . --quality-delta` and `ripwire . --test-gate=PATH --json` on the tree after the last code edit of the round, and quote both outputs. A round that changed no file skips both.";
 
 declare const objectiveBrand: unique symbol;
 declare const predicateBrand: unique symbol;

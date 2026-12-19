@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Session } from "@opencode/schema/session";
 import { Effect } from "effect";
-import { attachMeasure, recordsOf } from "../../tools/definitions/search/measure";
+import { attachMeasure, recordPackOnce, recordsOf } from "../../tools/definitions/search/measure";
 import {
   endOfWorkSyncedOf,
   memoriesOf,
@@ -274,8 +274,77 @@ describe("a completed search is a lookup", () => {
   });
 });
 
+describe("a graph search records its selector text", () => {
+  test("each graph key stores its symbol or location as the asked text", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const cases: ReadonlyArray<{
+        readonly key: string;
+        readonly input: Record<string, string>;
+        readonly selector: string;
+      }> = [
+        { key: "impact", input: { impact: "parseAffected" }, selector: "parseAffected" },
+        { key: "uses", input: { uses: "parseAffected" }, selector: "parseAffected" },
+        { key: "around", input: { around: "parseAffected" }, selector: "parseAffected" },
+        { key: "at", input: { at: "src/a.ts:12" }, selector: "src/a.ts:12" },
+      ];
+      for (const entry of cases) {
+        const name = `ses_measure_graph_${entry.key}`;
+        await Effect.runPromise(
+          after.callback(
+            afterEvent("spectre_search", entry.input, name, `call_m_graph_${entry.key}`, {
+              status: "answered",
+            }),
+          ),
+        );
+
+        const memory = memories.get(Session.ID.make(name));
+        expect(memory?.touched).toBe(1);
+        expect(memory?.asked.get(entry.selector)).toEqual({
+          kind: "answered",
+          outcome: "answered",
+        });
+        expect((await stored(after, name))?.lookups).toBe(1);
+        expect((await stored(after, name))?.outcome).toBe("answered");
+        memories.delete(Session.ID.make(name));
+      }
+    });
+  });
+});
+
+describe("a batch search records its payload text", () => {
+  test("stores the joined verb:arg payload as the asked text and counts one lookup", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_batch";
+      const queries = [
+        { verb: "for", arg: "decide" },
+        { verb: "impact", arg: "parseAffected" },
+      ];
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("spectre_search", { queries }, name, "call_m_batch", { status: "answered" }),
+        ),
+      );
+
+      const memory = memories.get(Session.ID.make(name));
+      expect(memory?.touched).toBe(1);
+      expect(memory?.asked.size).toBe(1);
+      expect(memory?.asked.get("for:decide\nimpact:parseAffected")).toEqual({
+        kind: "answered",
+        outcome: "answered",
+      });
+      expect((await stored(after, name))?.lookups).toBe(1);
+      expect((await stored(after, name))?.outcome).toBe("answered");
+      memories.delete(Session.ID.make(name));
+    });
+  });
+});
+
 describe("a ripwire lookup records its measurement", () => {
-  test("a delta after two edits records the edit count it ran at", async () => {
+  test("a shell ripwire delta counts a lookup and leaves measured unchanged", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
@@ -297,8 +366,59 @@ describe("a ripwire lookup records its measurement", () => {
       const row = await stored(after, name);
       expect(row?.edits).toBe(2);
       expect(row?.lookups).toBe(1);
-      expect(row?.measured.delta).toBe(2);
-      expect(row?.measured.affected).toBeUndefined();
+      expect(row?.measured).toEqual({});
+      memories.delete(Session.ID.make(name));
+    });
+  });
+
+  test("a shell ripwire test-gate counts a lookup and leaves measured unchanged", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_test_gate";
+      await Effect.runPromise(
+        after.callback(afterEvent("edit", { path: "src/a.ts" }, name, "call_m_tg1")),
+      );
+      await Effect.runPromise(
+        after.callback(
+          afterEvent(
+            "shell",
+            { command: "ripwire . --test-gate=src/a.ts --json" },
+            name,
+            "call_m_test_gate",
+            { output: "clean" },
+          ),
+        ),
+      );
+
+      const row = await stored(after, name);
+      expect(row?.edits).toBe(1);
+      expect(row?.lookups).toBe(1);
+      expect(row?.measured).toEqual({});
+      memories.delete(Session.ID.make(name));
+    });
+  });
+
+  test("a shell pack-task counts a lookup and leaves packed at zero", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_pack_shell";
+      await Effect.runPromise(
+        after.callback(
+          afterEvent(
+            "shell",
+            { command: 'ripwire . --pack-task="map" --partition=2' },
+            name,
+            "call_m_pack_shell",
+            { output: "core" },
+          ),
+        ),
+      );
+
+      const row = await stored(after, name);
+      expect(row?.lookups).toBe(1);
+      expect(row?.packed).toBe(0);
       memories.delete(Session.ID.make(name));
     });
   });
@@ -320,51 +440,79 @@ describe("a ripwire lookup records its measurement", () => {
   });
 });
 
+describe("recordPackOnce is idempotent per checkID", () => {
+  test("recording the same checkID twice increments packed and lookups once", async () => {
+    const values = new Map();
+    const storage = makeStorage(values);
+    const session = Session.ID.make("ses_measure_pack_once");
+    const first = await Effect.runPromise(
+      recordPackOnce(storage, PROJECT, session, "check_pack_once"),
+    );
+    const second = await Effect.runPromise(
+      recordPackOnce(storage, PROJECT, session, "check_pack_once"),
+    );
+    const rows = await Effect.runPromise(recordsOf(storage, PROJECT));
+
+    expect(first).toBe(true);
+    expect(second).toBe(false);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.session).toBe(session);
+    expect(rows[0]?.packed).toBe(1);
+    expect(rows[0]?.lookups).toBe(1);
+  });
+});
+
 describe("a spawn is counted and a follow-up is not", () => {
-  test("a spawn increments Memory.subagents and seeds the child's parent", async () => {
+  test("a worker spawn increments Memory.subagents and seeds the child's parent", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
-      const name = "ses_measure_spawn";
-      await Effect.runPromise(
-        after.callback(
-          afterEvent("subagent", { agent: "spectre", prompt: "x" }, name, "call_m_spawn", {
-            sessionID: "ses_measure_child",
-            status: "completed",
-            output: "done",
-          }),
-        ),
-      );
+      for (const [index, agent] of ["spectre", "spectre-lean", "operator", "wraith"].entries()) {
+        const name = `ses_measure_spawn_${index}`;
+        const childId = `ses_measure_child_${index}`;
+        await Effect.runPromise(
+          after.callback(
+            afterEvent("subagent", { agent, prompt: "x" }, name, `call_m_spawn_${index}`, {
+              sessionID: childId,
+              status: "completed",
+              output: "done",
+            }),
+          ),
+        );
 
-      expect(memoryOf(Session.ID.make(name)).subagents).toBe(1);
-      expect((await stored(after, name))?.subagents).toBe(1);
-      const child = await stored(after, "ses_measure_child");
-      expect(child?.parent).toBe(name);
-      expect(child?.edits).toBe(0);
-      memories.delete(Session.ID.make(name));
+        expect(memoryOf(Session.ID.make(name)).subagents).toBe(1);
+        expect((await stored(after, name))?.subagents).toBe(1);
+        const child = await stored(after, childId);
+        expect(child?.parent).toBe(name);
+        expect(child?.edits).toBe(0);
+        memories.delete(Session.ID.make(name));
+      }
     });
   });
 
-  test("a stock child is counted and seeds no row", async () => {
+  test("explore and mnemonic spawns write no row, count or seed", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const after = await afterOn();
-      const name = "ses_measure_stock_spawn";
+      for (const [index, agent] of ["explore", "mnemonic"].entries()) {
+        const name = `ses_measure_stock_spawn_${index}`;
+        const child = `ses_measure_stock_child_${index}`;
+        await Effect.runPromise(
+          after.callback(
+            afterEvent("subagent", { agent, prompt: "x" }, name, `call_m_stock_spawn_${index}`, {
+              sessionID: child,
+              status: "completed",
+              output: "done",
+            }),
+          ),
+        );
 
-      await Effect.runPromise(
-        after.callback(
-          afterEvent("subagent", { agent: "explore", prompt: "x" }, name, "call_m_stock_spawn", {
-            sessionID: "ses_measure_stock_child",
-            status: "completed",
-            output: "done",
-          }),
-        ),
-      );
-
-      expect((await stored(after, name))?.subagents).toBe(1);
-      expect(await stored(after, "ses_measure_stock_child")).toBeUndefined();
-      expect((await records(after)).length).toBe(1);
-      memories.delete(Session.ID.make(name));
+        expect((await stored(after, name))?.subagents).toBeUndefined();
+        expect(await stored(after, child)).toBeUndefined();
+        expect(memories.get(Session.ID.make(name))).toBeUndefined();
+        memories.delete(Session.ID.make(name));
+      }
+      expect(await records(after)).toEqual([]);
     });
   });
 
@@ -467,7 +615,7 @@ describe("execute.after reconciles spectre.end-of-work after Code Mode ripwire c
         mutation: 1,
         edited: new Set(["src/a.ts"]),
         editedCode: new Set(["src/a.ts"]),
-        measured: { delta: 1, affected: 1 },
+        measured: { delta: 1, testGate: 1, coversSession: true },
       });
       endOfWorkSyncedOf(ctx).add(id);
 
@@ -488,5 +636,117 @@ describe("execute.after reconciles spectre.end-of-work after Code Mode ripwire c
       memoriesOf(ctx).delete(id);
       endOfWorkSyncedOf(ctx).delete(id);
     });
+  });
+});
+
+describe("cue and first-touch are optional record fields", () => {
+  test("legacy rows decode without cue or firstTouch and keep their subagents count", async () => {
+    const values = new Map();
+    values.set(
+      `usage:${PROJECT}`,
+      JSON.stringify({
+        records: [
+          {
+            session: "ses_measure_legacy",
+            project: PROJECT,
+            lookups: 1,
+            reads: 0,
+            edits: 0,
+            subagents: 2,
+            packed: 0,
+            measured: {},
+          },
+        ],
+      }),
+    );
+    const rows = await Effect.runPromise(recordsOf(makeStorage(values), PROJECT));
+    expect(rows[0]?.session).toBe("ses_measure_legacy");
+    expect(rows[0]?.subagents).toBe(2);
+    expect(rows[0]?.cue).toBeUndefined();
+    expect(rows[0]?.firstTouch).toBeUndefined();
+  });
+
+  test("the first code read sets firstTouch once, read-first without a lookup and lookup-first after one", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const readFirst = "ses_measure_first_read";
+      const lookupFirst = "ses_measure_first_lookup";
+
+      await Effect.runPromise(
+        after.callback(afterEvent("read", { path: "/tmp/src/decide.ts" }, readFirst, "call_ft_r1")),
+      );
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("spectre_search", { query: "decide" }, readFirst, "call_ft_s1", {
+            status: "answered",
+          }),
+        ),
+      );
+      await Effect.runPromise(
+        after.callback(afterEvent("read", { path: "/tmp/src/a.ts" }, readFirst, "call_ft_r2")),
+      );
+      expect((await stored(after, readFirst))?.firstTouch).toBe("read-first");
+
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("spectre_search", { query: "decide" }, lookupFirst, "call_ft_s2", {
+            status: "answered",
+          }),
+        ),
+      );
+      await Effect.runPromise(
+        after.callback(
+          afterEvent("read", { path: "/tmp/src/decide.ts" }, lookupFirst, "call_ft_r3"),
+        ),
+      );
+      expect((await stored(after, lookupFirst))?.firstTouch).toBe("lookup-first");
+
+      memories.delete(Session.ID.make(readFirst));
+      memories.delete(Session.ID.make(lookupFirst));
+    });
+  });
+
+  test("a later write preserves an existing cue when no ready cue is defined", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const after = await afterOn();
+      const name = "ses_measure_cue_preserved";
+      after.values.set(
+        `usage:${after.project}`,
+        JSON.stringify({
+          records: [
+            {
+              session: name,
+              project: after.project,
+              lookups: 0,
+              reads: 0,
+              edits: 0,
+              subagents: 0,
+              packed: 0,
+              measured: {},
+              cue: true,
+            },
+          ],
+        }),
+      );
+
+      await Effect.runPromise(
+        after.callback(afterEvent("edit", { path: "src/a.ts" }, name, "call_cue_preserved")),
+      );
+      const row = await stored(after, name);
+      expect(row?.edits).toBe(1);
+      expect(row?.cue).toBe(true);
+      memories.delete(Session.ID.make(name));
+    });
+  });
+
+  test("recordPackOnce accepts an optional cue and writes it", async () => {
+    const values = new Map();
+    const storage = makeStorage(values);
+    const session = Session.ID.make("ses_measure_pack_cue");
+    await Effect.runPromise(recordPackOnce(storage, PROJECT, session, "check_pack_cue", true));
+    const rows = await Effect.runPromise(recordsOf(storage, PROJECT));
+    expect(rows[0]?.cue).toBe(true);
   });
 });

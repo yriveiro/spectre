@@ -6,6 +6,7 @@ import { Process } from "#tools/process";
 import { attachGuard } from "../../tools/definitions/search/apply";
 import { END_OF_WORK } from "../../tools/definitions/search/contract";
 import { attachSearch } from "../../tools/definitions/search/index";
+import { recordsOf } from "../../tools/definitions/search/measure";
 import {
   contextRule,
   type Health,
@@ -13,14 +14,19 @@ import {
   rerouteInput,
 } from "../../tools/definitions/search/policy";
 import { probeWith } from "../../tools/definitions/search/probe";
+import * as searchState from "../../tools/definitions/search/state";
 import { endOfWorkSyncedOf, memoriesOf, reroutedOf } from "../../tools/definitions/search/state";
 import {
+  afterEvent,
+  captureAfter,
   captureContext,
   captureGuard,
   cleanupDirs,
   guardEvent,
   hostContext,
   makeBin,
+  makeStorage,
+  PROJECT,
   READY_BIN,
   tempDir,
   toolEvent,
@@ -224,7 +230,7 @@ describe("the catalogue's verdict", () => {
 });
 
 describe("attachSearch composes the surfaces", () => {
-  test("it registers the context and both tool hooks", async () => {
+  test("it registers the context, compaction, and both tool hooks", async () => {
     const names: Array<string> = [];
     const hook =
       (surface: string) =>
@@ -239,12 +245,17 @@ describe("attachSearch composes the surfaces", () => {
     } as unknown as Plugin.Context;
 
     await Effect.runPromise(Effect.scoped(attachSearch(ctx)));
-    expect(names).toEqual(["session:context", "tool:execute.before", "tool:execute.after"]);
+    expect(names).toEqual([
+      "session:context",
+      "session:compaction",
+      "tool:execute.before",
+      "tool:execute.after",
+    ]);
   });
 });
 
 describe("attachGuard syncs spectre.end-of-work on edits and measurements", () => {
-  test("puts once on code edits, skips doc edits, and removes once both measurements run", async () => {
+  test("puts once on code edits, skips doc edits, and a shell pair never removes it", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       let callback: ((event: unknown) => Effect.Effect<void, Tool.Error>) | undefined;
@@ -316,16 +327,67 @@ describe("attachGuard syncs spectre.end-of-work on edits and measurements", () =
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --affected=src/a.ts,src/b.ts" },
+            { command: "ripwire . --test-gate=src/a.ts,src/b.ts --json" },
             name,
             "call_eow_aff",
           ),
         ),
       );
-      expect(removes).toEqual([{ sessionID: id, key: "spectre.end-of-work" }]);
+      expect(removes).toEqual([]);
 
       memoriesOf(ctx).delete(id);
       endOfWorkSyncedOf(ctx).delete(id);
+    });
+  });
+});
+
+const cueOf = (ctx: Plugin.Context, session: Session.ID): boolean | undefined => {
+  const read = (
+    searchState as unknown as {
+      readonly cueFor?: (ctx: Plugin.Context, sessionID: Session.ID) => boolean | undefined;
+    }
+  ).cueFor;
+  if (typeof read !== "function") throw new Error("search state exposes no cueFor helper");
+  return read(ctx, session);
+};
+
+describe("the context hook marks the cue derived from the shaped rule", () => {
+  test("a ready session marks true and its next usage write carries the cue", async () => {
+    const bin = await makeBin(READY_BIN);
+    await withBinary(bin, async () => {
+      const fresh = hostContext(PROJECT);
+      const { callback } = await captureContext(fresh);
+      const name = "ses_cue_ready";
+      const id = Session.ID.make(name);
+      const asked = context(name, ["spectre_search"]);
+
+      await Effect.runPromise(callback(asked));
+      expect(asked.system.at(-1)?.text).toContain("--exemplar=");
+
+      const after = await captureAfter(PROJECT, new Map(), fresh);
+      await Effect.runPromise(
+        after.callback(afterEvent("edit", { path: "src/a.ts" }, name, "call_cue_ready")),
+      );
+      const rows = await Effect.runPromise(recordsOf(makeStorage(after.values), PROJECT));
+      expect(rows.find((one) => one.session === name)?.cue).toBe(true);
+      expect(cueOf(fresh, id)).toBe(true);
+      memories.delete(id);
+    });
+  });
+
+  test("a native session marks no cue", async () => {
+    const missing = `${tempDir()}/missing-ripwire`;
+    await withBinary(missing, async () => {
+      const fresh = hostContext(PROJECT);
+      const { callback } = await captureContext(fresh);
+      const name = "ses_cue_native";
+      const id = Session.ID.make(name);
+      const asked = context(name, ["spectre_search"]);
+
+      await Effect.runPromise(callback(asked));
+      expect(asked.system.at(-1)?.text).toContain("this session is native");
+      expect(cueOf(fresh, id)).toBeUndefined();
+      memories.delete(id);
     });
   });
 });
@@ -434,7 +496,7 @@ describe("attachGuard exempts child subagents from onRead while preserving onMut
 });
 
 describe("attachGuard gates spectre_pr open and repairs file->path inputs", () => {
-  test("spectre_pr compose passes unmeasured while open refuses until ripwire measurements are fresh", async () => {
+  test("spectre_pr compose passes unmeasured while open refuses even after a shell pair", async () => {
     const bin = await makeBin(READY_BIN);
     await withBinary(bin, async () => {
       const { callback } = await guardOn();
@@ -464,7 +526,7 @@ describe("attachGuard gates spectre_pr open and repairs file->path inputs", () =
         callback(
           toolEvent(
             "shell",
-            { command: "ripwire . --quality-delta && ripwire . --affected=src/retry.ts" },
+            { command: "ripwire . --quality-delta && ripwire . --test-gate=src/retry.ts --json" },
             nameMeasured,
             "call_pr_m_ripwire",
           ),
@@ -473,7 +535,7 @@ describe("attachGuard gates spectre_pr open and repairs file->path inputs", () =
       const defaultOpenMeasured = await Effect.runPromiseExit(
         callback(toolEvent("spectre_pr", { subject: "ship fix" }, nameMeasured, "call_pr_m_open")),
       );
-      expect(Exit.isSuccess(defaultOpenMeasured)).toBe(true);
+      expect(Exit.isFailure(defaultOpenMeasured)).toBe(true);
 
       memories.delete(Session.ID.make(name));
       memories.delete(Session.ID.make(nameMeasured));

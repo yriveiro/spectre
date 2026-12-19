@@ -23,11 +23,20 @@ any file the code index does not hold. It takes ripgrep's regular expression
 syntax or literal text matching. For a symbol, a definition, a call site, or
 "where is this implemented", call \`spectre_search\` first. Pass one existing file or directory in \`path\`; put multi-folder globs such as \`{test,scripts}/**\` in \`include\`.`,
   sentinel: `[spectre_search] this ripgrep was a code search, so spectre_search answered it.`,
-  ripwire: `Run pre-landing ripwire quality-delta and affected-test checks, or audit session ripwire usage.
-Default action=check runs ripwire --quality-delta (16 kinds, coupling included) and --affected over edited code files, returning the done verdict, gating regressions, new-symbol debt rows, the measured at SHA, and affected test paths to run before commit or PR. Pass action=report to list project sessions that skipped ripwire verbs.`,
+  ripwire: `Run pre-commit ripwire quality-delta, test-gate, pack, review and map checks, or audit session usage.
+Default action=check runs ripwire --quality-delta (16 kinds) scoped to edited paths and --test-gate --json over them, returning the done verdict, gating regressions, new-symbol debt rows, measured SHA, tests to run, floors, caps, graph gauges and untested blast radius before commit or PR. Pass action=pack with task and partition (2 to 16) before a third worker spawn. Pass action=report to list project sessions that skipped ripwire verbs. action=review runs pr-context, merge-scout or plan-lanes; action=map runs report, mermaid, communities, zoom, owners or tree.`,
 };
 
-export const END_OF_WORK = `This session holds code edits and no measurement since the last one. Before the change lands, call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\`, or run \`ripwire . --quality-delta\` and \`ripwire . --affected=\` with the paths you edited. The landing gate refuses the first commit, push or PR until both ran after the last mutation.`;
+export const REVIEW_USAGE = `review needs verb "pr-context" with base, "merge-scout" with refs, or "plan-lanes" with lanes from 2 to 16 and task: tools.spectre.ripwire({ action: "review", verb: "pr-context", base: "HEAD~1" })`;
+
+export const MAP_USAGE = `map needs verb "report", "mermaid", "communities", "zoom" with depth, "owners" with symbol, or "tree": tools.spectre.ripwire({ action: "map", verb: "mermaid" })`;
+
+export const PACK_USAGE = `pack needs a non-blank task and an integer partition from 2 to 16: tools.spectre.ripwire({ action: "pack", task: "<task>", partition: 2 })`;
+
+export const fanoutRefusal = (): string =>
+  `This session spawned two worker agents without packing the task. Before spawning a third worker, call \`tools.spectre.ripwire({ action: "pack", task, partition })\` in \`execute\`. The gate refuses once, then passes.`;
+
+export const END_OF_WORK = `This session holds code edits and no measurement since the last one. Before the change lands, call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\`. The landing gate refuses the first commit, push or PR until the check ran after the last mutation and covered every edited path.`;
 
 export const INSTALL = `RIPWIRE_REPO=redhat-et/ripwire bash -c "$(curl -fsSL https://raw.githubusercontent.com/redhat-et/ripwire/main/scripts/install.sh)"`;
 
@@ -35,11 +44,9 @@ export const INSTALL = `RIPWIRE_REPO=redhat-et/ripwire bash -c "$(curl -fsSL htt
 export const readRefusal = (path: string): string =>
   `\`${path}\` is a code file, and this session has not searched the code index yet. Ask \`spectre_search\` first: a \`query\` for a question, a \`pattern\` for a symbol. Re-issue the read if the symbol's body is still what you need. The gate refuses once, then it is advisory by design, because a blocked model must be able to read.`;
 
-/** The landing gate's one refusal: the two commands it watched for, and the paths it watched. */
-export const landRefusal = (paths: ReadonlyArray<string>): string => {
-  const affected = paths.length === 0 ? "." : [...paths].sort().join(",");
-  return `This change cannot land yet: the tree holds code edits and neither measurement ran against them. Call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\`, or run \`ripwire . --quality-delta\` and \`ripwire . --affected=${affected}\`, then re-issue the command. The gate checks that both commands ran after the last mutation. It refuses once, then it is advisory by design, because a blocked model must be able to land.`;
-};
+/** The landing gate's one refusal: the reach-grade check it needs, then advisory. */
+export const landRefusal = (_paths: ReadonlyArray<string>): string =>
+  `This change cannot land yet: the tree holds code edits and no fresh reach-grade check covers them. Call \`tools.spectre.ripwire({ action: "check" })\` in \`execute\` (pass \`range\` for a branch), then re-issue. The gate checks that the check's two exits ran after the last mutation and its scope covered every edited path. It refuses once, then it is advisory, because a blocked model must be able to land.`;
 
 export const shellReadRefusal = (path: string, ready: boolean): string => {
   const alternatives = ready
@@ -59,6 +66,26 @@ export const SearchInput = Schema.Struct({
   expand: Schema.optionalKey(Schema.String).annotate({
     description:
       "Symbol selector (such as path:name or path::scope::name) to fetch a symbol body via ripwire --expand. A long body comes as its first window; the answer's `next=` serves the rest and `full_next=` the whole body.",
+  }),
+  impact: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Transitive blast radius of a symbol: what breaks if it changes, with `covered_d=` and `stop=`.",
+  }),
+  uses: Schema.optionalKey(Schema.String).annotate({
+    description: "Every read, write, import and extend of a symbol, grouped by role.",
+  }),
+  around: Schema.optionalKey(Schema.String).annotate({
+    description: "Ego graph around a symbol at the default depth and fanout.",
+  }),
+  at: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Enclosing definition at FILE:LINE: the innermost enclosing symbol, with enclosing spans from outermost to innermost.",
+  }),
+  queries: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ verb: Schema.String, arg: Schema.String })),
+  ).annotate({
+    description:
+      "Up to 8 read-only `{ verb, arg }` lookups in one `--batch` call, each with its own `ok` or `err`. Lower precedence than the single-selector keys.",
   }),
   kind: Schema.optionalKey(Schema.Literals(["task", "literal", "regex"])).annotate({
     description: "How to read `pattern`. `query` is always a task. Omit for a literal.",
@@ -97,9 +124,19 @@ export const SearchInput = Schema.Struct({
 
 export const SearchOutput = Schema.Struct({
   tool: Schema.Literals(["spectre_search"]),
-  verb: Schema.Literals(["for", "grep", "regex", "expand"]).annotate({
+  verb: Schema.Literals([
+    "for",
+    "grep",
+    "regex",
+    "expand",
+    "impact",
+    "uses",
+    "around",
+    "at",
+    "batch",
+  ]).annotate({
     description:
-      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body.",
+      "Which ripwire verb spectre_search invoked: `for` a task (ripwire may route it to `defs`, `callers` or `grep`), `grep` a literal, `regex` a pattern, `expand` a symbol body, `impact` a blast radius, `uses` every reference, `around` an ego graph, `at` enclosing definitions, `batch` several lookups in one call.",
   }),
   status: Schema.Literals(["answered", "empty", "partial", "absent", "refused"]),
   command: Schema.String.annotate({

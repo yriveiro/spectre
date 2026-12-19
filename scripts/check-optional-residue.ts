@@ -28,9 +28,9 @@ const CLASSIFIED: Readonly<Record<string, Classification>> = {
   },
   "tools/definitions/search/measure.ts": {
     boundary: "host-payload",
-    sites: 3,
+    sites: 8,
     reason:
-      "SearchInput is decode-only over execute.after event.input hook payloads; explicit undefined must read as an absent field (empty ask text), not refuse the measurement — the same class as signals.ts",
+      "SearchInput is decode-only over execute.after event.input hook payloads for query, pattern, expand, impact, uses, around, at and queries; explicit undefined must read as an absent field (empty ask text), not refuse the measurement — the same class as signals.ts",
   },
   "tools/definitions/worktrees/read.ts": {
     boundary: "external-decode",

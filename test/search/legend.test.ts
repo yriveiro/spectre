@@ -158,6 +158,48 @@ exit 0
     }
   });
 
+  test("a batch call records <!-- legend and the next batch carries --legend-seen=<file>", async () => {
+    const dir = tempDir();
+    const prevTmp = Bun.env.TMPDIR;
+    Bun.env.TMPDIR = dir;
+    try {
+      const bin = await makeBin(`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "ripwire 0.7.2 (Release, built_from=test)"
+  exit 0
+fi
+if [ "$1" = "--legend-dict=seen" ]; then
+  cat >/dev/null
+  printf '0011223344556677\\n'
+  exit 0
+fi
+printf '%s' '<!-- legend --><batch n="1" requested="1" cap="16"><q i="0" ok="1"><defs n="x"/></q></batch>'
+exit 0
+`);
+      await withBinary(bin, async () => {
+        const sessionID = "ses_legend_batch";
+        const ctx = track(hostContext(PROJECT, dir));
+        const tool = search(ctx);
+        const queries = [{ verb: "for", arg: "x" }];
+
+        const first = await Effect.runPromise(
+          tool.execute({ queries }, toolContext(sessionID, "call_l_b1")),
+        );
+        expect(first.output?.command).not.toContain("--legend-seen=");
+        const seenFile = legendSeenFile(ctx, sessionID);
+        expect(seenFile).toBeDefined();
+
+        const second = await Effect.runPromise(
+          tool.execute({ queries }, toolContext(sessionID, "call_l_b2")),
+        );
+        expect(second.output?.command).toContain(`--legend-seen=${seenFile}`);
+      });
+    } finally {
+      if (prevTmp === undefined) delete Bun.env.TMPDIR;
+      else Bun.env.TMPDIR = prevTmp;
+    }
+  });
+
   test("write failure leaves sessions unmutated so legendSeenFile stays undefined", async () => {
     const dir = tempDir();
     const blockingFile = `${dir}/not-a-dir`;

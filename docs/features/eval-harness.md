@@ -3,9 +3,9 @@ feature: eval-harness
 title: Eval harness
 description: Boot a real OpenCode server to score skill routing, profile routing, delegation, and ablation.
 status: built
-owner: eval/run.ts, eval/routing/run.ts, eval/delegation/run.ts, eval/ablation/run.ts, eval/fixture.ts, eval/score.ts, eval/reporter.ts, eval/README.md
+owner: eval/run.ts, eval/routing/run.ts, eval/delegation/run.ts, eval/ablation/run.ts, eval/cohort/run.ts, eval/fixture.ts, eval/score.ts, eval/reporter.ts, eval/README.md
 opencode: 2.6.3
-verified: 2026-12-08
+verified: 2026-12-18
 issues: 200, 201, 202
 ---
 
@@ -23,11 +23,11 @@ issues: 200, 201, 202
 
 | | |
 | --- | --- |
-| Status | built. Four runners exist and pass a self-test or a corpus test. The routing in-sample slice holds no rows, so `--tuned` refuses it. |
+| Status | built. Five runners exist and pass a self-test or a corpus test. The routing in-sample slice holds no rows, so `--tuned` refuses it. |
 | OpenCode surface | none in the plugin. Each runner drives a child `opencode serve` through `@opencode/client`. The child loads Spectre, which registers through `ctx.skill.transform`. |
-| Entry points | `bun run eval`, `bun run eval:routing`, `bun run eval:delegation`, `bun run eval:ablation` |
+| Entry points | `bun run eval`, `bun run eval:routing`, `bun run eval:delegation`, `bun run eval:ablation`, `bun run eval:cohort` |
 | Configuration | environment variables and CLI flags only, no config key. See Contract. |
-| Tests | `eval/tests/` (15 suites), `eval/routing/tests/` (4), `eval/delegation/tests/` (1), `eval/ablation/tests/` (9), plus `eval/resume/tests/` (6) and `eval/container/tests/` (3) |
+| Tests | `eval/tests/` (15 suites), `eval/routing/tests/` (4), `eval/delegation/tests/` (1), `eval/ablation/tests/` (9), `eval/cohort/tests/` (3), plus `eval/resume/tests/` (6) and `eval/container/tests/` (3) |
 
 ## 1. Problem
 
@@ -71,7 +71,7 @@ The worktree owns the corpus, the scoring, and the report. The runner stages the
 
 ## 3. How it integrates with OpenCode
 
-The harness adds no `ctx.*` call of its own. It measures the call Spectre already makes inside a child server. The child loads the package entrypoint, so the whole effect runs. It registers 19 tools and 19 hooks, and the search, brain, and preload paths mutate the prompt the scored model sees. `ctx.skill.transform` is one of them, not the only one.
+The harness adds no `ctx.*` call of its own. It measures the call Spectre already makes inside a child server. The child loads the package entrypoint, so the whole effect runs. It registers 19 tools and 20 hooks, and the search, brain, and preload paths mutate the prompt the scored model sees. `ctx.skill.transform` is one of them, not the only one.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
@@ -124,6 +124,8 @@ bun run eval:ablation -- --live --trials=3 --model=opencode-go/kimi-k3
 ```
 
 The self-test needs no credential and no server. The live run stages three arms and rotates their order per trial. It writes `report.md` and `report.json` under `eval/ablation/.runs/<stamp>/` (`eval/ablation/report.ts:105-106`).
+
+The cue cohort stages the plugin twice, audits each arm's shaped rule, and scores outcome scenarios plus the usage-record summary. Run `bun run eval:cohort -- --self-test` offline or `bun run eval:cohort -- --live` with model credentials.
 
 ## 5. Contract
 
@@ -260,6 +262,12 @@ export interface ValidityGates {
 
 `blindingVerified` is measured from the same-arm `judgeAA` pairs: every present-vs-replicate pair must tie, and a pair the judge separates or cannot parse fails the gate. `allPassed` requires the staged audit, host registration, blinding, cross-family judge, and zero systemic failures (`eval/ablation/score.ts:103-121`). The three arms are `present`, `stripped`, and `replicate`, scheduled in rotated blocks (`eval/ablation/score.ts:154-175`).
 
+### `bun run eval:cohort`
+
+- **Kind:** command (`package.json:41`). **Signature:** `--self-test`, or `--live [--trials=1] [--model=provider/id#variant] [--scenarios=a,b] [--keep]` (`eval/cohort/run.ts:40`).
+- **Returns:** the arm audit from `stageCueArm` and `auditCueArm`, the SQLite KV rows decoded through `recordsOf`, the two-arm pass, token, and timing comparison, and the `compareCohorts` summary with its `keep`, `inert`, or `insufficient` verdict (`eval/cohort/score.ts:22`, `tools/definitions/search/cohort.ts:142`).
+- **Errors:** both or neither mode exits 2, an invalid `--trials` exits 2, and a failed arm audit throws before any session. The live run spends model calls.
+
 ### Corpora
 
 - **Kind:** source exports
@@ -346,7 +354,6 @@ bun run eval:ablation -- --self-test
 # - [PASS] cross_family_judge_verified
 # - [PASS] zero_systemic_failures
 ```
-
 ```sh
 bun -e 'import {tuned,heldOut,blind,rows} from "./eval/fixture.ts"
 import {tuned as rt, blind as rb} from "./eval/routing/fixture.ts"
@@ -356,18 +363,15 @@ console.log("routing", rt.length, rb.length)'
 # skill 187 172 35 32 32 27 222 204
 # routing 0 50
 ```
-
 ```sh
 find eval -name '*.test.ts' | wc -l
 # 38
 ```
-
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
   show v2.6.3:packages/plugin/src/effect/skill.ts | grep -n 'readonly transform'
 # 15:  readonly transform: Transform<SkillEditor>
 ```
-
 ```sh
 bun run docs.check -- docs/features/eval-harness.md && opencode --version
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
@@ -376,8 +380,7 @@ bun run docs.check -- docs/features/eval-harness.md && opencode --version
 bun -e 'import { render } from "pele"; console.log(String(render(`flowchart LR\n  R[runner] --> S[score]`)).length > 0)'
 # true
 ```
-
-The host citations use `v2.6.3`, the pin in `package.json`. The installed CLI answers `v2.6.3`, matching the pin, and `startLive` accepts it because `engines.opencode` names `>=2.6.3`. The live delegation and ablation paths were not run, because they spend model calls, so those claims read source at HEAD. `docs.check` renders both Mermaid fences through `pele`, so its pass line is also the diagram probe.
+The host citations use `v2.6.3`, the pin in `package.json`. The installed CLI answers `v2.6.3`, matching the pin, and `startLive` accepts it because `engines.opencode` names `>=2.6.3`. The live delegation, ablation, and cohort paths were not run, because they spend model calls, so those claims read source at HEAD. `docs.check` renders both Mermaid fences through `pele`, so its pass line is also the diagram probe.
 
 ## 9. Gaps and friction
 
@@ -389,8 +392,8 @@ Checks 1 to 6 from the gap lens pass or do not apply. The harness adds no regist
 
 ## 10. References
 
-- **Entry points:** `package.json:27`, `eval/run.ts:132`, `eval/routing/run.ts:160`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`
-- **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:908`, `eval/fixture.ts:1049`, `eval/fixture.ts:1255`, `eval/score.ts:56`, `eval/observe.ts:35`, `eval/reporter.ts:30`, `eval/subject.ts:72`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/score.ts:103`, `eval/ablation/report.ts:105`
-- **Tests:** `eval/tests/score.test.ts`, `eval/tests/guard.test.ts`, `eval/tests/fixture.test.ts`, `eval/routing/tests/fixture.test.ts`, `eval/delegation/tests/score.test.ts`, `eval/ablation/tests/self-test.test.ts`
+- **Entry points:** `package.json:27`, `eval/run.ts:132`, `eval/routing/run.ts:160`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`, `eval/cohort/run.ts:466`
+- **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:908`, `eval/fixture.ts:1049`, `eval/fixture.ts:1255`, `eval/score.ts:56`, `eval/observe.ts:35`, `eval/reporter.ts:30`, `eval/subject.ts:72`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/score.ts:103`, `eval/ablation/report.ts:105`, `eval/cohort/stage.ts:56`, `eval/cohort/records.ts:35`, `eval/cohort/scenario.ts:79`
+- **Tests:** `eval/tests/score.test.ts`, `eval/tests/guard.test.ts`, `eval/tests/fixture.test.ts`, `eval/routing/tests/fixture.test.ts`, `eval/delegation/tests/score.test.ts`, `eval/ablation/tests/self-test.test.ts`, `eval/cohort/tests/stage.test.ts`, `eval/cohort/tests/records.test.ts`, `eval/cohort/tests/score.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts` line 59 and `packages/plugin/src/effect/skill.ts` line 14, `@opencode/protocol` `v2.6.3` `packages/protocol/src/groups/session.ts` line 382 and line 530, `packages/protocol/src/groups/generate.ts` line 39, `packages/protocol/src/groups/skill.ts` line 10, `@opencode/cli` `v2.6.3` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616, `@opencode/core` `v2.6.3` `packages/core/src/config/normalize.ts` line 210
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [eval README](../../eval/README.md), [TEMPLATE.md](../TEMPLATE.md)

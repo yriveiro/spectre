@@ -82,7 +82,7 @@ const Fields = Schema.Struct({
   }),
   validation: Schema.Array(Check).annotate({
     description:
-      "The `## Validation` bullets. One entry per command that ran, and what it returned. At least one; an empty list is a claim of evidence that does not exist. A branch that changed a code file adds one entry for `ripwire . --quality-delta` and one for `ripwire . --affected=<paths>`, both run after the last change.",
+      "The `## Validation` bullets. One entry per command that ran, and what it returned. At least one; an empty list is a claim of evidence that does not exist. A branch that changed a code file adds one entry for `ripwire . --quality-delta` and one for `ripwire . --test-gate=<paths> --json`, both run after the last change.",
   }),
   risk: Schema.String.annotate({
     description:
@@ -139,7 +139,7 @@ export const Input = Schema.Union([Close, Fields]);
 export type Input = typeof Input.Type;
 
 export const DESCRIPTION = `Compose, lint, commit, push, open or update, and close GitHub pull requests.
-\`compose\` validates title and body in memory without git or gh. \`open\` stages named files, commits, pushes, and converges idempotently. \`reviewers\` adds explicit IDs; direct child sessions are also gates, and omitted reviewers infer from direct children. Every reviewer must succeed. \`close\` requires \`supersedeReason\` and \`acknowledgedCommits\`. Code changes require \`ripwire . --quality-delta\` and \`ripwire . --affected=<paths>\` validation entries. A branch that changed no code file states that fact.`;
+\`compose\` validates title and body in memory without git or gh. \`open\` stages named files, commits, pushes, and converges idempotently. \`reviewers\` adds explicit IDs; direct child sessions are also gates, and omitted reviewers infer from direct children. Every reviewer must succeed. \`close\` requires \`supersedeReason\` and \`acknowledgedCommits\`. Code changes require \`ripwire . --quality-delta\` and \`ripwire . --test-gate=<paths> --json\` validation entries. A branch that changed no code file states that fact.`;
 
 export const Finding = Schema.Struct({
   rule: Schema.String,

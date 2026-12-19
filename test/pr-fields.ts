@@ -10,7 +10,7 @@ export const fields = (over: Partial<Fields> = {}): Fields => ({
   validation: [
     { check: "bun test test/pr", result: "38 pass, 0 fail" },
     { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
-    { check: "ripwire . --affected=tools/definitions/pr", result: "tests=30 reached=168" },
+    { check: "ripwire . --test-gate=tools/definitions/pr --json", result: "tests=30 reached=168" },
   ],
   risk: "Adds a tool. Reverting the folder removes it.",
   ...over,

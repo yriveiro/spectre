@@ -121,7 +121,7 @@ const pr = await tools.spectre.pr({
   validation: [
     { check: "bun test test/pr", result: "34 pass, 0 fail" },
     { check: "ripwire . --quality-delta", result: "regressions=0 gating=0" },
-    { check: "ripwire . --affected=tools/definitions/pr", result: "tests=34 reached=120" },
+    { check: "ripwire . --test-gate=tools/definitions/pr --json", result: "tests=34 reached=120" },
   ],
   risk: "Changes the push error text only. Reverting read.ts restores the prior message.",
   closes: [255],

@@ -3,12 +3,15 @@ import { CONTRACT } from "../../tools/definitions/search/contract";
 import {
   argv,
   contextRule,
+  cueOfRule,
   decide,
   type Env,
   type Health,
+  isWorkerAgent,
   judge,
   type Memory,
   shellParse,
+  WORKER_AGENTS,
 } from "../../tools/definitions/search/policy";
 
 const ready: Health = { kind: "ready", binary: "/bin/ripwire", version: "0.7.2" };
@@ -24,9 +27,11 @@ const held = (overrides?: Partial<Memory>): Memory => ({
   edited: new Set(),
   editedCode: new Set(),
   mutation: 0,
-  measured: {},
+  measured: { coversSession: false },
   spent: new Set(),
   subagents: 0,
+  spawns: 0,
+  packed: 0,
   ...overrides,
 });
 
@@ -231,6 +236,137 @@ describe("argv", () => {
       "--for=x",
     ]);
   });
+
+  test("a batch route builds --batch without budget, page or limit flags", () => {
+    const route = { kind: "batch" as const, file: "/tmp/x" };
+    expect(argv({ route, root: "/root" })).toEqual(["/root", "--batch=/tmp/x"]);
+    expect(argv({ route, root: "/root", legendSeen: "/tmp/seen.txt" })).toEqual([
+      "/root",
+      "--batch=/tmp/x",
+      "--legend-seen=/tmp/seen.txt",
+    ]);
+    expect(argv({ route, root: "/root", legendSeen: "" })).toEqual(["/root", "--batch=/tmp/x"]);
+    expect(argv({ route, root: "/root", budget: 4000, page: 2 })).toEqual([
+      "/root",
+      "--batch=/tmp/x",
+    ]);
+  });
+});
+
+describe("graph routes build argv", () => {
+  const legendSeen = "/tmp/seen.txt";
+
+  test("an impact route builds --impact without budget or page flags", () => {
+    expect(
+      argv({
+        route: { kind: "impact", symbol: "parseAffected" },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", "--impact=parseAffected"]);
+    expect(argv({ route: { kind: "impact", symbol: "parseAffected" }, root: "/root" })).toEqual([
+      "/root",
+      "--impact=parseAffected",
+    ]);
+    expect(
+      argv({
+        route: { kind: "impact", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen,
+      }),
+    ).toEqual(["/root", "--impact=parseAffected", `--legend-seen=${legendSeen}`]);
+    expect(
+      argv({
+        route: { kind: "impact", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen: "",
+      }),
+    ).toEqual(["/root", "--impact=parseAffected"]);
+  });
+
+  test("a uses route builds --uses without budget or page flags", () => {
+    expect(
+      argv({
+        route: { kind: "uses", symbol: "parseAffected" },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", "--uses=parseAffected"]);
+    expect(argv({ route: { kind: "uses", symbol: "parseAffected" }, root: "/root" })).toEqual([
+      "/root",
+      "--uses=parseAffected",
+    ]);
+    expect(
+      argv({
+        route: { kind: "uses", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen,
+      }),
+    ).toEqual(["/root", "--uses=parseAffected", `--legend-seen=${legendSeen}`]);
+    expect(
+      argv({
+        route: { kind: "uses", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen: "",
+      }),
+    ).toEqual(["/root", "--uses=parseAffected"]);
+  });
+
+  test("an around route builds --around with default flags and no budget or page", () => {
+    expect(
+      argv({
+        route: { kind: "around", symbol: "parseAffected" },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", "--around=parseAffected"]);
+    expect(argv({ route: { kind: "around", symbol: "parseAffected" }, root: "/root" })).toEqual([
+      "/root",
+      "--around=parseAffected",
+    ]);
+    expect(
+      argv({
+        route: { kind: "around", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen,
+      }),
+    ).toEqual(["/root", "--around=parseAffected", `--legend-seen=${legendSeen}`]);
+    expect(
+      argv({
+        route: { kind: "around", symbol: "parseAffected" },
+        root: "/root",
+        legendSeen: "",
+      }),
+    ).toEqual(["/root", "--around=parseAffected"]);
+  });
+
+  test("an at route builds --at without budget or page flags", () => {
+    const location = "tools/definitions/search/policy.ts:1385";
+    expect(
+      argv({
+        route: { kind: "at", location },
+        root: "/root",
+        budget: 4000,
+        page: 2,
+      }),
+    ).toEqual(["/root", `--at=${location}`]);
+    expect(argv({ route: { kind: "at", location }, root: "/root" })).toEqual([
+      "/root",
+      `--at=${location}`,
+    ]);
+    expect(argv({ route: { kind: "at", location }, root: "/root", legendSeen })).toEqual([
+      "/root",
+      `--at=${location}`,
+      `--legend-seen=${legendSeen}`,
+    ]);
+    expect(argv({ route: { kind: "at", location }, root: "/root", legendSeen: "" })).toEqual([
+      "/root",
+      `--at=${location}`,
+    ]);
+  });
 });
 
 describe("decide, the text surface", () => {
@@ -320,16 +456,42 @@ describe("decide, the context surface", () => {
     expect(rule).toContain("--exemplar=");
     expect(rule).toContain("ripwire . --impact=<sym> --uses=<sym>");
     expect(rule).toContain("--impact=");
-    expect(rule).toContain("--pack-task=");
+    expect(rule).toContain('tools.spectre.ripwire({ action: "pack"');
+    expect(rule).toContain("partition");
     expect(rule).toContain("--stray-content");
     expect(rule).toContain('tools.spectre.ripwire({ action: "check" })');
-    expect(rule).toContain('range: "main..HEAD"');
+    expect(rule).toContain("pass `range` for a branch");
     expect(rule).not.toContain("this session is native");
     expect(decide({ surface: "context", tools: [] }, held(), env()).verdict).toEqual({
       kind: "prose",
       key: "rule",
       text: rule,
     });
+  });
+
+  test("the ready rule offers only the check tool to clear landing", () => {
+    const rule = contextRule(ready);
+    expect(rule).toContain('tools.spectre.ripwire({ action: "check" })');
+    expect(rule).not.toContain("--quality-delta");
+    expect(rule).not.toContain("--test-gate");
+  });
+
+  test("the ready rule stays at or below 1,089 chars and the native rule at or below 475", () => {
+    expect(contextRule(ready).length).toBeLessThanOrEqual(1089);
+    expect(contextRule(absent).length).toBeLessThanOrEqual(475);
+  });
+
+  test("the ready rule is exactly 1,077 chars and the native rule 475", () => {
+    expect(contextRule(ready).length).toBe(1077);
+    expect(contextRule(absent).length).toBe(475);
+  });
+
+  test("cueOfRule is true only for a ready rule that carries the MOMENTS block", () => {
+    expect(cueOfRule(ready, contextRule(ready))).toBe(true);
+    expect(cueOfRule(ready, CONTRACT.rule)).toBe(false);
+    expect(cueOfRule(ready, "a rule without the cue block")).toBe(false);
+    expect(cueOfRule(absent, contextRule(ready))).toBeUndefined();
+    expect(cueOfRule(stale, contextRule(ready))).toBeUndefined();
   });
 
   test("a session with no instrument is told that it is native and carries zero CLI cues", () => {
@@ -357,14 +519,14 @@ describe("decide, the shell surface", () => {
   const shell = (command: string, overrides?: Partial<Memory>) =>
     decide({ surface: "shell", command, parsed: shellParse(command) }, held(overrides), env());
 
-  test("a ripwire lookup counts and records the measurement at the current code edit count", () => {
-    const decision = shell("ripwire . --quality-delta --affected=src/a.ts", {
+  test("a shell ripwire lookup passes and leaves measured untouched", () => {
+    const decision = shell("ripwire . --quality-delta --test-gate=src/a.ts", {
       mutation: 5,
       editedCode: new Set(["src/a.ts", "src/b.ts", "src/c.ts"]),
     });
     expect(decision.verdict).toEqual({ kind: "pass", why: "not-a-search" });
     expect(decision.next.touched).toBe(1);
-    expect(decision.next.measured).toEqual({ delta: 3, affected: 3 });
+    expect(decision.next.measured).toEqual({ coversSession: false });
   });
 
   test("a ripwire help call is not a lookup", () => {
@@ -399,7 +561,7 @@ describe("decide, the shell surface", () => {
       shell("git push", {
         mutation: 2,
         editedCode: new Set(["src/a.ts"]),
-        measured: { delta: 1, affected: 1 },
+        measured: { delta: 1, testGate: 1, coversSession: true },
       }).verdict,
     ).toEqual({ kind: "pass", why: "measured" });
   });
@@ -425,7 +587,7 @@ describe("decide, the shell surface", () => {
     const first = shell("git push", {
       mutation: 4,
       editedCode: new Set(["src/a.ts", "src/b.ts", "src/c.ts"]),
-      measured: { delta: 2, affected: 3 },
+      measured: { delta: 2, testGate: 3, coversSession: true },
     });
     expect(first.verdict.kind).toBe("refuse");
   });
@@ -470,6 +632,62 @@ describe("decide, the read surface", () => {
     expect(first.next.spent.has("read")).toBe(true);
     expect(first.next.reads).toBe(0);
     expect(read({ spent: new Set(["read"]) }).verdict).toEqual({ kind: "pass", why: "gate-spent" });
+  });
+});
+
+describe("decide, the spawn surface", () => {
+  const spawn = (overrides?: Partial<Memory>, health: Health = ready) =>
+    decide({ surface: "spawn", agent: "spectre" }, held(overrides), env({ health }));
+
+  test("the first two worker spawns pass and count", () => {
+    const first = spawn();
+    expect(first.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(first.next.spawns).toBe(1);
+    const second = spawn({ spawns: 1 });
+    expect(second.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(second.next.spawns).toBe(2);
+  });
+
+  test("the third worker spawn refuses once with the pack tool message, and the fourth passes", () => {
+    const third = spawn({ spawns: 2 });
+    expect(third.verdict.kind).toBe("refuse");
+    if (third.verdict.kind !== "refuse") throw new Error("expected a refusal");
+    expect(third.verdict.gate).toBe("fanout");
+    expect(third.verdict.message).toContain("spawned two worker agents");
+    expect(third.verdict.message).toContain(
+      'tools.spectre.ripwire({ action: "pack", task, partition })',
+    );
+    expect(third.verdict.message).toContain("refuses once");
+    expect(third.next.spawns).toBe(3);
+    expect(third.next.spent.has("fanout")).toBe(true);
+
+    const fourth = spawn(third.next);
+    expect(fourth.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(fourth.next.spawns).toBe(4);
+  });
+
+  test("a packed session passes without spending the gate", () => {
+    const decision = spawn({ spawns: 2, packed: 1 });
+    expect(decision.verdict).toEqual({ kind: "pass", why: "not-a-gate" });
+    expect(decision.next.spawns).toBe(3);
+    expect(decision.next.spent.has("fanout")).toBe(false);
+  });
+
+  test("without a ready instrument the spawn passes as no-instrument without counting or spending", () => {
+    for (const health of [absent, stale]) {
+      const decision = spawn({ spawns: 2 }, health);
+      expect(decision.verdict).toEqual({ kind: "pass", why: "no-instrument" });
+      expect(decision.next.spawns).toBe(2);
+      expect(decision.next.spent.has("fanout")).toBe(false);
+    }
+  });
+
+  test("the worker predicate names only the four worker agents", () => {
+    expect(WORKER_AGENTS).toEqual(["spectre", "spectre-lean", "operator", "wraith"]);
+    for (const agent of WORKER_AGENTS) expect(isWorkerAgent(agent)).toBe(true);
+    for (const agent of ["nocturna", "sicko", "mnemonic", "explore", "build", ""]) {
+      expect(isWorkerAgent(agent)).toBe(false);
+    }
   });
 });
 

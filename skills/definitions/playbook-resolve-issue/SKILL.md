@@ -165,7 +165,7 @@ caller, temp files, debug prints, and widened ignores. Re-run `blast-radius` onl
 if the diff added or removed a symbol or type.
 
 Run `bun run check`, `ripwire . --quality-delta`, and
-`ripwire . --affected=<paths>`, and prove the fix on the real surface.
+`ripwire . --test-gate=<paths> --json`, and prove the fix on the real surface.
 `principle-prove-it-works` owns that surface. Open the pull request with
 `tools.spectre.pr` and `closes: [n]`. The body carries the claim, root cause,
 capability verdict, fix, verification, and scope. Never shell out to the GitHub
