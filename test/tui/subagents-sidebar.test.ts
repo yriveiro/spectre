@@ -7,6 +7,7 @@ import { DEFAULT_PROFILES } from "../../tools/definitions/routing/types.ts";
 import { subagentLine } from "../../tui/routing/controller-composer.tsx";
 import { subagentsSidebar } from "../../tui/subagents/sidebar.tsx";
 import {
+  CUSTOM_PROFILE_GLYPH,
   formatCost,
   PROFILE_GLYPHS,
   type ProfileUsage,
@@ -149,6 +150,53 @@ describe("subagents sidebar", () => {
     await setup.dispose();
   });
 
+  test("custom profiles carry a fallback glyph so their agent name stays visible", async () => {
+    const [open] = createSignal(true);
+    const custom: SessionUsage = {
+      rows: [
+        buildRow({
+          kind: "profile",
+          name: "nocturna-audit",
+          agent: "nocturna",
+          tokens: { input: 100, output: 20, reasoning: 0, cacheRead: 11_500_000, cacheWrite: 0 },
+          cost: 0,
+        }),
+        buildRow({
+          kind: "profile",
+          name: "swarm-review",
+          agent: "spectre",
+          tokens: { input: 50, output: 10, reasoning: 0, cacheRead: 1_100_000, cacheWrite: 0 },
+          cost: 0,
+        }),
+      ],
+      totals: {
+        runs: 2,
+        tokens: { input: 150, output: 30, reasoning: 0, cacheRead: 12_600_000, cacheWrite: 0 },
+        cost: 0,
+      },
+    };
+    const setup = await testRender(
+      () =>
+        subagentsSidebar({
+          theme,
+          report: () => custom,
+          open,
+          onToggle: () => undefined,
+          onOpenPanel: () => undefined,
+        }),
+      { width: 37, height: 16 },
+    );
+    await setup.renderOnce();
+
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("→ ◇ nocturna");
+    expect(frame).toContain("→ ◇ spectre");
+    expect(frame).not.toContain("nocturna-audit");
+    expect(frame).not.toContain("...");
+
+    await setup.dispose();
+  });
+
   test("the glyph map covers every built-in profile with unique one-cell glyphs", () => {
     expect(Object.keys(PROFILE_GLYPHS).toSorted()).toEqual(
       Object.keys(DEFAULT_PROFILES).toSorted(),
@@ -159,9 +207,11 @@ describe("subagents sidebar", () => {
       expect(glyph).toBeDefined();
       expect(Bun.stringWidth(glyph!)).toBe(1);
     }
+    expect(Bun.stringWidth(CUSTOM_PROFILE_GLYPH)).toBe(1);
+    expect(glyphs).not.toContain(CUSTOM_PROFILE_GLYPH);
   });
 
-  test("row labels use a glyph without the separator for built-in profiles", () => {
+  test("row labels use a glyph without the separator for every profile", () => {
     expect(
       profileRowLabel(buildRow({ kind: "profile", name: "mechanical", agent: "operator" })),
     ).toBe("→ ⚙ operator");
@@ -171,14 +221,17 @@ describe("subagents sidebar", () => {
       ),
     ).toBe("⇄ ∴ spectre");
     expect(profileRowLabel(buildRow({ kind: "profile", name: "docs", agent: "operator" }))).toBe(
-      "→ docs operator",
+      "→ ◇ operator",
     );
     expect(
+      profileRowLabel(buildRow({ kind: "profile", name: "nocturna-audit", agent: "nocturna" })),
+    ).toBe("→ ◇ nocturna");
+    expect(
       profileRowLabel(buildRow({ kind: "profile", name: "constructor", agent: "operator" })),
-    ).toBe("→ constructor operator");
+    ).toBe("→ ◇ operator");
     expect(
       profileRowLabel(buildRow({ kind: "profile", name: "toString", agent: "operator" })),
-    ).toBe("→ toString operator");
+    ).toBe("→ ◇ operator");
     expect(profileRowLabel(buildRow({ kind: "main", agent: "spectre" }))).toBe("main · spectre");
     expect(profileRowLabel(buildRow({ kind: "compaction", agent: "spectre" }))).toBe("compaction");
     expect(
@@ -188,7 +241,7 @@ describe("subagents sidebar", () => {
     ).toBe("⚠ no profile · operator");
   });
 
-  test("band legends keep the full built-in name beside its glyph", () => {
+  test("band legends keep the full profile name beside its glyph", () => {
     expect(
       profileLegend(buildRow({ kind: "profile", name: "mechanical", agent: "operator" })),
     ).toBe("→ ⚙ mechanical · operator");
@@ -198,7 +251,7 @@ describe("subagents sidebar", () => {
       ),
     ).toBe("⇄ ∴ thinking · spectre");
     expect(profileLegend(buildRow({ kind: "profile", name: "docs", agent: "operator" }))).toBe(
-      "→ docs · operator",
+      "→ ◇ docs · operator",
     );
     expect(profileLegend(buildRow({ kind: "main", agent: "spectre" }))).toBe("main · spectre");
     expect(
