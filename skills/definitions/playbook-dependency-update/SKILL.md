@@ -48,7 +48,8 @@ rejected.
 Read the migration guide when the release publishes one, and read the docs at the
 target tag, not at `main`. Rank each entry by what it does to this repository:
 removed export, renamed export, changed default, changed error type, new required
-peer, new recommended idiom, deprecation only.
+peer, new recommended idiom, deprecation only. Quote the target-tag declaration
+for each relevant export instead of trusting changelog prose alone.
 
 An empty changelog is a failed search, not "no changes": check the release list
 for a tag between the two versions. If the changelog is missing, mark that family
@@ -58,17 +59,22 @@ unverified and stop it from moving in Phase E.
 
 For each entry, find every call site with `spectre_search` or
 `ripwire . --impact=<symbol>`, then write a row: symbol, call sites as
-`path:line`, class, probe. The four classes:
+`path:line`, class, probe. The five classes:
 
 - **Mechanical:** a rename or signature reshuffle the migration guide maps one-to-one.
 - **Behavioral:** the same call now returns a different value, order, or error.
 - **Idiom:** the old API still works but the design moved, and the guide names the replacement.
 - **Defect:** the dependency is wrong, or the repository cannot adopt the change safely.
+- **Opportunity:** a new export, hook, tool, command, or default that can replace a local workaround or enable a workflow.
 
 Idiom rows follow the guide. A compatibility shim survives only with a named
 reason and a probe. `principle-migrate-callers-then-delete-legacy-apis` owns the
 deletion rule. A defect row becomes a Phase F issue, never a silent fix inside
 the bump.
+
+An Opportunity row gets one decision: adopt, defer, or reject. Adoption routes
+to `playbook-feature` or `playbook-resolve-issue`. A deferral or rejection files
+an issue with the reason. Keep the bump commit free of new behavior.
 
 ## Phase D: Probe before the edit
 
@@ -145,4 +151,5 @@ that cover them.
 - The changelog entries that changed code, each with its link.
 - One line per probe: what fails before, what passes after.
 - The issues filed, with numbers and labels.
+- The Opportunity rows with adopt, defer, or reject and a probe or issue link.
 - The hygiene deletions, and the gate result after them.
