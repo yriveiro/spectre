@@ -5,12 +5,25 @@ import { ask, type FakeSpawn, type ProcessCall } from "../stub-process";
 const prView = (number: number, state = "OPEN", head = "abc123") =>
   JSON.stringify({ number, state, headRefOid: head });
 
+const queueReply = (enabled: boolean, base = "main") =>
+  JSON.stringify({
+    data: { repository: { pullRequest: { baseRefName: base, isMergeQueueEnabled: enabled } } },
+  });
+
 const fakeFor =
-  (mergeAsync: { code: number; out: string; err?: string }, calls: Array<ProcessCall>): FakeSpawn =>
+  (
+    mergeAsync: { code: number; out: string; err?: string },
+    calls: Array<ProcessCall>,
+    queueEnabled = false,
+  ): FakeSpawn =>
   async (program, args, stdin) => {
     calls.push({ command: program, args, cwd: "/repo", env: undefined, stdin });
+    if (program === "gh" && args[0] === "repo" && args[1] === "view")
+      return { ran: true, out: "acme/repo", err: "", code: 0 };
     if (program === "gh" && args[0] === "pr" && args[1] === "view")
       return { ran: true, out: prView(Number(args[2])), err: "", code: 0 };
+    if (program === "gh" && args[0] === "api" && args[1] === "graphql")
+      return { ran: true, out: queueReply(queueEnabled), err: "", code: 0 };
     if (
       program === "gh" &&
       args[0] === "api" &&
@@ -25,6 +38,23 @@ const fakeFor =
     return { ran: false, err: `unexpected ${program} ${args.join(" ")}` };
   };
 
+const putBody = (calls: Array<ProcessCall>): Record<string, unknown> => {
+  const put = calls.find((call) => call.args.includes("PUT"));
+  return JSON.parse(put?.stdin ?? "{}") as Record<string, unknown>;
+};
+
+const readsQueue = (calls: Array<ProcessCall>): boolean =>
+  calls.some(
+    (call) =>
+      call.args[0] === "repo" && call.args[1] === "view" && call.args.includes("nameWithOwner"),
+  ) &&
+  calls.some(
+    (call) =>
+      call.args[0] === "api" &&
+      call.args[1] === "graphql" &&
+      call.args.some((arg) => arg.includes("isMergeQueueEnabled")),
+  );
+
 describe("pr land action", () => {
   test("202 returns pending plus UUID immediately with no polling", async () => {
     const calls: Array<ProcessCall> = [];
@@ -38,9 +68,10 @@ describe("pr land action", () => {
     expect(out).toEqual({ status: "pending", prs: [101], uuid: "u-1" });
     const puts = calls.filter((call) => call.args.includes("PUT"));
     expect(puts).toHaveLength(1);
-    expect(puts[0]?.stdin).toBe(JSON.stringify({ sha: "abc123" }));
+    expect(puts[0]?.stdin).toBe(JSON.stringify({ sha: "abc123", merge_action: "direct_merge" }));
     expect(puts[0]?.args).toContain("PUT");
     expect(puts[0]?.args.some((arg) => arg.includes("pulls/101/merge-async"))).toBe(true);
+    expect(readsQueue(calls)).toBe(true);
   });
 
   test("409 adopts the existing UUID and never submits a second request", async () => {
@@ -68,9 +99,109 @@ describe("pr land action", () => {
     expect(merged).toEqual({ status: "landed", prs: [101], mergeCommit: "dead" });
     const queued = await ask(
       landPullRequests("/repo", { action: "land", top: 101, sha: "abc123", into: "queue" }),
-      fakeFor({ code: 200, out: JSON.stringify({ status: "enqueued" }) }, calls),
+      fakeFor({ code: 200, out: JSON.stringify({ status: "enqueued" }) }, calls, true),
     );
     expect(queued).toEqual({ status: "queued", prs: [101], queue: [] });
+  });
+
+  test("default into resolves to queue when the base requires a merge queue", async () => {
+    for (const input of [
+      { action: "land" as const, top: 101, sha: "abc123", method: "squash" as const },
+      {
+        action: "land" as const,
+        top: 101,
+        sha: "abc123",
+        method: "squash" as const,
+        into: "default" as const,
+      },
+    ]) {
+      const calls: Array<ProcessCall> = [];
+      const out = await ask(
+        landPullRequests("/repo", input),
+        fakeFor({ code: 200, out: JSON.stringify({ status: "enqueued" }) }, calls, true),
+      );
+      expect(out).toEqual({ status: "queued", prs: [101], queue: [] });
+      expect(readsQueue(calls)).toBe(true);
+      expect(putBody(calls)).toEqual({ sha: "abc123", merge_action: "merge_queue" });
+    }
+  });
+
+  test("default into resolves to direct when the base has no merge queue", async () => {
+    for (const input of [
+      { action: "land" as const, top: 101, sha: "abc123", method: "squash" as const },
+      {
+        action: "land" as const,
+        top: 101,
+        sha: "abc123",
+        method: "squash" as const,
+        into: "default" as const,
+      },
+    ]) {
+      const calls: Array<ProcessCall> = [];
+      const out = await ask(
+        landPullRequests("/repo", input),
+        fakeFor(
+          { code: 200, out: JSON.stringify({ status: "merged", details: { sha: "dead" } }) },
+          calls,
+          false,
+        ),
+      );
+      expect(out).toEqual({ status: "landed", prs: [101], mergeCommit: "dead" });
+      expect(readsQueue(calls)).toBe(true);
+      expect(putBody(calls)).toEqual({
+        sha: "abc123",
+        merge_action: "direct_merge",
+        merge_method: "squash",
+      });
+    }
+  });
+
+  test("queue preflight refuses a missing queue and a queue-required direct merge", async () => {
+    const queueCalls: Array<ProcessCall> = [];
+    const noQueue = await ask(
+      landPullRequests("/repo", { action: "land", top: 101, sha: "abc123", into: "queue" }),
+      fakeFor({ code: 202, out: "{}" }, queueCalls, false),
+    );
+    expect(noQueue.status).toBe("land-failed");
+    if (noQueue.status === "land-failed")
+      expect(noQueue.problems).toContain("merge queue is not enabled");
+    expect(queueCalls.some((call) => call.args.includes("PUT"))).toBe(false);
+
+    const directCalls: Array<ProcessCall> = [];
+    const requiresQueue = await ask(
+      landPullRequests("/repo", { action: "land", top: 101, sha: "abc123", into: "direct" }),
+      fakeFor({ code: 202, out: "{}" }, directCalls, true),
+    );
+    expect(requiresQueue.status).toBe("land-failed");
+    if (requiresQueue.status === "land-failed")
+      expect(requiresQueue.problems).toContain("requires a merge queue");
+    expect(directCalls.some((call) => call.args.includes("PUT"))).toBe(false);
+  });
+
+  test("an unreadable queue preflight refuses instead of guessing", async () => {
+    const calls: Array<ProcessCall> = [];
+    const fake: FakeSpawn = async (program, args, stdin) => {
+      calls.push({ command: program, args, cwd: "/repo", env: undefined, stdin });
+      if (program === "gh" && args[0] === "repo" && args[1] === "view")
+        return { ran: true, out: "acme/repo", err: "", code: 0 };
+      if (program === "gh" && args[0] === "pr" && args[1] === "view")
+        return { ran: true, out: prView(101), err: "", code: 0 };
+      if (program === "gh" && args[0] === "api" && args[1] === "graphql")
+        return {
+          ran: true,
+          out: JSON.stringify({ data: { repository: { pullRequest: { baseRefName: "main" } } } }),
+          err: "",
+          code: 0,
+        };
+      return { ran: false, err: `unexpected ${program} ${args.join(" ")}` };
+    };
+    const out = await ask(
+      landPullRequests("/repo", { action: "land", top: 101, sha: "abc123" }),
+      fake,
+    );
+    expect(out.status).toBe("land-failed");
+    if (out.status === "land-failed") expect(out.problems).toContain("malformed");
+    expect(calls.some((call) => call.args.includes("PUT"))).toBe(false);
   });
 
   test("a stale SHA refuses before the PUT", async () => {
@@ -84,7 +215,7 @@ describe("pr land action", () => {
     expect(calls.some((call) => call.args.includes("PUT"))).toBe(false);
   });
 
-  test("a 404 on a plain direct merge falls back to gh pr merge", async () => {
+  test("a 404 on an explicit direct merge falls back to gh pr merge", async () => {
     const calls: Array<ProcessCall> = [];
     const out = await ask(
       landPullRequests("/repo", {
@@ -92,11 +223,33 @@ describe("pr land action", () => {
         top: 101,
         sha: "abc123",
         method: "squash",
+        into: "direct",
       }),
-      fakeFor({ code: 404, out: "", err: "not found" }, calls),
+      fakeFor({ code: 404, out: "", err: "not found" }, calls, false),
     );
     expect(out.status).toBe("landed");
     expect(calls.some((call) => call.args[0] === "pr" && call.args[1] === "merge")).toBe(true);
+  });
+
+  test("a 404 with default or omitted into never falls back to gh pr merge", async () => {
+    for (const input of [
+      { action: "land" as const, top: 101, sha: "abc123", method: "squash" as const },
+      {
+        action: "land" as const,
+        top: 101,
+        sha: "abc123",
+        method: "squash" as const,
+        into: "default" as const,
+      },
+    ]) {
+      const calls: Array<ProcessCall> = [];
+      const out = await ask(
+        landPullRequests("/repo", input),
+        fakeFor({ code: 404, out: "", err: "not found" }, calls, false),
+      );
+      expect(out.status).toBe("land-failed");
+      expect(calls.some((call) => call.args[0] === "pr" && call.args[1] === "merge")).toBe(false);
+    }
   });
 
   test("when ready arms stack auto-merge through GraphQL includeStack, not merge-async", async () => {

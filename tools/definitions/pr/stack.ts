@@ -64,16 +64,16 @@ const readFacts = (cwd: string, number: number) =>
     };
   });
 
-const parseStack = (run: Run): { ok: true; stack: StackReply } | { ok: false; problem: string } => {
-  if (!run.ran) return { ok: false, problem: run.err.split("\n")[0] ?? "gh api failed" };
-  if (run.code !== 0) return { ok: false, problem: messageLine(run) };
-  const body = recordOf(parseJson(run.out));
-  const base = recordOf(body?.base);
-  const rows = body?.pull_requests;
+type StackRead = { ok: true; stack: StackReply } | { ok: false; problem: string };
+
+const stackFrom = (body: unknown): StackRead => {
+  const record = recordOf(body);
+  const base = recordOf(record?.base);
+  const rows = record?.pull_requests;
   if (
-    body === undefined ||
-    typeof body.number !== "number" ||
-    !Number.isInteger(body.number) ||
+    record === undefined ||
+    typeof record.number !== "number" ||
+    !Number.isInteger(record.number) ||
     base === undefined ||
     typeof base.ref !== "string" ||
     !Array.isArray(rows)
@@ -89,18 +89,71 @@ const parseStack = (run: Run): { ok: true; stack: StackReply } | { ok: false; pr
   return {
     ok: true,
     stack: {
-      number: body.number,
+      number: record.number,
       base: base.ref,
       prs,
-      url: typeof body.url === "string" ? body.url : "",
+      url: typeof record.url === "string" ? record.url : "",
     },
   };
+};
+
+const parseStack = (run: Run): StackRead => {
+  if (!run.ran) return { ok: false, problem: run.err.split("\n")[0] ?? "gh api failed" };
+  if (run.code !== 0) return { ok: false, problem: messageLine(run) };
+  return stackFrom(parseJson(run.out));
 };
 
 const readCurrentStack = (cwd: string, number: number) =>
   Effect.gen(function* () {
     const found = yield* apiGet(cwd, `repos/{owner}/{repo}/stacks/${number}`);
     return parseStack(found);
+  });
+
+const matchesOrder = (stack: StackReply, asked: ReadonlyArray<number>): boolean =>
+  stack.prs.length === asked.length && stack.prs.every((number, index) => number === asked[index]);
+
+const readStackByPullRequest = (cwd: string, bottom: number) =>
+  Effect.gen(function* () {
+    const listed = yield* apiGet(cwd, `repos/{owner}/{repo}/stacks?pull_request=${bottom}`);
+    if (!listed.ran)
+      return { ok: false as const, problem: `stack could not be read back: ${listed.err}` };
+    if (listed.code === 404)
+      return {
+        ok: false as const,
+        problem:
+          "stacked pull requests are not available on this host or repository (404), so no stack was created",
+      };
+    if (listed.code !== 0)
+      return {
+        ok: false as const,
+        problem: `stack could not be read back: ${messageLine(listed)}`,
+      };
+    const body = parseJson(listed.out);
+    if (!Array.isArray(body))
+      return { ok: false as const, problem: "stack read-back reply was malformed" };
+    const stacks: Array<StackReply> = [];
+    for (const one of body) {
+      const entry = recordOf(one);
+      if (entry === undefined)
+        return { ok: false as const, problem: "stack read-back entries were malformed" };
+      const parsed = stackFrom(entry);
+      if (parsed.ok) {
+        stacks.push(parsed.stack);
+        continue;
+      }
+      const number = entry.number;
+      if (typeof number !== "number" || !Number.isInteger(number))
+        return { ok: false as const, problem: "stack read-back entries were malformed" };
+      const read = yield* readCurrentStack(cwd, number);
+      if (!read.ok) return { ok: false as const, problem: read.problem };
+      stacks.push(read.stack);
+    }
+    if (stacks.length === 0)
+      return {
+        ok: false as const,
+        problem: "no native stack was found for the requested pull requests",
+      };
+    return { ok: true as const, stacks };
   });
 
 export const stackPullRequests = Effect.fn("spectre.pr.stack")(function* (
@@ -188,15 +241,21 @@ export const stackPullRequests = Effect.fn("spectre.pr.stack")(function* (
         pull_requests: delta,
       },
     );
-    if (!answered(added)) return stackFailed(messageLine(added), asked, targetStackNumber);
+    const addFailed = answered(added) ? undefined : `stack add failed: ${messageLine(added)}`;
     const verify = yield* readCurrentStack(cwd, targetStackNumber);
-    if (!verify.ok) return stackFailed(verify.problem, asked, targetStackNumber);
-    if (
-      verify.stack.prs.length !== asked.length ||
-      !verify.stack.prs.every((number, index) => number === asked[index])
-    )
+    if (!verify.ok)
       return stackFailed(
-        "stack add did not read back the requested order",
+        addFailed === undefined
+          ? verify.problem
+          : `${addFailed}; read-back failed: ${verify.problem}`,
+        asked,
+        targetStackNumber,
+      );
+    if (!matchesOrder(verify.stack, asked))
+      return stackFailed(
+        addFailed === undefined
+          ? `stack add did not read back the requested order; read-back shows ${verify.stack.prs.join(", ")} instead of ${asked.join(", ")}`
+          : `${addFailed}; read-back shows ${verify.stack.prs.join(", ")} instead of ${asked.join(", ")}`,
         asked,
         targetStackNumber,
       );
@@ -213,24 +272,51 @@ export const stackPullRequests = Effect.fn("spectre.pr.stack")(function* (
   const created = yield* apiSend(cwd, "POST", "repos/{owner}/{repo}/stacks", {
     pull_requests: asked,
   });
-  if (!answered(created)) return stackFailed(messageLine(created), asked, input.stackNumber);
-  const verified = parseStack(created);
-  if (!verified.ok) return stackFailed(verified.problem, asked, input.stackNumber);
-  if (
-    verified.stack.prs.length !== asked.length ||
-    !verified.stack.prs.every((number, index) => number === asked[index])
-  )
+  const parsedCreated = answered(created) ? parseStack(created) : undefined;
+  if (parsedCreated?.ok === true && matchesOrder(parsedCreated.stack, asked))
+    return {
+      status: "stacked",
+      stack: parsedCreated.stack.number,
+      base: parsedCreated.stack.base,
+      prs: [...parsedCreated.stack.prs],
+      changed: true,
+      url: parsedCreated.stack.url,
+    } satisfies Output;
+  const createdProblem = !answered(created)
+    ? `stack create failed: ${messageLine(created)}`
+    : parsedCreated?.ok === true
+      ? `stack create returned order ${parsedCreated.stack.prs.join(", ")} instead of ${asked.join(", ")}`
+      : `stack create reply was malformed: ${parsedCreated?.problem ?? "no reply"}`;
+  const bottom = asked[0];
+  if (bottom === undefined)
     return stackFailed(
-      "stack create did not return the requested order",
+      "stack create has no bottom pull request to read back",
       asked,
-      verified.stack.number,
+      input.stackNumber,
     );
-  return {
-    status: "stacked",
-    stack: verified.stack.number,
-    base: verified.stack.base,
-    prs: [...verified.stack.prs],
-    changed: true,
-    url: verified.stack.url,
-  } satisfies Output;
+  const readBack = yield* readStackByPullRequest(cwd, bottom);
+  if (!readBack.ok)
+    return stackFailed(
+      `${createdProblem}; read-back failed: ${readBack.problem}`,
+      asked,
+      input.stackNumber,
+    );
+  const found = readBack.stacks.find((stack) => matchesOrder(stack, asked));
+  if (found !== undefined)
+    return {
+      status: "stacked",
+      stack: found.number,
+      base: found.base,
+      prs: [...found.prs],
+      changed: true,
+      url: found.url,
+    } satisfies Output;
+  const observed = readBack.stacks
+    .map((stack) => `#${stack.number} (${stack.prs.join(", ")})`)
+    .join("; ");
+  return stackFailed(
+    `${createdProblem}; read-back shows ${observed} instead of the requested order ${asked.join(", ")}`,
+    asked,
+    input.stackNumber,
+  );
 });

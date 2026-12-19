@@ -135,6 +135,73 @@ const graphqlError = (value: unknown): string | undefined => {
   return typeof first?.message === "string" ? first.message : "GraphQL returned an error";
 };
 
+const QUEUE_PREFLIGHT_QUERY =
+  "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){baseRefName isMergeQueueEnabled}}}";
+
+const repoSlug = Effect.fn("spectre.pr.repoSlug")(function* (cwd: string) {
+  const found = yield* spawn(cwd, [
+    "repo",
+    "view",
+    "--json",
+    "nameWithOwner",
+    "-q",
+    ".nameWithOwner",
+  ]);
+  if (!answered(found))
+    return { ok: false as const, problem: `repository could not be read: ${messageLine(found)}` };
+  const slug = found.out.trim();
+  const [owner, name] = slug.split("/");
+  if (owner === undefined || owner === "" || name === undefined || name === "")
+    return { ok: false as const, problem: `repository slug was unreadable: ${slug}` };
+  return { ok: true as const, owner, name };
+});
+
+export const baseMergeQueue = Effect.fn("spectre.pr.baseMergeQueue")(function* (
+  cwd: string,
+  top: number,
+) {
+  const slug = yield* repoSlug(cwd);
+  if (!slug.ok) return { ok: false as const, problem: slug.problem };
+  const found = yield* spawn(cwd, [
+    "api",
+    "graphql",
+    "-F",
+    `owner=${slug.owner}`,
+    "-F",
+    `name=${slug.name}`,
+    "-F",
+    `number=${top}`,
+    "-f",
+    `query=${QUEUE_PREFLIGHT_QUERY}`,
+  ]);
+  if (!found.ran)
+    return {
+      ok: false as const,
+      problem: `merge queue requirement could not be read: ${found.err}`,
+    };
+  const parsed = recordOf(parseJson(found.out));
+  const error = graphqlError(parsed?.errors);
+  if (error !== undefined)
+    return { ok: false as const, problem: `merge queue requirement could not be read: ${error}` };
+  if (!answered(found))
+    return {
+      ok: false as const,
+      problem: `merge queue requirement could not be read: ${messageLine(found)}`,
+    };
+  const reply = recordOf(recordOf(recordOf(parsed?.data)?.repository)?.pullRequest);
+  if (
+    reply === undefined ||
+    typeof reply.baseRefName !== "string" ||
+    typeof reply.isMergeQueueEnabled !== "boolean"
+  )
+    return { ok: false as const, problem: "merge queue requirement reply was malformed" };
+  return {
+    ok: true as const,
+    base: reply.baseRefName,
+    queueEnabled: reply.isMergeQueueEnabled,
+  };
+});
+
 const autoMergeQuery = (method: AutoMergeMethod | undefined): string => {
   const declaration = method === undefined ? "" : ", $method: PullRequestMergeMethod";
   const argument = method === undefined ? "" : ", mergeMethod: $method";
@@ -247,10 +314,31 @@ export const landPullRequests = Effect.fn("spectre.pr.land")(function* (cwd: str
 
   if (input.when === "ready") return yield* armReady(cwd, top, sha, input, scope);
 
+  const queue = yield* baseMergeQueue(cwd, top);
+  if (!queue.ok) return landFailed(queue.problem, scope);
+  const requested = input.into ?? "default";
+  let action: "direct" | "queue";
+  if (requested === "queue") {
+    if (!queue.queueEnabled)
+      return landFailed(
+        `merge queue is not enabled for #${top}'s base branch ${queue.base}, so into: "queue" has no queue to join`,
+        scope,
+      );
+    action = "queue";
+  } else if (requested === "direct") {
+    if (queue.queueEnabled)
+      return landFailed(
+        `#${top}'s base branch ${queue.base} requires a merge queue, so into: "direct" is refused; land into the queue`,
+        scope,
+      );
+    action = "direct";
+  } else {
+    action = queue.queueEnabled ? "queue" : "direct";
+  }
+
   const body: Record<string, unknown> = { sha };
-  if (input.into === "queue") body.merge_action = "merge_queue";
-  if (input.into === "direct") body.merge_action = "direct_merge";
-  if (input.method !== undefined && input.into !== "queue") body.merge_method = input.method;
+  body.merge_action = action === "queue" ? "merge_queue" : "direct_merge";
+  if (action === "direct" && input.method !== undefined) body.merge_method = input.method;
 
   const submitted = yield* apiSend(
     cwd,
@@ -263,7 +351,7 @@ export const landPullRequests = Effect.fn("spectre.pr.land")(function* (cwd: str
     if (
       scope.length === 1 &&
       input.stackNumber === undefined &&
-      input.into !== "queue" &&
+      input.into === "direct" &&
       input.method !== undefined
     ) {
       const fallback = yield* spawn(cwd, ["pr", "merge", String(top), `--${input.method}`]);
