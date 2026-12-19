@@ -1,6 +1,6 @@
 # Playbook
 
-Twenty-eight procedures, one per shape of task (`27` `playbook-*` skills plus `worktree-cleanup`). This file states the selection rule and the wake contract. Call `tools.spectre.skills({ category: "playbook" })` to list all twenty-eight procedures or `tools.spectre.skills({ query, category: "playbook" })` to match one before calling `skill({ id })`.
+Thirty-one procedures, one per shape of task (`30` `playbook-*` skills plus `worktree-cleanup`). This file states the selection rule and the wake contract. Call `tools.spectre.skills({ category: "playbook" })` to list all thirty-one procedures or `tools.spectre.skills({ query, category: "playbook" })` to match one before calling `skill({ id })`.
 
 `principle-*` tells you how to hold yourself while you work. Playbooks tell you what to do and in what order. A principle has no phases. A playbook does. If a request is small enough that the order does not matter, skip playbooks and apply a principle or nothing.
 

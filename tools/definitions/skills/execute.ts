@@ -48,7 +48,7 @@ const SearchInput = Schema.Struct({
   }),
   tier: Schema.optionalKey(Tier).annotate({
     description:
-      "Restrict search to `push` (33), `hub` (3), or `pull` (53). Searches all 89 skills when omitted.",
+      "Restrict search to `push` (33), `hub` (3), or `pull` (56). Searches all 92 skills when omitted.",
   }),
   group: Schema.optionalKey(PushGroupSchema).annotate({
     description: "Restrict search to one push group (`leaf`, `communication`).",
@@ -75,7 +75,7 @@ const ListInput = Schema.Struct({
   limit: Schema.optionalKey(Schema.Never),
   tier: Schema.optionalKey(ListTier).annotate({
     description:
-      "Which tier to list. Defaults to `pull` (the 28 playbooks and 25 domain/workflow skills not pushed inline).",
+      "Which tier to list. Defaults to `pull` (the 31 playbooks and 25 domain/workflow skills not pushed inline).",
   }),
   group: Schema.optionalKey(PushGroupSchema).annotate({
     description: "Optional filter for push skills (`leaf`, `communication`).",
