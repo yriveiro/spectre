@@ -94,7 +94,7 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     "- `visual`: interactive HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",
     "- `verification`: failing-test-first (`tdd`), impact checks (`blast-radius`), app verification (`create-verification-skill`, `maintain-verification-skill`).",
     "- `design`: architecture (`architect`), multi-model design (`arena`), adversarial review (`interrogate`), parallel fan-out (`swarm`), ad-hoc plans (`figure-it-out`), decision ledger (`show-me-your-work`).",
-    "- `writing`: walkthroughs (`how`), git rationale (`why`), guided lessons (`teach`), docs (`technical-writing`), plain restatements (`bro`), personal habits (`automate-me`).",
+    "- `writing`: walkthroughs (`how`), git rationale (`why`), guided lessons (`teach`), docs (`technical-writing`), plain restatements (`bro`), personal habits (`automate-me`), prompt refinement (`refine-prompt`).",
     "- `hubs`: `spectre-mode`, `playbook`, `ripwire`.",
   ];
 
