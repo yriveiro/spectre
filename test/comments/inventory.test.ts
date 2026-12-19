@@ -10,6 +10,7 @@ type Page = {
   hits: Array<Hit>;
   errors: Array<{ target: string; reason: string }>;
   empty: Array<string>;
+  unsupported: Array<string>;
   total: number;
   suppressions: number;
   scanned: number;
@@ -289,6 +290,145 @@ describe("hash style", () => {
   });
 });
 
+describe("c and c++", () => {
+  test("inventories // and /* */ comments in C and C++ files", async () => {
+    expect(
+      await scan({
+        "main.cpp": "// entry point\nint main() { return 0; }\n",
+        "grid.hpp": "/** boundary */\n#pragma once\n",
+        "legacy.c": "/* old */\nint x;\n",
+        "legacy.h": "// header\n",
+      }),
+    ).toEqual([
+      "main.cpp:1 comment // entry point",
+      "grid.hpp:1 doc /** boundary */",
+      "legacy.c:1 comment /* old */",
+      "legacy.h:1 comment // header",
+    ]);
+  });
+
+  test("a directory scan includes C and C++ sources", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/src/main.cpp`, "// cpp note\n");
+    await Bun.write(`${root}/src/head.hpp`, "// hpp note\n");
+    await Bun.write(`${root}/run.sh`, "# shell note\n");
+
+    const page = await execute(root, ["."]);
+
+    expect(page.hits.map((hit) => hit.file)).toEqual(["run.sh", "src/head.hpp", "src/main.cpp"]);
+    expect(page.empty).toEqual([]);
+    expect(page.unsupported).toEqual([]);
+  });
+
+  test("reads slash-comment languages beyond TypeScript", async () => {
+    expect(
+      await scan({
+        "main.go": "// launcher entry\npackage main\n",
+        "lib.rs": "/// crate doc\npub fn run() {}\n",
+      }),
+    ).toEqual(["main.go:1 comment // launcher entry", "lib.rs:1 doc /// crate doc"]);
+  });
+
+  test("a both-style file keeps hash, slash, and block hits", async () => {
+    expect(
+      await scan({
+        "main.hcl": [
+          "# hash note",
+          "// slash note",
+          "/* block note */",
+          'resource "x" {}',
+          "",
+        ].join("\n"),
+      }),
+    ).toEqual([
+      "main.hcl:1 comment # hash note",
+      "main.hcl:2 comment // slash note",
+      "main.hcl:3 comment /* block note */",
+    ]);
+  });
+});
+
+describe("python docstrings", () => {
+  test("inventories module and function docstrings as doc hits", async () => {
+    expect(
+      await scan({
+        "parser.py": [
+          '"""Parse namelists.',
+          "",
+          "Second line.",
+          '"""',
+          "def run():",
+          '    """Run the parser."""',
+          "    pass",
+          "",
+        ].join("\n"),
+      }),
+    ).toEqual([
+      'parser.py:1 doc """Parse namelists.',
+      "parser.py:3 doc Second line.",
+      'parser.py:4 doc """',
+      'parser.py:6 doc """Run the parser."""',
+    ]);
+  });
+
+  test("a raw-prefixed docstring is a doc hit", async () => {
+    expect(await scan({ "a.py": 'r"""raw doc"""\n' })).toEqual(['a.py:1 doc r"""raw doc"""']);
+  });
+});
+
+describe("well-known extensionless files", () => {
+  test("scans Dockerfile, Makefile, and CMakeLists.txt comments", async () => {
+    expect(
+      await scan({
+        Dockerfile: "# syntax=docker/dockerfile:1\nFROM scratch\n",
+        "Containerfile.dev": "# dev stage\nFROM base\n",
+        Makefile: "# build target\nall:\n\techo ok\n",
+        "CMakeLists.txt": "# project\nproject(demo)\n",
+      }),
+    ).toEqual([
+      "Dockerfile:1 comment # syntax=docker/dockerfile:1",
+      "Containerfile.dev:1 comment # dev stage",
+      "Makefile:1 comment # build target",
+      "CMakeLists.txt:1 comment # project",
+    ]);
+  });
+
+  test("a directory scan finds Dockerfile and Containerfile variants", async () => {
+    const root = await scratchRoot();
+    await Bun.write(`${root}/docker/Dockerfile`, "# base\nFROM scratch\n");
+    await Bun.write(`${root}/docker/Dockerfile.dev`, "# dev stage\nFROM base\n");
+    await Bun.write(`${root}/docker/Containerfile`, "# base\nFROM scratch\n");
+    await Bun.write(`${root}/docker/Containerfile.dev`, "# dev stage\nFROM base\n");
+
+    const page = await execute(root, ["."]);
+
+    expect(page.hits.map((hit) => `${hit.file}:${hit.line}`)).toEqual([
+      "docker/Containerfile:1",
+      "docker/Containerfile.dev:1",
+      "docker/Dockerfile:1",
+      "docker/Dockerfile.dev:1",
+    ]);
+  });
+});
+
+describe("unsupported targets", () => {
+  test("names an unsupported direct file in unsupported instead of empty", async () => {
+    const page = await run({ "a.md": "# not a target\n", "b.json": '{ "a": 1 }\n' });
+
+    expect(page.hits).toEqual([]);
+    expect(page.empty).toEqual([]);
+    expect(page.unsupported).toEqual(["a.md", "b.json"]);
+    expect(page.scanned).toBe(0);
+  });
+
+  test("emptiness of a supported file stays distinct from unsupported", async () => {
+    const page = await run({ "a.ts": "const a = 1\n", "b.md": "# prose\n" });
+
+    expect(page.empty).toEqual(["a.ts"]);
+    expect(page.unsupported).toEqual(["b.md"]);
+  });
+});
+
 describe("suppressions", () => {
   test("classifies every rule the description names", async () => {
     expect(
@@ -466,8 +606,8 @@ describe("this repository", () => {
     }
 
     for (const hit of page.hits) {
-      const isC = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(hit.file);
-      expect(hit.text).toMatch(isC ? /(^|\s)(\/\/|\/\*|\*\/|\*)/ : /(^|\s)#/);
+      if (hit.kind === "doc") continue;
+      expect(hit.text).toMatch(/(^|\s)(\/\/|\/\*|\*\/|\*|#)/);
     }
 
     expect(page.total).toBe(page.hits.length);
