@@ -371,9 +371,9 @@ const Output = Schema.Union([Resolved, Setup, Problems])
 A flat struct would carry `resolutions`, `starter` and `problems` as
 optional fields on every outcome, so a consumer could not tell from the type
 which fields the answer carries, and the spread that keeps a flat struct honest is
-exactly the construct the union removes. `tools/FOR_AGENTS.md` already names a
-union of structs as the cheapest way to make the output honest, and it is
-inside the sandbox subset.
+exactly the construct the union removes. `docs/features/tools-system.md` names a
+`Schema.Union` of `Schema.Struct`s for multi-outcome outputs, and it is inside
+the sandbox subset.
 
 ### What was grafted
 
@@ -806,7 +806,7 @@ footer. A slot in the composer shows what the current profile resolves to.
 ### Phase C — the routing surface and its measurement
 
 `match` lines written to the house rule — *the description is the routing
-surface, so it names the moment and not the subject* (`skills/FOR_AGENTS.md`) —
+surface, so it names the moment and not the doctrine* (`playbook-authoring-a-skill`) —
 then a corpus of tasks with the profile a human would pick, the arms (a lexical
 arm over `match`, a lexical arm over `why`, the agent's own choice), and the
 metric that matters: cost-weighted regret, not accuracy.

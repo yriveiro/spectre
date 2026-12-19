@@ -242,7 +242,7 @@ bun test test/skills/catalog.test.ts test/skills/route.test.ts test/skills/orpha
 # route, orphan, catalog, and tool contracts pass
 
 bun test test/tools/catalog-routing.test.ts
-# 41 pass, 0 fail, 142 expect() calls
+# 42 pass, 0 fail, 149 expect() calls
 
 bun run docs.check -- docs/features/skill-catalog.md
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references

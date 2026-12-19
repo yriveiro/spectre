@@ -10,6 +10,8 @@ Pattern:
 
 - Isolate large payloads. Route verbose outputs, screenshots, and large documents
   to subagents. The main context gets summaries, not raw data.
+- Batch file reads. Call `tools.spectre.files` to read several JSON, Markdown,
+  or log files in one call under a byte budget before a script joins them.
 - Follow up on the same child. When a delegated summary omits what you need,
   continue that child with the gap named. A new child re-reads the payload the
   delegation existed to avoid.

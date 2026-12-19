@@ -4,8 +4,8 @@ import { join } from "node:path";
 /**
  * The host redirects `@opencode/plugin` to its own copy and leaves `@opencode/schema` to the
  * plugin's, so a schema class imported from `@opencode/schema/<module>` is not the class the host
- * tests with `instanceof`. `tools/FOR_AGENTS.md` ("Which `Tool.Error` the host sees") is the rule:
- * every schema the barrel re-exports comes from the barrel.
+ * tests with `instanceof`. The rule in `docs/features/tools-system.md`: every schema the barrel
+ * re-exports comes from the barrel.
  *
  * The re-exported modules are read off the installed barrel, so a bump that adds one makes every
  * deep import of it fail here without editing this file.

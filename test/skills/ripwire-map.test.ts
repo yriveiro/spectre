@@ -4,11 +4,11 @@ import { Effect } from "effect";
 import { load, notALeaf } from "../../skills/definitions/index";
 
 /**
- * `skills/FOR_AGENTS.md` requires the map in `ripwire/SKILL.md` to carry a row
- * per leaf, and the count of rows answering `none` to match what
- * `spectre-mode/SKILL.md` claims about it. Both drifted once while the set grew,
- * and neither is visible from a leaf, so they are checked here. The same goes
- * for every flag the map names and for the counts its closing sentence asserts.
+ * The map in `ripwire/SKILL.md` carries a row per leaf, and the count of rows
+ * answering `none` matches what `spectre-mode/SKILL.md` claims about it. Both
+ * drifted once while the set grew, and neither is visible from a leaf, so they
+ * are checked here. The same goes for every flag the map names and for the
+ * counts its closing sentence asserts.
  */
 
 const DIR = "skills/definitions";

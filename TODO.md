@@ -2,8 +2,8 @@
 
 Where the pstack port stands. Nothing in it is waiting on a person.
 
-Read `skills/FOR_AGENTS.md` before adding a leaf. Three of the rows below exist
-because that file's rules put them there, not because they were planned.
+Read `playbook-authoring-a-skill` before adding a leaf. Three of the rows below
+exist because its rules put them there, not because they were planned.
 
 ## Done
 

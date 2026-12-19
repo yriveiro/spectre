@@ -3,7 +3,7 @@ feature: tools-system
 title: Tool registration and the Code Mode option matrix
 description: Register twenty tools in one `spectre` namespace and route each through Code Mode or a direct call.
 status: built
-owner: tools/index.ts, tools/FOR_AGENTS.md, tools/definitions/*/index.ts
+owner: tools/index.ts, tools/definitions/*/index.ts
 opencode: 2.6.3
 verified: 2026-12-19
 issues: none
@@ -27,7 +27,7 @@ issues: none
 | OpenCode surface | `ctx.tool.transform` with `ToolEditor.add` and `ToolEditor.namespace`, plus `ctx.tool.hook("execute.before")` and `ctx.tool.hook("execute.after")` |
 | Entry points | `tools.spectre.brain` through `tools.spectre.worktrees` (19 Code Mode tools), `spectre_search` (1 direct tool) |
 | Configuration | none for the registry, `spectre.json` reaches two tools at call time |
-| Tests | `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts`, `test/docs/tools-inventory.test.ts` |
+| Tests | `test/tools/reachable.test.ts`, `test/tools/registered.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/tools/schema-boundary.test.ts`, `test/barrel-imports.test.ts`, `test/search/tool.test.ts`, `test/docs/tools-inventory.test.ts` |
 
 ## 1. Problem
 
@@ -90,6 +90,12 @@ flowchart LR
 
 The host stores a tool under its effective name, so a second registration with the same name replaces the first (`packages/core/src/tool.ts:916`). A tool whose namespace fails the host check is skipped, and the host logs `Skipping invalid tool registration` (`packages/core/src/tool.ts:566`, `packages/core/src/tool.ts:600`). Spectre registers no built-in id and does not touch the host `execute` tool, which stays the only Code Mode entry.
 
+### Host singletons
+
+OpenCode redirects `effect` and `@opencode/plugin` to its own runtime (`node_modules/@opencode/plugin/dist/runtime-modules.js` at `v2.6.3`). It does not redirect `@opencode/schema`. The host checks `error instanceof Tool.Error` when it settles a tool failure (`packages/core/src/tool/runtime.ts:88-119`). A `Tool.Error` imported from `@opencode/schema` fails that check. The host then drops its `metadata` and `error`.
+
+Import `Tool` and every domain the barrel re-exports from `@opencode/plugin/effect` (`node_modules/@opencode/plugin/dist/effect/index.d.ts`). Import `AbsolutePath`, `Session`, `SessionMessage`, `Goal`, and `Money` from `@opencode/schema/*`, because the barrel does not re-export them. `test/barrel-imports.test.ts` fails on any deep import of a module the barrel re-exports. It reads the re-exported modules from the installed barrel.
+
 ## 4. Using it
 
 ### Call a Code Mode tool
@@ -129,7 +135,7 @@ return { history, comments }
 1. Create `tools/definitions/<id>/index.ts` with a factory that returns `Tool.Info`.
 2. Set `options: { namespace: "spectre", codemode: true, permission: "<label>" }`.
 3. Call `editor.add(factory(...))` in `tools/index.ts`, then add the name to `NAMESPACE_DESCRIPTION`.
-4. Add the name to `test/tools/reachable.test.ts` and to a skill, or the reachability test fails.
+4. Add the factory to the shared test build in `test/tools/registered.ts` and mention `tools.spectre.<name>` in a skill, or the reachability test fails.
 
 ## 5. Contract
 
@@ -163,7 +169,29 @@ return { history, comments }
 | `codemode.output` | `ValueSchema` | no | the tool output | Overrides the Code Mode output schema. |
 | `pinned` | `boolean` | no | none | Deprecated alias for `codemode.pinned`. |
 
-The Code Mode description, input, and output fall back to the tool's own values (`packages/core/src/tool/runtime.ts:49`).
+The Code Mode description, input, and output fall back to the tool's own values (`packages/core/src/tool/runtime.ts:49`). `test/tools/catalog-routing.test.ts` pins the tool `description` first line at most 120 characters, 30 to 95 words, and every tool name in `NAMESPACE_DESCRIPTION`. Subagents inherit the same registry. No extra grant is needed beyond their permission ruleset.
+
+### Schema boundary
+
+OpenCode runs two steps on every declared tool schema. `Schema.toJsonSchemaDocument` emits the JSON Schema shown to the model (`packages/core/src/tool/runtime.ts:291`). The host strips Effect's safe-integer bounds from `Schema.Int` (`packages/core/src/tool/runtime.ts:319-320`). `Schema.decodeUnknownEffect` validates the incoming JSON payload at call time (`packages/core/src/tool/runtime.ts:168`).
+
+The two steps disagree for a schema whose TypeScript type is a class instance. JSON Schema advertises a primitive, and the decoder refuses every JSON payload. Never use a class-instance schema in a tool `input` or `output`. `test/tools/schema-boundary.test.ts` walks every registered tool's `input` and `output`. It refuses `Schema.URL`, `Schema.Date`, `Schema.BigInt`, `Schema.Uint8Array`, `Schema.URLSearchParams`, `Schema.FormData`, `Schema.File`, and `Schema.RegExp`. `test/tools/boundary.test.ts` pins the measured shape and decode behavior on `effect@4.1.0`.
+
+| Schema | JSON Schema shown to model | JSON input at call time |
+| ------ | -------------------------- | ----------------------- |
+| `Schema.String`, `Schema.Number`, `Schema.Boolean` | primitive | accepted |
+| `Schema.Literals([...])` | enum | accepted |
+| `Schema.Struct`, `Schema.Array`, `Schema.Union`, `Schema.Json` | object / array / union | accepted |
+| `Schema.optionalKey` | optional field | accepted when absent, explicit `undefined` refused |
+| `Schema.optional` | `string \| null` union | encodes `undefined` as `null`, rejects `null` on decode |
+| `Schema.Int`, `Schema.Finite`, `Schema.Natural`, `Schema.NonEmptyString` | integer / number / string | accepted and validated |
+| `Schema.Trim` | `{"type":"string"}` | accepted and trimmed |
+| `Schema.String.pipe(Schema.refine(...))` | `{"type":"string"}` | accepted and validated |
+| `Schema.URL`, `Schema.Date`, `Schema.BigInt`, `Schema.Uint8Array`, `Schema.URLSearchParams`, `Schema.FormData`, `Schema.File`, `Schema.RegExp` | string or array | **refused** |
+
+- **Prefer primitives and literals.** Use `Schema.String`, `Schema.Number`, `Schema.Int`, `Schema.Literals([...])`, and `Schema.optionalKey` for optional wire fields. `Schema.optional` advertises a null union to the model and encodes `undefined` as `null`.
+- **Brands may sit in tool schemas.** A brand emits the wrapped schema as JSON Schema and accepts plain JSON at decode. A brand inherits the wrapped schema's checks. `Worktree.StrategyID` wraps `Schema.Trim` and trims at decode.
+- **Use a `Schema.Union` of `Schema.Struct`s for multi-outcome outputs.** Give each outcome its own struct so impossible fields do not exist on the type.
 
 ### Registered tools
 
@@ -192,7 +220,7 @@ This table is the inventory and the option matrix in one place. The `codemode` c
 | `stackProfile` | `{ idempotent: true }` | `read` | Resolve the workspace stack to skills, principles, and oracles. | `tools/definitions/stack-profile/index.ts:10` |
 | `worktrees` | `true` | `worktree` | List, open, remove, and enter git worktrees. | `tools/definitions/worktrees/index.ts:16` |
 
-Measured totals: 20 registered, 19 Code Mode tools, 1 direct tool, 8 idempotent, 0 pinned. `ripwire` carries no `permission`, so the host filters it under the effective name (`packages/core/src/tool.ts:637`).
+Measured totals: 20 registered, 19 Code Mode tools, 1 direct tool, 8 idempotent, 0 pinned. `ripwire` carries no `permission`, so the host filters it under the effective name (`packages/core/src/tool.ts:637`). `test/tools/reachable.test.ts` fails when a registered tool omits `namespace: "spectre"`, pins, or has a Code Mode path no skill mentions.
 
 ### `spectre_search`
 
@@ -243,7 +271,7 @@ sequenceDiagram
 
 The plugin effect runs once per project instance and `update` registers inside that scope. Registrations live for the scope and disappear when it ends. In-memory tool state follows the same lifetime. `tools/scoped.ts` keys a `WeakMap` by the `Plugin.Context`. Each attach that owns a cache registers a finalizer that empties it at scope close. A host flag change rebuilds the registry from the captured transforms (`packages/core/src/tool.ts:610`), so a reload needs no plugin code.
 
-A Code Mode call that reaches a suspend keeps its idempotency key. The host saves the before-hook outcome only for an idempotent call (`packages/core/src/tool.ts:383`). A resume runs that call again with the same key, and the tool runs a second time (`node_modules/@opencode/codemode/dist/codemode/tool.d.ts:53`). A call whose tool is not idempotent has no saved outcome, and a suspend during it fails instead of interrupting the call (`node_modules/psychoscript/dist/host-function.d.ts:46`). That is why eight read tools carry the flag and every writer leaves it off.
+A Code Mode call that reaches a suspend keeps its idempotency key. The host saves the before-hook outcome only for an idempotent call (`packages/core/src/tool.ts:383`). A resume runs that call again with the same key, and the tool runs a second time (`node_modules/@opencode/codemode/dist/codemode/tool.d.ts:53`). A call whose tool is not idempotent has no saved outcome, and a suspend during it fails instead of interrupting the call (`node_modules/psychoscript/dist/host-function.d.ts:46`). That is why eight read tools carry the flag and every writer leaves it off. Set `codemode.idempotent: true` only on read-only tools.
 
 ## 7. Failure modes
 
@@ -276,7 +304,7 @@ cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e '
 
 ```sh
 bun test test/tools/boundary.test.ts test/tools/reachable.test.ts test/tools/catalog-routing.test.ts test/search/tool.test.ts
-# 68 pass, 0 fail across 4 files
+# 101 pass, 0 fail across 4 files
 ```
 
 ```sh
@@ -317,7 +345,7 @@ None measured. Every mutating tool asserts its declared action before the first 
 ## 10. References
 
 - **Entry points:** `tools/index.ts:21`, `tools/index.ts:23`, `tools/index.ts:61`, `tools/index.ts:82`, `tools/index.ts:94`
-- **Internals:** `tools/FOR_AGENTS.md:7`, `tools/FOR_AGENTS.md:41`, `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53`, `node_modules/@opencode/schema/dist/tool.d.ts:65`
-- **Tests:** `test/tools/reachable.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/search/tool.test.ts`
+- **Internals:** `node_modules/@opencode/plugin/dist/effect/tool.d.ts:53`, `node_modules/@opencode/schema/dist/tool.d.ts:65`
+- **Tests:** `test/tools/reachable.test.ts`, `test/tools/registered.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/boundary.test.ts`, `test/tools/schema-boundary.test.ts`, `test/barrel-imports.test.ts`, `test/search/tool.test.ts`
 - **Upstream:** OpenCode `v2.6.3` `packages/core/src/tool/runtime.ts:405`, `packages/core/src/tool.ts:637`, `packages/core/src/codemode/tool.ts:1340-1341`, `packages/core/src/codemode/catalog.ts:82-101`
 - **Related:** [Tool search](./ripwire-search.md), [Skill catalog](./skill-catalog.md), [Architecture](../ARCHITECTURE.md)

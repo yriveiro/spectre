@@ -15,7 +15,7 @@ the file. A skill is a decision somebody does not have to make again.
 
 ## Phase A: Fix the shape
 
-Every leaf here is a folder with two files: `index.ts` and `SKILL.md`. Nothing
+Every skill here is a folder with two files: `index.ts` and `SKILL.md`. Nothing
 else belongs inside it, and a definition that is one file still gets a folder
 with one file in it.
 
@@ -24,13 +24,32 @@ the name, the description, and the anchor. Nothing above the definitions
 directory reaches for its internals, so a second file there is a signal that the
 boundary is wrong rather than permission to add one.
 
-`SKILL.md` is either a **principle** or a **procedure**, and picking the wrong
-one is the mistake that costs the most. A principle states a test and a moment
-you load it on. A procedure is a sequence of phases. A procedure wearing a
-principle's template has a `The moves` list that is really a step list, and a
-principle wearing a procedure's phases has phases that are really claims.
+`SKILL.md` has three body shapes. A **principle leaf** states a test and a moment
+you load it on. A **procedure or playbook** runs ordered steps or phases. A
+**compact leaf** is one heading with no `##` sections when the body is short (for
+example, `principle-guard-the-context-window`). A `The moves` list that reads
+like sequential steps belongs in a procedure.
 
-Read `skills/FOR_AGENTS.md` before writing either. It holds the template and the measurements behind it, and it is the only place that knows which leaf already owns a claim.
+Check `skills/definitions/` for a leaf that already owns the claim before writing
+either. This template covers a principle leaf:
+
+```markdown
+# Principle: <Name>
+
+<Three to five sentences: what the principle is, why it exists, and what it sits beside.>
+
+## The moves
+
+**A move, stated once.** Concrete enough to act on. Place commands and literal file names here.
+
+## What this principle is not
+
+- **Not <the over-application>.** <Why it is wrong.>
+```
+
+- Keep `## The moves` flat. Do not split one claim across altitude headings (`Core values`, `Strategies`, `Tactics`).
+- Omit `## What this principle is not` unless a bullet blocks a real mistake that the positive text does not prevent.
+- Name the owner in one clause when another leaf owns a claim instead of restating it.
 
 ## Phase B: Cut
 
@@ -49,10 +68,18 @@ Match tone to scope. A leaf about a comment's punctuation is written differently
 
 ## Phase C: Place the reason
 
-The description is the routing surface, so it is the most important sentence in
-the folder and the one most often written wrong. It names the **moment**, not
-the subject: a real prompt's words, not the principle's vocabulary. "Hard to
-follow", "just forwards", "one caller" route. "Reader load" does not.
+The `description` in `index.ts` is the routing surface, so it is the most important
+sentence in the folder and the one most often written wrong. It names the
+**moment**, not the doctrine: a real prompt's words, not the principle's
+vocabulary. "Hard to follow", "just forwards", "one caller" route. "Reader load"
+does not.
+
+- **Keep literal nouns and artefacts.** Prompts name concrete files and objects
+  (`README`, `package.json`, `tsconfig.json`). Replacing them with generic
+  phrases drops recall.
+- **Never borrow a neighbour's vocabulary.** A handoff clause using another
+  leaf's keywords steals its prompts. Keep each leaf sharp because
+  near-synonymous leaves degrade routing across the whole set.
 
 Then check it by asking whether a real prompt's words appear in it. If they do
 not, the description is about the wrong thing.
@@ -74,6 +101,18 @@ A workflow you ran three times and cannot find written down is the input
 to a new leaf. Say so to the user rather than quietly adding one: a leaf nobody
 asked for is a leaf nobody will read.
 
+When you port a skill from elsewhere:
+
+1. **Claim only unowned ground.** Keep only what existing leaves do not cover,
+   and cite owners for the rest.
+2. **Meet the leaf checklist in Phase E** if you add a leaf.
+3. **Do not import a mode or workflow as a principle leaf.** Register procedures
+   at `tier: "pull"` instead. `features/arena.md` reserves the `arena` name. If
+   that feature ships, the `arena` skill gives way.
+4. **Measure on the blind slice and per-skill table** through `eval/README.md`.
+   Never quote single-session numbers without naming the corpus and slice. Watch
+   per-skill regressions rather than the whole-set average.
+
 ## Phase E: Check
 
 Structural checks, and they are cheap:
@@ -89,10 +128,32 @@ Structural checks, and they are cheap:
   takes the whole set down at startup.
 - The description names a moment, and a reader can tell from it when *not* to
   load the leaf.
-- A playbook (`category: "playbook"`) obeys `test/skills/playbook-hygiene.test.ts`.
-  Cap it at 200 lines and 2,500 body tokens, with ordered `## Start` and
-  contiguous `## Phase` headings. Include a concrete verification check, a
-  failure-recovery clause, and zero unbounded retries such as `try again`.
+
+**Playbook checklist.** Register under `category: "playbook"` in
+`skills/definitions/index.ts`. Obey `test/skills/playbook-hygiene.test.ts`. Cap
+at 200 lines and 2,500 body tokens. Keep `## Start` a monotonic `1..K` list, and
+keep the `## Phase` sections contiguous. Include a concrete verification check,
+a failure-recovery clause, and zero unbounded retries such as `try again`.
+
+**Leaf checklist.**
+
+- Register in `skills/definitions/index.ts` with a valid `catalog` entry.
+  `test/skills/catalog.test.ts` checks the partition, trigger lengths, token
+  cap, and blind-slice four-word bar.
+- Add a row in `skills/definitions/ripwire/SKILL.md` naming the ripwire verb or
+  `none.` plus the floor. Update the spelled-out `none` count in
+  `skills/definitions/spectre-mode/SKILL.md` (`names the ... leaves with no
+  instrument`) when the `none.` count changes. `test/skills/ripwire-map.test.ts`
+  checks both and validates every `--flag` against `ripwire --help` (lines
+  containing `deprecat` are exempt).
+- Check the description is non-blank and meets the BM25 AUC floors in
+  `test/skills/routing.test.ts`. Add judged and `neg` rows in `eval/fixture.ts`.
+  `eval/tests/fixture.test.ts` rejects blind rows that quote the leaf's own
+  description.
+
+`ripwire --eval-skills` reads YAML frontmatter from `SKILL.md`, while OpenCode
+reads `description` from `index.ts`. `eval/mirror.ts` builds a temporary mirror
+from the live definitions so both stay in sync.
 
 If any Phase E check fails, fix the file before Phase F. If a check exposes a
 missing path or conflicting contract you cannot settle locally, stop and report

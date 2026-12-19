@@ -239,12 +239,13 @@ with no mechanism has correctness only where a model remembers to be careful.
 
 **One skill with the PR phases inlined.** Loses on routing: one description would
 carry both "draw me a page about the auth flow" and "review PR 42", the regression
-`skills/FOR_AGENTS.md` measures. The handoff is available and costs one `skill`
+the routing eval measures. The handoff is available and costs one `skill`
 call.
 
 **A read tool and a write tool.** Explicitly forbidden, and re-argued in
-`tools/FOR_AGENTS.md`: `permission` is a visibility label, never consulted at run
-time, so the split buys two catalog entries and no safety.
+[docs/features/tools-system.md](../docs/features/tools-system.md): `permission`
+is a visibility label, never consulted at run time, so the split buys two catalog
+entries and no safety.
 
 **Presenting via an OS launcher.** Rejected: it is a second delivery path with a
 second claim, and a canvas is *defined* as outliving its session, so delivering

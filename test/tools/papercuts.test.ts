@@ -672,7 +672,7 @@ describe("exact deterministic grouping, validation, and no fuzzy auto-merge", ()
     expect(canonicalizeTarget("skill", "skills/definitions/playbook-bug-fix/SKILL.md")).toBe(
       "skill:playbook-bug-fix",
     );
-    expect(canonicalizeTarget("doc", "./tools\\FOR_AGENTS.md")).toBe("doc:tools/for_agents.md");
+    expect(canonicalizeTarget("doc", "./docs\\TEMPLATE.md")).toBe("doc:docs/template.md");
 
     const idA = computeGroupId(
       "tool:worktrees",

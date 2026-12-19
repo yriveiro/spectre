@@ -137,7 +137,7 @@ bun test test/tools/stack-profile.test.ts
 
 ```sh
 bun test test/tools/catalog-routing.test.ts test/tools/reachable.test.ts test/tools/schema-boundary.test.ts
-# 48 pass, 0 fail
+# 52 pass, 0 fail
 ```
 
 ```sh

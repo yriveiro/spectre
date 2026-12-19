@@ -306,10 +306,10 @@ describe("the tool", () => {
   });
 
   test("declares no schema field the boundary rejects", () => {
-    // tools/FOR_AGENTS.md measured this at 2.0.18: Int, Finite, NonEmptyString, URL,
-    // Natural and Trim all typecheck and are then rejected at call time, and the last
-    // two crash the host. A field name cannot prove that, so this reads what the
-    // schema actually carries at runtime.
+    // A field name cannot prove the schema stays JSON-safe, so this walks the
+    // schema nodes at runtime for the shapes the boundary refuses. The boundary
+    // tests live in `test/tools/boundary.test.ts`, and the measured claims sit in
+    // `test/tools/schema-boundary.test.ts`.
     const rejected = ["Int", "Finite", "NonEmptyString", "URL", "Natural", "Trim"];
     const seen: Array<string> = [];
     const walk = (node: unknown, depth = 0): void => {

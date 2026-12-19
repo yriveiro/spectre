@@ -6,8 +6,8 @@ in that file should be bent to fit this one.
 
 The skill `skills/definitions/arena/` already exists and is not this feature.
 Which of the two gives way is recorded in
-[FOR_AGENTS.md](../skills/FOR_AGENTS.md), rule 3. Everything below is about the
-feature.
+[playbook-authoring-a-skill](../skills/definitions/playbook-authoring-a-skill/SKILL.md).
+Everything below is about the feature.
 
 ## What it does
 

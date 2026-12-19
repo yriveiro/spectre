@@ -5,9 +5,9 @@ in the table beside the models, so a lexical arm and a model arm can be read
 against each other on one corpus.
 
 This is a first-class citizen and not a test helper. The port depends on it, and
-the numbers in `skills/FOR_AGENTS.md` come from here. It is not in the published
-package: `package.json`'s `files` allowlist excludes it, which `npm pack
---dry-run` confirms.
+the authoring rules in `skills/definitions/playbook-authoring-a-skill/SKILL.md`
+send their routing measurements here. It is not in the published package:
+`package.json`'s `files` allowlist excludes it, which `npm pack --dry-run` confirms.
 
 ## Running it
 

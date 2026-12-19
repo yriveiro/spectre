@@ -56,7 +56,7 @@ const LogInput = Schema.Struct({
   }),
   target: Schema.String.annotate({
     description:
-      "Exact Spectre surface name (for example `tools.spectre.worktrees`, `playbook-bug-fix`, `--edit-check`, `tools/FOR_AGENTS.md`).",
+      "Exact Spectre surface name (for example `tools.spectre.worktrees`, `playbook-bug-fix`, `--edit-check`, `docs/features/tools-system.md`).",
   }),
   tried: Schema.String.annotate({
     description: "Concrete command, tool call, flag, or skill step attempted.",
