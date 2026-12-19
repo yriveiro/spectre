@@ -1450,7 +1450,7 @@
     "worktrees.md|commands/definitions/wt/index.ts:16-16": "2aaf3a8a839c6bfb1dbcfc6ee025c33343d23f920cf2556927c1e1e3943b1112",
     "worktrees.md|commands/definitions/wt/prompt.md:1-1": "5b0e605b95b03a21a6a48977ca3e80dfa22b661a45a8aca61dc7ffee6f115830",
     "worktrees.md|skills/definitions/playbook-worktree-init/SKILL.md:1-1": "c6857fadefc1e0022cbb390115286e261589d0ef44a745c5ec74f7b0df69e7ea",
-    "worktrees.md|skills/definitions/playbook-worktree-init/SKILL.md:45-51": "77d4f175db35f5e5075fc1838881a72cf98ed83a984f2885ed772de008164c69",
+    "worktrees.md|skills/definitions/playbook-worktree-init/SKILL.md:55-61": "7d17d83a7df82f63daf08415b7ba4b180778a317be764ba13902939be919afdd",
     "worktrees.md|skills/definitions/worktree-cleanup/SKILL.md:1-1": "303e7cd3adb8ca0164f7de99385a1afd29ee7875abb643a481ca99e19d0ee095",
     "worktrees.md|skills/definitions/worktree-cleanup/SKILL.md:65-65": "154b00415d689d95a188e41457bd2697623eb6909c08c01969072f9391348793",
     "worktrees.md|test/commands/wt.test.ts:89-105": "6cf4d7ec0215988418f0c4893576ab3bc24bd2fed147168783d50c50c9ba223a",
