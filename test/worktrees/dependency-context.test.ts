@@ -6,12 +6,36 @@ import { stubLayer } from "../stub-process";
 describe("worktree dependency context (PR number)", () => {
   test("GraphQL stack + queue facts attach to unmerged dependency", async () => {
     const calls: Array<{ command: string; args: ReadonlyArray<string> }> = [];
-    const fake = async (program: string, args: ReadonlyArray<string>) => {
+    const fake = async (_program: string, args: ReadonlyArray<string>) => {
       if (args[0] === "pr" && args[1] === "view") {
-        return { ran: true as const, out: JSON.stringify({ state: "OPEN", headRefName: "feat", url: "https://github.com/o/r/pull/42" }), err: "", code: 0 };
+        return {
+          ran: true as const,
+          out: JSON.stringify({
+            state: "OPEN",
+            headRefName: "feat",
+            url: "https://github.com/o/r/pull/42",
+          }),
+          err: "",
+          code: 0,
+        };
       }
       if (args[0] === "api" && args[1] === "graphql") {
-        return { ran: true as const, out: JSON.stringify({ data: { repository: { pullRequest: { stack: { number: 7, size: 3, baseRefName: "main" }, stackEntry: { position: 2 }, isInMergeQueue: true } } } }), err: "", code: 0 };
+        return {
+          ran: true as const,
+          out: JSON.stringify({
+            data: {
+              repository: {
+                pullRequest: {
+                  stack: { number: 7, size: 3, baseRefName: "main" },
+                  stackEntry: { position: 2 },
+                  isInMergeQueue: true,
+                },
+              },
+            },
+          }),
+          err: "",
+          code: 0,
+        };
       }
       return { ran: true as const, out: "", err: "unexpected", code: 1 };
     };
@@ -28,9 +52,18 @@ describe("worktree dependency context (PR number)", () => {
   });
 
   test("malformed GraphQL leaves stack/queued undefined", async () => {
-    const fake = async (program: string, args: ReadonlyArray<string>) => {
+    const fake = async (_program: string, args: ReadonlyArray<string>) => {
       if (args[0] === "pr" && args[1] === "view") {
-        return { ran: true as const, out: JSON.stringify({ state: "OPEN", headRefName: "feat", url: "https://github.com/o/r/pull/42" }), err: "", code: 0 };
+        return {
+          ran: true as const,
+          out: JSON.stringify({
+            state: "OPEN",
+            headRefName: "feat",
+            url: "https://github.com/o/r/pull/42",
+          }),
+          err: "",
+          code: 0,
+        };
       }
       if (args[0] === "api" && args[1] === "graphql") {
         return { ran: true as const, out: "not json", err: "", code: 0 };

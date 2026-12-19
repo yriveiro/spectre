@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { Tool } from "@opencode/plugin/effect";
+import { Effect, Schema } from "effect";
+import { ghStack } from "../../tools/definitions/gh-stack";
 import { executeGhStack, Input } from "../../tools/definitions/gh-stack/service";
 import { ask, type FakeSpawn, type ProcessCall } from "../stub-process";
-import { Effect, Schema } from "effect";
-import { type Plugin, Tool } from "@opencode/plugin/effect";
-import { ghStack } from "../../tools/definitions/gh-stack";
 
 const VIEW = JSON.stringify({
   trunk: "main",
@@ -223,8 +223,12 @@ describe("ghStack deterministic actions", () => {
 describe("ghStack schema and durability", () => {
   test("modify and unstack are not accepted actions", async () => {
     for (const action of ["modify", "unstack"]) {
-      const exit = (Effect as unknown as { runSyncExit: (e: unknown) => { _tag: string } }).runSyncExit(
-        (Schema as unknown as { decodeUnknownExit: (s: unknown) => (v: unknown) => unknown }).decodeUnknownExit(Input)({ action }),
+      const exit = (
+        Effect as unknown as { runSyncExit: (e: unknown) => { _tag: string } }
+      ).runSyncExit(
+        (
+          Schema as unknown as { decodeUnknownExit: (s: unknown) => (v: unknown) => unknown }
+        ).decodeUnknownExit(Input)({ action }),
       );
       const result = { _tag: exit._tag === "Success" ? "Right" : "Left" };
       expect(result._tag).toBe("Left");
@@ -245,7 +249,14 @@ describe("ghStack schema and durability", () => {
     const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
     const tool = ghStack(ctx);
     const found = Tool.durablePhases(tool.execute)!;
-    const tc = { sessionID: "ses_test" as never, agent: "build" as never, messageID: "msg" as never, id: "call" as never, progress: () => ({} as never), tool: { call: () => ({} as never) } } as never;
+    const tc = {
+      sessionID: "ses_test" as never,
+      agent: "build" as never,
+      messageID: "msg" as never,
+      id: "call" as never,
+      progress: () => ({}) as never,
+      tool: { call: () => ({}) as never },
+    } as never;
     const data = await (Effect.runPromise as (e: unknown) => Promise<unknown>)(
       (found.start as (i: unknown, c: unknown) => unknown)({ action: "inspect" }, tc) as unknown,
     );
