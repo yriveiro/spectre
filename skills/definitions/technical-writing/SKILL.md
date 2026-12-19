@@ -6,7 +6,10 @@ reader, how much a sentence carries, and whether it reads two ways.
 
 This file owns document structure and the layer the reader is in. `grammar` owns
 the tells inside a sentence and `communication` owns the shape of a message. Run
-both over the result rather than reading either again.
+both over the result rather than reading either again. To build or rebuild a
+project's `docs/` folder, `write-the-docs` owns the folder and its layers.
+`principle-progressive-disclosure` owns how much detail stays in the first
+answer and what moves a link down.
 
 ## Start
 

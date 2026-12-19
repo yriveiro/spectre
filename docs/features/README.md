@@ -19,8 +19,8 @@ gaps. The pages follow [the documentation contract](../TEMPLATE.md).
 | [Plugin entrypoint and registration order](./plugin-entrypoint.md) | built | Register Spectre's agents, skills, tools, and commands from one `Plugin.define` effect. |
 | [Agent registry surface](./agent-registry.md) | built | Declare seven OpenCode agents in TypeScript and apply shared permission rules to each. |
 | [Command registry and `promptCommand`](./commands.md) | built | Register seven prompt-backed slash commands that append typed text to a `prompt.md` body. |
-| [Skill registration, tier model, and preload](./skills-system.md) | built | Registers 92 Spectre skills with OpenCode, pushes 33 trigger lines into the Spectre agent prompt, and attaches bounded workspace preloads. |
-| [BM25 lookup tool for skill discovery](./skill-catalog.md) | built | Ranks, lists, and previews the 92 Spectre skills through the `tools.spectre.skills` BM25 lookup tool. |
+| [Skill registration, tier model, and preload](./skills-system.md) | built | Registers 94 Spectre skills with OpenCode, pushes 34 trigger lines into the Spectre agent prompt, and attaches bounded workspace preloads. |
+| [BM25 lookup tool for skill discovery](./skill-catalog.md) | built | Ranks, lists, and previews the 94 Spectre skills through the `tools.spectre.skills` BM25 lookup tool. |
 | [Tool registration, the editor, and the Code Mode option matrix](./tools-system.md) | built | Register 19 tools through `ctx.tool.transform` into one `spectre` namespace, none pinned. |
 | [The TUI](./tui.md) | built | Registers `spectre.ui`, the shared blade engine, and the routing, savings, subagents, tools, and artifact surfaces. |
 
