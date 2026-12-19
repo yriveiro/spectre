@@ -71,9 +71,10 @@ Mode tool that has no other surface.
    could not scan. Narrow and retry it, or report it open. `unsupported` names
    a direct file whose language has no lexer. Narrow to a supported source file,
    or report it open instead of reading its zero hits as clean. `empty` names a
-   target with nothing in it, and `empty: []` with `total: 0` means you scanned
-   nothing: the scope resolved to no targets, which is a bug in the scope, not a
-   clean audit. Fix the scope and call it again.
+   target with nothing in it. `empty: []` with `total: 0`, `unsupported: []`, and
+   `errors: []` means you scanned nothing: the scope resolved to no targets,
+   which is a bug in the scope, not a clean audit. Fix the scope and call it
+   again.
 
    Filter the hits down to what the report did not cover and judge those. The
    inventory is an inventory: it cannot apply the keep list, so every hit it

@@ -66,6 +66,7 @@ const REGISTRY: ReadonlyArray<readonly [Style, ReadonlyArray<string>]> = [
 ];
 
 const NAMED = ["Dockerfile", "Containerfile", "Makefile", "GNUmakefile", "CMakeLists.txt"] as const;
+const PREFIXED = ["Dockerfile", "Containerfile"] as const;
 
 const EXTENSION_STYLES: ReadonlyMap<string, Style> = new Map<string, Style>(
   REGISTRY.flatMap(([style, extensions]) =>
@@ -81,7 +82,7 @@ const EXTENSION_GLOB = `**/*.{${[...EXTENSION_STYLES.keys()]
   .map((extension) => extension.slice(1))
   .join(",")}}`;
 
-const NAMED_GLOB = `**/{${[...NAMED, "Dockerfile.*"].join(",")}}`;
+const NAMED_GLOB = `**/{${[...NAMED, ...PREFIXED.map((name) => `${name}.*`)].join(",")}}`;
 
 const SUPPRESSION =
   /eslint-disable|prettier-ignore|biome-ignore|@ts-(ignore|expect-error|nocheck)|noqa|ruff\s*:|pylint\s*:|rubocop:|shellcheck\s+disable|nolint/;
@@ -150,7 +151,7 @@ const extensionOf = (name: string): string | undefined => {
 const styleOf = (name: string): Style | undefined => {
   const named = NAMED_STYLES.get(name);
   if (named !== undefined) return named;
-  if (name.startsWith("Dockerfile.")) return "hash";
+  if (PREFIXED.some((prefix) => name.startsWith(`${prefix}.`))) return "hash";
   const extension = extensionOf(name);
   return extension === undefined ? undefined : EXTENSION_STYLES.get(extension);
 };
