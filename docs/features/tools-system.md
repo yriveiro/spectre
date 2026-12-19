@@ -5,7 +5,7 @@ description: Register twenty tools in one `spectre` namespace and route each thr
 status: built
 owner: tools/index.ts, tools/FOR_AGENTS.md, tools/definitions/*/index.ts
 opencode: 2.6.3
-verified: 2026-12-08
+verified: 2026-12-19
 issues: none
 ---
 
@@ -57,7 +57,7 @@ flowchart LR
   end
   subgraph Spectre["Spectre plugin"]
     update["tools.update(ctx)"]
-    add["editor.add x19"]
+    add["editor.add x20"]
     ns["editor.namespace({name: spectre})"]
   end
   update -->|"build(factory)"| add
@@ -263,15 +263,15 @@ A Code Mode call that reaches a suspend keeps its idempotency key. The host save
 ## 8. Evidence
 
 ```sh
-cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e 'const d=process.cwd();const ctx={location:{directory:d,project:{id:"p",directory:d,canonical:d}}};const f={brain:"brain",canvas:"canvases",comments:"comments",files:"files",goal:"goal",history:"historyTool",issues:"issues",nocturna:"nocturnaTool",papercuts:"papercuts",pr:"pr",prose:"prose",routing:"routing",search:"ripwire",skills:"skillsTool",solidjs:"solidjs",stack:"stack","stack-profile":"stackProfile",worktrees:"worktrees"};const ks=Object.keys(f);const mods=await Promise.all(ks.map(k=>import(`./tools/definitions/${k}/index.ts`)));const tools=mods.map((m,i)=>m[f[ks[i]]](ctx));tools.push((await import("./tools/definitions/search/index.ts")).search(ctx));for(const t of tools){const l=(t.description??"").split("\n")[0];console.log(`${t.name} | ${JSON.stringify(t.options)} | first-line ${l.length} | words ${t.description.trim().split(/\s+/).length}`)}console.log("count",tools.length);const {NAMESPACE_DESCRIPTION}=await import("./tools/index.ts");console.log(`namespace chars ${NAMESPACE_DESCRIPTION.length} words ${NAMESPACE_DESCRIPTION.trim().split(/\s+/).length}`)'
+cd /Users/yriveiro/Development/github/spectre-worktrees/feature-docs && bun -e 'const d=process.cwd();const ctx={location:{directory:d,project:{id:"p",directory:d,canonical:d}}};const f={brain:"brain",canvas:"canvases",comments:"comments",files:"files","gh-stack":"ghStack",goal:"goal",history:"historyTool",issues:"issues",nocturna:"nocturnaTool",papercuts:"papercuts",pr:"pr",prose:"prose",routing:"routing",search:"ripwire",skills:"skillsTool",solidjs:"solidjs",stack:"stack","stack-profile":"stackProfile",worktrees:"worktrees"};const ks=Object.keys(f);const mods=await Promise.all(ks.map(k=>import(`./tools/definitions/${k}/index.ts`)));const tools=mods.map((m,i)=>m[f[ks[i]]](ctx));tools.push((await import("./tools/definitions/search/index.ts")).search(ctx));for(const t of tools){const l=(t.description??"").split("\n")[0];console.log(`${t.name} | ${JSON.stringify(t.options)} | first-line ${l.length} | words ${t.description.trim().split(/\s+/).length}`)}console.log("count",tools.length);const {NAMESPACE_DESCRIPTION}=await import("./tools/index.ts");console.log(`namespace chars ${NAMESPACE_DESCRIPTION.length} words ${NAMESPACE_DESCRIPTION.trim().split(/\s+/).length}`)'
 # brain | {"namespace":"spectre","codemode":true,"permission":"read"} | first-line 115 | words 66
 # comments | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 103 | words 54
 # files | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 81 | words 93
 # ripwire | {"namespace":"spectre","codemode":true} | first-line 95 | words 57
 # search | {"namespace":"spectre","codemode":false,"permission":"read"} | first-line 69 | words 52
 # stackProfile | {"namespace":"spectre","codemode":{"idempotent":true},"permission":"read"} | first-line 79 | words 67
-# count 19
-# namespace chars 1006 words 121
+# count 20
+# namespace chars 1047 words 126
 ```
 
 ```sh

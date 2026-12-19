@@ -56,27 +56,29 @@ the box above.
 
 - **Depends on.** PR-1.
 - **Files.** Edit `tools/definitions/pr/fields.ts`,
-  `tools/definitions/pr/service.ts`, `tools/definitions/pr/read.ts`. Create
+  `tools/definitions/pr/service.ts`. Create `tools/definitions/pr/api.ts`,
   `tools/definitions/pr/stack.ts`, `tools/definitions/pr/land.ts`,
-  `test/pr/stack.test.ts`, `test/pr/land.test.ts`.
+  `test/pr/stack.test.ts`, `test/pr/land.test.ts`. `tools/definitions/pr/read.ts`
+  is not edited.
 - **Build.** Add `StackAction`, `Land`, and `LandStatus` to the input union and
   their status variants to the output union. Route them from `work` in
   `service.ts`. `stack.ts` validates the branch chain and creates or extends a
   native stack through REST stack endpoints with read-back convergence.
   `land.ts` pins the caller SHA, resolves `into: "default"` to direct or queue
-  before preflight, submits one `PUT .../merge-async` request, adopts an existing
-  UUID on 409, and exposes one-shot `land-status` reads with `land-expired` on
-  404.
+  before preflight, refuses `into: "direct"` when the base requires a merge
+  queue, submits one `PUT .../merge-async` request, adopts an existing UUID on
+  409, and exposes one-shot `land-status` reads with `land-expired` on 404.
 - **You see.** `tools.spectre.pr({ action: "stack", prs: [101, 102] })` returns
   `status: "stacked"` with `changed: true`, and a second call returns
   `changed: false`. `action: "land"` returns `pending` plus a UUID without
-  polling. `action: "land-status"` returns `merged`, `enqueued`, `failed`, or
+  polling, or `armed` when `when: "ready"` enables auto-merge. `action:
+  "land-status"` returns `landed`, `queued`, `pending`, `land-failed`, or
   `land-expired`.
 - **Verify, unit.** `test/pr/stack.test.ts` pins create, append, no-op, divergent
   refusal, and lost-response read-back. `test/pr/land.test.ts` pins 202 pending,
-  409 UUID adoption, 200 merged and enqueued, SHA mismatch refusal, queue
-  preflight refusal, `land-status`, and legacy fallback only for a plain direct
-  merge. Run
+  409 UUID adoption, 200 `landed` and `queued`, `armed` auto-merge, SHA mismatch
+  refusal, queue preflight refusal, `land-status`, and legacy fallback only for a
+  plain direct merge. Run
   `bun test test/pr/stack.test.ts test/pr/land.test.ts test/durable/phases.test.ts test/permissions/tool-gate.test.ts && bun run typecheck`.
 - **Verify, live.** Lane 1 uses the repository prototype from the appendix and
   runs stack create against a fake REST shim, asserting exact argv and stdin.
@@ -118,9 +120,9 @@ the box above.
   response using a PATH shim with no `gh stack` command. Pass predicate: lane 1
   names both prototype branches and lane 2 returns `unavailable` with zero
   mutating calls. No screenshot applies.
-- **Verify, perf.** Metric is spawn count per `inspect` call. Head budget is two
-  calls at most, one probe and one `view --json`. The test fails above two. Trunk
-  has no tool and records not applicable.
+- **Verify, perf.** Metric is spawn count per `inspect` call. The test enforces
+  a budget of two spawns at most: one probe and one `view --json`. A call fails
+  the budget above two. Trunk has no tool and records not applicable.
 - **Review gate.** Not review-gated. The change alters no visual interaction.
 - **Merge.** Unit and live lanes pass, and every new schema passes the JSON
   boundary walker.
@@ -130,8 +132,9 @@ the box above.
 - **Depends on.** PR-1 and PR-2.
 - **Files.** Edit `tools/definitions/pr/close.ts`, `tools/definitions/pr/fields.ts`,
   `tools/definitions/worktrees/read.ts`, `tools/definitions/worktrees/classify.ts`,
-  `tools/definitions/worktrees/contract.ts`, `test/pr/close.test.ts`,
-  `test/worktrees/start.test.ts`, `test/worktrees/classify.test.ts`.
+  `test/pr/close.test.ts`, `test/worktrees/classify.test.ts`. Create
+  `test/worktrees/dependency-context.test.ts`. `tools/definitions/worktrees/contract.ts`
+  and `test/worktrees/start.test.ts` are not edited.
 - **Build.** On a GitHub close, read the PR stack field and append a warning line
   without refusing the close. Add optional `problems` to the `Closed` output.
   Add optional `stack` and `queued` facts to PR-number `dependsOn` resolution
@@ -142,14 +145,15 @@ the box above.
   position, size, and queued state while keeping the same refusal kind.
 - **Verify, unit.** Extend close and worktree shim tests for warning, tolerance,
   and enriched text. Run
-  `bun test test/pr/close.test.ts test/worktrees/start.test.ts test/worktrees/classify.test.ts && bun run typecheck`.
+  `bun test test/pr/close.test.ts test/worktrees/classify.test.ts test/worktrees/dependency-context.test.ts && bun run typecheck`.
 - **Verify, live.** Lane 1 feeds a stacked PR `.stack` fixture to close and
   asserts the warning. Lane 2 runs the existing worktree shim suite to prove old
   refusals remain. Pass predicate: old message strings stay present in the
   fallback cases.
-- **Verify, perf.** Metric is extra processes per close or dependency start.
-  Head budget is one extra read per call. A failure path adds zero further
-  reads. The shim test fails above one extra process.
+- **Verify, perf.** Metric is extra processes per close or dependency start. The
+  test enforces a budget of at most one extra read on the close stacked path and
+  at most one extra GraphQL read on the dependency path. A failure path adds zero
+  further reads, so a call fails the budget above the named one.
 - **Review gate.** Not review-gated. The change alters no visual interaction.
 - **Merge.** Unit and live lanes pass and no existing worktree refusal text
   changes when the extra read fails.
@@ -245,8 +249,10 @@ extension and gh 2.108.0.
 - The exact write permission for Stacks endpoints stays unproven. A 403 message
   remains the authority.
 - Whether `mergeQueueEntry` on an upper stack member resolves to the trunk
-  queue stays unproven. The combined read falls back to a repository queue read
-  only when the field is missing, and otherwise reports `unknown`.
+  queue stays unproven. There is no repository queue fallback. When the host
+  rejects the extended fields, the read falls back to the legacy query and
+  reports `queue: unavailable` with `capabilities.queue: false`. Malformed queue
+  data reports `unknown`.
 - Supported hosts are github.com and GitHub Enterprise Cloud only. GitHub
   Enterprise Server is not supported at all. On GHES, capability probes report
   stack and queue fields unavailable, `ghStack` returns `unavailable`, stack

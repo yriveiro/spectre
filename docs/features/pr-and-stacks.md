@@ -3,9 +3,9 @@ feature: pr-and-stacks
 title: Pull request composition and stack merge order
 description: Compose, lint, commit, push, and open a pull request, and rank a stack's merge order.
 status: built
-owner: tools/definitions/pr/index.ts, tools/definitions/pr/read.ts, tools/definitions/pr/render.ts, tools/definitions/pr/lint.ts, tools/definitions/pr/fields.ts, tools/definitions/stack/index.ts, tools/definitions/stack/classify.ts, tools/definitions/stack/read.ts, commands/definitions/pr/index.ts, skills/definitions/playbook-opening-a-pr/SKILL.md
+owner: tools/definitions/pr/index.ts, tools/definitions/pr/read.ts, tools/definitions/pr/render.ts, tools/definitions/pr/lint.ts, tools/definitions/pr/fields.ts, tools/definitions/pr/api.ts, tools/definitions/pr/stack.ts, tools/definitions/pr/land.ts, tools/definitions/pr/close.ts, tools/definitions/stack/index.ts, tools/definitions/stack/classify.ts, tools/definitions/stack/read.ts, tools/definitions/stack/topology.ts, tools/definitions/gh-stack/index.ts, commands/definitions/pr/index.ts, skills/definitions/playbook-opening-a-pr/SKILL.md
 opencode: 2.6.3
-verified: 2026-12-09
+verified: 2026-12-19
 issues: 259
 ---
 
@@ -27,7 +27,7 @@ issues: 259
 | OpenCode surface | `ctx.tool.transform` for registration, `ctx.location.directory` and `ctx.session.get` for the working directory. Neither tool uses `ctx.app`, `ctx.storage`, `ctx.event`, `ctx.shell` or `ctx.vcs`. |
 | Entry points | `tools.spectre.pr`, `tools.spectre.stack`, `/pr`, `playbook-opening-a-pr` |
 | Configuration | none. Each tool names a host permission action: `pr` for the writer and `read` for the reader. |
-| Tests | `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/commands/pr.test.ts` |
+| Tests | `test/pr/compose.test.ts`, `test/pr/read.test.ts`, `test/pr/stack.test.ts`, `test/pr/land.test.ts`, `test/pr/close.test.ts`, `test/durable/phases.test.ts`, `test/stack/classify.test.ts`, `test/stack/read.test.ts`, `test/stack/topology.test.ts`, `test/gh-stack/gh-stack.test.ts`, `test/commands/pr.test.ts` |
 
 ## 1. Problem
 
@@ -166,7 +166,7 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `action` | `"open" \| "compose" \| "close"` | no | `"open"` | `compose` validates in memory and calls neither `git` nor `gh`. `close` supersedes one open pull request through the gated path in `tools/definitions/pr/close.ts` |
+| `action` | `"open" \| "compose" \| "close" \| "stack" \| "land" \| "land-status"` | no | `"open"` | `compose` validates in memory and calls neither `git` nor `gh`. `close` supersedes one open pull request through the gated path in `tools/definitions/pr/close.ts`. `stack` links a native stack, `land` submits one async merge or arms stack auto-merge, and `land-status` reads one merge UUID |
 | `cwd` | `string` | no | session directory | repository directory to run in |
 | `reviewers` | `string[]` | no | none | subagent reviewer session IDs. Omit only when no review ran. The gate also detects running direct subagent sessions when this field is omitted |
 | `commit` | `{ files: string[], description: string, changes: string[] }` | no | none | stages exactly `files`, then commits the composed message |
@@ -185,8 +185,17 @@ const order = await tools.spectre.stack({ prs: [401, 402, 403] });
 | `number` | `number` | for `close` | none | pull request number to close |
 | `supersedeReason` | `string` | for `close` | none | why the pull request is superseded instead of merged. Posted as the closing comment |
 | `acknowledgedCommits` | `string[]` | for `close` | none | every head commit the close abandons, by full or short SHA. The close refuses while any head commit lacks an acknowledgement |
+| `prs` | `number[]` | for `stack`, optional for `land` | none | open pull request numbers in stack order, bottom first. `stack` needs two to one hundred distinct numbers, and `land` uses the list as its merge scope |
+| `stackNumber` | `number` | no | none | existing stack to append to for `stack`, or the stack to land for `land`, exclusive with `prs` on `land` |
+| `top` | `number` | no | last number in `prs` | the pull request the merge targets. `land` refuses a `top` outside the scope |
+| `sha` | `string` | for `land` | none | full head SHA the caller verified. `land` refuses a moved head as `stale-head` |
+| `method` | `"merge" \| "squash" \| "rebase"` | no | host default | merge method. A queue submission ignores it |
+| `into` | `"default" \| "direct" \| "queue"` | no | `"default"` | resolved to direct or queue before preflight. `"direct"` refuses when the base requires a merge queue |
+| `when` | `"now" \| "ready"` | no | `"now"` | `now` submits `merge-async`. `ready` arms GraphQL auto-merge with `includeStack: true` |
+| `pr` | `number` | for `land-status` | none | pull request the merge UUID belongs to |
+| `uuid` | `string` | for `land-status` | none | merge-async request UUID to read once |
 
-- **Returns / effects:** one of the output shapes at `tools/definitions/pr/fields.ts:325`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `closed` carries `number`, `url`, `headRefName` and `title`, plus an optional `problems` warning when the closed pull request belonged to a native stack. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
+- **Returns / effects:** one of the output shapes at `tools/definitions/pr/fields.ts:325`. `composed` carries `title` and `body`. `created` and `updated` carry `number`, `url`, `branch`, `base`, `title`, `body`, `pushed` and `changed`. `closed` carries `number`, `url`, `headRefName` and `title`, plus an optional `problems` warning when the closed pull request belonged to a native stack. `stacked` carries `prs` and `changed`, while `stack-failed` carries `prs` and `problems`. `landed` carries `prs` and `mergeCommit`. `armed` carries `prs`, an optional `method`, and `stackScoped`. `queued` carries `prs` and `queue`. `pending` carries `prs` and `uuid`. `land-failed` carries `prs`, `problems`, and an optional `uuid`. `land-expired` carries `prs` and `problems`. `lint-failed` carries `problems`, `title` and `body`. `failed` carries `problems`, `pushed`, `draft`, an optional `directory`, and `committed` when a commit step ran.
 - **Errors:** a lint finding returns `status: "lint-failed"` and touches nothing. A git or gh failure returns `status: "failed"` with the tool's own message. Neither path throws, so a caller reads `status` rather than catching.
 
 The body renders `## Summary` first. It renders `## How it fixes it` next, with the `fix` prose and then the `scopeItems` bullets. `## Tradeoffs` follows when `tradeoffs` is present. The body then renders `## Validation` and `## Risk and Rollback`. `## Breaking Changes` comes last when `breaking` is present.
@@ -205,7 +214,7 @@ The body renders `## Summary` first. It renders `## How it fixes it` next, with 
 | `stackNumber` | `number` | no | none | native stack number to read bottom to top, exclusive with `prs` |
 | `allowDraft` | `boolean` | no | `false` | treat a draft as landable |
 
-- **Returns / effects:** `stack` is `blocker`, `waiting` or `clear`. `blocker` names one `{ kind, pr, detail }` where `kind` is `merge-conflicts`, `review-threads`, `failing-checks` or `merge-gate`. `ready` lists the numbers that pass on their own. `rows` carries one entry per pull request, with `decision` and an optional `blocker`, `stack`, `queue`, and `autoMerge`. `problems` reports rows that `gh` could not fully read. `topology`, `landing`, and `capabilities` add native stack order, the ready frontier and ceiling, and host field availability.
+- **Returns / effects:** `stack` is `blocker`, `waiting` or `clear`. `blocker` names one `{ kind, pr, detail }` where `kind` is `merge-conflicts`, `review-threads`, `failing-checks`, `merge-gate` or `unreadable`. `ready` lists the numbers that pass on their own. `rows` carries one entry per pull request, with `decision` and an optional `blocker`, `stack`, `queue`, and `autoMerge`. `problems` reports rows that `gh` could not fully read. `topology`, `landing`, and `capabilities` add native stack order, the ready frontier and ceiling, and host field availability.
 - **Errors:** when `gh` cannot list the pull requests, the call fails with `Tool.Error` and the message `gh could not list the open pull requests, so this stack decides nothing`. An empty listing returns `clear` with empty `ready` and `rows`. Passing both `prs` and `stackNumber` fails before any process runs.
 
 A merge-queue entry in `QUEUED`, `AWAITING_CHECKS`, `MERGEABLE`, or `LOCKED` maps to `waiting`. An `UNMERGEABLE` entry maps to the existing `merge-gate` blocker with detail `merge-queue-unmergeable`. An inconsistent queue read maps to `unknown` and waits. A host without the queue fields leaves legacy decisions intact and sets `capabilities.queue` false.

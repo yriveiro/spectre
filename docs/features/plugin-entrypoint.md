@@ -15,7 +15,7 @@ issues: 181
 
 **What you get**
 
-- Seven agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands arrive from one install.
+- Seven agents, eighty-eight skills, twenty namespaced tools, and seven slash commands arrive from one install.
 - The plugin registers once per project instance, and its registrations end with that instance.
 - A registration problem reports one named failure and leaves no half-registered surface.
 
@@ -31,7 +31,7 @@ issues: 181
 
 ## 1. Problem
 
-OpenCode loads a plugin as a module and expects one definition back. Spectre ships seven agents, eighty-eight skills, nineteen namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
+OpenCode loads a plugin as a module and expects one definition back. Spectre ships seven agents, eighty-eight skills, twenty namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
 
 ## 2. Mental model
 
@@ -79,7 +79,7 @@ The host owns the registries. Spectre owns the callbacks. A callback that throws
 | `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
 | `ctx.agent.transform` | seven agent definitions, patched by id | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/agent.ts` L15 |
 | `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/skill.ts` L15 |
-| `ctx.tool.transform` | nineteen tools under the `spectre` namespace | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts` L64 |
+| `ctx.tool.transform` | twenty tools under the `spectre` namespace | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts` L64 |
 | `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/command.ts` L25 |
 
 The order is fixed by the effect body: agents at `index.ts:34`, skills at `index.ts:35`, tools at `index.ts:36`, commands at `index.ts:37`. A registration rebuilds its own domain at once, so the third line runs while the first two already registered. That is harmless here, because no callback reads a domain other than the one it edits. The order is therefore stable and easy to audit, not a dependency chain across domains.
@@ -159,7 +159,7 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 - **Kind:** internal registration step, exported from `tools/index.ts`
 - **Signature:** `update(ctx: Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`tools/index.ts:117`)
 - **Parameters / properties:** the full context. The step uses `ctx.location.directory` to build each tool's closure (`tools/index.ts:26-64`).
-- **Returns / effects:** registers one tool transform that adds nineteen tools and names the namespace `spectre` (`tools/index.ts:62`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:110`). It logs the tool ids (`tools/index.ts:88`).
+- **Returns / effects:** registers one tool transform that adds twenty tools and names the namespace `spectre` (`tools/index.ts:62`). It then calls `sessionReturn` and four `attach` helpers (`tools/index.ts:110`). It logs the tool ids (`tools/index.ts:88`).
 - **Errors:** none typed, because the config read returns problems as data (`tools/definitions/routing/load.ts` L120-131). A JSON syntax error in `spectre.json` reaches the routing tool's output, not a load failure.
 
 ### `commands.update(ctx)`
@@ -239,7 +239,7 @@ console.log("commands:", count(commands, /const definitions = \[([^\]]+)\]/));
 '
 # agents: 7
 # skills: 92
-# tools: 19
+# tools: 20
 # commands: 7
 ```
 
