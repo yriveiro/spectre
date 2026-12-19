@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { buildRegisteredTools } from "./registered";
 
 /**
  * The host advertises a tool's `input` as JSON Schema, then decodes the model's
  * JSON payload with Effect's decoder. A schema whose TypeScript type is a class
  * instance advertises a primitive and refuses every payload JSON can carry.
- * `tools/FOR_AGENTS.md` states the rule. This walks the tool factories that
- * `test/tools/reachable.test.ts` also enumerates, so a new tool joins both.
+ * `docs/features/tools-system.md` states the rule. The shared build walks every
+ * registered tool's `input` and `output`, so a new tool joins automatically.
  * A schema with a JSON-safe encoding, such as `Schema.URLFromString`, decodes
  * from a plain string and passes.
  */
@@ -74,45 +75,9 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
     expect(refusedIn(Schema.BigIntFromString.ast)).toEqual([]);
   });
 
-  test("no listed tool input or output schema resolves to a class instance", async () => {
-    const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
-    const stackModule = await import("../../tools/definitions/stack");
-    const stackBuilt = await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          return yield* Layer.build(stackModule.stackAppLayer("/d"));
-        }),
-      ),
-    );
-    const historyModule = await import("../../tools/definitions/history");
-    const historyBuilt = await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          return yield* Layer.build(historyModule.historyAppLayer("/d"));
-        }),
-      ),
-    );
-    const registered = [
-      (await import("../../tools/definitions/brain")).brain(ctx),
-      (await import("../../tools/definitions/canvas")).canvases(ctx),
-      (await import("../../tools/definitions/comments")).comments(ctx),
-      (await import("../../tools/definitions/gh-stack")).ghStack(ctx),
-      (await import("../../tools/definitions/goal")).goal(ctx),
-      historyModule.historyTool(historyBuilt),
-      (await import("../../tools/definitions/issues")).issues(ctx),
-      (await import("../../tools/definitions/nocturna")).nocturnaTool(ctx),
-      (await import("../../tools/definitions/papercuts")).papercuts(ctx),
-      (await import("../../tools/definitions/pr")).pr(ctx),
-      (await import("../../tools/definitions/prose")).prose(ctx),
-      (await import("../../tools/definitions/routing")).routing(ctx),
-      (await import("../../tools/definitions/search")).ripwire(ctx),
-      (await import("../../tools/definitions/search")).search(ctx),
-      (await import("../../tools/definitions/skills")).skillsTool(),
-      (await import("../../tools/definitions/solidjs")).solidjs(ctx),
-      stackModule.stack(stackBuilt),
-      (await import("../../tools/definitions/stack-profile")).stackProfile(ctx),
-      (await import("../../tools/definitions/worktrees")).worktrees(ctx),
-    ];
+  test("no registered tool input or output schema resolves to a class instance", () => {
+    const registered = buildRegisteredTools();
+    expect(registered).toHaveLength(20);
 
     const offenders = registered.flatMap((tool) =>
       (["input", "output"] as const).flatMap((side) => {
@@ -127,7 +92,7 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
   });
 });
 
-describe("measured claims tools/FOR_AGENTS.md rests on", () => {
+describe("measured claims the schema boundary rests on", () => {
   test("a brand emits the wrapped JSON schema and accepts plain JSON", () => {
     const UserId = Schema.String.pipe(Schema.brand("UserId"));
     const doc = Schema.toJsonSchemaDocument(Schema.Struct({ id: UserId })).schema;

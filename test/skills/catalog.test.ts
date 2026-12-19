@@ -156,6 +156,40 @@ describe("registered catalog invariants", () => {
     });
   });
 
+  test("partitions the 33 leaves and 26 domain pull skills by named leaf and category", async () => {
+    const skills = await Effect.runPromise(load());
+    const leaves = skills.filter(
+      (skill) => skill.catalog.tier === "push" && skill.catalog.group === "leaf",
+    );
+    const principle = leaves.filter((skill) => skill.id.startsWith("principle-"));
+    const named = leaves
+      .filter((skill) => !skill.id.startsWith("principle-"))
+      .map((skill) => skill.id as string)
+      .toSorted();
+    const domainCounts: Record<string, number> = {};
+    for (const skill of skills) {
+      if (skill.catalog.tier !== "pull" || skill.catalog.category === "playbook") continue;
+      domainCounts[skill.catalog.category] = (domainCounts[skill.catalog.category] ?? 0) + 1;
+    }
+
+    expect({
+      leaves: leaves.length,
+      principle: principle.length,
+      named,
+    }).toEqual({
+      leaves: 33,
+      principle: 29,
+      named: ["code-hygiene", "grammar", "look-first", "model-router"],
+    });
+    expect(domainCounts).toEqual({
+      design: 6,
+      writing: 8,
+      stack: 5,
+      verification: 4,
+      visual: 3,
+    });
+  });
+
   test("keeps every trigger and summary single-line <= 120 chars and rendered catalog well under 1,500 tokens", async () => {
     const skills = await Effect.runPromise(load());
     const badLines = skills

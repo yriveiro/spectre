@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { load } from "../../skills/definitions/index";
+import { declaredToolNames } from "./declared";
+import { buildRegisteredTools } from "./registered";
 
 /**
  * A registered tool that no skill mentions is a tool nothing calls, and a
@@ -11,92 +13,43 @@ import { load } from "../../skills/definitions/index";
  * another would report the shorter tool reachable off the back of a mention of
  * the longer one — a test that cannot fail.
  */
-const TOOLS = [
-  "brain",
-  "canvas",
-  "comments",
-  "ghStack",
-  "goal",
-  "history",
-  "issues",
-  "nocturna",
-  "papercuts",
-  "pr",
-  "prose",
-  "ripwire",
-  "routing",
-  "skills",
-  "solidjs",
-  "stack",
-  "stackProfile",
-  "worktrees",
-];
+const REGISTERED = buildRegisteredTools();
+const CODE_MODE = REGISTERED.filter((tool) => tool.options?.codemode !== false);
 
 describe("every registered tool is reachable from some skill", () => {
   test("a name a leaf never mentions is a name no agent will find", async () => {
     const skills = await Effect.runPromise(load());
     const corpus = skills.map((one) => `${one.description}\n${one.content}`).join("\n");
 
-    const unreachable = TOOLS.filter(
+    const unreachable = CODE_MODE.map((tool) => tool.name).filter(
       (tool) => !new RegExp(`tools\\.spectre\\.${tool}(?![A-Za-z0-9_])`).test(corpus),
     );
 
     expect(unreachable).toEqual([]);
   });
 
-  test("every tool is in the spectre namespace, so the dotted path resolves", async () => {
-    // The namespace is declared per tool and nothing else enforces it, so a
-    // tool added without it lands at `tools.<name>` and looks fine everywhere.
-    const ctx = { location: { project: { id: "p", directory: "/d", canonical: "/d" } } } as never;
-    const stackModule = await import("../../tools/definitions/stack");
-    const stackBuilt = await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          return yield* Layer.build(stackModule.stackAppLayer("/d"));
-        }),
-      ),
-    );
-    const historyModule = await import("../../tools/definitions/history");
-    const historyBuilt = await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          return yield* Layer.build(historyModule.historyAppLayer("/d"));
-        }),
-      ),
-    );
-    const registered = [
-      (await import("../../tools/definitions/brain")).brain(ctx),
-      (await import("../../tools/definitions/canvas")).canvases(ctx),
-      (await import("../../tools/definitions/comments")).comments(ctx),
-      (await import("../../tools/definitions/gh-stack")).ghStack(ctx),
-      (await import("../../tools/definitions/goal")).goal(ctx),
-      historyModule.historyTool(historyBuilt),
-      (await import("../../tools/definitions/issues")).issues(ctx),
-      (await import("../../tools/definitions/nocturna")).nocturnaTool(ctx),
-      (await import("../../tools/definitions/papercuts")).papercuts(ctx),
-      (await import("../../tools/definitions/pr")).pr(ctx),
-      (await import("../../tools/definitions/prose")).prose(ctx),
-      (await import("../../tools/definitions/search")).ripwire(ctx),
-      (await import("../../tools/definitions/routing")).routing(ctx),
-      (await import("../../tools/definitions/skills")).skillsTool(),
-      (await import("../../tools/definitions/solidjs")).solidjs(ctx),
-      stackModule.stack(stackBuilt),
-      (await import("../../tools/definitions/stack-profile")).stackProfile(ctx),
-      (await import("../../tools/definitions/worktrees")).worktrees(ctx),
-    ];
+  test("the Code Mode set holds 19 tools and includes files", () => {
+    expect(CODE_MODE).toHaveLength(19);
+    expect(CODE_MODE.map((tool) => tool.name)).toContain("files");
+  });
 
-    // The list covers the `tools.spectre.*` Code Mode tools. The direct
-    // `spectre_search` tool is outside that namespace and is covered by
-    // `test/search/tool.test.ts`, which asserts `codemode: false`.
-    expect(registered.map((tool) => tool.options?.namespace)).toEqual(TOOLS.map(() => "spectre"));
-    expect(registered).toHaveLength(TOOLS.length);
+  test("every tool is in the spectre namespace, so the dotted path resolves", () => {
+    expect(REGISTERED.map((tool) => tool.options?.namespace)).toEqual(
+      REGISTERED.map(() => "spectre"),
+    );
+    expect(REGISTERED).toHaveLength(20);
+    // The direct `spectre_search` tool carries `codemode: false`, so it has no
+    // `tools.spectre.*` Code Mode path. `test/search/tool.test.ts` asserts that.
+  });
+
+  test("every Code Mode tool enables codemode and none pins", () => {
     expect(
-      registered.every((tool) => {
+      CODE_MODE.every((tool) => {
         const codemode = tool.options?.codemode;
         return codemode === true || (typeof codemode === "object" && codemode !== null);
       }),
     ).toBe(true);
-    const pinned = registered.filter((tool) => {
+    const pinned = REGISTERED.filter((tool) => {
       const codemode = tool.options?.codemode;
       return (
         tool.options?.pinned === true ||
@@ -104,5 +57,14 @@ describe("every registered tool is reachable from some skill", () => {
       );
     });
     expect(pinned.map((tool) => tool.name)).toEqual([]);
+  });
+});
+
+describe("the shared tool build matches the definitions", () => {
+  test("the built tool names equal the declared tool names", async () => {
+    const built = REGISTERED.map((tool) => tool.name).toSorted();
+    const declared = await declaredToolNames();
+    expect(built).toEqual(declared);
+    expect(declared).toHaveLength(20);
   });
 });

@@ -20,8 +20,8 @@ The reference documentation for shipped features lives in
 | [ripwire-first.md](./ripwire-first.md) | E1-E15 built | Ripwire is the first instrument of a session running as a Spectre agent: moment cues in ready `session.context`, `spectre_search` with `expand` and thin-coverage widening, one refusal at the first code read and at the landing, and `tools.spectre.ripwire` for `check` and `report`. Every hook gates on the agent, so a stock agent keeps `grep` and its reads. |
 
 The skill `skills/definitions/arena/` shares this file's name and is not the same
-thing. [FOR_AGENTS.md](../skills/FOR_AGENTS.md), rule 3, records the collision and
-which one gives way.
+thing. [playbook-authoring-a-skill](../skills/definitions/playbook-authoring-a-skill/SKILL.md)
+records the collision: the skill gives way if the feature ships.
 
 ## How the two files fit together
 

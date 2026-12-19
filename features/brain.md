@@ -208,7 +208,7 @@ export const attach = (ctx: Plugin.Context): Effect<void> => not implemented;
 export const Action = Schema.Union([Recall, Assert, Relate, Supersede, Demote]);
 // One permission label, every refusal inside execute. Read and write are one tool
 // because options.permission is a visibility label and a split buys two catalog
-// entries and no safety (tools/FOR_AGENTS.md).
+// entries and no safety (docs/features/tools-system.md).
 export const brain = (ctx: Plugin.Context): Tool.Info<typeof Action, typeof Answered> =>
   not implemented;
 ```
@@ -294,8 +294,8 @@ Read at tag `v2.1.1`, not on `dev`.
 ## The playbook
 
 `skills/definitions/playbook-brain/`, registered in `notALeaf`, one skill and not
-two. `skills/FOR_AGENTS.md` measures a leaf at about 3 points of held-out
-`bm25-full` hit@1, and a `brain` skill beside a `playbook-brain` would be two
+two. A near-duplicate leaf costs about 3 points of held-out `bm25-full` hit@1 in
+the routing eval, and a `brain` skill beside a `playbook-brain` would be two
 near-synonym routers for one job. The body is the procedure:
 
 1. **Recall first, always.** One `tools.spectre.brain({action:"recall"})` before
@@ -368,9 +368,9 @@ be observed. The brain needs four of the five and answers them differently:
 | **Observe.** What can a run capture? | **Ground.** What does the repo already declare about itself? |
 | **Isolate.** Can two instances coexist? | **Couple.** Which files change together, per git? |
 
-Reusing the skill rather than restating it is the point: `skills/FOR_AGENTS.md`
-puts a near-duplicate leaf at about 3 points of held-out routing, and the reader
-who needs both already has both. What is borrowed is the *discipline* — answer
+Reusing the skill rather than restating it is the point: a near-duplicate leaf
+costs about 3 points of held-out routing, and the reader who needs both already
+has both. What is borrowed is the *discipline* — answer
 from the checkout, ask only what you cannot observe, and fix a base that does not
 build before describing it.
 

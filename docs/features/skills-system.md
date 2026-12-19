@@ -259,7 +259,7 @@ A run returns `{ kind: "ok", body }` or `{ kind: "skip", reason }`. The outcome 
 3. Give it a `catalog` member, and a `trigger` or `summary` within 120 characters.
 4. Run `bun test test/skills/catalog.test.ts`. It fails when a folder is unregistered, the partition drifts, or the catalog passes 1,500 tokens.
 
-The authoring rules live in `skills/FOR_AGENTS.md`.
+The authoring rules live in the `playbook-authoring-a-skill` skill (`skills/definitions/playbook-authoring-a-skill/SKILL.md`).
 
 ## 6. Lifecycle
 
@@ -333,7 +333,7 @@ console.log("autoinvoke-false", definitions.filter((d) => d.autoinvoke === false
 
 ```sh
 bun test test/skills/catalog.test.ts test/skills/ripwire-autoinvoke.test.ts test/tools/skills.test.ts
-# 25 pass, 0 fail, 167 expect() calls
+# 32 pass, 0 fail, 232 expect() calls
 ```
 
 ```sh
@@ -341,7 +341,7 @@ bun test test/skills/preload.test.ts
 # 21 pass, 0 fail, 165 expect() calls
 ```
 
-The tests assert the named claims. The partition is 94 into 33 / 1 / 3 / 31 / 26 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:159-174`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:222-247`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:279-321`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
+The tests assert the named claims. The partition is 94 into 33 / 1 / 3 / 31 / 26 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:193-208`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:256-300`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:313-355`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \

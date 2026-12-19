@@ -1,27 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { CodeMode, Namespace, Tool } from "@opencode/codemode";
-import type { Tool as PluginTool } from "@opencode/plugin/effect";
-import { AbsolutePath } from "@opencode/schema/schema";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { NAMESPACE_DESCRIPTION } from "../../tools";
-import { brain } from "../../tools/definitions/brain";
-import { canvases } from "../../tools/definitions/canvas";
-import { comments } from "../../tools/definitions/comments";
-import { ghStack } from "../../tools/definitions/gh-stack";
-import { goal } from "../../tools/definitions/goal";
-import { historyAppLayer, historyTool } from "../../tools/definitions/history";
-import { issues } from "../../tools/definitions/issues";
-import { nocturnaTool } from "../../tools/definitions/nocturna";
-import { papercuts } from "../../tools/definitions/papercuts";
-import { pr } from "../../tools/definitions/pr";
-import { prose, proseLayer } from "../../tools/definitions/prose";
-import { routing, routingAppLayer } from "../../tools/definitions/routing";
-import { ripwire } from "../../tools/definitions/search";
-import { skillsTool } from "../../tools/definitions/skills";
-import { solidjs } from "../../tools/definitions/solidjs";
-import { stack, stackAppLayer } from "../../tools/definitions/stack";
-import { stackProfile } from "../../tools/definitions/stack-profile";
-import { worktrees } from "../../tools/definitions/worktrees";
+import { buildRegisteredTools, type RegisteredTool } from "./registered";
 
 type SearchResponse = {
   readonly items: ReadonlyArray<{
@@ -33,70 +14,9 @@ type SearchResponse = {
   readonly next: { readonly offset: number } | null;
 };
 
-const directory = AbsolutePath.make(process.cwd());
-const ctx = {
-  location: {
-    directory,
-    project: { id: "proj_test", directory, canonical: directory },
-  },
-} as never;
-
-type RegisteredTool = {
-  readonly name: string;
-  readonly description: string;
-  readonly input?: Tool.SchemaType;
-  readonly output?: Tool.SchemaType;
-  readonly freeform?: unknown;
-  readonly options?: PluginTool.Options;
-};
-
-const stackContext = Effect.runSync(
-  Effect.scoped(
-    Effect.gen(function* () {
-      return yield* Layer.build(stackAppLayer(directory));
-    }),
-  ),
-);
-
-const historyContext = Effect.runSync(
-  Effect.scoped(
-    Effect.gen(function* () {
-      return yield* Layer.build(historyAppLayer(directory));
-    }),
-  ),
-);
-
-const proseContext = Effect.runSync(
-  Effect.scoped(
-    Effect.gen(function* () {
-      const routingContext = yield* Layer.build(routingAppLayer(ctx));
-      return yield* Layer.build(
-        proseLayer(directory).pipe(Layer.provideMerge(Layer.succeedContext(routingContext))),
-      );
-    }),
-  ),
-);
-
-const SPECTRE_TOOLS: ReadonlyArray<RegisteredTool> = [
-  brain(ctx),
-  canvases(ctx),
-  comments(ctx),
-  ghStack(ctx),
-  goal(ctx),
-  historyTool(historyContext),
-  issues(ctx),
-  nocturnaTool(ctx),
-  papercuts(ctx),
-  pr(ctx),
-  prose(proseContext),
-  ripwire(ctx),
-  routing(ctx),
-  skillsTool(),
-  solidjs(directory),
-  stack(stackContext),
-  stackProfile(directory),
-  worktrees(ctx),
-];
+const CODE_MODE_TOOLS: ReadonlyArray<RegisteredTool> = buildRegisteredTools()
+  .filter((tool) => tool.options?.codemode !== false)
+  .toSorted((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
 
 const EmptyFields = { path: Schema.optional(Schema.String) };
 
@@ -289,7 +209,7 @@ const runtime = CodeMode.make({
   tools: {
     spectre: Namespace.make({
       description: NAMESPACE_DESCRIPTION,
-      tools: Object.fromEntries(SPECTRE_TOOLS.map((tool) => [tool.name, toCodeModeTool(tool)])),
+      tools: Object.fromEntries(CODE_MODE_TOOLS.map((tool) => [tool.name, toCodeModeTool(tool)])),
     }),
     ...DISTRACTORS,
   },
@@ -315,6 +235,7 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
   ["find ts-ignore eslint-disable comments", "tools.spectre.comments"],
   ["gh stack extension local commands", "tools.spectre.ghStack"],
   ["sync rebase checkout stack branch", "tools.spectre.ghStack"],
+  ["read several project files in one call", "tools.spectre.files"],
   ["arm autonomous goal loop ledger", "tools.spectre.goal"],
   ["goal loop status rounds predicate", "tools.spectre.goal"],
   ["file git commit history blame", "tools.spectre.history"],
@@ -347,13 +268,13 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
 ];
 
 describe("Code Mode catalog routing surface", () => {
-  test("mounts a 46-tool catalog (18 spectre tools + 28 MCP distractors)", () => {
-    expect(SPECTRE_TOOLS).toHaveLength(18);
-    expect(runtime.catalog).toHaveLength(46);
+  test("mounts a 47-tool catalog (19 spectre tools + 28 MCP distractors)", () => {
+    expect(CODE_MODE_TOOLS).toHaveLength(19);
+    expect(runtime.catalog).toHaveLength(47);
   });
 
   test("zero tools.spectre.* tools pin the catalog, at either location", () => {
-    const pinned = SPECTRE_TOOLS.filter((tool) => {
+    const pinned = CODE_MODE_TOOLS.filter((tool) => {
       const codemode = tool.options?.codemode;
       return (
         tool.options?.pinned === true ||
@@ -364,7 +285,7 @@ describe("Code Mode catalog routing surface", () => {
   });
 
   test("every tools.spectre.* description fits line 1 <= 120 chars and 30..95 words", () => {
-    for (const tool of SPECTRE_TOOLS) {
+    for (const tool of CODE_MODE_TOOLS) {
       const firstLine = tool.description.split("\n", 1)[0] ?? "";
       const words = wordCount(tool.description);
       expect({ tool: tool.name, firstLineFits: firstLine.length <= 120 }).toEqual({
@@ -377,14 +298,14 @@ describe("Code Mode catalog routing surface", () => {
   });
 
   test("NAMESPACE_DESCRIPTION names every Spectre Code Mode tool and spectre_search", () => {
-    for (const tool of SPECTRE_TOOLS) {
+    for (const tool of CODE_MODE_TOOLS) {
       expect(NAMESPACE_DESCRIPTION).toContain(tool.name);
     }
     expect(NAMESPACE_DESCRIPTION).toContain("spectre_search");
   });
 
-  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 18 tools", async () => {
-    for (const tool of SPECTRE_TOOLS) {
+  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 19 tools", async () => {
+    for (const tool of CODE_MODE_TOOLS) {
       const path = `tools.spectre.${tool.name}`;
       const res = await runSearch(path);
       expect(res.items.map((item) => item.path)).toEqual([path]);

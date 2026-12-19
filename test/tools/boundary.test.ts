@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { Schema } from "effect";
 
 /**
- * `tools/FOR_AGENTS.md` documents the boundary the host applies to a declared schema,
- * and the JSON Schema the model is shown is not it. `packages/core/src/tool/runtime.ts:148`
- * at v2.5.1 calls `Schema.decodeUnknownEffect` on the declared schema;
- * `packages/core/src/tool/runtime.ts:256` builds the JSON Schema separately and only
- * describes the tool.
+ * The host applies a JSON boundary to a declared tool schema, and the JSON Schema
+ * the model is shown is not it. OpenCode `v2.6.3` validates input with
+ * `Schema.decodeUnknownEffect` (`packages/core/src/tool/runtime.ts:168`). It builds
+ * the JSON Schema separately and only describes the tool
+ * (`packages/core/src/tool/runtime.ts:291`).
  *
  * So these assert the two disagree, on the same `effect@4.1.0` the plugin pins.
  * A bump that changes either side fails here rather than in a session.
@@ -56,7 +56,7 @@ describe("what the host enforces", () => {
     expect(accepts(Schema.Uint8Array as never, "AQID")).toBe(false);
   });
 
-  test("the rows FOR_AGENTS calls ok really are honoured, not ignored", () => {
+  test("the rows the schema boundary calls ok are honoured, not ignored", () => {
     expect(accepts(Schema.Int as never, 1)).toBe(true);
     expect(accepts(Schema.Int as never, 1.5)).toBe(false);
     expect(accepts(Schema.NonEmptyString as never, "x")).toBe(true);
@@ -76,8 +76,9 @@ describe("what the host enforces", () => {
 
 describe("the rule the table states", () => {
   test("a JSON payload cannot carry a Type that is an instance", () => {
-    // The list FOR_AGENTS.md names, asserted rather than trusted, so a future Effect
-    // release that makes one of them decodable from JSON fails here and the doc moves.
+    // The refused list `docs/features/tools-system.md` names, asserted rather
+    // than trusted, so a future Effect release that makes one of them decodable
+    // from JSON fails here and the doc moves.
     const instances: ReadonlyArray<[string, never, unknown]> = [
       ["URL", Schema.URL as never, "https://example.com"],
       ["Date", Schema.Date as never, "2026-10-10"],

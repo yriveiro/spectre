@@ -161,7 +161,8 @@ Spectre declares agents in TypeScript.
 | `skills/index.ts`                  | Applies every definition to OpenCode's skill registry.        |
 | `tools/definitions/<id>/`          | One tool per directory: `index.ts` and its siblings.          |
 | `tools/index.ts`                   | Applies every definition to OpenCode's tool registry.         |
-| `tools/FOR_AGENTS.md`              | Read by hand before touching a tool schema. Not auto-loaded.  |
+| [docs/features/tools-system.md](docs/features/tools-system.md) | Tool schema boundary, registration contract, and Code Mode options. |
+| `skills/definitions/playbook-authoring-a-skill/SKILL.md` | Skill authoring rules, routing gates, and eval budgets. |
 | `commands/definitions/<id>/`       | One command per directory: `index.ts`, `prompt.md`.           |
 | `commands/index.ts`                | Applies every definition to OpenCode's command registry.      |
 | `scripts/check-d3.ts`              | Reports when the installed d3 is behind the registry (`d3.check`). |
@@ -227,12 +228,12 @@ export interface Options {
 
 `execute` returns a structured `output`, not a rendered report, and the schema is
 the contract: OpenCode validates the value against it before the sandbox sees
-it. Declare **plain** schemas only and do any checking inside `execute`. The
-boundary rejects `Int`, `Finite`, `NonEmptyString`, `URL`, and anything built
-with `Schema.check` or `Schema.refine`, and on two of those it fails with its
-own internal error instead of naming the field.
-[`tools/FOR_AGENTS.md`](tools/FOR_AGENTS.md) has the measured table, the rule,
-and the command that proves a tool actually runs.
+it. Declare a JSON-safe schema: primitives, literals, structs, arrays, unions,
+`Schema.Json`, or `Schema.optionalKey` for an optional wire field. Class-instance
+schemas such as `Schema.URL` and `Schema.Date` advertise JSON that the decoder
+refuses. [`docs/features/tools-system.md`](docs/features/tools-system.md) has
+the measured boundary table, the host-singleton rule, and the tool
+verification path.
 
 ## `execute` is on by default
 

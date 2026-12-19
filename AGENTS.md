@@ -46,8 +46,6 @@ commands/definitions/<id>/prompt.md   prompt
 ## On-demand docs
 
 - `VERSIONING.md` — OpenCode and `effect` version pins, `peerDependencies` rules, `Bun.JSONC.parse` limits, and live plugin verification.
-- `tools/FOR_AGENTS.md` — Code Mode tool schema rules and verification commands.
-- `skills/FOR_AGENTS.md` — skill authoring rules and eval budgets.
 - `/effect-align` — procedure for aligning `effect-best-practices` after an `effect` bump.
 
 ## Checks

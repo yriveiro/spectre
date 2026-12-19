@@ -95,7 +95,7 @@ OPENCODE_CONFIG_DIR=/tmp/empty-cfg opencode run --standalone --log-level info --
   'reply with the single word: ok'
 ```
 
-5. For tool changes, prove the tool runs inside Code Mode using the steps in `tools/FOR_AGENTS.md`.
+5. For tool changes, prove a `tools.spectre.<name>` call through a Code Mode `execute` program after `bun run check`.
 
 ## Verifying Code Mode suspend and resume
 
