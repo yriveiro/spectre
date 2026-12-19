@@ -87,6 +87,7 @@ import { principleTestBehaviorNotImplementation } from "./principle-test-behavio
 import { principleTestForTruth } from "./principle-test-for-truth";
 import { principleTypeSystemDiscipline } from "./principle-type-system-discipline";
 import { principleVerification } from "./principle-verification";
+import { refinePrompt } from "./refine-prompt";
 import { ripwire } from "./ripwire";
 import { showMeYourWork } from "./show-me-your-work";
 import { solidjsBestPractices } from "./solidjs-best-practices";
@@ -151,6 +152,7 @@ export const definitions: ReadonlyArray<Definition> = [
   playbookVisualParity,
   playbookWorktreeInit,
   prCanvas,
+  refinePrompt,
   arena,
   bro,
   canvas,

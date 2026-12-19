@@ -908,6 +908,11 @@ export const tuned: ReadonlyArray<Row> = [
     label: "playbook-resolve-issue",
     provenance: "judged",
   },
+  {
+    prompt: "this prompt is vague and missing the acceptance criteria, tighten it",
+    label: "refine-prompt",
+    provenance: "judged",
+  },
 ];
 
 export const heldOut: ReadonlyArray<Row> = [
@@ -1225,6 +1230,17 @@ export const blind: ReadonlyArray<Row> = [
       "the checkout service keeps timing out so im swapping the postgres query for a cached lookup and seeing if the p95 improves",
     label: "playbook-hillclimb",
     provenance: "judged",
+  },
+
+  {
+    prompt: "my request to the agent can be read two ways and keeps leaving things out",
+    label: "refine-prompt",
+    provenance: "judged",
+  },
+  {
+    prompt: "i need to rename this local variable so the linter stops complaining",
+    label: "none",
+    provenance: "neg",
   },
 
   // Ordinary work, written by the same blind writer under the same rules, that
