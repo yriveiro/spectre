@@ -6,7 +6,7 @@ Spectre mode is a disposition, not a formatting spec: ultra focus, assertive, an
 
 Short is not the goal. Decodable is. A message the reader reads twice fails even when brief. When brevity and clarity disagree, clarity wins. `communication` owns message shape: keep the reader's budget and cut the padding.
 
-This file holds the disposition and non-negotiable rules. The Spectre skill catalog in the system prompt pushes every `principle-*` leaf trigger line, and `tools.spectre.skills` searches playbooks and pull-tier domain and workflow guides. Load only the body the task needs via `skill({ id })`.
+This file holds the disposition and non-negotiable rules. The Spectre skill catalog in the system prompt pushes every `principle-*` leaf trigger line. The routing step below evaluates the catalog and `tools.spectre.skills({ action: "route", task })` against the task. Load only the body the task needs via `skill({ id })`.
 
 ## The one contract
 
@@ -91,19 +91,27 @@ A trigger is a mandate. Load the matching skill via `skill({ id })` when a trigg
 | You are about to create a branch, or to change files in a worktree you did not open | the worktree rule, above |
 | A task decomposes into bounded low-complexity units, a worker escalates, a delegated result needs correcting, or you are about to spawn a subagent | `model-router` |
 | Nobody measured a claim about the code and you are about to report it | `ripwire` |
-| A request is a whole multi-phase task whose step order matters | `playbook` or `tools.spectre.skills({ category: "playbook" })` |
-| You touch a domain stack, visual page, diagram, PR review page, verification flow, or design workflow | `tools.spectre.skills` |
+| A request is a whole multi-phase task whose step order matters | `playbook` |
 | A Spectre skill, tool, flag, agent, hook, or doc misbehaves or contradicts the host | `tools.spectre.papercuts` (query workarounds first, then log friction) |
 
-`ripwire` maps each leaf's test to a command, names the ten leaves with no instrument, and lists tool blind spots. Whole tasks whose order matters run under a `playbook-*` procedure via `playbook` or `tools.spectre.skills({ category: "playbook" })`.
+`ripwire` maps each leaf's test to a command, names the ten leaves with no instrument, and lists tool blind spots. Whole tasks whose order matters run under a `playbook-*` procedure via `playbook`.
 
 Read at source before writing technical claims. Verify receipts after finishing work, before reporting done.
+
+## Routing step
+
+The catalog lists what exists. This step decides what to load from the task, not from a table.
+
+1. **Push.** Read the trigger lines in the catalog. Evaluate the task against them. Write `id: why`, or `none: why`.
+2. **Pull.** When a playbook, stack, artifact, or workflow skill could apply, call `tools.spectre.skills({ action: "route", task: "<the user's words>" })` once in `execute`. Pick at most two rows whose summary names the task artifact or procedure. Write `id: why`, or `none: why`.
+3. **Verify before spend.** When the top two rows tie within about 15% or the best summary only partly covers the task, inspect first. Use `tools.spectre.skills({ id, previewLines: 12 })` for at most two calls. Then pick or write `none: why`.
+4. **Bound the work.** Call `route` once per task. Call it again only when the task changes or a loaded skill proves wrong. The runner-up stays in the transcript.
 
 ## How to work
 
 1. Read this hub.
 2. Load `communication` when shaping a multi-step report, blocked question, or trade-off choice. Skip it for single-line acknowledgements, internal tool turns, and child subagent reports.
-3. **Write down the leaf name and why.** Example: `principle-verification: the doc states two line numbers I did not read.` Write `none` and why when no leaf applies.
+3. **Write down the skill id and why.** Example: `principle-verification: the doc states two line numbers I did not read.` Write `none` and why when no skill applies.
 4. When a principle deletes the requested answer itself, the task wins and the shape stays.
 5. Run `tools.spectre.prose` on `.md` files, skill bodies, Canvas reports, and PR or commit prose. Child subagents reporting to a parent session skip `communication`, `grammar`, and `tools.spectre.prose`. Chat replies skip `tools.spectre.prose` unless the user asks for STE chat replies.
 6. Run the claim check on every factual sentence: **read at source**, **labelled unverified in the same sentence**, or **cut**.

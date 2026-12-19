@@ -928,6 +928,37 @@ export const tuned: ReadonlyArray<Row> = [
     label: "none",
     provenance: "neg",
   },
+  {
+    prompt: "main moved after i cut this branch and now the pull request shows conflicts",
+    label: "playbook-branch-sync",
+    provenance: "judged",
+  },
+  {
+    prompt:
+      "research this open architecture question into an evidenced design and ranked task list",
+    label: "playbook-design-study",
+    provenance: "judged",
+  },
+  {
+    prompt: "triage the open issue backlog into verified routes and a closing ledger",
+    label: "playbook-issue-triage",
+    provenance: "judged",
+  },
+  {
+    prompt: "bump the effect package family to the latest version and absorb the changelog",
+    label: "playbook-dependency-update",
+    provenance: "judged",
+  },
+  {
+    prompt: "file the defects found by the rolling nocturna audit as github issues",
+    label: "playbook-nocturna-issues",
+    provenance: "judged",
+  },
+  {
+    prompt: "land a merge-ready stack of pull requests from the bottom up",
+    label: "playbook-shipping",
+    provenance: "judged",
+  },
 ];
 
 export const heldOut: ReadonlyArray<Row> = [

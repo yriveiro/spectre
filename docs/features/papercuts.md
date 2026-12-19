@@ -307,7 +307,7 @@ None measured. The process-wide `Semaphore` is the `#226` exception, not a leak.
 - **Entry points:** `tools/definitions/papercuts/index.ts:20`, `tools/definitions/papercuts/service.ts:466`, `tools/definitions/papercuts/service.ts:837`, `tools/definitions/papercuts/service.ts:1015`, `tools/definitions/papercuts/service.ts:1018`
 - **Registration:** `tools/index.ts:60`, `tools/index.ts:81`
 - **Internals:** `tools/definitions/papercuts/store.ts:15`, `tools/definitions/papercuts/store.ts:141`, `tools/definitions/papercuts/fold.ts:267`, `tools/definitions/papercuts/normalize.ts:130`, `tools/definitions/papercuts/redact.ts:93`
-- **Read path:** `tools/definitions/nocturna/service.ts:836`, `skills/definitions/spectre-mode/SKILL.md:96`
+- **Read path:** `tools/definitions/nocturna/service.ts:836`, `skills/definitions/spectre-mode/SKILL.md:95`
 - **Tests:** `test/tools/papercuts.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/storage.ts`, `packages/core/src/plugin/host.ts`, `packages/core/src/kv.ts`, `packages/core/src/permission/policy.ts`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md), [Nocturna](./nocturna.md)
