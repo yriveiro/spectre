@@ -41,7 +41,7 @@ A session calls a skill only after it knows the id. OpenCode builds an `<availab
 | Push leaf | A single test or check with a moment that fires it. 33 skills, 29 of them `principle-*`. |
 | Push communication | The one message-shaping skill. 1 skill, sorted first in the catalog. |
 | Hub | A top-level entry point with a `summary` and no trigger. `spectre-mode`, `playbook`, `ripwire`. |
-| Pull | A skill found through `tools.spectre.skills` or an exact id. Fields: `category` and `summary`. |
+| Pull | A skill found through `tools.spectre.skills` routing or lookup, or an exact id. Fields: `category` and `summary`. |
 | Preload | An optional read-only probe that runs when the skill loads, and returns a bounded text block. |
 
 ```mermaid Architecture
@@ -110,10 +110,10 @@ The host returns a `<skill_content>` block for that id. The same call works for 
 
 ### Find a skill the catalog does not name
 
-Playbooks and pull skills appear as group counts, not trigger lines. Query the catalog tool first, then load the id it returns.
+Playbooks and pull skills appear as group counts, not trigger lines. Route the task with the catalog tool first, then load the id it returns.
 
 ```text
-tools.spectre.skills({ query: "slow endpoint", category: "playbook" })
+tools.spectre.skills({ action: "route", task: "slow endpoint" })
 skill({ id: "playbook-perf-issue" })
 ```
 
@@ -300,7 +300,7 @@ The Effect version watch is a separate registration inside `skills.update`. It s
 | Read permission denies a `readResources` entry | the preload never runs (`skills/preload.ts:365`) | widen the agent rule, not the skill |
 | A prompt names more than 4 preloaded skills | the extra entries are dropped from the request (`skills/preload.ts:743`) | split the prompt |
 | The tool result has no headroom for the block | the result passes through untouched (`skills/preload.ts:583`) | none needed |
-| `skill({ id })` names an unknown id | the host returns `Unable to load skill <id>` (`packages/core/src/tool/plugin/skill.ts:28-29`) | call `tools.spectre.skills` for the real id |
+| `skill({ id })` names an unknown id | the host returns `Unable to load skill <id>` (`packages/core/src/tool/plugin/skill.ts:28-29`) | call `tools.spectre.skills` to route to or inspect the real id |
 
 ## 8. Evidence
 
@@ -341,7 +341,7 @@ bun test test/skills/preload.test.ts
 # 21 pass, 0 fail, 165 expect() calls
 ```
 
-The tests assert the named claims. The partition is 94 into 33 / 1 / 3 / 31 / 26 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:159-174`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:205-230`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:262-304`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
+The tests assert the named claims. The partition is 94 into 33 / 1 / 3 / 31 / 26 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:159-174`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:222-247`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:279-321`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \

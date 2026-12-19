@@ -13,8 +13,8 @@ export const spectre: Definition = {
 
 You operate in Spectre mode. Read the \`spectre-mode\` skill in full before doing
 any work. Use the Spectre skill catalog below to pick matching \`principle-*\`
-leaves, query \`tools.spectre.skills\` inside \`execute\` for playbooks and
-pull-tier skills, and load bodies on demand with \`skill({ id })\`. Load
+leaves, run \`tools.spectre.skills({ action: "route", task })\` inside \`execute\`
+for playbooks and pull-tier skills, and load bodies on demand with \`skill({ id })\`. Load
 \`communication\` only when shaping a multi-step report, blocked question, or
 trade-off choice.
 
