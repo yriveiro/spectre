@@ -23,27 +23,10 @@ unless the user passed `--review` or a `prose-*` rule refused your draft.
 
 ## Phase A: Worktree
 
-Never edit the main checkout, and never cut a branch in place. Open the branch
-with its worktree:
-
-```ts
-await tools.spectre.worktrees({ action: "start", name: "fix-login" })
-```
-
-Never run `git worktree add` as a fallback. That command creates a directory and
-leaves this session standing in `main`. Read `problems` on a refusal and act on
-the exact reason:
-
-| `problems` says | Action |
-| --------------- | ------ |
-| this session is not in the main worktree | Work in the current worktree, or move to `main` before opening a second one. |
-| this call has no session | Open a session in the `main` worktree and call again. |
-| the branch already exists | Work in the worktree holding it, or pass `branch` to attach it. |
-| the name is taken | Pick another worktree name. |
-| no base ref resolved | Run `git fetch`, or pass `base` explicitly. |
-
-Only `status: "opened"` confirms the worktree is ready and this session moved into
-it. On `unverified`, read `problems`, remove the directory, and call again.
+Never edit the main checkout, and never cut a branch in place. When the branch
+needs a worktree, load `playbook-worktree-init` and follow its start path. That
+playbook owns the start call, refusal table, and session move. After it returns
+`status: "opened"`, continue with Phase B.
 
 ## Phase B: Commits
 

@@ -102,9 +102,9 @@ twenty changes is a branch nobody reads.
 
 ## Phase F: Ship
 
-Rebase into small ordered commits and let `tools.spectre.stack` settle the pull
-request order, then open it with `tools.spectre.pr`. Tables for design
-alternatives, so the rejected options and their reasons travel with the code.
+Hand the finished branch to `playbook-opening-a-pr` for commit split, stack
+order, and pull request body. Carry the design alternatives table into the
+handoff so rejected options and reasons travel with the code.
 
 ## Outputs
 
