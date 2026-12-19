@@ -202,6 +202,23 @@ describe("registered catalog invariants", () => {
     expect(leaked).toEqual([]);
   });
 
+  test("spectre-mode routing section names no registered skill id and keeps the route call", async () => {
+    const skills = await Effect.runPromise(load());
+    const known = new Set<string>(skills.map((skill) => skill.id as string));
+    const body = await Bun.file(
+      `${import.meta.dir}/../../skills/definitions/spectre-mode/SKILL.md`,
+    ).text();
+    const section = body.split("## Routing step")[1]?.split("\n## ")[0];
+    if (section === undefined) throw new Error("expected a Routing step section");
+
+    expect(section).toContain('tools.spectre.skills({ action: "route", task:');
+    const cited = [...section.matchAll(/`([^`]+)`/g)]
+      .map((match) => match[1])
+      .filter((token): token is string => token !== undefined && known.has(token));
+    expect(cited).toEqual([]);
+    expect(section.split("\n").some((line) => line.trim().startsWith("|"))).toBe(false);
+  });
+
   test("toSkillInfo strips catalog and preload metadata before OpenCode registration", async () => {
     const skills = await Effect.runPromise(load());
     const [first] = skills;

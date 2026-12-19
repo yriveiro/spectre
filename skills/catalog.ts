@@ -33,7 +33,7 @@ const playbookLine = (playbooks: ReadonlyArray<string>): string => {
     playbooks.length === 0
       ? ""
       : `, or one by exact id: ${playbooks.map((id) => `\`${id}\``).join(", ")}`;
-  return `- \`playbook\` (${playbooks.length}): ordered multi-phase procedures — load \`playbook\` for the rule${exact}.`;
+  return `- \`playbook\` (${playbooks.length}): ordered procedures — load it for the rule${exact}.`;
 };
 
 export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
@@ -88,7 +88,7 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     "- Non-trivial diff (`>=3` code files or `>=100` LOC) before PR → `interrogate` (different model family) + `code-hygiene`.",
     "- Plugin/host code (`ctx.*`, hooks, tools) → `opencode-platform`.",
     "",
-    `Playbooks (${playbooks.length}) & pull skills (${pullOther} + ${hubs} hubs): \`tools.spectre.skills\` → \`skill({id})\`:`,
+    `Playbooks (${playbooks.length}) & pull skills (${pullOther} + ${hubs} hubs): \`tools.spectre.skills({action:"route",task})\` → \`skill({id})\`:`,
     playbookLine(playbooks),
     "- `stack`: Effect 4.1 (`effect-best-practices`), Elysia (`elysia-best-practices`), SolidJS (`solidjs-best-practices`), TypeScript (`typescript-best-practices`), OpenCode 2.6 (`opencode-platform`).",
     "- `visual`: interactive HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",

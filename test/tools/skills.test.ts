@@ -291,3 +291,98 @@ describe("optionalKey wire boundary", () => {
     expect(refs).toEqual([]);
   });
 });
+
+describe("tools.spectre.skills route action", () => {
+  test("decodes action route with task and keeps task distinct from search, inspect, and list", () => {
+    const decode = (payload: unknown) => Schema.decodeUnknownOption(SkillsInput)(payload);
+    const routed = decode({ action: "route", task: "fix the flaky test" });
+    expect(routed._tag).toBe("Some");
+    if (routed._tag === "Some") {
+      expect("task" in routed.value).toBe(true);
+      expect("query" in routed.value).toBe(false);
+    }
+    expect(decode({ task: "fix the flaky test" })._tag).toBe("Some");
+    const searched = decode({ task: "fix the flaky test", query: "flaky" });
+    expect(searched._tag).toBe("Some");
+    if (searched._tag === "Some") expect("query" in searched.value).toBe(true);
+    const inspected = decode({ id: "tdd", task: "fix flaky" });
+    expect(inspected._tag).toBe("Some");
+    if (inspected._tag === "Some") expect("id" in inspected.value).toBe(true);
+    expect(decode({ action: "list", task: "fix flaky" })._tag).toBe("None");
+  });
+
+  test("refuses empty, oversized, and out-of-range route inputs", () => {
+    const decode = (payload: unknown) => Schema.decodeUnknownOption(SkillsInput)(payload)._tag;
+    expect(decode({ action: "route", task: "" })).toBe("None");
+    expect(decode({ action: "route", task: "x".repeat(513) })).toBe("None");
+    expect(decode({ action: "route", task: "x".repeat(512) })).toBe("Some");
+    expect(decode({ action: "route", task: "x", limit: 0 })).toBe("None");
+    expect(decode({ action: "route", task: "x", limit: 17 })).toBe("None");
+    expect(decode({ action: "route", task: "x", limit: 1.5 })).toBe("None");
+    expect(decode({ action: "route", task: "x", limit: 1 })).toBe("Some");
+    expect(decode({ action: "route", task: "x", limit: 16 })).toBe("Some");
+    expect(decode({ action: "route", task: "x", tier: "all" })).toBe("Some");
+    expect(decode({ action: "route", task: "x", tier: "pull" })).toBe("Some");
+    expect(decode({ action: "route", task: "x", group: "leaf" })).toBe("None");
+  });
+
+  test("returns compact routed rows with deterministic order and no full descriptions", async () => {
+    const input = {
+      action: "route",
+      task: "walk through this pull request diff visually in a page",
+    } as const;
+    const first = await run(input);
+    expect(first.status).toBe("routed");
+    if (first.status !== "routed") return;
+    expect(first.items[0]?.id).toBe("pr-canvas");
+    expect(first.items.length).toBeLessThanOrEqual(6);
+    expect("task" in first).toBe(false);
+    expect(Array.isArray(first.related)).toBe(true);
+    const row = first.items[0] as unknown as Record<string, unknown>;
+    expect("description" in row).toBe(false);
+    expect("bodyTokens" in row).toBe(false);
+    expect(Object.keys(row).toSorted()).toEqual(["category", "id", "score", "summary", "tier"]);
+
+    const second = await run(input);
+    expect(second).toEqual(first);
+  });
+
+  test("returns an empty routed value for a task with no matching terms", async () => {
+    const out = await run({ action: "route", task: "zzzzzzzz" });
+    expect(out.status).toBe("routed");
+    if (out.status !== "routed") return;
+    expect(out.total).toBe(0);
+    expect(out.items).toEqual([]);
+    expect(out.related).toEqual([]);
+  });
+
+  test("route wire encoding omits absent optional fields and refuses explicit undefined", async () => {
+    const route = { action: "route", task: "fix a bug with a failing test" };
+    for (const field of ["tier", "category", "limit", "action"]) {
+      expect(Schema.decodeUnknownOption(SkillsInput)({ ...route, [field]: undefined })._tag).toBe(
+        "None",
+      );
+      expect(() =>
+        Schema.encodeSync(SkillsInput)({ ...route, [field]: undefined } as never),
+      ).toThrow();
+    }
+    const result = await Effect.runPromise(skillsTool().execute(route as never, context));
+    expect(result.output?.status).toBe("routed");
+    const encoded = Schema.encodeSync(SkillsOutput)(result.output as never) as unknown as {
+      items: Array<Record<string, unknown>>;
+      related: Array<Record<string, unknown>>;
+    };
+    for (const row of [...encoded.items, ...encoded.related]) {
+      if (row.tier === "push") {
+        expect("group" in row).toBe(true);
+        expect("category" in row).toBe(false);
+      } else if (row.tier === "pull") {
+        expect("category" in row).toBe(true);
+        expect("group" in row).toBe(false);
+      } else {
+        expect("group" in row).toBe(false);
+        expect("category" in row).toBe(false);
+      }
+    }
+  });
+});
