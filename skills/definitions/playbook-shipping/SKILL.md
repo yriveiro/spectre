@@ -139,10 +139,8 @@ refuses the close while any head commit lacks an acknowledgement, and it posts
 the reason on the pull request. Never supersede an open pull request through
 raw `gh pr close` in the shell. The shell path carries no gate.
 
-Before you open a worktree or a pull request for work that follows an open
-pull request, declare the dependency with `dependsOn` on a
-`tools.spectre.worktrees` start, or record why the work is independent. The
-start refuses a cut that does not stack on an unmerged dependency.
+For work that follows an open pull request, follow `playbook-worktree-init` and
+declare `dependsOn` on its start call.
 
 ## Outputs
 

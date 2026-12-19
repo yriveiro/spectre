@@ -6,6 +6,12 @@ this filesystem, so owner paths are disjoint by construction or two of them will
 collide. When the host exposes automations, a native automation runs the audit tick.
 Without automations, the tick is when the human returns.
 
+A request to close, supersede, or replace a pull request or a worktree with a
+new one does not belong to this playbook. Route the request to
+`playbook-shipping`: verify the stack with `tools.spectre.stack`, land a
+verified mergeable dependency first, and close through `tools.spectre.pr` only
+with `supersedeReason` stated and every head commit acknowledged.
+
 ## Start
 
 Call `todowrite` with one entry per phase when the host exposes it (`experimental.todo` on a released build). State the plan when asked and stop: a

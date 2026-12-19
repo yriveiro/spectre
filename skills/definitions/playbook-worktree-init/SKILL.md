@@ -31,6 +31,10 @@ Pass `branch` only for a branch that already exists and that no worktree holds.
 `start` cuts the new worktree from that branch instead of `base`, and `cut` says
 which ref it used.
 
+For work that follows an open pull request, pass `dependsOn` to the start call,
+or record with `allowUnmergedReason` why the work is independent. The start
+refuses a cut that does not stack on an unmerged dependency.
+
 For a fresh start, do not survey first. `start` reads the branch state itself, so
 a `list` before it buys nothing. When the session is already in the wrong tree or
 the user names an existing worktree, run `tools.spectre.worktrees({})` first and
