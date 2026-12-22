@@ -16,6 +16,31 @@ const pinned = async (): Promise<string> => {
 const read = async (path: string) => Bun.file(path).text();
 
 describe("opencode version is in sync across the repo", () => {
+  test("every @opencode package and peer floor matches the manifest pin", async () => {
+    const version = await pinned();
+    const manifest = (await Bun.file(PIN).json()) as {
+      engines: { opencode: string };
+      dependencies: Record<string, string | undefined>;
+      devDependencies: Record<string, string | undefined>;
+      peerDependencies: Record<string, string | undefined>;
+    };
+
+    expect(manifest.engines.opencode).toBe(`>=${version}`);
+    expect(manifest.peerDependencies["@opencode/theme"]).toBe(`>=${version}`);
+
+    for (const [name, declared] of [
+      ...Object.entries(manifest.dependencies),
+      ...Object.entries(manifest.devDependencies),
+    ]) {
+      if (!name.startsWith("@opencode/")) continue;
+      expect(declared).toBe(version);
+      const installed = (await Bun.file(`node_modules/${name}/package.json`).json()) as {
+        version: string;
+      };
+      expect(installed.version).toBe(version);
+    }
+  });
+
   test("the version module reads the manifest pin", async () => {
     expect(HOST_VERSION).toBe(await pinned());
   });

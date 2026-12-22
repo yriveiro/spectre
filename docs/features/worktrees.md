@@ -4,7 +4,7 @@ title: Git worktrees
 description: List, open, and safely remove git worktrees, moving the calling session into or out of each one.
 status: built
 owner: tools/definitions/worktrees/index.ts, tools/definitions/worktrees/classify.ts, tools/definitions/worktrees/read.ts, tools/definitions/worktrees/survey.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/worktrees/return/home.ts, tools/definitions/worktrees/return/standing.ts, commands/definitions/wt/index.ts, commands/definitions/wt/prompt.md, skills/definitions/playbook-worktree-init/SKILL.md, skills/definitions/worktree-cleanup/SKILL.md
-opencode: 2.6.3
+opencode: 2.6.7
 verified: 2026-12-08
 issues: 227
 ---
@@ -71,7 +71,7 @@ The survey builds one row per linked worktree and skips the bare entry and `main
 
 ## 3. How it integrates with OpenCode
 
-All host citations in this page are `@opencode/plugin` `v2.6.3`.
+All host citations in this page are `@opencode/plugin` `v2.6.7`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ All host citations in this page are `@opencode/plugin` `v2.6.3`.
 | `ctx.location.project` | The project root and id that every git read starts from | `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:19` |
 | `Tool.durable` | `start`, `wait`, and `cancel` for all three actions, with the wait phase resumable | `packages/schema/src/tool.ts:212` |
 
-`tools.update` builds the tool and adds it through `ctx.tool.transform` (`tools/index.ts:66`), then registers the session-return hooks at `tools/index.ts:94`. The host removes each hook registration when the plugin scope ends, through the finalizer at `packages/core/src/plugin/hooks.ts:89`. Spectre does not shadow a built-in tool and keeps no worktree store of its own. Git's worktree metadata is the index of directories, and the goal ledger in the repository is the only file the feature writes. The tool declares `permission: "worktree"` (`tools/definitions/worktrees/index.ts:29`), and the host resolves that name as a permission action (`packages/core/src/tool.ts:637`). The tool never re-implements the host's create or remove. It composes them, because the host's create detaches and its remove leaves a session row untouched (`packages/core/src/worktree.ts:270-307`).
+`tools.update` builds the tool and adds it through `ctx.tool.transform` (`tools/index.ts:66`), then registers the session-return hooks at `tools/index.ts:94`. The host removes each hook registration when the plugin scope ends, through the finalizer at `packages/core/src/plugin/hooks.ts:89`. Spectre does not shadow a built-in tool and keeps no worktree store of its own. Git's worktree metadata is the index of directories, and the goal ledger in the repository is the only file the feature writes. The tool declares `permission: "worktree"` (`tools/definitions/worktrees/index.ts:29`), and the host resolves that name as a permission action (`packages/core/src/tool.ts:636`). The tool never re-implements the host's create or remove. It composes them, because the host's create detaches and its remove leaves a session row untouched (`packages/core/src/worktree.ts:270-307`).
 
 ## 4. Using it
 
@@ -273,7 +273,7 @@ Every action is a `Tool.durable` call. The host runs `start` and then `wait`. A 
 
 `start` is resumable rather than idempotent. A suspend during `start` leaves the host-created directory behind. The re-run `start` finds the worktree at `<root>/<name>` on the wanted branch or detached. It returns the same data instead of creating `<name>-2` or refusing its own worktree (`tools/definitions/worktrees/service.ts:216`). A worktree at that path on another branch still falls to the taken-name refusal. `wait` is safe to run again. It checks the current branch first and skips the switch when the worktree is already there. It then verifies the commit before it moves the session. `remove` runs the host removal in `start` and returns `{ kind: "remove", result }`. `wait` returns that stored result, and a second remove returns `already-gone` without a host call. `list` returns `{ kind: "list", repo }` from `start` and runs the audit in `wait`. `cancel` is a no-op for all three, because every action is local and the wait phase re-runs from its data.
 
-Durable state lives in git and in the repository. Git holds the worktree rows and the branches. The goal ledger is the one file the feature reads and restores. The tool keeps no store of its own, so a restart loses only the in-process job, and `wait` rebuilds from the data. The host's move also moves the session's children, which is why a subagent inherits the worktree (`packages/core/src/session/move.ts:169-186`).
+Durable state lives in git and in the repository. Git holds the worktree rows and the branches. The goal ledger is the one file the feature reads and restores. The tool keeps no store of its own, so a restart loses only the in-process job, and `wait` rebuilds from the data. The host's move also moves the session's children, which is why a subagent inherits the worktree (`packages/core/src/session/move.ts:171-188`).
 
 ## 7. Failure modes
 
@@ -370,5 +370,5 @@ The registration, scope, permission, schema, suspend, and docs checks pass. The 
 - **Entry points:** `tools/definitions/worktrees/index.ts:16`, `commands/definitions/wt/index.ts:16`, `skills/definitions/playbook-worktree-init/SKILL.md:1`, `skills/definitions/worktree-cleanup/SKILL.md:1`
 - **Internals:** `tools/definitions/worktrees/service.ts:216`, `tools/definitions/worktrees/service.ts:434`, `tools/definitions/worktrees/service.ts:444`, `tools/definitions/worktrees/service.ts:566`, `tools/definitions/worktrees/classify.ts:127`, `tools/definitions/worktrees/classify.ts:231`, `tools/definitions/worktrees/classify.ts:365`, `tools/definitions/worktrees/read.ts:18`, `tools/definitions/worktrees/survey.ts:91`, `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/worktrees/service.ts:747`
 - **Tests:** `test/worktrees/audit.test.ts`, `test/worktrees/classify.test.ts`, `test/worktrees/lifecycle.test.ts`, `test/worktrees/refusal.test.ts`, `test/worktrees/remove.test.ts`, `test/worktrees/start.test.ts`, `test/durable/phases.test.ts`, `test/commands/wt.test.ts`, `test/hooks/session-return.test.ts`, `test/skills/worktree-rule.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/worktree.ts:6`, `packages/plugin/src/effect/session.ts:257`, `packages/plugin/src/effect/tool.ts:25`, `packages/core/src/session/move.ts:122`, `packages/core/src/worktree.ts:209`, `packages/core/src/git.ts:1407`, `packages/schema/src/worktree.ts:11`
+- **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/worktree.ts:6`, `packages/plugin/src/effect/session.ts:257`, `packages/plugin/src/effect/tool.ts:25`, `packages/core/src/session/move.ts:122`, `packages/core/src/worktree.ts:209`, `packages/core/src/git.ts:1407`, `packages/schema/src/worktree.ts:11`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Lifecycle hooks](./lifecycle-hooks.md), [Goal](./goal.md), [Commands](./commands.md), [Skills system](./skills-system.md), [Documentation contract](../TEMPLATE.md)

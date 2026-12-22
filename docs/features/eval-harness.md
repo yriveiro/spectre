@@ -4,7 +4,7 @@ title: Eval harness
 description: Boot a real OpenCode server to score skill routing, profile routing, delegation, and ablation.
 status: built
 owner: eval/run.ts, eval/routing/run.ts, eval/delegation/run.ts, eval/ablation/run.ts, eval/cohort/run.ts, eval/fixture.ts, eval/score.ts, eval/reporter.ts, eval/README.md
-opencode: 2.6.3
+opencode: 2.6.7
 verified: 2026-12-18
 issues: 200, 201, 202
 ---
@@ -75,14 +75,14 @@ The harness adds no `ctx.*` call of its own. It measures the call Spectre alread
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `Plugin.Context` effect scope | the plugin instance the child loads from the staged copy | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts` line 28 |
-| `ctx.skill.transform` | the skill catalogue the child registers and the harness scores | `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/skill.ts` line 14 |
-| `serve` command and global `--log-level` | the child server and the info-level log the harness reads | `@opencode/cli` `v2.6.3` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616 |
-| `POST /api/session/:sessionID/prompt` | the row prompt | `@opencode/protocol` `v2.6.3` `packages/protocol/src/groups/session.ts` line 382 |
-| `POST /api/experimental/session/:sessionID/wait` | the end of the assistant turn | `@opencode/protocol` `v2.6.3` `packages/protocol/src/groups/session.ts` line 530 |
-| `POST /api/experimental/generate/text` | the routing model arm, one call per row | `@opencode/protocol` `v2.6.3` `packages/protocol/src/groups/generate.ts` line 39 |
-| `GET /api/skill` | the weaker catalogue fallback | `@opencode/protocol` `v2.6.3` `packages/protocol/src/groups/skill.ts` line 10 |
-| config `plugins` | the staged plugin path the child loads | `@opencode/core` `v2.6.3` `packages/core/src/config/normalize.ts` line 210 |
+| `Plugin.Context` effect scope | the plugin instance the child loads from the staged copy | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` line 28 |
+| `ctx.skill.transform` | the skill catalogue the child registers and the harness scores | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/skill.ts` line 14 |
+| `serve` command and global `--log-level` | the child server and the info-level log the harness reads | `@opencode/cli` `v2.6.7` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616 |
+| `POST /api/session/:sessionID/prompt` | the row prompt | `@opencode/protocol` `v2.6.7` `packages/protocol/src/groups/session.ts` line 382 |
+| `POST /api/experimental/session/:sessionID/wait` | the end of the assistant turn | `@opencode/protocol` `v2.6.7` `packages/protocol/src/groups/session.ts` line 530 |
+| `POST /api/experimental/generate/text` | the routing model arm, one call per row | `@opencode/protocol` `v2.6.7` `packages/protocol/src/groups/generate.ts` line 39 |
+| `GET /api/skill` | the weaker catalogue fallback | `@opencode/protocol` `v2.6.7` `packages/protocol/src/groups/skill.ts` line 10 |
+| config `plugins` | the staged plugin path the child loads | `@opencode/core` `v2.6.7` `packages/core/src/config/normalize.ts` line 210 |
 
 Spectre owns the `Registered skills` line. `skills/index.ts:28` emits it with `Effect.logInfo`, and the child server prints it because the harness passes `--log-level info`. The harness reads it as the only statement of what the plugin contributed, then falls back to `GET /api/skill` and names the source it used. The plugin path goes through `preparePlugin`, which copies the `package.json` `files` allowlist, so `eval/` and `.git` never reach the host (`eval/container/plugin.ts:40`). `startLive` refuses a CLI below `engines.opencode` and throws `LiveVersionError` (`eval/resume/live.ts:688`). The harness deliberately skips a direct provider call for the skill arms, because that would measure a reconstruction of the prompt instead of the prompt.
 
@@ -369,18 +369,18 @@ find eval -name '*.test.ts' | wc -l
 ```
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.3:packages/plugin/src/effect/skill.ts | grep -n 'readonly transform'
+  show v2.6.7:packages/plugin/src/effect/skill.ts | grep -n 'readonly transform'
 # 15:  readonly transform: Transform<SkillEditor>
 ```
 ```sh
 bun run docs.check -- docs/features/eval-harness.md && opencode --version
 # docs check: 1 page(s) pass frontmatter, structure, mermaid, and references
-# opencode v2.6.3
+# opencode v2.6.7
 
 bun -e 'import { render } from "pele"; console.log(String(render(`flowchart LR\n  R[runner] --> S[score]`)).length > 0)'
 # true
 ```
-The host citations use `v2.6.3`, the pin in `package.json`. The installed CLI answers `v2.6.3`, matching the pin, and `startLive` accepts it because `engines.opencode` names `>=2.6.3`. The live delegation, ablation, and cohort paths were not run, because they spend model calls, so those claims read source at HEAD. `docs.check` renders both Mermaid fences through `pele`, so its pass line is also the diagram probe.
+The host citations use `v2.6.7`, the pin in `package.json`. The installed CLI answers `v2.6.7`, matching the pin, and `startLive` accepts it because `engines.opencode` names `>=2.6.7`. The live delegation, ablation, and cohort paths were not run, because they spend model calls, so those claims read source at HEAD. `docs.check` renders both Mermaid fences through `pele`, so its pass line is also the diagram probe.
 
 ## 9. Gaps and friction
 
@@ -395,5 +395,5 @@ Checks 1 to 6 from the gap lens pass or do not apply. The harness adds no regist
 - **Entry points:** `package.json:27`, `eval/run.ts:132`, `eval/routing/run.ts:160`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`, `eval/cohort/run.ts:466`
 - **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:964`, `eval/fixture.ts:1105`, `eval/fixture.ts:1322`, `eval/score.ts:56`, `eval/observe.ts:35`, `eval/reporter.ts:30`, `eval/subject.ts:72`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/score.ts:103`, `eval/ablation/report.ts:105`, `eval/cohort/stage.ts:56`, `eval/cohort/records.ts:35`, `eval/cohort/scenario.ts:79`
 - **Tests:** `eval/tests/score.test.ts`, `eval/tests/guard.test.ts`, `eval/tests/fixture.test.ts`, `eval/routing/tests/fixture.test.ts`, `eval/delegation/tests/score.test.ts`, `eval/ablation/tests/self-test.test.ts`, `eval/cohort/tests/stage.test.ts`, `eval/cohort/tests/records.test.ts`, `eval/cohort/tests/score.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/plugin.ts` line 59 and `packages/plugin/src/effect/skill.ts` line 14, `@opencode/protocol` `v2.6.3` `packages/protocol/src/groups/session.ts` line 382 and line 530, `packages/protocol/src/groups/generate.ts` line 39, `packages/protocol/src/groups/skill.ts` line 10, `@opencode/cli` `v2.6.3` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616, `@opencode/core` `v2.6.3` `packages/core/src/config/normalize.ts` line 210
+- **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` line 59 and `packages/plugin/src/effect/skill.ts` line 14, `@opencode/protocol` `v2.6.7` `packages/protocol/src/groups/session.ts` line 382 and line 530, `packages/protocol/src/groups/generate.ts` line 39, `packages/protocol/src/groups/skill.ts` line 10, `@opencode/cli` `v2.6.7` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616, `@opencode/core` `v2.6.7` `packages/core/src/config/normalize.ts` line 210
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [eval README](../../eval/README.md), [TEMPLATE.md](../TEMPLATE.md)

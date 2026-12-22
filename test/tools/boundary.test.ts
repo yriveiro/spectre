@@ -3,7 +3,7 @@ import { Schema } from "effect";
 
 /**
  * The host applies a JSON boundary to a declared tool schema, and the JSON Schema
- * the model is shown is not it. OpenCode `v2.6.3` validates input with
+ * the model is shown is not it. OpenCode `v2.6.7` validates input with
  * `Schema.decodeUnknownEffect` (`packages/core/src/tool/runtime.ts:168`). It builds
  * the JSON Schema separately and only describes the tool
  * (`packages/core/src/tool/runtime.ts:291`).
