@@ -13,7 +13,7 @@ title: Probe
 description: A valid probe page.
 status: built
 owner: index.ts
-opencode: 2.6.3
+opencode: 2.6.7
 verified: 2026-12-08
 issues: none
 ---

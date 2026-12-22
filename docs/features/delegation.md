@@ -4,7 +4,7 @@ title: Delegation to subagents
 description: Delegate bounded work to operator subagents under the routing allowlist, with drift nudges and a typed escalation contract.
 status: built
 owner: tools/definitions/routing/guard.ts, tools/definitions/routing/attachment.ts, tools/definitions/routing/delegation.ts, tools/definitions/routing/metrics.ts, tools/definitions/routing/contract.ts, tools/definitions/routing/service.ts, agents/definitions/operator.ts, agents/definitions/spectre.ts, skills/definitions/model-router/SKILL.md
-opencode: 2.6.3
+opencode: 2.6.7
 verified: 2026-12-08
 issues: 191
 ---
@@ -45,7 +45,7 @@ The user meets this in the middle of a task. They asked for a change across seve
 | Worker report | the child's last message, parsed into `done`, `escalate`, or `unstructured` | `tools/definitions/routing/delegation.ts:6` |
 | Escalation | a report with one `REASON` value, `AMBIGUITY`, `SCOPE`, or `FAILURE_CAP`, and a recommended next step | `tools/definitions/routing/delegation.ts:3` |
 | Drift nudge | a session instruction entry that asks the parent to delegate, written once per turn | `tools/definitions/routing/guard.ts:418` |
-| Resume | a second `subagent` call with the child `sessionID`, which continues the same child | `packages/core/src/tool/plugin/subagent.ts:47` |
+| Resume | a second `subagent` call with the child `sessionID`, which continues the same child | `packages/core/src/tool/plugin/subagent.ts:44` |
 | Depth | how many generations of children the host permits, default 2 | `packages/core/src/session/subagent-depth.ts:13` |
 
 ```mermaid Architecture
@@ -81,19 +81,19 @@ non-worker agents do not count (`tools/definitions/search/apply.ts:410`).
 
 ## 3. How it integrates with OpenCode
 
-Every OpenCode source below is at `v2.6.3` in the reference checkout, and every Spectre path is at `HEAD`.
+Every OpenCode source below is at `v2.6.7` in the reference checkout, and every Spectre path is at `HEAD`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.tool.hook("execute.before")` | requires a Spectre agent, a model and matching profile claim, refuses a non-allowlisted model on a new spawn, and rejects a same-family review | `@opencode/plugin` `v2.6.3`: `packages/plugin/src/effect/tool.ts:26` |
+| `ctx.tool.hook("execute.before")` | requires a Spectre agent, a model and matching profile claim, refuses a non-allowlisted model on a new spawn, and rejects a same-family review | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/tool.ts:26` |
 | `ctx.tool.hook("execute.after")` | writes the child profile attachment metadata, classifies a completed tool call as a drift signal, and writes or clears the nudge | `packages/plugin/src/effect/tool.ts:36` |
 | `ctx.session.hook("context")` | rewrites the `subagent` model description and decorates one escalation report | `packages/plugin/src/effect/session.ts:41` |
 | `ctx.session.hook("prompt")` | resets the turn's drift counters and removes a stale nudge | `packages/plugin/src/effect/session.ts:15` |
 | `ctx.session.instructions.entry` | the `spectre.delegation` context block that carries the nudge | `packages/core/src/session/instruction-entry.ts:80` |
 | `ctx.session.get` | the parent `parentID`, which marks a root session, `location.directory`, which selects the config, and the child attachment metadata | `packages/plugin/src/effect/session.ts:246` |
-| `ctx.session.update` | writes the claimed profile attachment onto the child session metadata after a completed `subagent` call | `packages/client/src/effect/api/api.ts:198` |
+| `ctx.session.update` | writes the claimed profile attachment onto the child session metadata after a completed `subagent` call | `packages/client/src/effect/api/api.ts:199` |
 | `ctx.agent.transform` | the `operator` and `spectre` definitions, including `operator` `mode: "subagent"` | `packages/plugin/src/effect/agent.ts:15` |
-| the host `subagent` tool | `model`, `sessionID`, the depth gate, and the child session | `packages/core/src/tool/plugin/subagent.ts:43` |
+| the host `subagent` tool | `model`, `sessionID`, the depth gate, and the child session | `packages/core/src/tool/plugin/subagent.ts:40` |
 | `experimental.subagent_depth` | nothing. The host reads it, and Spectre never sets it | `packages/core/src/config/normalize.ts:46` |
 
 `attachRoutingGuard` registers all four hooks and returns, so the hooks live for the plugin scope (`tools/definitions/routing/guard.ts:558`). The `tools.update` effect calls it inside the same plugin scope (`tools/index.ts:97`). The `execute.before` hook returns early for `subagent` unless the session agent appears in `agentIds` (`tools/definitions/routing/guard.ts:289`). For those callers it refuses an `agent` outside `agentIds` before it reads the config, then applies the profile attachment requirement on new spawns and resumes. The `subagent` tool path never runs for the main session's own assistant run, which stays on the implicit main model. The same hook checks a root `spectre` session's host `shell` call against `classifyShellMechanical`: the first exact mechanical command fails with `[spectre:mechanical-shell]`, and the identical repeat passes. The `execute.after` hook accepts every completed call from a `spectre` session, writes a staged attachment to the child when a claim was made, and classifies the call as a drift signal (`tools/definitions/routing/guard.ts:418`). These are the seven agents the registry defines, so a session under a non-Spectre agent bypasses the model guard by construction.
@@ -121,7 +121,7 @@ Read the task first. Then ask the resolver and spend the row it names. The resol
 subagent({ agent: "operator", sessionID: child.sessionID, prompt: "Scope is the whole src/client directory. Continue." })
 ```
 
-Omit `model` on a resume. The host keeps the child's model when the call omits it. It switches only when the call passes one or the agent changes (`packages/core/src/tool/plugin/subagent.ts:143`). A plain resume with the same agent and `model` omitted or equal to the attached `ref` keeps the child's profile attachment. It needs no new choice. A resume with a missing or invalid child attachment fails closed with a forbidden profile attachment error. A switch needs a newly claimed pending choice matching the new agent and exact ref. Route first in that case. An agent switch without a model or route is rejected. On a switch, `execute.after` writes the new current attachment and appends the prior current to history (`tools/definitions/routing/guard.ts:289`).
+Omit `model` on a resume. The host keeps the child's model when the call omits it. It switches only when the call passes one or the agent changes (`packages/core/src/tool/plugin/subagent.ts:138`). A plain resume with the same agent and `model` omitted or equal to the attached `ref` keeps the child's profile attachment. It needs no new choice. A resume with a missing or invalid child attachment fails closed with a forbidden profile attachment error. A switch needs a newly claimed pending choice matching the new agent and exact ref. Route first in that case. An agent switch without a model or route is rejected. On a switch, `execute.after` writes the new current attachment and appends the prior current to history (`tools/definitions/routing/guard.ts:289`).
 
 ### Raise the depth
 
@@ -163,7 +163,7 @@ Schema.Struct({
 | `sessionID` | string | no | a new child | a child to continue, which makes the call a resume and reads its existing attachment |
 
 - **Returns / effects:** `{ sessionID, status: "running", output }`. The child runs in the background, and the parent receives a `<background-result kind="subagent">` message when the child goes idle. `execute.after` reads the child session and writes `{ current, history }` under `spectreProfile` in its metadata, preserving unrelated keys; a new spawn starts with empty history and a switch appends the prior current.
-- **Errors:** the guard fails `execute.before` with `Tool.Error` `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:153`), `Forbidden profile attachment: <state>. Every subagent spawn must carry an attached routed profile: call tools.spectre.routing in execute and pass agent: profile.agent with model: profile.model.ref or profile.crosscheck.ref exactly.` (`tools/definitions/routing/guard.ts:188`), `Model "<ref>" is not in spectre.json models allowlist (<list>).` (`tools/definitions/routing/guard.ts:284`), or `Cross-family review required: ...` (`tools/definitions/routing/guard.ts:134`). The host fails with `Unknown agent: <id>`, `Agent <id> cannot run as a subagent`, `Subagent denied: <id>`, `Subagent depth limit reached (<n>)`, and `Session <id> is not a child of the current session` (`packages/core/src/tool/plugin/subagent.ts:108-136`).
+- **Errors:** the guard fails `execute.before` with `Tool.Error` `Agent "<id>" is not a Spectre agent. Call tools.spectre.routing in execute and pass agent: profile.agent.` (`tools/definitions/routing/guard.ts:153`), `Forbidden profile attachment: <state>. Every subagent spawn must carry an attached routed profile: call tools.spectre.routing in execute and pass agent: profile.agent with model: profile.model.ref or profile.crosscheck.ref exactly.` (`tools/definitions/routing/guard.ts:188`), `Model "<ref>" is not in spectre.json models allowlist (<list>).` (`tools/definitions/routing/guard.ts:284`), or `Cross-family review required: ...` (`tools/definitions/routing/guard.ts:134`). The host fails with `Unknown agent: <id>`, `Agent <id> cannot run as a subagent`, `Subagent denied: <id>`, `Subagent depth limit reached (<n>)`, and `Session <id> is not a child of the current session` (`packages/core/src/tool/plugin/subagent.ts:103-131`).
 
 The guard checks the Spectre agent and attachment requirement on every `subagent` call from an `agentId` caller. A new spawn requires a non-empty `model` and a pending claim matching the exact `agent` and trimmed `model`. Missing choices, mismatches, and reuse of a consumed primary or crosscheck side fail closed. The allowlist check runs when the config has no `setup` marker and no problems. It also needs one spendable allowlist model (`tools/definitions/routing/guard.ts:266`). A declined or misconfigured config skips the allowlist check. An empty spendable allowlist skips it too. The attachment claim is still required. The agent check runs before any config read. An allowlist entry with no `#variant` accepts any variant of that model. An entry with a variant demands the exact string (`tools/definitions/routing/guard.ts:37`).
 
@@ -270,7 +270,7 @@ const Profile = Schema.Struct({
 ### `experimental.subagent_depth`
 
 - **Kind:** config (host)
-- **Signature:** `subagent_depth?: number` under `experimental` (`packages/client/src/promise/generated/types.ts:3209`).
+- **Signature:** `subagent_depth?: number` under `experimental` (`packages/client/src/promise/generated/types.ts:3186`).
 - **Parameters / properties:** the number of parent hops the host walks before it refuses a spawn. The default is `2` (`packages/core/src/session/subagent-depth.ts:13`).
 - **Returns / effects:** a matching `subagent` call spawns, and a deeper one fails with `Subagent depth limit reached (<n>)`.
 - **Errors:** a top-level `subagent_depth` key does not normalize to the experimental key (`packages/core/src/config/normalize.ts:46`).
@@ -347,7 +347,7 @@ bun test test/routing/delegation.test.ts test/routing/guard.test.ts test/skills/
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.3:packages/core/src/session/subagent-depth.ts | grep -n subagent_depth
+  show v2.6.7:packages/core/src/session/subagent-depth.ts | grep -n subagent_depth
 # 13:  const limit = Config.latest(yield* config.entries(), "experimental")?.subagent_depth ?? 2
 ```
 
@@ -358,7 +358,7 @@ grep -rn 'subagent_depth' --include='*.ts' --include='*.json' --include='*.jsonc
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
-  show v2.6.3:packages/core/src/config/normalize.ts | sed -n '46p'
+  show v2.6.7:packages/core/src/config/normalize.ts | sed -n '46p'
 # const unsupportedTopLevel = ["logLevel", "server", "subagent_depth", "layout"] as const
 ```
 
@@ -375,7 +375,7 @@ The tests back the behaviour claims by name. `parseWorkerReport` covers the `DON
 
 | Gap | Evidence | Issue |
 | --- | --- | --- |
-| The arena design note names the old subagent-tool path for the depth default. At this pin the default is `2` in `packages/core/src/session/subagent-depth.ts:13`. | `features/arena.md:66` against the `git show v2.6.3` probe in section 8 | #191 |
+| The arena design note names the old subagent-tool path for the depth default. At this pin the default is `2` in `packages/core/src/session/subagent-depth.ts:13`. | `features/arena.md:66` against the `git show v2.6.7` probe in section 8 | #191 |
 
 The other checks in the gap lens pass. The feature uses `ctx.tool.hook`, `ctx.session.hook`, `ctx.session.instructions.entry`, and `ctx.session.get` for their stated jobs. Every registration goes through a host transform or hook inside the plugin scope. The refusal sits in `execute.before`, which the host documents as the failing half of the tool hook. The feature adds no tool schema and writes only one session-scoped instruction entry.
 
@@ -384,5 +384,5 @@ The other checks in the gap lens pass. The feature uses `ctx.tool.hook`, `ctx.se
 - **Entry points:** `tools/definitions/routing/guard.ts:558`, `tools/definitions/routing/guard.ts:289`, `tools/definitions/routing/guard.ts:473`, `tools/index.ts:97`, `agents/definitions/operator.ts:4`, `agents/definitions/spectre.ts:21`, `skills/definitions/model-router/SKILL.md:139`
 - **Internals:** `tools/definitions/routing/attachment.ts:41`, `tools/definitions/routing/attachment.ts:60`, `tools/definitions/routing/attachment.ts:118`, `tools/definitions/routing/delegation.ts:6`, `tools/definitions/routing/delegation.ts:52`, `tools/definitions/routing/delegation.ts:75`, `tools/definitions/routing/delegation.ts:198`, `tools/definitions/routing/delegation.ts:250`, `tools/definitions/routing/types.ts:221`, `tools/definitions/routing/service.ts:777`
 - **Tests:** `test/routing/delegation.test.ts`, `test/routing/guard.test.ts`, `test/routing/attachment.test.ts`, `test/skills/delegation-contract.test.ts`, `test/tools/catalog-routing.test.ts`
-- **Upstream:** `@opencode/plugin` `v2.6.3` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/session.ts:41`, `packages/plugin/src/effect/agent.ts:15`, `packages/core/src/tool/plugin/subagent.ts:43`, `packages/core/src/session/subagent-depth.ts:13`, `packages/core/src/session/instruction-entry.ts:80`, `packages/core/src/config/normalize.ts:46`
+- **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/tool.ts:26`, `packages/plugin/src/effect/session.ts:41`, `packages/plugin/src/effect/agent.ts:15`, `packages/core/src/tool/plugin/subagent.ts:40`, `packages/core/src/session/subagent-depth.ts:13`, `packages/core/src/session/instruction-entry.ts:80`, `packages/core/src/config/normalize.ts:46`
 - **Related:** [Model routing](./model-routing.md), [Agent registry](./agent-registry.md), [Configuration](./configuration.md), [Lifecycle hooks](./lifecycle-hooks.md), [Eval harness](./eval-harness.md)

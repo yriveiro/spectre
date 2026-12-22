@@ -20,7 +20,7 @@
     "tools"
   ],
   "engines": {
-    "opencode": ">=2.6.3"
+    "opencode": ">=2.6.7"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -45,18 +45,18 @@
     "docs.citations": "bun run scripts/citations.ts"
   },
   "dependencies": {
-    "@opencode/ai": "2.6.3",
-    "@opencode/plugin": "2.6.3",
-    "@opencode/schema": "2.6.3",
+    "@opencode/ai": "2.6.7",
+    "@opencode/plugin": "2.6.7",
+    "@opencode/schema": "2.6.7",
     "@pierre/highlights": "0.7.0",
     "d3": "^7.9.2",
     "pele": "1.13.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
-    "@opencode/client": "2.6.3",
-    "@opencode/codemode": "2.6.3",
-    "@opencode/theme": "2.6.3",
+    "@opencode/client": "2.6.7",
+    "@opencode/codemode": "2.6.7",
+    "@opencode/theme": "2.6.7",
     "@opentui/core": "0.9.18",
     "@opentui/solid": "0.9.18",
     "@types/bun": "1.4.4",
@@ -66,7 +66,7 @@
     "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "@opencode/theme": ">=2.6.3",
+    "@opencode/theme": ">=2.6.7",
     "@opentui/core": ">=0.9.18",
     "@opentui/solid": ">=0.9.18",
     "effect": "^4.0.0",
