@@ -32,7 +32,7 @@ issues: 196, 227
 
 ## 1. Problem
 
-Spectre ships 95 skills, and a session prompt cannot carry every description. The push catalog costs 1,500 tokens against a 1,500-token cap, and it covers only 34 trigger lines. A user asks for a playbook by describing the task, not by naming an id. The model must map "walk through this pull request diff visually" to `pr-canvas` with text it never sees. The host `skill` tool resolves exact ids only, so a guess fails and costs a turn.
+Spectre ships 95 skills, and a session prompt cannot carry every description. The push catalog costs 1,499 tokens against a 1,500-token cap, and it covers only 34 trigger lines. A user asks for a playbook by describing the task, not by naming an id. The model must map "walk through this pull request diff visually" to `pr-canvas` with text it never sees. The host `skill` tool resolves exact ids only, so a guess fails and costs a turn.
 
 ## 2. Mental model
 
@@ -274,7 +274,7 @@ bun -e 'import { Effect } from "effect"; const { load } = await import("./skills
 ```sh
 bun -e 'import { Effect } from "effect"; const { load } = await import("./skills/definitions/index.ts"); const { renderCatalog, catalogTokens } = await import("./skills/catalog.ts"); const all = await Effect.runPromise(load()); const count = (f) => all.filter(f).length; console.log(all.length, count((s) => s.catalog.tier === "push"), count((s) => s.catalog.tier === "hub"), count((s) => s.catalog.tier === "pull")); console.log(catalogTokens(renderCatalog(all)));'
 # 95 34 3 58
-# 1500
+# 1499
 ```
 
 ```sh

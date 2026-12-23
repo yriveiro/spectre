@@ -11,7 +11,7 @@ import {
   type StackContext,
 } from "../detect";
 
-const TOOLCHAIN = /\btoolchain\s*:\s*"([^"]+)"/;
+const TOOLCHAIN = /^[ \t]*toolchain[ \t]*:[ \t]*"([^"\n]+)"/m;
 const WORKSPACE = "workspace.blood";
 const PACKAGE = "package.blood";
 

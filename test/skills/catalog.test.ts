@@ -81,7 +81,7 @@ describe("renderCatalog", () => {
     expect(lines.slice(0, 8)).toEqual([
       "## Spectre skill catalog",
       "",
-      "Load any matching skill on demand with `skill({ id })` (exact ID as written; skip if none fits).",
+      "Load a skill with `skill({ id })` (exact ID; skip if none fits).",
       "",
       "Principles & checks (3):",
       "- `communication`: message shape",
@@ -352,5 +352,17 @@ describe("skill tool contract", () => {
     await Effect.runPromise(handler(spectreEvent));
     expect(spectreEvent.tools.skill?.description).toBe(SKILL_TOOL_DESCRIPTION);
     expect(idDescriptionOf(spectreEvent)).toBe(SKILL_ID_DESCRIPTION);
+  });
+});
+
+describe("rendered catalog coverage", () => {
+  test("every registered skill id appears in the rendered catalog", async () => {
+    const skills = await Effect.runPromise(load());
+    const rendered = renderCatalog(skills);
+    const missing = skills
+      .map((skill) => skill.id as string)
+      .filter((id) => !rendered.includes(`\`${id}\``));
+
+    expect(missing).toEqual([]);
   });
 });

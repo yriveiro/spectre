@@ -135,7 +135,7 @@ Registration happens once per project instance inside `tools.update`. The factor
 
 ```sh
 bun test test/tools/stack-profile.test.ts
-# 22 pass, 0 fail
+# 24 pass, 0 fail
 ```
 
 ```sh

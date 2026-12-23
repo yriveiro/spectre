@@ -326,14 +326,14 @@ console.log("autoinvoke-false", definitions.filter((d) => d.autoinvoke === false
 # count 95
 # push 33 1 hub 3
 # pull 31 6 3 6 4 8
-# cap 1500 tokens 1500 chars 5998 longest 98
+# cap 1500 tokens 1499 chars 5994 longest 98
 # preload effect-best-practices solidjs-best-practices
 # autoinvoke-false 94
 ```
 
 ```sh
 bun test test/skills/catalog.test.ts test/skills/ripwire-autoinvoke.test.ts test/tools/skills.test.ts
-# 32 pass, 0 fail, 232 expect() calls
+# 33 pass, 0 fail, 233 expect() calls
 ```
 
 ```sh

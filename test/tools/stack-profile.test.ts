@@ -396,3 +396,36 @@ describe("detector failure degradation", () => {
     }
   });
 });
+
+describe("Blood toolchain pin parsing", () => {
+  test("skips a commented-out toolchain pin", async () => {
+    const root = await workspace({
+      "workspace.blood": 'Workspace {\n    // toolchain: "0.0.18"\n    toolchain: "0.0.19"\n}\n',
+    });
+    try {
+      const result = await run(root, {});
+
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.version.declared).toBe("0.0.19");
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("does not read a toolchain value across lines", async () => {
+    const root = await workspace({
+      "package.blood":
+        'Package {\n    name: "app"\n    toolchain: "0.0.19\n    version: "1.2.3"\n}\n',
+    });
+    try {
+      const result = await run(root, {});
+
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.version.declared).toBeUndefined();
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
