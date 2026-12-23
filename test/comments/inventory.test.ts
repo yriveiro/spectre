@@ -346,6 +346,14 @@ describe("c and c++", () => {
       "main.hcl:3 comment /* block note */",
     ]);
   });
+
+  test("inventories line and doc comments in Blood sources", async () => {
+    expect(
+      await scan({
+        "main.blood": "// entry\n/// doc\nfn main() -> u8 { 0 }\n",
+      }),
+    ).toEqual(["main.blood:1 comment // entry", "main.blood:2 doc /// doc"]);
+  });
 });
 
 describe("python docstrings", () => {

@@ -959,6 +959,11 @@ export const tuned: ReadonlyArray<Row> = [
     label: "playbook-shipping",
     provenance: "judged",
   },
+  {
+    prompt: "blood test keeps failing on a mut borrow in the blob store",
+    label: "blood-best-practices",
+    provenance: "judged",
+  },
 ];
 
 export const heldOut: ReadonlyArray<Row> = [

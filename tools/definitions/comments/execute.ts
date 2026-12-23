@@ -43,6 +43,7 @@ const REGISTRY: ReadonlyArray<readonly [Style, ReadonlyArray<string>]> = [
       ".dart",
       ".zig",
       ".proto",
+      ".blood",
     ],
   ],
   [

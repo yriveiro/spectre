@@ -69,6 +69,7 @@ export interface StackContext {
   readonly manifest: Manifest | undefined;
   readonly paths: ReadonlyArray<string>;
   readonly tsPaths: ReadonlyArray<string>;
+  readonly bloodPaths: ReadonlyArray<string>;
   readonly noPaths: boolean;
   readonly registered: ReadonlySet<string>;
   readonly reportProblem: ReportProblem;
@@ -92,11 +93,7 @@ export const statFile = (path: string) =>
     return attempted._tag === "Success" ? attempted.success : attempted.failure;
   });
 
-export const readJson = <T>(
-  path: string,
-  limit: number,
-  label: string = path,
-): Effect.Effect<ReadResult<T>> =>
+const readBody = (path: string, limit: number, label: string): Effect.Effect<ReadResult<string>> =>
   Effect.gen(function* () {
     const file = Bun.file(path);
     const stat = yield* statFile(path);
@@ -117,8 +114,25 @@ export const readJson = <T>(
     );
     const body = bodyAttempt._tag === "Success" ? bodyAttempt.success : bodyAttempt.failure;
     if (body instanceof Error) return { status: "unreadable", detail: body.message };
+    return { status: "ok", value: body };
+  });
+
+export const readText = (
+  path: string,
+  limit: number,
+  label: string = path,
+): Effect.Effect<ReadResult<string>> => readBody(path, limit, label);
+
+export const readJson = <T>(
+  path: string,
+  limit: number,
+  label: string = path,
+): Effect.Effect<ReadResult<T>> =>
+  Effect.gen(function* () {
+    const body = yield* readBody(path, limit, label);
+    if (body.status !== "ok") return body;
     const parsed = yield* Effect.result(
-      Effect.try({ try: () => JSON.parse(body) as T, catch: (cause) => cause }),
+      Effect.try({ try: () => JSON.parse(body.value) as T, catch: (cause) => cause }),
     );
     if (parsed._tag === "Failure")
       return { status: "invalid", detail: `${label} is not valid JSON` };
@@ -200,6 +214,8 @@ export const installedVersion = Effect.fn("spectre.stackProfile.installedVersion
 
 export const isTypeScriptPath = (path: string): boolean =>
   path.endsWith(".ts") || path.endsWith(".tsx");
+
+export const isBloodPath = (path: string): boolean => path.endsWith(".blood");
 
 export const mappedId = (
   id: string,

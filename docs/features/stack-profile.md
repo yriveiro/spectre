@@ -3,9 +3,9 @@ feature: stack-profile
 title: Workspace stack resolution and playbook selection
 description: Resolve workspace manifests and touched paths to stack skills, principles, and oracles
 status: built
-owner: tools/definitions/stack-profile/index.ts, tools/definitions/stack-profile/execute.ts, tools/definitions/stack-profile/detect.ts, tools/definitions/stack-profile/stacks/index.ts, skills/definitions/playbook-resolve-issue/index.ts, skills/definitions/playbook-resolve-issue/SKILL.md
+owner: tools/definitions/stack-profile/index.ts, tools/definitions/stack-profile/execute.ts, tools/definitions/stack-profile/detect.ts, tools/definitions/stack-profile/stacks/blood.ts, tools/definitions/stack-profile/stacks/index.ts, skills/definitions/playbook-resolve-issue/index.ts, skills/definitions/playbook-resolve-issue/SKILL.md
 opencode: 2.6.7
-verified: 2026-12-09
+verified: 2026-12-23
 issues: none
 ---
 
@@ -37,16 +37,16 @@ An issue arrives with a symptom and a guess about the stack. The agent may load 
 
 | Term | Meaning |
 | --- | --- |
-| Signal | A manifest entry, a `tsconfig.json`, or a supplied path extension that suggests a stack. |
+| Signal | A manifest entry, a `tsconfig.json`, `package.blood` or `workspace.blood`, or a supplied path extension that suggests a stack. |
 | Row | One detected stack with its version, confidence, skill id, principles, oracle, and evidence. |
 | Confidence | `detected` when a manifest proves the stack and the paths are in its language, or when no paths were supplied. `inferred` when only a path extension suggests it. |
-| Oracle | The file or command that settles the API shape, such as `node_modules/effect/dist/<Module>.d.ts`. |
+| Oracle | The file or command that settles the API shape, such as `node_modules/effect/dist/<Module>.d.ts` or `blood show --docs`. |
 | Unknown | A supplied path that matched no row or fell outside the workspace. |
 | Problem | A partial read or mapping failure that the caller must see instead of treating it as a clean profile. |
 
 ```mermaid Architecture
 flowchart TD
-  Call["tools.spectre.stackProfile({ paths })"] --> Manifest["read package.json"]
+  Call["tools.spectre.stackProfile({ paths })"] --> Manifest["read package.json and Blood manifests"]
   Call --> Paths["resolve supplied paths"]
   Manifest --> Detectors["run the detector registry"]
   Paths --> Detectors
@@ -55,7 +55,7 @@ flowchart TD
   Detectors --> Problems["problems"]
 ```
 
-The call reads `package.json` once. It resolves each supplied path against the workspace and checks that the path is a file inside that workspace. A path outside the workspace, or a directory, goes to `unknown` and the directory also goes to `problems`. The manifest and the accepted paths feed a fixed registry of detectors: TypeScript, Effect, SolidJS, Elysia, and the OpenCode plugin. Each detector returns a row only when its signal is present. The rows deduplicate by language and framework, and the call sorts `detected` rows before `inferred` rows. A mapped skill or principle id is checked against the live skill registry. An id that no definition owns is dropped and reported in `problems`. The result is advisory. The caller still confirms the API against the oracle and the installed version.
+The call reads `package.json` once and, when present, `workspace.blood` and `package.blood`. It resolves each supplied path against the workspace and checks that the path is a file inside that workspace. A path outside the workspace, or a directory, goes to `unknown` and the directory also goes to `problems`. The manifest and the accepted paths feed a fixed registry of detectors: TypeScript, Effect, SolidJS, Elysia, the OpenCode plugin, and Blood. Each detector returns a row only when its signal is present. A Blood row is detected from either Blood manifest or inferred from a supplied `.blood` path, and its declared version is the manifest's `toolchain` pin. The rows deduplicate by language and framework, and the call sorts `detected` rows before `inferred` rows. A mapped skill or principle id is checked against the live skill registry. An id that no definition owns is dropped and reported in `problems`. The result is advisory. The caller still confirms the API against the oracle and the installed version.
 
 ## 3. How it integrates with OpenCode
 
@@ -82,6 +82,8 @@ profile.problems; // unreadable manifests, failed detectors, missing mapped ids
 
 Read `rows` first. Each row names the `skill` id to load, the `principles` to apply, and the `oracle` to read before writing code. A row with no `skill` still carries principles, so the caller can apply the language rules even when no stack skill exists. Read `unknown` next. A supplied path in that list did not contribute to the profile. Read `problems` last. A non-empty list means the profile is partial, and the caller must say so rather than treat the result as clean.
 
+A Blood project profiles a `Blood` row with skill `blood-best-practices` from `workspace.blood` or `package.blood`, or from a supplied `.blood` path. The row reads `toolchain` as the declared version.
+
 The `playbook-resolve-issue` playbook is the main caller. Phase D passes the paths the issue touches. Phase F loads every `rows[].skill` and applies every `rows[].principles` leaf. A profile with no rows falls back to `typescript-best-practices` plus the general principles.
 
 ## 5. Contract
@@ -94,7 +96,7 @@ The `playbook-resolve-issue` playbook is the main caller. Phase D passes the pat
 
 | Name | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `paths` | `string[]` | no | Workspace-relative or absolute paths that scope relevance. Omit to profile the manifests alone. |
+| `paths` | `string[]` | no | Workspace-relative or absolute paths that scope relevance. A `.ts` or `.tsx` path can infer TypeScript and a `.blood` path infers Blood from the extension. Omit to profile the manifests alone. |
 
 - **Returns:** `{ status: "profiled", rows, unknown, problems }`. `status` is always `profiled`. A partial read is data in `problems`, not a failed call.
 
@@ -121,6 +123,7 @@ Registration happens once per project instance inside `tools.update`. The factor
 | --- | --- | --- |
 | `package.json` is invalid JSON | `problems` names the file, and the TypeScript detector still runs from `tsconfig.json` | Fix the manifest, then call again. |
 | A manifest exceeds 256 KiB | `problems` names the file and the cap | Profile the rest, or reduce the manifest. |
+| A Blood manifest is oversized or unreadable | `problems` names the file and the cap, and the Blood row still appears with no declared version | reduce the manifest, or fix its permissions. |
 | A dependency version is not a string | `problems` names the package, and the row omits `declared` | Fix the manifest value. |
 | An installed package manifest is corrupt or oversized | `problems` names the install path, and the row omits `installed` | Reinstall the package, or fix the lockfile. |
 | A supplied path is a directory | `problems` names the path, and `unknown` lists it | Pass a file path, not a directory. |
@@ -132,12 +135,12 @@ Registration happens once per project instance inside `tools.update`. The factor
 
 ```sh
 bun test test/tools/stack-profile.test.ts
-# 17 pass, 0 fail
+# 22 pass, 0 fail
 ```
 
 ```sh
 bun test test/tools/catalog-routing.test.ts test/tools/reachable.test.ts test/tools/schema-boundary.test.ts
-# 52 pass, 0 fail
+# 54 pass, 0 fail
 ```
 
 ```sh
@@ -145,16 +148,16 @@ bun run docs.check -- docs/features/stack-profile.md
 # docs check: 1 page(s) pass frontmatter, headings, gap tables, mermaid, links, references, citations, length, and prose
 ```
 
-The Mermaid fence renders through `pele` in `bun run docs.check`. `test/tools/stack-profile.test.ts` exercises the failure rows above. The cases cover invalid JSON, an oversized manifest, a non-string version, a corrupt installed manifest, a directory path, an outside path, and the schema boundary. The catalog and reachability tests pin the tool's registration and its Code Mode path.
+The Mermaid fence renders through `pele` in `bun run docs.check`. `test/tools/stack-profile.test.ts` exercises the failure rows above. The cases cover invalid JSON, an oversized manifest, a non-string version, a corrupt installed manifest, a directory path, an outside path, and the schema boundary. They also cover a Blood manifest pin, Blood path inference, a directory named `package.blood`, and an oversized Blood manifest. The catalog and reachability tests pin the tool's registration and its Code Mode path.
 
 ## 9. Gaps and friction
 
-None measured. The tool is read-only, registers through `ctx.tool.transform`, reuses the Solid detector, and reports a partial read as data. The only external reads are `package.json`, `tsconfig.json`, and the literal `node_modules` package metadata under the workspace. A supplied path is checked against the workspace and then only `stat`ed, so it cannot reach a content read.
+None measured. The tool is read-only, registers through `ctx.tool.transform`, reuses the Solid detector, and reports a partial read as data. The only external reads are `package.json`, `tsconfig.json`, `workspace.blood`, and `package.blood`. It also reads the literal `node_modules` package metadata under the workspace. A supplied path is checked against the workspace and then only `stat`ed, so it cannot reach a content read.
 
 ## 10. References
 
 - **Entry points:** `tools/definitions/stack-profile/index.ts:10`, `skills/definitions/playbook-resolve-issue/SKILL.md:92`
-- **Internals:** `tools/definitions/stack-profile/detect.ts:95`, `tools/definitions/stack-profile/detect.ts:133`, `tools/definitions/stack-profile/stacks/index.ts:9`
+- **Internals:** `tools/definitions/stack-profile/detect.ts:126`, `tools/definitions/stack-profile/detect.ts:147`, `tools/definitions/stack-profile/stacks/index.ts:10`
 - **Tests:** `test/tools/stack-profile.test.ts`, `test/tools/catalog-routing.test.ts`, `test/tools/reachable.test.ts`, `test/tools/schema-boundary.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:74`, `packages/schema/src/tool.ts:147`
 - **Related:** [Tool registration](./tools-system.md), [Solid version detection](./solidjs.md), [Skill registration](./skills-system.md)

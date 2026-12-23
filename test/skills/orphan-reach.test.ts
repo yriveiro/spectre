@@ -15,6 +15,7 @@ const rowLabels = (label: string, known: ReadonlySet<string>): ReadonlyArray<str
 
 const ZERO_INBOUND = [
   "automate-me",
+  "blood-best-practices",
   "bro",
   "elysia-best-practices",
   "opencode-platform",

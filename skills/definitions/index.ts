@@ -3,6 +3,7 @@ import { architect } from "./architect";
 import { arena } from "./arena";
 import { automateMe } from "./automate-me";
 import { blastRadius } from "./blast-radius";
+import { bloodBestPractices } from "./blood-best-practices";
 import { bro } from "./bro";
 import { canvas } from "./canvas";
 import { codeHygiene } from "./code-hygiene";
@@ -119,6 +120,7 @@ export const definitions: ReadonlyArray<Definition> = [
   teach,
   technicalWriting,
   writeTheDocs,
+  bloodBestPractices,
   typescriptBestPractices,
   effectBestPractices,
   elysiaBestPractices,
