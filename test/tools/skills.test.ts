@@ -55,13 +55,13 @@ describe("tools.spectre.skills description states its scope", () => {
 });
 
 describe("tools.spectre.skills execution", () => {
-  test("default list returns all 57 pull-tier skills (31 playbooks + 26 domain) sorted alphabetically", async () => {
+  test("default list returns all 58 pull-tier skills (31 playbooks + 27 domain) sorted alphabetically", async () => {
     const out = await run({});
     expect(out.status).toBe("listed");
     if (out.status !== "listed") return;
 
     expect(out.tier).toBe("pull");
-    expect(out.count).toBe(57);
+    expect(out.count).toBe(58);
     expect(out.items[0]?.id).toBe("architect");
     expect(out.items.map((item) => item.tier).every((tier) => tier === "pull")).toBe(true);
   });
@@ -71,6 +71,7 @@ describe("tools.spectre.skills execution", () => {
     expect(stackOut.status).toBe("listed");
     if (stackOut.status === "listed") {
       expect(stackOut.items.map((item) => item.id)).toEqual([
+        "blood-best-practices",
         "effect-best-practices",
         "elysia-best-practices",
         "opencode-platform",

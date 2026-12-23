@@ -238,6 +238,88 @@ describe("stackProfile resolves the workspace stack", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  test("a Blood workspace with a toolchain pin returns a Blood row and no unknown", async () => {
+    const root = await workspace({
+      "workspace.blood": 'Workspace {\n    members: ["app"]\n    toolchain: "0.0.19"\n}\n',
+      "app/main.blood": "fn main() -> u8 { 0 }\n",
+    });
+    try {
+      const result = await run(root, { paths: ["app/main.blood"] });
+
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.skill).toBe("blood-best-practices");
+      expect(blood?.version.declared).toBe("0.0.19");
+      expect(blood?.confidence).toBe("detected");
+      expect(blood?.principles).toContain("principle-type-system-discipline");
+      expect(blood?.principles).toContain("principle-verification");
+      expect(blood?.evidence.map((item) => item.file)).toContain("workspace.blood");
+      expect(blood?.evidence.map((item) => item.file)).toContain("app/main.blood");
+      expect(result.unknown).toEqual([]);
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a package.blood manifest proves Blood without a supplied path", async () => {
+    const root = await workspace({ "package.blood": 'Package { name: "app" }\n' });
+    try {
+      const result = await run(root, {});
+
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.skill).toBe("blood-best-practices");
+      expect(blood?.confidence).toBe("detected");
+      expect(blood?.version).toEqual({});
+      expect(blood?.evidence.map((item) => item.file)).toEqual(["package.blood"]);
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a .blood path without a manifest infers Blood", async () => {
+    const root = await workspace({ "src/main.blood": "fn main() -> u8 { 0 }\n" });
+    try {
+      const result = await run(root, { paths: ["src/main.blood"] });
+
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.skill).toBe("blood-best-practices");
+      expect(blood?.confidence).toBe("inferred");
+      expect(result.unknown).toEqual([]);
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a directory named package.blood is a problem, not a manifest", async () => {
+    const root = await workspace();
+    await mkdir(join(root, "package.blood"), { recursive: true });
+    try {
+      const result = await run(root, {});
+      expect(result.problems).toContain("package.blood is not a file");
+      expect(result.rows).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("an oversized Blood manifest is a problem and keeps the row", async () => {
+    const root = await workspace({
+      "package.blood": `Package { name: "app" }\n//${"a".repeat(300_000)}`,
+    });
+    try {
+      const result = await run(root, {});
+      expect(result.problems.join(" ")).toContain("package.blood");
+      expect(result.problems.join(" ")).toContain("cap 262144");
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.skill).toBe("blood-best-practices");
+      expect(blood?.version.declared).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("optionalKey wire boundary", () => {
@@ -309,6 +391,39 @@ describe("detector failure degradation", () => {
       ).toBe(true);
       expect(result.rows.map((row) => row.language)).toContain("TypeScript");
       expect(result.rows.some((row) => row.framework === "SolidJS")).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Blood toolchain pin parsing", () => {
+  test("skips a commented-out toolchain pin", async () => {
+    const root = await workspace({
+      "workspace.blood": 'Workspace {\n    // toolchain: "0.0.18"\n    toolchain: "0.0.19"\n}\n',
+    });
+    try {
+      const result = await run(root, {});
+
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.version.declared).toBe("0.0.19");
+      expect(result.problems).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("does not read a toolchain value across lines", async () => {
+    const root = await workspace({
+      "package.blood":
+        'Package {\n    name: "app"\n    toolchain: "0.0.19\n    version: "1.2.3"\n}\n',
+    });
+    try {
+      const result = await run(root, {});
+
+      const blood = result.rows.find((row) => row.language === "Blood");
+      expect(blood?.version.declared).toBeUndefined();
+      expect(result.problems).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

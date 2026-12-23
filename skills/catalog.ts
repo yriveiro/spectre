@@ -78,7 +78,7 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
   const lines: Array<string> = [
     "## Spectre skill catalog",
     "",
-    "Load any matching skill on demand with `skill({ id })` (exact ID as written; skip if none fits).",
+    "Load a skill with `skill({ id })` (exact ID; skip if none fits).",
     "",
     `Principles & checks (${disciplines.length}):`,
     ...disciplines.map((skill) => `- \`${skill.id}\`: ${skill.catalog.trigger}`),
@@ -90,7 +90,7 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     "",
     `Playbooks (${playbooks.length}) & pull skills (${pullOther} + ${hubs} hubs): \`tools.spectre.skills({action:"route",task})\` → \`skill({id})\`:`,
     playbookLine(playbooks),
-    "- `stack`: Effect 4.1 (`effect-best-practices`), Elysia (`elysia-best-practices`), SolidJS (`solidjs-best-practices`), TypeScript (`typescript-best-practices`), OpenCode 2.6 (`opencode-platform`).",
+    "- `stack`: Blood (`blood-best-practices`), Effect (`effect-best-practices`), Elysia (`elysia-best-practices`), SolidJS (`solidjs-best-practices`), TypeScript (`typescript-best-practices`), OpenCode 2.6 (`opencode-platform`).",
     "- `visual`: interactive HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",
     "- `verification`: failing-test-first (`tdd`), impact checks (`blast-radius`), app verification (`create-verification-skill`, `maintain-verification-skill`).",
     "- `design`: architecture (`architect`), multi-model design (`arena`), adversarial review (`interrogate`), parallel fan-out (`swarm`), ad-hoc plans (`figure-it-out`), decision ledger (`show-me-your-work`).",

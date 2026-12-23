@@ -1,5 +1,6 @@
 import type { Effect } from "effect";
 import type { Row, StackContext } from "../detect";
+import { bloodStack } from "./blood";
 import { effectStack } from "./effect";
 import { elysiaStack } from "./elysia";
 import { opencodeStack } from "./opencode";
@@ -12,4 +13,5 @@ export const DETECTORS: ReadonlyArray<(context: StackContext) => Effect.Effect<R
   solidjsStack,
   elysiaStack,
   opencodeStack,
+  bloodStack,
 ];

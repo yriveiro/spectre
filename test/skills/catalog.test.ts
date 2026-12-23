@@ -81,7 +81,7 @@ describe("renderCatalog", () => {
     expect(lines.slice(0, 8)).toEqual([
       "## Spectre skill catalog",
       "",
-      "Load any matching skill on demand with `skill({ id })` (exact ID as written; skip if none fits).",
+      "Load a skill with `skill({ id })` (exact ID; skip if none fits).",
       "",
       "Principles & checks (3):",
       "- `communication`: message shape",
@@ -121,7 +121,7 @@ const PROSE_TERMS: ReadonlySet<string> = new Set([
 ]);
 
 describe("registered catalog invariants", () => {
-  test("partitions all 94 skills into 34 push (33 leaf + 1 communication), 3 hub, and 57 pull (31 playbook + 26 domain)", async () => {
+  test("partitions all 95 skills into 34 push (33 leaf + 1 communication), 3 hub, and 58 pull (31 playbook + 27 domain)", async () => {
     const skills = await Effect.runPromise(load());
     const leaves = skills.filter(
       (s) => s.catalog.tier === "push" && s.catalog.group === "leaf",
@@ -146,17 +146,17 @@ describe("registered catalog invariants", () => {
       domainPull,
       notALeaf: notALeaf.size,
     }).toEqual({
-      total: 94,
+      total: 95,
       leaves: 33,
       comm: 1,
       hubs: 3,
       playbooks: 31,
-      domainPull: 26,
-      notALeaf: 61,
+      domainPull: 27,
+      notALeaf: 62,
     });
   });
 
-  test("partitions the 33 leaves and 26 domain pull skills by named leaf and category", async () => {
+  test("partitions the 33 leaves and 27 domain pull skills by named leaf and category", async () => {
     const skills = await Effect.runPromise(load());
     const leaves = skills.filter(
       (skill) => skill.catalog.tier === "push" && skill.catalog.group === "leaf",
@@ -184,7 +184,7 @@ describe("registered catalog invariants", () => {
     expect(domainCounts).toEqual({
       design: 6,
       writing: 8,
-      stack: 5,
+      stack: 6,
       verification: 4,
       visual: 3,
     });
@@ -352,5 +352,17 @@ describe("skill tool contract", () => {
     await Effect.runPromise(handler(spectreEvent));
     expect(spectreEvent.tools.skill?.description).toBe(SKILL_TOOL_DESCRIPTION);
     expect(idDescriptionOf(spectreEvent)).toBe(SKILL_ID_DESCRIPTION);
+  });
+});
+
+describe("rendered catalog coverage", () => {
+  test("every registered skill id appears in the rendered catalog", async () => {
+    const skills = await Effect.runPromise(load());
+    const rendered = renderCatalog(skills);
+    const missing = skills
+      .map((skill) => skill.id as string)
+      .filter((id) => !rendered.includes(`\`${id}\``));
+
+    expect(missing).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import type { AbsolutePath } from "@opencode/schema/schema";
 import { Effect, Schema } from "effect";
 import { definitions } from "../../../skills/definitions";
 import {
+  isBloodPath,
   isTypeScriptPath,
   MANIFEST_BYTES,
   MAX_EVIDENCE,
@@ -25,7 +26,7 @@ export const Input = Schema.Struct({
     }),
   ).annotate({
     description:
-      "Paths the change touches. A `.ts` or `.tsx` path can infer TypeScript without a manifest; omit to profile manifests alone.",
+      "Paths the change touches. A `.ts` or `.tsx` path can infer TypeScript, and a `.blood` path infers Blood, without a manifest; omit to profile manifests alone.",
   }),
 });
 
@@ -136,6 +137,7 @@ export const executeStackProfile = (directory: AbsolutePath) =>
       manifest,
       paths,
       tsPaths: paths.filter(isTypeScriptPath),
+      bloodPaths: paths.filter(isBloodPath),
       noPaths: requested.length === 0,
       registered: new Set(definitions.map((definition) => definition.id)),
       reportProblem,
@@ -148,7 +150,7 @@ export const executeStackProfile = (directory: AbsolutePath) =>
     }
 
     for (const entry of supplied) {
-      if (!isTypeScriptPath(entry.path)) reportUnknown(entry.raw);
+      if (!isTypeScriptPath(entry.path) && !isBloodPath(entry.path)) reportUnknown(entry.raw);
     }
 
     const output: typeof Output.Type = {
