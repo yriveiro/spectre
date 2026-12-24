@@ -1929,6 +1929,16 @@ describe("the routing cursor survives a dialog remount", () => {
   });
 });
 
+const clearTuiRuntimeCache = () => {
+  const root = Bun.resolveSync(`${import.meta.dir}/../../tui/index.tsx`, import.meta.dir).replace(
+    /\/index\.tsx$/,
+    "",
+  );
+  for (const key of Object.keys(require.cache)) {
+    if (key.startsWith(`${root}/`)) delete require.cache[key];
+  }
+};
+
 describe("the entrypoint opens the modal under the host's runtime plugin loader", () => {
   test("running the opener opens the provider submodal when unavailable and opens the modal with xlarge size when available", async () => {
     expect(isProviderAvailable("opencode-go", models)).toBe(false);
@@ -1980,32 +1990,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
     );
 
     const path = `${import.meta.dir}/../../tui`;
-    for (const file of [
-      "index.tsx",
-      "render.ts",
-      "routing/page.tsx",
-      "routing/controls.tsx",
-      "routing/controls-effort.tsx",
-      "routing/controls-crosscheck.tsx",
-      "routing/controls-provider.tsx",
-      "routing/controls-profiles.tsx",
-      "routing/controls-preview.tsx",
-      "routing/data.ts",
-      "routing/controller.tsx",
-      "routing/controller-sidebar.tsx",
-      "routing/controller-composer.tsx",
-      "routing/controller-modal.tsx",
-      "routing/page-types.ts",
-      "routing/badges.tsx",
-      "routing/focus.ts",
-      "routing/list-modal.tsx",
-      "routing/page-modal.tsx",
-      "routing/page-bands.tsx",
-      "routing/page-sections.tsx",
-      "tools/index.tsx",
-    ]) {
-      delete require.cache[Bun.resolveSync(`${path}/${file}`, import.meta.dir)];
-    }
+    clearTuiRuntimeCache();
 
     const mod = (await import(Bun.pathToFileURL(`${path}/index.tsx`).href)) as {
       default: { setup: (ctx: unknown) => Promise<void> };
@@ -2420,6 +2405,7 @@ describe("the entrypoint opens the modal under the host's runtime plugin loader"
   });
 
   afterEach(() => {
+    clearTuiRuntimeCache();
     Bun.plugin.clearAll();
   });
 

@@ -18,6 +18,7 @@
   },
   "include": [
     "index.ts",
+    "rpc.ts",
     "version.ts",
     "tui",
     "agents",

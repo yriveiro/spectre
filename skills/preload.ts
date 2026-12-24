@@ -75,10 +75,10 @@ const byteLength = (text: string): number => encoder.encode(text).length;
 
 const countLines = (text: string): number => (text.length === 0 ? 0 : text.split("\n").length);
 
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+export const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   Predicate.isObject(value) && !Array.isArray(value);
 
-const catchNonInterrupt =
+export const catchNonInterrupt =
   <A2>(fallback: (cause: Cause.Cause<unknown>) => Effect.Effect<A2>) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | A2, never, R> =>
     Effect.catchCause(effect, (cause) =>
@@ -772,7 +772,7 @@ const collectAdmittedEntries = (
   return entries;
 };
 
-const guardHook = (label: string, run: Effect.Effect<void, unknown>): Effect.Effect<void> =>
+export const guardHook = (label: string, run: Effect.Effect<void, unknown>): Effect.Effect<void> =>
   run.pipe(catchNonInterrupt((cause) => Effect.logWarning(label, { cause }).pipe(Effect.asVoid)));
 
 const handleToolAfter = (
