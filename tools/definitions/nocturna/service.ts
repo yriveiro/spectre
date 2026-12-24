@@ -438,11 +438,12 @@ const scanWindowSessions = (
     let skippedAnalyzed = 0;
     let rawScanned = 0;
     let cursor: Session.ListCursor | undefined;
+    const seen = new Set<string>();
 
     while (rawScanned < MAX_SCAN_ROWS) {
       const page = yield* Effect.result(
         ctx.session.list({
-          project: ctx.location.project.id,
+          directory: ctx.location.directory,
           order: "desc",
           limit: PAGE_SIZE,
           ...(cursor === undefined ? {} : { cursor }),
@@ -459,13 +460,12 @@ const scanWindowSessions = (
       }
 
       rawScanned += page.success.data.length;
-      const step = partitionWindowPage(
-        page.success.data,
-        cutoffAt,
-        caller,
-        ledger,
-        includeAnalyzed,
-      );
+      const rows = page.success.data.filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+      const step = partitionWindowPage(rows, cutoffAt, caller, ledger, includeAnalyzed);
       pending.push(...step.pending);
       scannedInWindow += step.inWindow;
       skippedAnalyzed += step.skipped;
@@ -786,8 +786,14 @@ const resolveProjectSession = (
     if (parsed === undefined) return undefined;
     const infoRes = yield* Effect.result(ctx.session.get({ sessionID: parsed }));
     if (Result.isFailure(infoRes)) return undefined;
-    if (infoRes.success.projectID !== ctx.location.project.id) return undefined;
-    return infoRes.success;
+    const info = infoRes.success;
+    if (
+      info.projectID !== ctx.location.project.id &&
+      info.location.directory !== ctx.location.directory
+    ) {
+      return undefined;
+    }
+    return info;
   });
 
 const activeTokens = (info: Session.Info): number =>
