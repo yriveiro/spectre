@@ -66,7 +66,7 @@ flowchart TD
   P -->|"allow"| R["PapercutsService.summarize"]
 ```
 
-Dispatch reads `input.action` and falls through to `collect` when the field is absent (`tools/definitions/nocturna/service.ts:1058`). Collect lists sessions newest first, one hundred per page, and stops at the cutoff or the scan cap (`tools/definitions/nocturna/service.ts:438`). Each row passes the exclusion filter, then the ledger watermark test (`tools/definitions/nocturna/service.ts:397`). Sessions with a watermark at or above `updatedAt` become `skippedAnalyzed`. The rest become pending and reach `ctx.session.context` through `digestBatch` (`tools/definitions/nocturna/service.ts:810`). A failed context read lands the ID in `unreadable` and the batch continues. A successful read yields a digest plus reconciled skill telemetry. Aggregates reduce the batch into totals, twenty tools, twenty skills, twenty co-use pairs, and coverage counts. The papercut gate then decides between the cross-project rollup and `status: "unavailable"`. Inspect and mark take a short path through `ctx.session.get`, which also proves the session belongs to the current project.
+Dispatch reads `input.action` and falls through to `collect` when the field is absent (`tools/definitions/nocturna/service.ts:1064`). Collect lists sessions newest first, one hundred per page, and stops at the cutoff or the scan cap (`tools/definitions/nocturna/service.ts:438`). Each row passes the exclusion filter, then the ledger watermark test (`tools/definitions/nocturna/service.ts:397`). Sessions with a watermark at or above `updatedAt` become `skippedAnalyzed`. The rest become pending and reach `ctx.session.context` through `digestBatch` (`tools/definitions/nocturna/service.ts:816`). A failed context read lands the ID in `unreadable` and the batch continues. A successful read yields a digest plus reconciled skill telemetry. Aggregates reduce the batch into totals, twenty tools, twenty skills, twenty co-use pairs, and coverage counts. The papercut gate then decides between the cross-project rollup and `status: "unavailable"`. Inspect and mark take a short path through `ctx.session.get`, which also proves the session belongs to the current project.
 
 ## 3. How it integrates with OpenCode
 
@@ -101,7 +101,7 @@ The result carries `sessions`, `totals`, `topTools`, `topSkills`, `skillCoUse`, 
 
 ### Page through older pending sessions
 
-Pending sessions order by failed outcome, then active tokens, then cost, then `updatedAt` (`tools/definitions/nocturna/service.ts:792`). Pass `offset` to continue past the first page:
+Pending sessions order by failed outcome, then active tokens, then cost, then `updatedAt` (`tools/definitions/nocturna/service.ts:798`). Pass `offset` to continue past the first page:
 
 ```ts
 tools.spectre.nocturna({ action: "collect", limit: 10, offset: 10 })
@@ -165,7 +165,7 @@ export const nocturnaTool = (
 | `sessions` | string[] | yes for inspect and mark | none | session IDs, inspect keeps the first 10 after dedupe |
 | `maxChars` | integer | no | 300 | snippet length for inspect, refused outside 80..2000 |
 
-- **Returns / effects:** the tool dispatches on `action` (`tools/definitions/nocturna/service.ts:1058`). `collect` reads storage and sessions and returns:
+- **Returns / effects:** the tool dispatches on `action` (`tools/definitions/nocturna/service.ts:1064`). `collect` reads storage and sessions and returns:
 
 ```ts
 export const CollectedOutput = Schema.Struct({
@@ -196,11 +196,11 @@ export const CollectedOutput = Schema.Struct({
 })
 ```
 
-  Inspect returns `{ status: "inspected", sessions, missing, unreadable }`. Mark returns `{ status: "marked", project, marked, updated, missing, trackedInStorage }` and writes the ledger through `storage.set` (`tools/definitions/nocturna/ledger.ts:80-101`). Collect also prunes expired telemetry before the scan (`tools/definitions/nocturna/service.ts:867`).
+  Inspect returns `{ status: "inspected", sessions, missing, unreadable }`. Mark returns `{ status: "marked", project, marked, updated, missing, trackedInStorage }` and writes the ledger through `storage.set` (`tools/definitions/nocturna/ledger.ts:80-101`). Collect also prunes expired telemetry before the scan (`tools/definitions/nocturna/service.ts:873`).
 
 - **Durable phases:** `execute` is durable through `durableTool` (`tools/definitions/nocturna/index.ts:45`). `make` reads the clock and returns `{ input, now }` before the audit runs, and `work` runs `runNocturna`. The shared phases supply `start`, `wait`, and `cancel`: `wait` reconnects to the running job or runs `runNocturna` again from `data.input` when the job id is absent, and `cancel` drops the job (`tools/jobs.ts:182-201`). The stored work is safe to repeat: the ledger is keyed by `nocturna:<project>` and upserted by session id, so a replayed mark rewrites one entry instead of appending a second (`tools/definitions/nocturna/ledger.ts:80-101`).
 
-- **Errors:** a failed `ctx.session.list` fails the call with `Tool.Error` and the message `Failed to list OpenCode sessions for Nocturna window.` (`tools/definitions/nocturna/service.ts:447`). An unreadable transcript is not an error, it lands in `unreadable`. An unknown or cross-project session ID lands in `missing`. A denied papercut read is not an error, the rollup reports `status: "unavailable"` (`tools/definitions/nocturna/service.ts:837`).
+- **Errors:** a failed `ctx.session.list` fails the call with `Tool.Error` and the message `Failed to list OpenCode sessions for Nocturna window.` (`tools/definitions/nocturna/service.ts:448`). An unreadable transcript is not an error, it lands in `unreadable`. An unknown or cross-project session ID lands in `missing`. A denied papercut read is not an error, the rollup reports `status: "unavailable"` (`tools/definitions/nocturna/service.ts:843`).
 
 ### `nocturna` agent
 
@@ -243,8 +243,8 @@ sequenceDiagram
 
 | Failure | How it surfaces | What recovers |
 | --- | --- | --- |
-| `ctx.session.list` fails | the call fails with `Tool.Error`, no partial output | rerun after the host recovers (`tools/definitions/nocturna/service.ts:447`) |
-| One `ctx.session.context` read fails | the ID appears in `unreadable`, other sessions still digest | no retry (`tools/definitions/nocturna/service.ts:820`) |
+| `ctx.session.list` fails | the call fails with `Tool.Error`, no partial output | rerun after the host recovers (`tools/definitions/nocturna/service.ts:448`) |
+| One `ctx.session.context` read fails | the ID appears in `unreadable`, other sessions still digest | no retry (`tools/definitions/nocturna/service.ts:826`) |
 | Papercut store is corrupt or scan fails | `papercuts.status` is `"unavailable"` with zero counts | local results still return (`tools/definitions/papercuts/service.ts:1169`) |
 | Caller rule denies or asks for papercuts | `"unavailable"` with no prompt | allow rule (`tools/definitions/nocturna/service.ts:340`) |
 | Ledger record does not decode | `openLedger` returns an empty map | next mark rewrites the key (`tools/definitions/nocturna/ledger.ts:28-32`) |
@@ -302,7 +302,7 @@ Checks 1, 2, 4, 6, and 7 return pass. Check 3 passes because `lastPruneByStorage
 ## 10. References
 
 - **Entry points:** `tools/definitions/nocturna/index.ts:40`, `agents/definitions/nocturna.ts:4`, `tools/index.ts:60`
-- **Internals:** `tools/definitions/nocturna/service.ts:841`, `tools/definitions/nocturna/digest.ts:527`, `tools/definitions/nocturna/ledger.ts:22`, `tools/definitions/nocturna/telemetry.ts:1352`, `tools/definitions/nocturna/telemetry-store.ts:5`
-- **Tests:** `test/tools/nocturna.test.ts:234`, `test/tools/nocturna-telemetry.test.ts:250`
+- **Internals:** `tools/definitions/nocturna/service.ts:847`, `tools/definitions/nocturna/digest.ts:527`, `tools/definitions/nocturna/ledger.ts:22`, `tools/definitions/nocturna/telemetry.ts:1352`, `tools/definitions/nocturna/telemetry-store.ts:5`
+- **Tests:** `test/tools/nocturna.test.ts:239`, `test/tools/nocturna-telemetry.test.ts:250`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` lines 28-61, `packages/plugin/src/effect/storage.ts` lines 4-9, `packages/core/src/plugin/host.ts` lines 771-780, `packages/plugin/src/effect/permission.ts` lines 25-33
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)
