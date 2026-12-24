@@ -29,6 +29,7 @@ const NOW = 1_800_000_000_000;
 interface MockSession {
   readonly id: string;
   readonly projectID?: string;
+  readonly directory?: string;
   readonly parentID?: string;
   readonly fork?: {
     readonly sessionID: string;
@@ -76,7 +77,7 @@ const toSessionInfo = (row: MockSession) => ({
   },
   ...(row.title === undefined ? {} : { title: row.title }),
   ...(row.permissions === undefined ? {} : { permissions: row.permissions }),
-  location: { directory: "/repo" },
+  location: { directory: row.directory ?? "/repo" },
 });
 
 const scanMockStore = (
@@ -182,13 +183,17 @@ const makeHost = (initial: ReadonlyArray<MockSession>, options: MockHostOptions 
     session: {
       list: (input?: {
         readonly project?: string;
+        readonly directory?: string;
         readonly limit?: number;
         readonly cursor?: string;
       }) => {
         if (options.failList) return Effect.fail(new Error("server unavailable"));
-        const project = input?.project ?? "proj_spectre";
         const sorted = [...rows.values()]
-          .filter((row) => (row.projectID ?? "proj_spectre") === project)
+          .filter((row) =>
+            input?.directory === undefined
+              ? (row.projectID ?? "proj_spectre") === (input?.project ?? "proj_spectre")
+              : (row.directory ?? "/repo") === input.directory,
+          )
           .toSorted(
             (left, right) => right.updatedAt - left.updatedAt || right.id.localeCompare(left.id),
           );
@@ -387,6 +392,55 @@ describe("tools.spectre.nocturna", () => {
     expect(out.sessions[0]?.telemetryPartial).toBeUndefined();
   });
 
+  test("collects and inspects sessions whose project row differs inside the caller directory", async () => {
+    const { ctx } = makeHost([
+      {
+        id: "ses_current_project",
+        agent: "spectre",
+        updatedAt: NOW - 2 * DAY_MS,
+      },
+      {
+        id: "ses_other_project_same_directory",
+        projectID: "proj_other_row",
+        agent: "spectre",
+        updatedAt: NOW - DAY_MS,
+      },
+      {
+        id: "ses_other_directory",
+        projectID: "proj_other_row",
+        directory: "/other",
+        agent: "spectre",
+        updatedAt: NOW - DAY_MS,
+      },
+    ]);
+    const tool = nocturnaTool(ctx, () => NOW);
+
+    const collected = await Effect.runPromise(tool.execute({ action: "collect" }, callContext()));
+    expect(collected.output?.status).toBe("collected");
+    if (collected.output?.status !== "collected") throw new Error("expected collected");
+    expect(collected.output.scannedInWindow).toBe(2);
+    expect(collected.output.sessions.map((one) => one.id).toSorted()).toEqual([
+      "ses_current_project",
+      "ses_other_project_same_directory",
+    ]);
+
+    const inspected = await Effect.runPromise(
+      tool.execute(
+        {
+          action: "inspect",
+          sessions: ["ses_other_project_same_directory", "ses_other_directory"],
+        },
+        callContext(),
+      ),
+    );
+    expect(inspected.output?.status).toBe("inspected");
+    if (inspected.output?.status !== "inspected") throw new Error("expected inspected");
+    expect(inspected.output.sessions.map((one) => one.id)).toEqual([
+      "ses_other_project_same_directory",
+    ]);
+    expect(inspected.output.missing).toEqual(["ses_other_directory"]);
+  });
+
   test("collect fails with Tool.Error when ctx.session.list fails instead of reporting a clean window", async () => {
     const { ctx } = makeHost([], { failList: true });
     const tool = nocturnaTool(ctx, () => NOW);
@@ -425,7 +479,13 @@ describe("tools.spectre.nocturna", () => {
       [
         { id: "ses_one", agent: "spectre", updatedAt: NOW - 2 * DAY_MS },
         { id: "ses_two", agent: "spectre", updatedAt: NOW - DAY_MS },
-        { id: "ses_foreign", projectID: "proj_other", agent: "spectre", updatedAt: NOW - DAY_MS },
+        {
+          id: "ses_foreign",
+          projectID: "proj_other",
+          directory: "/other",
+          agent: "spectre",
+          updatedAt: NOW - DAY_MS,
+        },
       ],
       { storageDelayMs: 10 },
     );
@@ -512,6 +572,7 @@ describe("tools.spectre.nocturna", () => {
       {
         id: "ses_other",
         projectID: "proj_other",
+        directory: "/other",
         agent: "spectre",
         updatedAt: NOW - DAY_MS,
       },
