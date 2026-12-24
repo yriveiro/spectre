@@ -3,7 +3,7 @@ feature: lifecycle-hooks
 title: Lifecycle hooks
 description: Attach Spectre's session, tool, and event hooks for routing, search, memory, preloads, telemetry, and drift, each gated and scoped.
 status: built
-owner: tools/index.ts, skills/index.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/routing/guard.ts, tools/definitions/search/apply.ts, tools/definitions/search/measure.ts, tools/definitions/brain/inject.ts, tools/definitions/nocturna/telemetry.ts, skills/preload.ts, skills/catalog.ts, skills/definitions/effect-best-practices/watch.ts
+owner: tools/index.ts, skills/index.ts, tools/definitions/worktrees/return/index.ts, tools/definitions/routing/guard.ts, tools/definitions/search/apply.ts, tools/definitions/search/measure.ts, tools/definitions/brain/inject.ts, tools/definitions/nocturna/telemetry.ts, skills/preload.ts, skills/triggers.ts, skills/catalog.ts, skills/definitions/effect-best-practices/watch.ts
 opencode: 2.6.7
 verified: 2026-12-08
 issues: none
@@ -23,11 +23,11 @@ issues: none
 
 | | |
 | --- | --- |
-| Status | built, 20 hook registrations and 2 event subscriptions |
+| Status | built, 22 hook registrations and 2 event subscriptions |
 | OpenCode surface | `ctx.session.hook` (`prompt`, `context`, `compaction`), `ctx.tool.hook` (`execute.before`, `execute.after`), `ctx.event.subscribe`, `ctx.session.instructions.entry`, `ctx.session.get`, `ctx.session.move` |
 | Entry points | none a user calls directly. `spectre.json`, `/effect-align`, and `SPECTRE_SKILL_PRELOAD` change what the hooks decide |
-| Configuration | `spectre.json` is read once at load for the routing catalogue and again per routing event. No hook reads it at registration. `SPECTRE_SKILL_PRELOAD` gates preloads, and `SPECTRE_RIPWIRE` or `PATH` decides `ripwire` auto-invoke (`skills/index.ts:8-10`) |
-| Tests | `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/orient.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts` |
+| Configuration | `spectre.json` is read once at load for the routing catalogue and again per routing event. No hook reads it at registration. `SPECTRE_SKILL_PRELOAD` gates preloads, and `SPECTRE_RIPWIRE` or `PATH` decides `ripwire` auto-invoke (`skills/index.ts:9-11`) |
+| Tests | `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/orient.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/triggers.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts` |
 
 ## 1. Problem
 
@@ -89,7 +89,7 @@ flowchart LR
   EW -->|"subscribe(filesystem.changed)"| EV
 ```
 
-Read the diagram left to right. Every arrow starts at a Spectre attach function and ends at a host surface, so the host owns the call and Spectre owns the body. `session return` registers on `session.prompt` and on `tool.execute.before`, because it must speak at both moments. `brain inject` registers on `session.prompt` and writes through `ctx.session.instructions.entry`. `search catalogue` registers on `session.context`, `search guard` on `tool.execute.before`, and `search measure` on `tool.execute.after`. `routing guard` registers on all four of context, prompt, execute.before, and execute.after. `nocturna telemetry` registers on prompt, context, and execute.after, and subscribes to 15 server event types. `skill tool contract` registers on `session.context`. `skill preload` registers on prompt, context, and compaction, plus execute.after. `effect watch` registers on prompt and subscribes to `filesystem.changed`.
+Read the diagram left to right. Every arrow starts at a Spectre attach function and ends at a host surface, so the host owns the call and Spectre owns the body. `session return` registers on `session.prompt` and on `tool.execute.before`, because it must speak at both moments. `brain inject` registers on `session.prompt` and writes through `ctx.session.instructions.entry`. `search catalogue` registers on `session.context`, `search guard` on `tool.execute.before`, and `search measure` on `tool.execute.after`. `routing guard` registers on all four of context, prompt, execute.before, and execute.after. `nocturna telemetry` registers on prompt, context, and execute.after, and subscribes to 15 server event types. `skill tool contract` registers on `session.context`. `skill preload` registers on prompt, context, and compaction, plus execute.after. `skill trigger guard` registers on prompt and execute.after and writes `spectre.principles` through `ctx.session.instructions.entry`. `effect watch` registers on prompt and subscribes to `filesystem.changed`.
 
 ## 3. How it integrates with OpenCode
 
@@ -97,17 +97,17 @@ Every OpenCode source below is at `v2.6.7`, the pin in `package.json`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
-| `ctx.session.hook("prompt", callback)` | six callbacks: effect drift, skill preload, session return, brain index, routing reset, skill telemetry | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:223-240` |
+| `ctx.session.hook("prompt", callback)` | seven callbacks: effect drift, skill preload, skill trigger guard, session return, brain index, routing reset, skill telemetry | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:223-240` |
 | `ctx.session.hook("context", callback)` | five callbacks: skill tool contract, preload replay, search catalogue, routing shape, telemetry snapshot | same |
 | `ctx.session.hook("compaction", callback)` | two callbacks: preload replay, search orient | same |
 | `ctx.tool.hook("execute.before", callback)` | three callbacks: session return, search guard, routing model check | `packages/plugin/src/effect/tool.ts:25-35` |
-| `ctx.tool.hook("execute.after", callback)` | four callbacks: preload, search measure, routing drift, telemetry | `packages/plugin/src/effect/tool.ts:36-61` |
+| `ctx.tool.hook("execute.after", callback)` | five callbacks: preload, skill trigger guard, search measure, routing drift, telemetry | `packages/plugin/src/effect/tool.ts:36-61` |
 | `ctx.event.subscribe({ types })` | `filesystem.changed` for the effect pin, and 15 server event types for skill telemetry | `packages/plugin/src/effect/event.ts:6-9` |
-| `ctx.session.instructions.entry` | durable per-session text under `spectre.brain`, `spectre.effect-watch`, `spectre.delegation`, `spectre.end-of-work`, and `spectre.orient` | `packages/plugin/src/effect/session.ts:261` |
+| `ctx.session.instructions.entry` | durable per-session text under `spectre.brain`, `spectre.effect-watch`, `spectre.principles`, `spectre.delegation`, `spectre.end-of-work`, and `spectre.orient` | `packages/plugin/src/effect/session.ts:261` |
 
 Every callback arrives as a typed event, so a misspelled field is a compile error. The host types the failure channel per domain, and only `tool.execute.before` may fail, with a `Tool.Error` that rejects the call (`packages/core/src/plugin/hooks.ts:24-34`). Spectre relies on that: a refusal is a failed `execute.before`, never a message the model may ignore.
 
-Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:24-26` registers before `tools/index.ts:94`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:75-92`). Section 6 lists the resulting order.
+Two facts decide the run order. First, `index.ts:34-37` loads agents, then skills, then tools, then commands, so `skills/index.ts:25-28` registers before `tools/index.ts:94`. Second, the host keeps callbacks per event name in an array and awaits them in insertion order (`packages/core/src/plugin/hooks.ts:75-92`). Section 6 lists the resulting order.
 
 Teardown belongs to the host. Each registration adds a finalizer to the calling scope, and that finalizer removes the entry (`packages/core/src/plugin/hooks.ts:82-90`). The plugin effect runs inside that scope (`packages/plugin/src/effect/plugin.ts:70-73`), and both event subscriptions fork a scoped fiber (`skills/definitions/effect-best-practices/watch.ts:154`, `tools/definitions/nocturna/telemetry.ts:1266`). The attach functions that own an in-memory cache add `scopedFinalizer(ctx)` from `tools/scoped.ts`. The same scope close that removes the callback also drops every cache entry. Spectre calls no detach function, because none exists to call.
 
@@ -232,8 +232,8 @@ Identity gates: the prompt callback needs a non-empty `prompt.skills` and skips 
 
 - **Kind:** loader, plugin effect
 - **Signature:** `(ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) => Effect.Effect<void, never, Scope.Scope>`
-- **Parameters / properties:** `ctx.skill` for the registry, `ctx` for the three attach functions.
-- **Returns / effects:** registers every skill, turns `ripwire` auto-invoke off when the binary is absent, then calls `attachSkillToolContract`, `watchEffectVersion`, and `attachSkillPreload` in that order (`skills/index.ts:12-30`).
+- **Parameters / properties:** `ctx.skill` for the registry, `ctx` for the four attach functions.
+- **Returns / effects:** registers every skill, turns `ripwire` auto-invoke off when the binary is absent, then calls `attachSkillToolContract`, `watchEffectVersion`, `attachSkillPreload`, and `attachSkillTriggerGuard` in that order (`skills/index.ts:13-32`).
 - **Errors:** never.
 
 ### `attachSkillToolContract`
@@ -255,6 +255,11 @@ Identity gate: `spectre` gets the catalog-aware text. `spectre-lean`, `wraith`, 
 - **Errors:** never. `guardHook` logs and returns on a non-interrupt cause (`skills/preload.ts:775`).
 
 Identity gates: the tool path needs tool `skill`, status `completed`, and no codemode call. It also needs a decoded id with a `preload` and no existing `spectrePreload` metadata. It needs matching provenance, an allowed read policy, and a resolved directory (`skills/preload.ts:786`). The prompt path needs requested skills that Spectre owns and a passing read policy. It caps the batch at four skills and 8192 aggregate bytes (`skills/preload.ts:23-24`, `skills/preload.ts:751`, `skills/preload.ts:863`).
+
+### `attachSkillTriggerGuard`
+- **Kind:** hook attach, `session.prompt`, `tool.execute.after` — **Signature:** `(ctx: Plugin.Context, skills: ReadonlyArray<LoadedSkill>) => Effect.Effect<void, never, Scope.Scope>`
+- **Parameters / properties:** `skills` is the loaded set. The attach keeps only push `principle-*` leaves and returns when that set is empty (`skills/triggers.ts:235-245`). Per-session state is capped at 256 sessions (`skills/triggers.ts:10`). **Returns / effects:** the after hook records completed `skill` calls, edit and write paths, and verification shell commands, then puts or removes the `spectre.principles` entry naming each fired unloaded leaf (`skills/triggers.ts:151-228`). The prompt hook clears the turn state and removes the entry (`skills/triggers.ts:208-228`).
+- **Errors:** never; entry writes and removals use `Effect.ignore`. Identity gate: only `event.agent === "spectre"` acts (`skills/triggers.ts:158`).
 
 ### `attach` (effect watch)
 
@@ -291,13 +296,13 @@ Registration happens once, at plugin load, in the order `agents`, `skills`, `too
 
 | Event | Order |
 | --- | --- |
-| `session.prompt` | effect watch, skill preload, session return, brain, routing guard, nocturna |
+| `session.prompt` | effect watch, skill preload, skill trigger guard, session return, brain, routing guard, nocturna |
 | `session.context` | skill tool contract, skill preload, search catalogue, routing guard, nocturna |
 | `session.compaction` | skill preload, search orient |
 | `tool.execute.before` | session return, search guard, routing guard |
-| `tool.execute.after` | skill preload, search measure, routing guard, nocturna |
+| `tool.execute.after` | skill preload, skill trigger guard, search measure, routing guard, nocturna |
 
-Order matters in two places. `session return` registers before `search guard`, so a stranded session is moved before the guard reads its scope. `skill preload` registers before `search measure`, so the shunt measures the preload-augmented result.
+Order matters in two places. `session return` registers before `search guard`, so a stranded session is moved before the guard reads its scope. `skill preload` registers before `search measure`, so the shunt measures the preload-augmented result. `skill trigger guard` registers after `skill preload` and before `search measure`, so it sees the original tool input and still runs before the measurement shunt changes the result.
 
 Nothing runs twice by accident. The brain hook compares the index key against its instance's `seen` map, and the effect watch compares the drift version against its instance's `told` map. Both maps live in `tools/scoped.ts` under the plugin context, so a reload starts empty and a restarted process re-injects once. Durable state lives in `ctx.session.instructions.entry`, which the host keeps per session, and in `ctx.storage` for the search change record and the nocturna watermarks.
 
@@ -315,24 +320,23 @@ Teardown is one scope. When the project instance ends, every finalizer removes i
 | A routing guard defect | no catch in `tools/definitions/routing/guard.ts:389-425`, so it reaches the host trigger | the host decides whether the request continues |
 | A full telemetry queue | the action is dropped and its session is marked | the finalizer flushes what remains |
 | A compaction handoff skip or put failure | log `search orient skipped` or `search orient put failed`, no entry written | the next compaction sets the bit again |
-| A host without `session.instructions` | brain and effect watch return silently (`tools/definitions/brain/inject.ts:21`, `skills/definitions/effect-best-practices/watch.ts:133-134`) | nothing, the hooks stay registered |
+| A host without `session.instructions` | brain, effect watch, and the skill trigger guard return silently (`tools/definitions/brain/inject.ts:21`, `skills/definitions/effect-best-practices/watch.ts:133-134`, `skills/triggers.ts:131`) | nothing, the hooks stay registered |
 
 ## 8. Evidence
 
-Probe run on 2026-12-08, in the repository root.
+Probe run on 2026-12-24, in the repository root.
 
 ```sh
 grep -rn 'hook("' tools/index.ts skills/index.ts \
   tools/definitions/worktrees/return/index.ts tools/definitions/routing/guard.ts \
-  tools/definitions/search/apply.ts tools/definitions/search/measure.ts \
-  tools/definitions/brain/inject.ts tools/definitions/nocturna/telemetry.ts \
-  skills/preload.ts skills/catalog.ts skills/definitions/effect-best-practices/watch.ts \
-  | grep -o 'hook("[a-z.]*"' | sort | uniq -c
+  tools/definitions/search/apply.ts tools/definitions/search/measure.ts tools/definitions/brain/inject.ts \
+  tools/definitions/nocturna/telemetry.ts skills/preload.ts skills/triggers.ts skills/catalog.ts \
+  skills/definitions/effect-best-practices/watch.ts | grep -o 'hook("[a-z.]*"' | sort | uniq -c
 #    2 hook("compaction"
 #    5 hook("context"
-#    4 hook("execute.after"
+#    5 hook("execute.after"
 #    3 hook("execute.before"
-#    6 hook("prompt"
+#    7 hook("prompt"
 ```
 
 ```sh
@@ -358,12 +362,12 @@ That list is the identity set for `isSpectre` (`tools/definitions/search/agents.
 ```sh
 bun test test/hooks/session-return.test.ts test/routing/guard.test.ts \
   test/search/apply.test.ts test/search/measure.test.ts test/search/catalogue.test.ts \
-  test/brain/inject.test.ts test/skills/preload.test.ts \
+  test/brain/inject.test.ts test/skills/preload.test.ts test/skills/triggers.test.ts \
   test/skills/catalog.test.ts test/skills/effect-watch.test.ts test/tools/nocturna-telemetry.test.ts
-# 142 pass
+# 146 pass
 # 0 fail
-# 575 expect() calls
-# Ran 142 tests across 10 files.
+# 593 expect() calls
+# Ran 146 tests across 11 files.
 ```
 
 One claim has no hook-level probe. `test/hooks/session-return.test.ts` tests the verdict and the sentence (`home`, `say`), not the two callbacks that call them. The registration itself is read at `tools/definitions/worktrees/return/index.ts:34-81`, and no test drives it.
@@ -386,11 +390,11 @@ The other six checks in the gap lens pass. The feature uses the host primitive f
 
 ## 10. References
 
-- **Entry points:** `index.ts:27`, `skills/index.ts:12`, `tools/index.ts:117`
-- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:12`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:389`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/definitions/effect-best-practices/watch.ts:147`
-- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:55`, `tools/definitions/search/apply.ts:747`, `tools/definitions/search/measure.ts:510`, `tools/definitions/routing/guard.ts:411`, `skills/preload.ts:916`, `tools/definitions/nocturna/telemetry.ts:1312`
+- **Entry points:** `index.ts:27`, `skills/index.ts:13`, `tools/index.ts:117`
+- **Session hooks:** `tools/definitions/worktrees/return/index.ts:31`, `tools/definitions/brain/inject.ts:12`, `tools/definitions/search/apply.ts:731`, `tools/definitions/routing/guard.ts:389`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/triggers.ts:208`, `skills/definitions/effect-best-practices/watch.ts:147`
+- **Tool hooks:** `tools/definitions/worktrees/return/index.ts:55`, `tools/definitions/search/apply.ts:747`, `tools/definitions/search/measure.ts:510`, `tools/definitions/routing/guard.ts:411`, `skills/preload.ts:916`, `skills/triggers.ts:249`, `tools/definitions/nocturna/telemetry.ts:1312`
 - **Event subscription:** `skills/definitions/effect-best-practices/watch.ts:149`, `tools/definitions/nocturna/telemetry.ts:1247`
 - **Internals:** `tools/scoped.ts:1`, `tools/definitions/search/agents.ts:3`, `tools/definitions/worktrees/service.ts:747`, `tools/definitions/worktrees/return/home.ts:36`, `tools/definitions/search/service.ts:367`
-- **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
+- **Tests:** `test/lifecycle/scope.test.ts`, `test/hooks/session-return.test.ts`, `test/routing/guard.test.ts`, `test/search/apply.test.ts`, `test/search/measure.test.ts`, `test/search/catalogue.test.ts`, `test/brain/inject.test.ts`, `test/skills/preload.test.ts`, `test/skills/triggers.test.ts`, `test/skills/catalog.test.ts`, `test/skills/effect-watch.test.ts`, `test/tools/nocturna-telemetry.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/session.ts:223`, `packages/plugin/src/effect/tool.ts:25`, `packages/plugin/src/effect/event.ts:6`, `packages/core/src/plugin/hooks.ts:75`
 - **Related:** [Architecture](../ARCHITECTURE.md), [Documentation contract](../TEMPLATE.md)
