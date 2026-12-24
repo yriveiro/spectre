@@ -375,7 +375,7 @@ The seven gap-lens checks keep their previous verdicts except on the closed gaps
 
 - **Entry points:** tools/definitions/solidjs/index.ts:25, tools/definitions/solidjs/detect.ts:458, tools/definitions/solidjs/audit.ts:466, skills/definitions/solidjs-best-practices/index.ts:113
 - **Internals:** tools/definitions/solidjs/detect.ts:241, tools/definitions/solidjs/detect.ts:261, tools/definitions/solidjs/detect.ts:322, tools/definitions/solidjs/audit.ts:190, tools/definitions/solidjs/audit.ts:454, skills/preload.ts:702, skills/preload.ts:904
-- **Registration:** tools/index.ts:59, skills/index.ts:16, skills/index.ts:26
+- **Registration:** tools/index.ts:59, skills/index.ts:17, skills/index.ts:27
 - **Catalogue:** skills/definitions/solidjs-best-practices/SKILL.md:5, skills/definitions/solidjs-best-practices/references/anti-patterns.md:3, skills/definitions/solidjs-best-practices/references/version-gate.md
 - **Tests:** test/tools/solidjs.test.ts, test/skills/solidjs-best-practices.test.ts
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:20`, `packages/plugin/src/effect/tool.ts:64`, `packages/schema/src/tool.ts:147`, `packages/schema/src/tool.ts:74`, `packages/plugin/src/effect/skill.ts:15`, `packages/schema/src/skill.ts:27`, `packages/plugin/src/effect/session.ts:225`, `packages/plugin/src/effect/session.ts:226`, `packages/core/src/tool.ts:636`

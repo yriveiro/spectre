@@ -4,6 +4,7 @@ import { attachSkillToolContract } from "./catalog";
 import { load, toSkillInfo } from "./definitions";
 import { attach as watchEffectVersion } from "./definitions/effect-best-practices/watch";
 import { attachSkillPreload } from "./preload";
+import { attachSkillTriggerGuard } from "./triggers";
 
 const hasRipwire = () =>
   Boolean(Bun.env.SPECTRE_RIPWIRE?.trim()) ||
@@ -24,6 +25,7 @@ export const update = (ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) =>
     yield* attachSkillToolContract(ctx);
     yield* watchEffectVersion(ctx);
     yield* attachSkillPreload(ctx, skills);
+    yield* attachSkillTriggerGuard(ctx, skills);
 
     yield* Effect.logInfo("Registered skills", {
       skills: skills.map((skill) => skill.id),

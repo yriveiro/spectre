@@ -49,7 +49,7 @@ gaps. The pages follow [the documentation contract](../TEMPLATE.md).
 | Feature | Status | In one line |
 | --- | --- | --- |
 | [Config discovery, merge, and validation](./configuration.md) | built | Loads spectre.json or spectre.jsonc from global and project directories, merges both, and validates on the call that needs it. |
-| [Every hook registered from tools/index.ts and skills/index.ts](./lifecycle-hooks.md) | built | Attaches session and tool hooks for routing, search, brain, preloads, nocturna, session return, and the watcher, each gated on identity. |
+| [Every hook registered from tools/index.ts and skills/index.ts](./lifecycle-hooks.md) | built | Attaches session and tool hooks for routing, search, brain, preloads, principle triggers, nocturna, session return, and the watcher, each gated on identity. |
 | [Skill, routing, delegation, and ablation measurement](./eval-harness.md) | built | Boots a real opencode serve to score skill activation, profile routing, resume, delegation, and ablation against fixed corpora. |
 | [OpenCode and effect pins, runtime redirect, bump gates](./version-contract.md) | built | Pins every @opencode package and effect exactly, hands effect to the host runtime, and fails a bump in the test suite and in typecheck. |
 

@@ -3,7 +3,7 @@ feature: skills-system
 title: Skill registration, tiers, and preload
 description: Register all 95 Spectre skills with OpenCode, push a bounded trigger catalog, and attach workspace preloads.
 status: built
-owner: skills/index.ts, skills/catalog.ts, skills/preload.ts, skills/definitions/definition.ts, skills/definitions/index.ts, skills/definitions/spectre-mode/SKILL.md, agents/definitions/spectre.ts
+owner: skills/index.ts, skills/catalog.ts, skills/preload.ts, skills/triggers.ts, skills/definitions/definition.ts, skills/definitions/index.ts, skills/definitions/spectre-mode/SKILL.md, agents/definitions/spectre.ts
 opencode: 2.6.7
 verified: 2026-12-19
 issues: none
@@ -18,16 +18,17 @@ issues: none
 - Every Spectre skill resolves through `skill({ id })` under the id in its definition.
 - The `spectre` agent reads a 1,500-token catalog of 34 trigger lines instead of 95 descriptions.
 - `effect-best-practices` and `solidjs-best-practices` arrive with a short, bounded summary of the workspace.
+- A `spectre` session that edits, tests, or writes docs without loading the matching `principle-*` leaf gets a `spectre.principles` instruction entry naming the unloaded leaves.
 
 ## At a glance
 
 | | |
 | --- | --- |
 | Status | built: 95 definitions registered, 34 pushed, 3 hubs, 58 pull, 2 with preload |
-| OpenCode surface | `ctx.skill.transform`, `ctx.agent.transform`, `ctx.session.hook("context")`, `ctx.session.hook("prompt")`, `ctx.session.hook("compaction")`, `ctx.tool.hook("execute.after")` |
+| OpenCode surface | `ctx.skill.transform`, `ctx.agent.transform`, `ctx.session.hook("context")`, `ctx.session.hook("prompt")`, `ctx.session.hook("compaction")`, `ctx.tool.hook("execute.after")`, `ctx.session.instructions.entry` |
 | Entry points | `skill({ id })`, `tools.spectre.skills` for discovery, the `spectre` agent prompt |
 | Configuration | `CATALOG_TOKEN_CAP = 1_500`, catalog lines at most 120 chars, preload bounds, `SPECTRE_SKILL_PRELOAD`, `SPECTRE_RIPWIRE` |
-| Tests | `test/skills/catalog.test.ts`, `test/skills/preload.test.ts`, `test/skills/ripwire-autoinvoke.test.ts`, `test/skills/playbook-hygiene.test.ts`, `test/skills/routing.test.ts`, `test/tools/skills.test.ts` |
+| Tests | `test/skills/catalog.test.ts`, `test/skills/preload.test.ts`, `test/skills/triggers.test.ts`, `test/skills/ripwire-autoinvoke.test.ts`, `test/skills/playbook-hygiene.test.ts`, `test/skills/routing.test.ts`, `test/tools/skills.test.ts` |
 
 ## 1. Problem
 
@@ -60,6 +61,7 @@ flowchart LR
     TP["toSkillInfo()"]
     RC["renderCatalog()"]
     PL["attachSkillPreload()"]
+    TG["attachSkillTriggerGuard()"]
     SM["spectre-mode body"]
   end
   DF --> LD
@@ -71,11 +73,15 @@ flowchart LR
   PL -->|"register"| TA
   PL -->|"register"| PR
   PL -->|"register"| CX
+  DF -->|"principle triggers"| TG
+  TG -->|"register(prompt)"| PR
+  TG -->|"register(execute.after)"| TA
+  TG -->|"put or remove entry"| IE["ctx.session.instructions.entry"]
   ST -->|"load(id)"| SM
   SM -->|"body"| ST
 ```
 
-`definitions` is one array in `skills/definitions/index.ts`, and every entry carries a `catalog` union member. `load()` reads each `SKILL.md` body once and caches the result. `toSkillInfo` projects a definition to the host `Skill.Info` shape and drops `catalog` and `preload` on the way. `ctx.skill.transform` receives those 95 values, so the host registry owns the bodies. `renderCatalog` reads the same array and writes the trigger lines and group counts into the `spectre` system prompt. `attachSkillPreload` registers hooks only for definitions that declare a preload. The `spectre` prompt then tells the agent to read `spectre-mode` before work, and `skill({ id })` returns that body. The preload hooks sit apart from the catalog: they read the workspace and append a labelled block, and never change which skills exist.
+`definitions` is one array in `skills/definitions/index.ts`, and every entry carries a `catalog` union member. `load()` reads each `SKILL.md` body once and caches the result. `toSkillInfo` projects a definition to the host `Skill.Info` shape and drops `catalog` and `preload` on the way. `ctx.skill.transform` receives those 95 values, so the host registry owns the bodies. `renderCatalog` reads the same array and writes the trigger lines and group counts into the `spectre` system prompt. `attachSkillPreload` registers hooks only for definitions that declare a preload. `attachSkillTriggerGuard` reads the same definitions' `principle-*` leaf triggers and turns edit, test, and doc signals into a `spectre.principles` instruction entry until the leaf loads or the next prompt resets it. The `spectre` prompt then tells the agent to read `spectre-mode` before work, and `skill({ id })` returns that body. The preload hooks sit apart from the catalog: they read the workspace and append a labelled block, and never change which skills exist.
 
 ## 3. How it integrates with OpenCode
 
@@ -84,9 +90,10 @@ flowchart LR
 | `ctx.skill.transform` | 95 `Skill.Info` values, one per definition | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/skill.ts:6-16` |
 | `ctx.agent.transform` | the `spectre` system prompt, with `renderCatalog(definitions)` inside it | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/agent.ts:6-16` |
 | `ctx.session.hook("context")` | rewrites `event.tools.skill.description` and its `id` description per agent | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:41-44` |
-| `ctx.tool.hook("execute.after")` | appends the preload block to a completed `skill` call | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/tool.ts:36-55` |
-| `ctx.session.hook("prompt")` | records preload entries in `event.metadata` for skills a prompt names | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:15-21` |
+| `ctx.tool.hook("execute.after")` | appends the preload block to a completed `skill` call, and puts or clears the `spectre.principles` entry for a fired principle trigger | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/tool.ts:36-55` |
+| `ctx.session.hook("prompt")` | records preload entries in `event.metadata` for skills a prompt names, and clears the principle trigger entry on a new prompt | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:15-21` |
 | `ctx.session.hook("context")`, `ctx.session.hook("compaction")` | splices the stored blocks after each `<skill_content>` part | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:223-227` |
+| `ctx.session.instructions.entry` | writes `spectre.principles` while a triggered `principle-*` leaf is unloaded, and removes it when the leaf loads or the next prompt resets | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:261` |
 
 The host type for a registered skill is `Skill.Info` (`packages/schema/src/skill.ts:26-36`). Its fields are `id`, `name`, optional `description`, optional `autoinvoke`, `path`, and `content`. Spectre calls `editor.add` once for each definition (`packages/plugin/src/effect/skill.ts:6-16`).
 
@@ -117,6 +124,10 @@ tools.spectre.skills({ action: "route", task: "slow endpoint" })
 skill({ id: "playbook-perf-issue" })
 ```
 
+### Recognize a missed principle trigger
+
+A `spectre` session that mutates three or more files, edits a test or doc, or runs a verification command gets a `spectre.principles` entry. The entry names each fired `principle-*` leaf that is not loaded and its signal, such as `principle-hygiene` or `principle-verification`. Load the named leaf with `skill({ id })` to clear that id. The next user prompt removes the entry.
+
 ### Admit a skill from a command
 
 A command can name skills in its prompt. `/brain` admits `canvas`, and the preload prompt hook then sees that id (`commands/definitions/brain/index.ts:30`).
@@ -140,7 +151,7 @@ SPECTRE_SKILL_PRELOAD=0 opencode
 - **Kind:** plugin registration effect, called from `index.ts`
 - **Signature:** `export const update = (ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) =>`
 - **Parameters / properties:** `ctx`, the plugin context, of which `skill`, `session`, `tool`, and `permission` are read.
-- **Returns / effects:** adds 95 skills through `ctx.skill.transform`, attaches the tool contract, attaches the Effect version watch, attaches the preload hooks, and logs `Registered skills` with the id list (`skills/index.ts:12-31`).
+- **Returns / effects:** adds 95 skills through `ctx.skill.transform`, attaches the tool contract, attaches the Effect version watch, attaches the preload hooks, attaches the principle trigger guard, and logs `Registered skills` with the id list (`skills/index.ts:13-33`).
 - **Errors:** dies when a `SKILL.md` folder is missing from the definitions array, with `Add these to skills/definitions/index.ts: <folders>` (`skills/definitions/index.ts:248`). Dies when a registered body cannot be read, with `Cannot read the body of <id>` (`skills/definitions/index.ts:231-236`).
 
 ### `Definition` and `SkillCatalog`
@@ -236,6 +247,13 @@ export interface SkillPreload {
 
 A run returns `{ kind: "ok", body }` or `{ kind: "skip", reason }`. The outcome becomes `attached` or `omitted`, with status `ok`, `skip`, `timeout`, or `error` (`skills/preload.ts:57-69`). The prompt path admits at most 4 skills and 8,192 bytes per request (`skills/preload.ts:23-24`). The tool path leaves the result alone when the block would push the host result past 50 KiB or 2,000 lines (`skills/preload.ts:583`).
 
+### `attachSkillTriggerGuard`
+
+- **Kind:** hook registration in `skills/triggers.ts` — **Signature:** `export const attachSkillTriggerGuard = (ctx: Plugin.Context, skills: ReadonlyArray<LoadedSkill>): Effect.Effect<void, never, Scope.Scope>`
+- **Parameters / properties:** `ctx` and the loaded skills. Only `principle-*` push leaves enter the tracked set (`skills/triggers.ts:235-244`). Session state is capped at 256 entries (`skills/triggers.ts:10`).
+- **Returns / effects:** when at least one principle leaf exists, registers `tool.execute.after` and `session.prompt` hooks. The after hook puts the `spectre.principles` entry naming each fired unloaded leaf, and removes or updates it as leaves load (`skills/triggers.ts:171-228`, `skills/triggers.ts:230-258`).
+- **Errors:** none; entry writes and removals use `Effect.ignore`. Identity gate: only `event.agent === "spectre"` acts (`skills/triggers.ts:158`).
+
 ### `SPECTRE_SKILL_PRELOAD`
 
 - **Kind:** environment switch
@@ -249,7 +267,7 @@ A run returns `{ kind: "ok", body }` or `{ kind: "skip", reason }`. The outcome 
 - **Kind:** environment switch for one skill
 - **Signature:** `const hasRipwire = () => Boolean(Bun.env.SPECTRE_RIPWIRE?.trim()) || Bun.which("ripwire", ...) !== null`
 - **Parameters / properties:** a non-empty value keeps `ripwire` at `autoinvoke: true`. With no value, Spectre probes `PATH`.
-- **Returns / effects:** when neither resolves, Spectre adds `ripwire` with `autoinvoke: false` (`skills/index.ts:8-20`).
+- **Returns / effects:** when neither resolves, Spectre adds `ripwire` with `autoinvoke: false` (`skills/index.ts:9-21`).
 - **Errors:** none. The switch never removes the skill.
 
 ### Adding a definition
@@ -286,7 +304,9 @@ sequenceDiagram
 
 The load is idempotent. `load()` caches its result and returns the cache unless a caller passes `{ fresh: true }` (`skills/definitions/index.ts:240-241`). Registration lives for the plugin scope, so the hooks disappear when the project instance ends. Preload state lives in message metadata, not in a process map. The `prompt` hook stores entries under `spectreSkillPreload`. The `context` and `compaction` hooks replay them (`skills/preload.ts:897`, `skills/preload.ts:702`). The replay skips an entry whose block already follows the skill part, so two context passes do not duplicate text (`skills/preload.ts:651`).
 
-The Effect version watch is a separate registration inside `skills.update`. It subscribes to file changes. It attaches an instruction entry when a workspace pins a different `effect` version than the one `effect-best-practices` records (`skills/index.ts:25`, `skills/definitions/effect-best-practices/watch.ts:22`).
+The Effect version watch is a separate registration inside `skills.update`. It subscribes to file changes. It attaches an instruction entry when a workspace pins a different `effect` version than the one `effect-best-practices` records (`skills/index.ts:26`, `skills/definitions/effect-best-practices/watch.ts:22`).
+
+The skill trigger guard is another registration inside `skills.update` (`skills/index.ts:28`). It tracks loaded `principle-*` leaves per session. It writes or clears a `spectre.principles` instruction entry when an edit, test, or doc signal fires an unloaded leaf (`skills/triggers.ts:151-228`). The entry names each unloaded leaf until the leaf loads or the next prompt reset removes it.
 
 ## 7. Failure modes
 
@@ -294,7 +314,8 @@ The Effect version watch is a separate registration inside `skills.update`. It s
 | --- | --- | --- |
 | A `SKILL.md` folder is missing from the definitions array | plugin boot dies with `Add these to skills/definitions/index.ts: <folders>` (`skills/definitions/index.ts:248`) | register the folder |
 | A registered `SKILL.md` cannot be read | plugin boot dies with `Cannot read the body of <id>` (`skills/definitions/index.ts:231-236`) | fix the path or the file |
-| No `ripwire` binary and no `SPECTRE_RIPWIRE` | `ripwire` registers with `autoinvoke: false`, and the host guidance omits it (`skills/index.ts:20`) | install the binary or set the variable |
+| No `ripwire` binary and no `SPECTRE_RIPWIRE` | `ripwire` registers with `autoinvoke: false`, and the host guidance omits it (`skills/index.ts:21`) | install the binary or set the variable |
+| A fired principle trigger is not loaded | the `spectre.principles` entry names the unloaded leaf (`skills/triggers.ts:85-103`) | load the named leaf with `skill({ id })` or wait for the next prompt reset |
 | A preload exceeds `timeoutMs` | the hook logs `Skill preload timed out` and the block is omitted with status `timeout` (`skills/preload.ts:532`) | raise `timeoutMs` within the 5,000 ms cap |
 | A preload throws or dies | the hook logs `Skill preload failed` and returns status `error` (`skills/preload.ts:453`) | fix the probe, or return `skip` |
 | Read permission denies a `readResources` entry | the preload never runs (`skills/preload.ts:365`) | widen the agent rule, not the skill |
@@ -341,7 +362,12 @@ bun test test/skills/preload.test.ts
 # 21 pass, 0 fail, 165 expect() calls
 ```
 
-The tests assert the named claims. The partition is 95 into 33 / 1 / 3 / 31 / 27 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:193-208`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:256-300`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:313-355`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`).
+```sh
+bun test test/skills/triggers.test.ts
+# 4 pass, 0 fail, 18 expect() calls
+```
+
+The tests assert the named claims. The partition is 95 into 33 / 1 / 3 / 31 / 27 (`test/skills/catalog.test.ts:124-157`). Every catalog line stays at 120 chars or less, and the render stays under the cap (`test/skills/catalog.test.ts:193-208`). Registration strips `catalog` and `preload` (`test/skills/catalog.test.ts:256-300`). The tool rewrite sets the parent text for `spectre`, the subagent text for four agents, and leaves the rest alone (`test/skills/catalog.test.ts:313-355`). The zero-hook case is `registers zero hooks when no skill declares preload` (`test/skills/preload.test.ts:542`). The trigger guard test drives edits, a test run, a README write, and a test-file edit. It also covers a leaf load, a prompt reset, and a repeated failure (`test/skills/triggers.test.ts:94-170`).
 
 ```sh
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
@@ -366,8 +392,8 @@ The feature reaches the host through `ctx.skill.transform`, `ctx.agent.transform
 
 ## 10. References
 
-- **Entry points:** `skills/index.ts:12`, `skills/definitions/index.ts:238`, `skills/catalog.ts:39`, `skills/catalog.ts:119`, `skills/preload.ts:904`
-- **Internals:** `skills/definitions/definition.ts:11-25`, `skills/definitions/definition.ts:59-63`, `skills/definitions/definition.ts:72-79`, `skills/definitions/index.ts:106`, `skills/catalog.ts:5`, `skills/preload.ts:16-26`, `agents/definitions/spectre.ts:14`, `agents/definitions/spectre.ts:26`, `skills/definitions/spectre-mode/SKILL.md:11-35`
-- **Tests:** `test/skills/catalog.test.ts`, `test/skills/preload.test.ts`, `test/skills/ripwire-autoinvoke.test.ts`, `test/skills/playbook-hygiene.test.ts`, `test/skills/routing.test.ts`, `test/tools/skills.test.ts`, `test/tools/catalog-routing.test.ts`
+- **Entry points:** `skills/index.ts:13`, `skills/definitions/index.ts:238`, `skills/catalog.ts:39`, `skills/catalog.ts:119`, `skills/preload.ts:904`, `skills/triggers.ts:230`
+- **Internals:** `skills/definitions/definition.ts:11-25`, `skills/definitions/definition.ts:59-63`, `skills/definitions/definition.ts:72-79`, `skills/definitions/index.ts:106`, `skills/catalog.ts:5`, `skills/preload.ts:16-26`, `skills/triggers.ts:8`, `skills/triggers.ts:151-228`, `agents/definitions/spectre.ts:14`, `agents/definitions/spectre.ts:26`, `skills/definitions/spectre-mode/SKILL.md:11-35`
+- **Tests:** `test/skills/catalog.test.ts`, `test/skills/preload.test.ts`, `test/skills/triggers.test.ts`, `test/skills/ripwire-autoinvoke.test.ts`, `test/skills/playbook-hygiene.test.ts`, `test/skills/routing.test.ts`, `test/tools/skills.test.ts`, `test/tools/catalog-routing.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/skill.ts:6`, `packages/plugin/src/effect/session.ts:223`, `packages/plugin/src/effect/tool.ts:36`, `packages/schema/src/skill.ts:26`, `packages/core/src/skill/instructions.ts:64`, `packages/core/src/tool/plugin/skill.ts:12`
 - **Related:** [skill-catalog](./skill-catalog.md), [agents](./agent-registry.md), [lifecycle-hooks](./lifecycle-hooks.md)
