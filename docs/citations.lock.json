@@ -1393,7 +1393,7 @@
     "tui.md|test/tui/blade.test.ts:180-180": "f6e97b543d9aa12ba16a1990a7bf8554e230909554f5be2b45c91e87fe787a58",
     "tui.md|test/tui/opener.test.ts:13-13": "79ee9c87d9f250caff854c6d5de98ab40516f65000feb5c9d9a9686e1f986799",
     "tui.md|test/tui/page.test.ts:1622-1622": "7aaff63775fc929248dd7becdd2e0be44dc0f5eb30d44bb4bd45d1659b586f03",
-    "tui.md|test/tui/page.test.ts:2103-2103": "4c3535ac8a69a78f4f0c11b59c8a248fd6041eb46536963a648f0fca40cde24a",
+    "tui.md|test/tui/page.test.ts:2088-2088": "4c3535ac8a69a78f4f0c11b59c8a248fd6041eb46536963a648f0fca40cde24a",
     "tui.md|test/tui/savings-sidebar.test.ts:74-74": "4f93999d1b0a485031bfb00871bd4560717f070e92a1fb37650b4905e023074e",
     "tui.md|test/tui/tools-usage.test.ts:35-35": "a2ef2d5d874d44a0b097f59868eeefbb2f6e31e3644354b2cad90d950a11d275",
     "tui.md|tui/artifacts/filesystem.ts:237-249": "fffe83bd71ae4b58258d6e8f4123be907c2b7a7580bbe7982ce7484965a61b3a",
