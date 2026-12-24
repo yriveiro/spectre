@@ -3,7 +3,8 @@ import type { Plugin } from "@opencode/plugin/tui";
 import { registerSidebarPanel } from "../sidebar.tsx";
 import { skillsBlade } from "./blade.tsx";
 import { skillsSidebar } from "./sidebar.tsx";
-import { type SkillCounts, skillCounts, skillRows, skillUsage } from "./usage.ts";
+import { createSkillReportSource } from "./source.ts";
+import { type SkillCounts, skillCounts, skillRows } from "./usage.ts";
 
 export const PANEL = "spectre.skills";
 
@@ -28,18 +29,13 @@ export const registerSkills = (context: Plugin.Context): (() => void) => {
     return skills;
   };
 
-  const report = (sessionID: string) =>
-    skillUsage(
-      context.data.session.message.list(sessionID),
-      context.data.session.get(sessionID)?.revert?.messageID,
-    );
-
-  const rows = (sessionID: string) => skillRows(catalog(sessionID), report(sessionID));
+  const source = createSkillReportSource(context);
+  const rows = (sessionID: string) => skillRows(catalog(sessionID), source.report(sessionID));
 
   const counts = (sessionID: string): SkillCounts =>
-    skillCounts(catalog(sessionID), report(sessionID));
+    skillCounts(catalog(sessionID), source.report(sessionID));
 
-  return registerSidebarPanel({
+  const stop = registerSidebarPanel({
     context,
     panel: PANEL,
     viewKey: VIEW,
@@ -57,7 +53,11 @@ export const registerSkills = (context: Plugin.Context): (() => void) => {
         context,
         panel,
         catalog: () => catalog(panel.sessionID),
-        report: () => report(panel.sessionID),
+        report: () => source.report(panel.sessionID),
       }),
   });
+  return () => {
+    stop();
+    source.stop();
+  };
 };

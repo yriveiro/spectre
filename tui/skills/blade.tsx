@@ -5,19 +5,21 @@ import { createMemo } from "solid-js";
 import { type BladePanel, blade, type SummaryLine } from "../blade.tsx";
 import type { Column } from "../blade-layout.ts";
 import {
+  loadSplit,
+  PRIMARY_GLYPH,
+  SKILL_TRIGGERS,
   type SkillReport,
   type SkillRow,
-  type SkillTrigger,
+  SUBAGENT_GLYPH,
   skillCounts,
   skillRows,
 } from "./usage.ts";
 
 const DETAIL_LINES = 4;
 const LABEL_COLUMN = 10;
-const TRIGGERS: ReadonlyArray<SkillTrigger> = ["tool", "prompt", "direct"];
 
 const viaCell = (one: SkillRow): string =>
-  TRIGGERS.filter((trigger) => one.byTrigger[trigger] > 0)
+  SKILL_TRIGGERS.filter((trigger) => one.byTrigger[trigger] > 0)
     .map((trigger) => `${trigger} ×${one.byTrigger[trigger]}`)
     .join(" · ");
 
@@ -25,9 +27,9 @@ const COLUMNS: ReadonlyArray<Column<SkillRow>> = [
   { header: "skill", cell: (one) => one.name },
   {
     header: "loads",
-    width: 5,
+    width: 13,
     align: "right",
-    cell: (one) => String(one.loads),
+    cell: (one) => loadSplit(one),
   },
   {
     header: "via",
@@ -47,12 +49,13 @@ const summaryLines = (
   report: SkillReport,
 ): ReadonlyArray<SummaryLine> => {
   const counts = skillCounts(catalog, report);
+  const split = `${PRIMARY_GLYPH} ${counts.primary} / ${SUBAGENT_GLYPH} ${counts.subagent}`;
   const lines: Array<SummaryLine> = [
     {
       text:
         catalog !== undefined && counts.catalog > 0
-          ? `Σ ${counts.inCatalog}/${counts.catalog} catalog skills loaded · ${report.loads} loads`
-          : `Σ ${counts.loaded} loaded · ${report.loads} loads`,
+          ? `Σ ${split} of ${counts.catalog} catalog skills loaded · ${report.loads} loads`
+          : `Σ ${split} loaded · ${report.loads} loads`,
     },
   ];
   if (counts.orphans > 0) {
@@ -63,6 +66,10 @@ const summaryLines = (
   }
   lines.push({
     text: "tool = skill call · prompt = attachment · direct = host",
+    tone: "faint",
+  });
+  lines.push({
+    text: `${PRIMARY_GLYPH} = primary session · ${SUBAGENT_GLYPH} = subagent sessions`,
     tone: "faint",
   });
   return lines;

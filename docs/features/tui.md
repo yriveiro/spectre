@@ -3,7 +3,7 @@ feature: tui
 title: Spectre TUI plugin
 description: Register Spectre's session panels, routing editor, and artifact gallery inside the OpenCode terminal UI.
 status: built
-owner: tui/index.tsx, tui/blade.tsx, tui/blade-layout.ts, tui/render.ts, tui/sidebar.tsx, tui/routing/, tui/savings/, tui/subagents/, tui/tools/, tui/artifacts/
+owner: tui/index.tsx, tui/blade.tsx, tui/blade-layout.ts, tui/render.ts, tui/sidebar.tsx, tui/routing/, tui/savings/, tui/subagents/, tui/tools/, tui/skills/, tui/artifacts/, rpc.ts, skills/statistics.ts
 opencode: 2.6.7
 verified: 2026-12-18
 issues: 185, 219, 224
@@ -27,7 +27,7 @@ issues: 185, 219, 224
 | OpenCode surface | `context.keymap.layer`, `context.ui.slot`, `context.ui.panel.open`, `context.ui.router`, `context.ui.dialog`, `context.ui.toast`, `context.ui.format`, `context.ui.model`, `context.storage.store`, `context.data.session`, `context.data.location`, `context.data.project`, `context.client`, `context.theme`, `context.renderer` |
 | Entry points | `Routing` in the palette and as `/routing`, `Artifact Search` and `Artifact Gallery` in the palette, five sidebar blocks, five `session.panel` surfaces |
 | Configuration | none for the plugin. The routing editor reads and writes `spectre.json` for the session's directory, and a write follows the linked worktree's main checkout |
-| Tests | `test/tui/` holds 21 files and 234 tests |
+| Tests | `test/tui/` holds 21 files, and `test/skills/statistics.test.ts` covers the ledger |
 
 ## 1. Problem
 
@@ -82,12 +82,12 @@ The host resolves the package's `./tui` export to `tui/index.tsx` and calls `set
 
 ## 3. How it integrates with OpenCode
 
-The pin is `@opencode/plugin` `2.6.7` (`package.json:49`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.6.7:<path>`.
+The pin is `@opencode/plugin` `2.6.7` (`package.json:51`). Every OpenCode citation below is `packages/...:line` at that tag, and `docs.check` resolves each one through `git show v2.6.7:<path>`.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
 | `Plugin.define({ id, setup })` | `id: "spectre.ui"` and one `setup` | `@opencode/plugin` v2.6.7 `packages/plugin/src/tui/plugin.ts:12` |
-| the TUI entry specifier `<name>/tui` | `"./tui": "./tui/index.tsx"` | `package.json:9`, resolved at `packages/plugin/src/host.ts:70` |
+| the TUI entry specifier `<name>/tui` | `"./tui": "./tui/index.tsx"` | `package.json:10`, resolved at `packages/plugin/src/host.ts:70` |
 | `context.keymap.layer` | six layers: one opener, five blade layers | `packages/plugin/src/tui/context.ts:475` |
 | `context.ui.slot` | eleven claims across `sidebar.content`, `session.composer.top`, `session.panel` | `packages/plugin/src/tui/context.ts:546`, slot map at `:196` |
 | `context.ui.panel.open` | opens `spectre.routing.history` from the sidebar row | `packages/plugin/src/tui/context.ts:508` |
@@ -97,10 +97,10 @@ The pin is `@opencode/plugin` `2.6.7` (`package.json:49`). Every OpenCode citati
 | `context.storage.store` | `view`, `savings.view`, `skills.view`, `subagents.view`, `tools.view` | `packages/plugin/src/tui/context.ts:37` |
 | `context.data.session` | `get`, `list`, `root`, `family`, `status`, `message.list` | `packages/plugin/src/tui/context.ts:70` |
 | `context.data.location` | `default()`, `model.list`, `skill.list`, and `skill.sync` | `packages/plugin/src/tui/context.ts:125` and `:140` |
-| `context.client` | `model.list`, `experimental.artifacts`, `server.info` | `packages/plugin/src/tui/context.ts:557` |
+| `context.client` | `rpc(SpectreRpc)`, `model.list`, `experimental.artifacts`, `server.info` | `packages/plugin/src/tui/context.ts:557` |
 | `context.renderer` | raw `keypress` for the modal and its pickers | `packages/plugin/src/tui/context.ts:556` |
 
-Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, `registerSkills`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:54-134`). The host sees eleven slot claims in that order, and `test/tui/page.test.ts:2103` pins the sequence. The plugin registers no server registry value and replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the five controllers and disposes the gallery UI server (`tui/index.tsx:126-134`). That order is not the reverse of registration, because routing registers first and stops fifth.
+Registration order is load order. `setup` runs `registerRouting`, `registerTools`, `registerSavings`, `registerSubagents`, `registerSkills`, then `createArtifactsController`, then the opener layer (`tui/index.tsx:54-134`). The host sees eleven slot claims in that order, and `test/tui/page.test.ts:2103` pins the sequence. The server part registers the `spectre` RPC from `rpc.ts`, and the TUI reads `skillStatistics` and listens for `skillStatisticsChanged` over `context.client.rpc(SpectreRpc)` (`tui/skills/source.ts:15-92`). The plugin replaces no host surface. Every claim is an `append`, so the host keeps its own sidebar and panel content. The host removes a keymap layer when this plugin deactivates (`packages/plugin/src/tui/context.ts:469-473`). `setup` returns one cleanup that stops the five controllers and disposes the gallery UI server (`tui/index.tsx:126-134`). That order is not the reverse of registration, because routing registers first and stops fifth.
 
 ## 4. Using it
 
@@ -280,13 +280,13 @@ registerTranscriptSidebarPanel<Report>(input: {
 
 | Name | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `name` | `"spectre.skills"` | yes | none | the panel id, declared at `tui/skills/index.tsx:8` |
+| `name` | `"spectre.skills"` | yes | none | the panel id, declared at `tui/skills/index.tsx:9` |
 | `viewKey` | `"skills.view"` | yes | `{ open: true }` | the block's fold state |
-| `report` | `(messages, boundary) => SkillReport` | yes | none | `skillUsage`; `skillRows` joins the loaded skills to catalog entries |
+| `report` | `(sessionID) => SkillReport` | yes | none | stored statistics over RPC, or `skillUsageByFamily` over the loaded family; `skillRows` joins catalog entries |
 | `keys` | blade layer | yes | none | `escape`, `up`, `down`, and `/` for the filter input |
 
-- **Returns / effects:** rows show only the skills the session loaded, joined to catalog entries by id. Columns are `skill`, `loads`, and `via`. There is no `status` column. The `via` column lists nonzero trigger counts as `tool ×2 · prompt ×1` in tool, prompt, and direct order. `enter` has no binding. The detail band shows the selected row description under the wrapped `about` label. There is no detail table. `/` focuses the filter input under the title rule. Typing filters loaded rows by id, name, and description (`tui/skills/blade.tsx:42`). `enter` and `escape` leave the input without closing the panel. The summary reports loaded catalog skills, total loads, orphans, and a trigger legend. The catalog sync fires once per location when `skill.list` is unset (`tui/skills/index.tsx:25`). It does not fire for an empty list. The sidebar block hides until the session loaded at least one skill (`tui/skills/sidebar.tsx:27`). Orphan rows stay visible and count in the summary.
-- **Errors:** none. A failed or streaming `skill` call loads nothing. A skill the session loaded but the catalog no longer lists keeps its own row.
+- **Returns / effects:** rows show the skills the session loaded, joined to catalog entries by id, and split primary from subagent loads with `◆` and `↳`. Columns are `skill`, `loads` (`◆ ×1 ↳ ×3`), and `via`. There is no `status` column. The `via` column lists nonzero trigger counts as `tool ×2 · prompt ×1` in tool, prompt, and direct order. `enter` has no binding. The detail band shows the selected row description under the wrapped `about` label. There is no detail table. `/` focuses the filter input under the title rule. Typing filters loaded rows by id, name, and description (`tui/skills/blade.tsx:44`). `enter` and `escape` leave the input without closing the panel. The summary reports split catalog counts (`◆ 1 / ↳ 0 of 2 loaded`), total loads, orphans, a trigger legend, and an origin legend. The server ledger stores per-root statistics in `ctx.storage` keyed by root session (`skills/statistics.ts:7`), and hooks record tool, prompt, and direct loads from primary and subagent sessions (`skills/statistics.ts:307-398`). The RPC `skillStatistics` returns the stored rows and `skillStatisticsChanged` refreshes the panel (`rpc.ts:28-41`). RPC failure falls back to the session family transcript (`tui/skills/source.ts:35-45`). The catalog sync fires once per location when `skill.list` is unset (`tui/skills/index.tsx:22-27`). It does not fire for an empty list. The sidebar block hides until the session loaded at least one skill (`tui/skills/sidebar.tsx:35`). Orphan rows stay visible and count in the summary.
+- **Errors:** none. A failed or streaming `skill` call loads nothing. A failed RPC falls back to the loaded family transcript. A skill the session loaded but the catalog no longer lists keeps its own row.
 
 ### Opener and artifact commands
 
@@ -377,7 +377,7 @@ grep -rn "const VIEW" tui/
 # tui/tools/index.tsx:9:const VIEW = "tools.view";
 # tui/subagents/index.tsx:9:const VIEW = "subagents.view";
 # tui/savings/index.tsx:9:const VIEW = "savings.view";
-# tui/skills/index.tsx:10:const VIEW = "skills.view";
+# tui/skills/index.tsx:11:const VIEW = "skills.view";
 # tui/routing/controller.tsx:16:const VIEW = "view";
 
 grep -n "setPickedAt" tui/blade.tsx
@@ -393,7 +393,7 @@ None measured.
 ## 10. References
 
 - **Entry points:** `tui/index.tsx:52`, `tui/index.tsx:21`, `tui/artifacts/index.ts:82`
-- **Internals:** `tui/blade.tsx:328`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:46`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:71`, `tui/artifacts/server.ts:669`
-- **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`, `test/tui/skills-usage.test.ts`, `test/tui/skills-blade.test.ts`, `test/tui/skills-sidebar.test.ts`
-- **Upstream:** `@opencode/plugin` v2.6.7 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:70`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2318`
+- **Internals:** `tui/blade.tsx:328`, `tui/blade-layout.ts:77`, `tui/render.ts:134`, `tui/sidebar.tsx:149`, `tui/routing/controller.tsx:23`, `tui/routing/blade.tsx:51`, `tui/savings/blade.tsx:126`, `tui/subagents/blade.tsx:46`, `tui/tools/blade.tsx:26`, `tui/skills/blade.tsx:78`, `tui/skills/usage.ts:10`, `tui/skills/index.tsx:17`, `tui/skills/source.ts:15`, `skills/statistics.ts:7`, `rpc.ts:28`, `tui/artifacts/server.ts:669`
+- **Tests:** `test/tui/page.test.ts`, `test/tui/blade.test.ts`, `test/tui/blade-layout.test.ts`, `test/tui/opener.test.ts`, `test/tui/artifacts.test.ts`, `test/tui/savings-sidebar.test.ts`, `test/tui/tools-usage.test.ts`, `test/tui/skills-usage.test.ts`, `test/tui/skills-blade.test.ts`, `test/tui/skills-sidebar.test.ts`, `test/skills/statistics.test.ts`
+- **Upstream:** `@opencode/plugin` v2.6.7 `packages/plugin/src/tui/plugin.ts:12`, `packages/plugin/src/tui/context.ts:469-475`, `packages/plugin/src/host.ts:70`, `packages/plugin/src/effect/rpc.ts:13-28`, `packages/plugin/src/effect/storage.ts:4-8`, `packages/tui/src/plugin/context.tsx:199-211`, `packages/client/src/solid/data.ts:2318`
 - **Related:** [Architecture](../ARCHITECTURE.md), [documentation contract](../TEMPLATE.md), [feature catalog](./README.md), [plugin entrypoint](./plugin-entrypoint.md), [canvas artifacts](./canvas.md)

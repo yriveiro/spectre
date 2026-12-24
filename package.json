@@ -6,10 +6,12 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./rpc": "./rpc.ts",
     "./tui": "./tui/index.tsx"
   },
   "files": [
     "index.ts",
+    "rpc.ts",
     "version.ts",
     "tui",
     "spectre.default.json",
@@ -87,6 +89,7 @@
     }
   },
   "imports": {
+    "#rpc": "./rpc.ts",
     "#scripts/host-version": "./scripts/host-version.ts",
     "#tools/jobs": "./tools/jobs.ts",
     "#tools/guard": "./tools/guard.ts",

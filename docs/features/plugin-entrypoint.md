@@ -68,7 +68,7 @@ OpenCode resolves the package export `.` to `index.ts` and imports it (`package.
 
 The effect calls four `update` functions in a fixed order: agents, skills, tools, commands (`index.ts:34-37`). Each call registers a transform on one domain and returns a scoped registration. The host does not run the callback at the moment `transform` receives it. It rebuilds the domain from its initial value, then replays every registered callback in insertion order (`packages/core/src/state.ts` L181, L191-212, L243-268). Every read repeats that rebuild. The rebuild that registration triggers means the callback also runs on the line that registers it. So the `editor.update` loop inside `agents.update` runs once per agent-domain rebuild, and each rebuild starts from an empty map.
 
-The effect also does the work that must happen once. It reads skill bodies from disk (`skills/index.ts:15`). It passes a lazy dictionary loader (`tools/index.ts:26`). It attaches scoped hooks and one subscription (`skills/index.ts:25-28`). The subscription watches `filesystem.changed` and runs in the instance scope (`skills/definitions/effect-best-practices/watch.ts` L149-155).
+The effect also does the work that must happen once. It reads skill bodies from disk (`skills/index.ts:16`). It passes a lazy dictionary loader (`tools/index.ts:26`). It attaches scoped hooks and two subscriptions (`skills/index.ts:26-30`). The subscriptions watch `filesystem.changed` and `session.skill.activated` in the instance scope (`skills/definitions/effect-best-practices/watch.ts` L149-155, `skills/statistics.ts:364-400`).
 
 The host owns the registries. Spectre owns the callbacks. A callback that throws disables every registration of that plugin, not one row (`packages/core/src/state.ts` L198-203). The host keeps that blast radius by design, and the next section states the boundary in full.
 
@@ -105,7 +105,7 @@ A config edit triggers activation again, debounced by 100 ms (`packages/core/src
 
 ### Confirm the plugin registered
 
-The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:30`), tools (`tools/index.ts:88`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
+The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:32`), tools (`tools/index.ts:88`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
 
 ### Add a registration step
 
@@ -149,9 +149,9 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 ### `skills.update(ctx)`
 
 - **Kind:** internal registration step, exported from `skills/index.ts`
-- **Signature:** `update(ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`skills/index.ts:13`)
-- **Parameters / properties:** the full context. The step reads skill bodies from disk before it registers anything (`skills/index.ts:15`).
-- **Returns / effects:** registers the skill transform (`skills/index.ts:17-23`), the skill tool contract (`skills/index.ts:25`), the effect version watcher (`skills/index.ts:26`), the preload hooks (`skills/index.ts:27`), and the skill trigger guard (`skills/index.ts:28`). It logs the registered ids (`skills/index.ts:30`).
+- **Signature:** `update(ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`skills/index.ts:14`)
+- **Parameters / properties:** the full context. The step reads skill bodies from disk before it registers anything (`skills/index.ts:16`).
+- **Returns / effects:** registers the skill transform (`skills/index.ts:18-24`), the skill tool contract (`skills/index.ts:26`), the effect version watcher (`skills/index.ts:27`), the preload hooks (`skills/index.ts:28`), the skill trigger guard (`skills/index.ts:29`), and the skill statistics ledger (`skills/index.ts:30`). It logs the registered ids (`skills/index.ts:32`).
 - **Errors:** the loader dies when a `SKILL.md` on disk is absent from the index, with `Add these to skills/definitions/index.ts: ...` (`skills/definitions/index.ts:247-248`). A die stops the whole effect, so no domain registers.
 
 ### `tools.update(ctx)`
@@ -304,7 +304,7 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
-- **Internals:** `agents/index.ts:99`, `skills/index.ts:13`, `tools/index.ts:117`, `commands/index.ts:13`, `skills/definitions/index.ts:238`
+- **Internals:** `agents/index.ts:99`, `skills/index.ts:14`, `tools/index.ts:117`, `commands/index.ts:13`, `skills/definitions/index.ts:238`
 - **Tests:** `test/barrel-imports.test.ts:26`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` L70, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L73, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L267-276, `packages/plugin/src/host.ts` L48-73
 - **Related:** [Architecture](../ARCHITECTURE.md)

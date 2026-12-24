@@ -1,9 +1,34 @@
 import { describe, expect, test } from "bun:test";
 import type { SessionMessageInfo, SkillInfo, ToolContent } from "@opencode/client";
-import { skillCounts, skillRows, skillUsage } from "../../tui/skills/usage.ts";
+import {
+  loadSplit,
+  skillCounts,
+  skillRows,
+  skillUsage,
+  skillUsageByFamily,
+  skillUsageFromStatistics,
+} from "../../tui/skills/usage.ts";
 
 let seq = 0;
 const stamp = () => ({ created: seq++ });
+
+const zero = (): { tool: number; prompt: number; direct: number } => ({
+  tool: 0,
+  prompt: 0,
+  direct: 0,
+});
+
+const side = (counts: Partial<Record<"tool" | "prompt" | "direct", number>> = {}) => {
+  const byTrigger = {
+    tool: counts.tool ?? 0,
+    prompt: counts.prompt ?? 0,
+    direct: counts.direct ?? 0,
+  };
+  return {
+    loads: byTrigger.tool + byTrigger.prompt + byTrigger.direct,
+    byTrigger,
+  };
+};
 
 const skillToolPart = (id: string, status: "completed" | "error" | "streaming" = "completed") => ({
   type: "tool" as const,
@@ -59,12 +84,16 @@ describe("skill usage accounting", () => {
       assistant([skillToolPart("tdd"), skillToolPart("how")]),
     ]);
     expect(report.loads).toBe(3);
+    expect(report.primaryLoads).toBe(3);
+    expect(report.subagentLoads).toBe(0);
     expect(report.loaded.map((one) => [one.id, one.loads])).toEqual([
       ["tdd", 2],
       ["how", 1],
     ]);
     const tdd = report.loaded[0];
     expect(tdd?.byTrigger).toEqual({ tool: 2, prompt: 0, direct: 0 });
+    expect(tdd?.primary.byTrigger).toEqual({ tool: 2, prompt: 0, direct: 0 });
+    expect(tdd?.subagent).toEqual({ loads: 0, byTrigger: zero() });
   });
 
   test("failed, streaming, and non-skill calls load nothing", () => {
@@ -84,7 +113,7 @@ describe("skill usage accounting", () => {
         },
       ]),
     ]);
-    expect(report).toEqual({ loaded: [], loads: 0 });
+    expect(report).toEqual({ loaded: [], loads: 0, primaryLoads: 0, subagentLoads: 0 });
   });
 
   test("a prompt attachment loads once per message, and again on the next", () => {
@@ -95,6 +124,8 @@ describe("skill usage accounting", () => {
         name: "tdd",
         loads: 2,
         byTrigger: { tool: 0, prompt: 2, direct: 0 },
+        primary: side({ prompt: 2 }),
+        subagent: side(),
       },
     ]);
   });
@@ -106,6 +137,8 @@ describe("skill usage accounting", () => {
       name: "Spectre mode",
       loads: 1,
       byTrigger: { tool: 0, prompt: 0, direct: 1 },
+      primary: side({ direct: 1 }),
+      subagent: side(),
     });
   });
 
@@ -117,6 +150,7 @@ describe("skill usage accounting", () => {
     ]);
     expect(report.loaded[0]?.loads).toBe(3);
     expect(report.loaded[0]?.byTrigger).toEqual({ tool: 1, prompt: 1, direct: 1 });
+    expect(report.loaded[0]?.primary.loads).toBe(3);
   });
 
   test("loaded skills sort by loads, then by name", () => {
@@ -150,6 +184,57 @@ describe("skill usage accounting", () => {
     const report = skillUsage([first, boundary], boundary.id);
     expect(report.loaded.map((one) => one.id)).toEqual(["tdd"]);
   });
+
+  test("sessions are split into primary and subagent loads", () => {
+    const report = skillUsageByFamily([
+      { origin: "primary", messages: [assistant([skillToolPart("tdd")])] },
+      {
+        origin: "subagent",
+        messages: [assistant([skillToolPart("tdd"), skillToolPart("how")]), user(["how"])],
+      },
+    ]);
+    expect(report.loads).toBe(4);
+    expect(report.primaryLoads).toBe(1);
+    expect(report.subagentLoads).toBe(3);
+    const tdd = report.loaded.find((one) => one.id === "tdd");
+    const how = report.loaded.find((one) => one.id === "how");
+    expect(tdd?.primary).toEqual(side({ tool: 1 }));
+    expect(tdd?.subagent).toEqual(side({ tool: 1 }));
+    expect(how?.primary).toEqual(side());
+    expect(how?.subagent).toEqual(side({ tool: 1, prompt: 1 }));
+    expect(how?.byTrigger).toEqual({ tool: 1, prompt: 1, direct: 0 });
+  });
+
+  test("a stored statistics snapshot maps to the same split report", () => {
+    const report = skillUsageFromStatistics({
+      root: "ses_root",
+      skills: [
+        {
+          id: "tdd",
+          name: "TDD",
+          primary: { tool: 1, prompt: 0, direct: 0 },
+          subagent: { tool: 2, prompt: 1, direct: 0 },
+        },
+        {
+          id: "unused",
+          primary: { tool: 0, prompt: 0, direct: 0 },
+          subagent: { tool: 0, prompt: 0, direct: 0 },
+        },
+      ],
+    });
+    expect(report.loads).toBe(4);
+    expect(report.primaryLoads).toBe(1);
+    expect(report.subagentLoads).toBe(3);
+    expect(report.loaded.map((one) => one.id)).toEqual(["tdd"]);
+    expect(report.loaded[0]?.name).toBe("TDD");
+    expect(report.loaded[0]?.byTrigger).toEqual({ tool: 3, prompt: 1, direct: 0 });
+  });
+
+  test("the split cell renders both origin glyph counts", () => {
+    expect(loadSplit({ primary: side({ tool: 1 }), subagent: side({ tool: 3 }) })).toBe(
+      "◆ ×1 ↳ ×3",
+    );
+  });
 });
 
 describe("skill rows", () => {
@@ -170,6 +255,8 @@ describe("skill rows", () => {
     expect(rows[0]?.description).toBe("Failing test first");
     expect(rows[0]?.inCatalog).toBe(true);
     expect(rows[0]?.byTrigger).toEqual({ tool: 2, prompt: 0, direct: 0 });
+    expect(rows[0]?.primary.loads).toBe(2);
+    expect(rows[0]?.subagent.loads).toBe(0);
     expect(rows[1]?.description).toBe("Walkthroughs");
     expect(rows[1]?.inCatalog).toBe(true);
   });
@@ -199,6 +286,8 @@ describe("skill rows", () => {
         inCatalog: false,
         loads: 1,
         byTrigger: { tool: 1, prompt: 0, direct: 0 },
+        primary: side({ tool: 1 }),
+        subagent: side(),
       },
     ]);
   });
@@ -221,6 +310,8 @@ describe("skill counts", () => {
       catalog: 2,
       inCatalog: 1,
       orphans: 1,
+      primary: 1,
+      subagent: 0,
     });
   });
 
@@ -231,6 +322,8 @@ describe("skill counts", () => {
       catalog: 0,
       inCatalog: 0,
       orphans: 1,
+      primary: 1,
+      subagent: 0,
     });
   });
 
@@ -241,6 +334,26 @@ describe("skill counts", () => {
       catalog: 0,
       inCatalog: 0,
       orphans: 0,
+      primary: 1,
+      subagent: 0,
+    });
+  });
+
+  test("primary and subagent catalog counts split distinct loaded skills", () => {
+    const report = skillUsageByFamily([
+      { origin: "primary", messages: [assistant([skillToolPart("tdd")])] },
+      {
+        origin: "subagent",
+        messages: [assistant([skillToolPart("tdd"), skillToolPart("how")])],
+      },
+    ]);
+    expect(skillCounts([info("tdd"), info("how")], report)).toEqual({
+      loaded: 2,
+      catalog: 2,
+      inCatalog: 2,
+      orphans: 0,
+      primary: 1,
+      subagent: 2,
     });
   });
 });

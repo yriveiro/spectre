@@ -45,10 +45,10 @@ replace them.
 | Skill registry | `ctx.skill.transform` | 95 skill definitions |
 | Tool registry | `ctx.tool.transform` | 20 tools, 19 of them Code Mode |
 | Command registry | `ctx.command.transform` | 7 prompt commands |
-| Session hooks | `ctx.session.hook` | preload, search guard, session return |
-| Tool hooks | `ctx.tool.hook` | search telemetry, refusal guards |
-| Event stream | `ctx.event.subscribe` | TUI data, lifecycle observation |
-| Storage | `ctx.storage` | nocturna watermarks, TUI state |
+| Session hooks | `ctx.session.hook` | skill preload, trigger guard, skill statistics, search guard, session return |
+| Tool hooks | `ctx.tool.hook` | search telemetry, refusal guards, skill statistics |
+| Event stream | `ctx.event.subscribe` | TUI data, lifecycle observation, skill activations |
+| Storage | `ctx.storage` | nocturna watermarks, skill statistics, TUI state |
 | Permission engine | agent `permissions` | data-root allows, the brain deny, and the `mnemonic` allow |
 | TUI host | `context.keymap`, `context.ui`, `context.data` | 5 panels and the opener |
 
@@ -103,7 +103,7 @@ sed -n '1,40p' index.ts
 # yield* tools.update(ctx); yield* commands.update(ctx);
 
 grep -n '"\./tui"' package.json
-# 9:    "./tui": "./tui/index.tsx"
+# 10:    "./tui": "./tui/index.tsx"
 
 git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode@dev \
   show v2.6.7:packages/plugin/src/effect/plugin.ts | sed -n '28,73p'
@@ -120,6 +120,6 @@ git -C /Users/yriveiro/.local/share/opencode/repos/github.com/anomalyco/opencode
 
 - **Entrypoint:** `index.ts:27`
 - **TUI entrypoint:** `tui/index.tsx:39`
-- **Package exports:** `package.json:9`
+- **Package exports:** `package.json:8-10`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts:28`
 - **Contract:** [TEMPLATE.md](./TEMPLATE.md)

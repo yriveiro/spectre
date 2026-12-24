@@ -5,7 +5,7 @@ import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/solid";
 import { filterRows } from "../../tui/blade.tsx";
 import { skillMatches, skillsBlade } from "../../tui/skills/blade.tsx";
-import { skillRows, skillUsage } from "../../tui/skills/usage.ts";
+import { skillRows, skillUsage, skillUsageByFamily } from "../../tui/skills/usage.ts";
 
 const BASE = RGBA.fromInts(220, 224, 232, 255);
 const MUTED = RGBA.fromInts(150, 156, 168, 255);
@@ -133,11 +133,14 @@ describe("skills blade layout", () => {
     expect(gone).toBeGreaterThan(tdd);
     expect(frame).not.toContain("how");
     expect(lines[tdd]).toContain("tool ×1 · prompt ×1");
+    expect(lines[tdd]).toContain("◆ ×2 ↳ ×0");
     expect(lines[gone]).toContain("direct ×1");
+    expect(lines[gone]).toContain("◆ ×1 ↳ ×0");
 
-    expect(frame).toContain("Σ 1/2 catalog skills loaded · 3 loads");
+    expect(frame).toContain("Σ ◆ 1 / ↳ 0 of 2 catalog skills loaded · 3 loads");
     expect(frame).toContain("1 loaded skill not in catalog");
     expect(frame).toContain("tool = skill call · prompt = attachment · direct = host");
+    expect(frame).toContain("◆ = primary session · ↳ = subagent sessions");
 
     const about = lines.findIndex((line) => line.includes("about"));
     expect(about).toBeGreaterThan(-1);
@@ -149,6 +152,57 @@ describe("skills blade layout", () => {
     expect(registered.map((one) => one.bind)).toEqual(["escape", "/", "up", "down"]);
     expect(registered.some((one) => one.bind === "enter")).toBe(false);
 
+    await setup.dispose();
+  });
+
+  test("subagent loads render beside the primary loads", async () => {
+    const subagentTdd = {
+      id: "msg_sub_tdd",
+      time: { created: 4 },
+      type: "assistant",
+      agent: "build",
+      model: { providerID: "opencode-go", id: "glm-5.3" },
+      content: [
+        {
+          type: "tool",
+          id: "call_sub_tdd",
+          name: "skill",
+          state: { status: "completed", input: { id: "tdd" }, content: [] },
+          time: { created: 4 },
+        },
+      ],
+    } as unknown as SessionMessageInfo;
+    const subagentHow = {
+      id: "msg_sub_how",
+      time: { created: 4 },
+      type: "skill",
+      skill: "how",
+      name: "how",
+      text: "body",
+    } as SessionMessageInfo;
+    const report = skillUsageByFamily([
+      { origin: "primary", messages: [tddCall] },
+      { origin: "subagent", messages: [subagentTdd, subagentHow] },
+    ]);
+    const setup = await testRender(
+      () =>
+        skillsBlade({
+          context,
+          panel: { ...panel, width: 64 },
+          catalog: () => catalog,
+          report: () => report,
+        }),
+      { width: 64, height: 24 },
+    );
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    const lines = frame.split("\n");
+    const tdd = lines.findIndex((line) => line.includes("tdd"));
+    const how = lines.findIndex((line) => line.includes("how"));
+    expect(lines[tdd]).toContain("◆ ×1 ↳ ×1");
+    expect(lines[how]).toContain("◆ ×0 ↳ ×1");
+    expect(lines[how]).toContain("direct ×1");
+    expect(frame).toContain("Σ ◆ 1 / ↳ 2 of 2 catalog skills loaded · 3 loads");
     await setup.dispose();
   });
 
@@ -222,7 +276,7 @@ describe("skills blade layout", () => {
     expect(frame).toContain("tdd");
     expect(frame).toContain("gone-skill");
     expect(frame).toContain("tool ×1 · prompt ×1");
-    expect(frame).toContain("Σ 2 loaded · 3 loads");
+    expect(frame).toContain("Σ ◆ 2 / ↳ 0 loaded · 3 loads");
     expect(frame).not.toContain("catalog skills loaded");
     expect(frame).not.toContain("not in catalog");
     expect(frame).toContain("No description.");
@@ -247,7 +301,7 @@ describe("skills blade layout", () => {
     expect(frame).not.toContain("tdd");
     expect(frame).toContain("about");
     expect(frame).toContain("Loaded in this session, not in the catalog.");
-    expect(frame).toContain("Σ 0/2 catalog skills loaded · 1 loads");
+    expect(frame).toContain("Σ ◆ 0 / ↳ 0 of 2 catalog skills loaded · 1 loads");
     expect(frame).toContain("1 loaded skill not in catalog");
     await setup.dispose();
   });
