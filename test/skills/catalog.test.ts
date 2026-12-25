@@ -121,7 +121,7 @@ const PROSE_TERMS: ReadonlySet<string> = new Set([
 ]);
 
 describe("registered catalog invariants", () => {
-  test("partitions all 95 skills into 34 push (33 leaf + 1 communication), 3 hub, and 58 pull (31 playbook + 27 domain)", async () => {
+  test("partitions all 97 skills into 34 push (33 leaf + 1 communication), 3 hub, and 60 pull (32 playbook + 28 domain)", async () => {
     const skills = await Effect.runPromise(load());
     const leaves = skills.filter(
       (s) => s.catalog.tier === "push" && s.catalog.group === "leaf",
@@ -146,17 +146,17 @@ describe("registered catalog invariants", () => {
       domainPull,
       notALeaf: notALeaf.size,
     }).toEqual({
-      total: 95,
+      total: 97,
       leaves: 33,
       comm: 1,
       hubs: 3,
-      playbooks: 31,
-      domainPull: 27,
-      notALeaf: 62,
+      playbooks: 32,
+      domainPull: 28,
+      notALeaf: 64,
     });
   });
 
-  test("partitions the 33 leaves and 27 domain pull skills by named leaf and category", async () => {
+  test("partitions the 33 leaves and 28 domain pull skills by named leaf and category", async () => {
     const skills = await Effect.runPromise(load());
     const leaves = skills.filter(
       (skill) => skill.catalog.tier === "push" && skill.catalog.group === "leaf",
@@ -184,7 +184,7 @@ describe("registered catalog invariants", () => {
     expect(domainCounts).toEqual({
       design: 6,
       writing: 8,
-      stack: 6,
+      stack: 7,
       verification: 4,
       visual: 3,
     });

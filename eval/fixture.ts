@@ -733,6 +733,11 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
+    prompt: "create a local kind cluster and load my docker image",
+    label: "kind,playbook-kind-cluster",
+    provenance: "judged",
+  },
+  {
     prompt: "i just landed in this repo, where should i look first",
     label: "look-first",
     provenance: "judged",

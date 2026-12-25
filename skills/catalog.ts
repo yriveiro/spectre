@@ -90,7 +90,7 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     "",
     `Playbooks (${playbooks.length}) & pull skills (${pullOther} + ${hubs} hubs): \`tools.spectre.skills({action:"route",task})\` → \`skill({id})\`:`,
     playbookLine(playbooks),
-    "- `stack`: Blood (`blood-best-practices`), Effect (`effect-best-practices`), Elysia (`elysia-best-practices`), SolidJS (`solidjs-best-practices`), TypeScript (`typescript-best-practices`), OpenCode 2.6 (`opencode-platform`).",
+    "- `stack`: `blood-best-practices`, `effect-best-practices`, `elysia-best-practices`, `kind`, SolidJS=`solidjs-best-practices`, TypeScript=`typescript-best-practices`, OpenCode 2.6=`opencode-platform`.",
     "- `visual`: interactive HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",
     "- `verification`: failing-test-first (`tdd`), impact checks (`blast-radius`), app verification (`create-verification-skill`, `maintain-verification-skill`).",
     "- `design`: architecture (`architect`), multi-model design (`arena`), adversarial review (`interrogate`), parallel fan-out (`swarm`), ad-hoc plans (`figure-it-out`), decision ledger (`show-me-your-work`).",
