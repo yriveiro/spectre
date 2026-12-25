@@ -72,10 +72,10 @@ The model sees three surfaces before it chooses:
 
 ```text
 # Code search
-A search for code is `spectre_search`, not `ripgrep`. It answers a question or a
-literal with the enclosing symbol, and it ranks what to read first. `ripgrep` is
-for plain text: logs, docs prose, fixture data, lock files. A code-shaped `ripgrep`
-is answered by `spectre_search` once, and the answer says so.
+A search for code is `spectre_search`, not `ripgrep`, `grep`, `sed`, or any other non-ripwire search. It answers a question or a literal with the enclosing symbol, and it ranks what to read first.
+Those are a last resort for code: use them only when ripwire is unavailable or `spectre_search` did not answer as expected.
+`ripgrep` still owns plain text: logs, docs prose, fixture data, lock files.
+A code-shaped `ripgrep` call is answered by `spectre_search` once, and the answer says so.
 ```
 
 The tool description carries the same rule, and `ripgrep` carries its half:
