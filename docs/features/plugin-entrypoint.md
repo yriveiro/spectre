@@ -15,7 +15,7 @@ issues: 181
 
 **What you get**
 
-- Seven agents, eighty-eight skills, twenty namespaced tools, and seven slash commands arrive from one install.
+- Seven agents, ninety-seven skills, twenty namespaced tools, and seven slash commands arrive from one install.
 - The plugin registers once per project instance, and its registrations end with that instance.
 - A registration problem reports one named failure and leaves no half-registered surface.
 
@@ -31,7 +31,7 @@ issues: 181
 
 ## 1. Problem
 
-OpenCode loads a plugin as a module and expects one definition back. Spectre ships seven agents, eighty-eight skills, twenty namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
+OpenCode loads a plugin as a module and expects one definition back. Spectre ships seven agents, ninety-seven skills, twenty namespaced tools, and seven slash commands. Each one reaches a different host registry. A package that only sits on disk contributes nothing to a session. A user would install Spectre, open a session, and find an empty agent list. The same user would load a skill that names `spectre_search` and find no such tool.
 
 ## 2. Mental model
 
@@ -78,7 +78,7 @@ The host owns the registries. Spectre owns the callbacks. A callback that throws
 | --- | --- | --- |
 | `ctx.app.version` | the version string in the load log | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` L29, `packages/plugin/src/app.ts` L3 |
 | `ctx.agent.transform` | seven agent definitions, patched by id | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/agent.ts` L15 |
-| `ctx.skill.transform` | eighty-eight skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/skill.ts` L15 |
+| `ctx.skill.transform` | ninety-seven skills, plus scoped hooks and one `filesystem.changed` subscription | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/skill.ts` L15 |
 | `ctx.tool.transform` | twenty tools under the `spectre` namespace | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/tool.ts` L64 |
 | `ctx.command.transform` | seven slash commands | `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/command.ts` L25 |
 
@@ -152,7 +152,7 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 - **Signature:** `update(ctx: Pick<Plugin.Context, "skill"> & Plugin.Context) => Effect.Effect<void, never, Scope.Scope>` (`skills/index.ts:14`)
 - **Parameters / properties:** the full context. The step reads skill bodies from disk before it registers anything (`skills/index.ts:16`).
 - **Returns / effects:** registers the skill transform (`skills/index.ts:18-24`), the skill tool contract (`skills/index.ts:26`), the effect version watcher (`skills/index.ts:27`), the preload hooks (`skills/index.ts:28`), the skill trigger guard (`skills/index.ts:29`), and the skill statistics ledger (`skills/index.ts:30`). It logs the registered ids (`skills/index.ts:32`).
-- **Errors:** the loader dies when a `SKILL.md` on disk is absent from the index, with `Add these to skills/definitions/index.ts: ...` (`skills/definitions/index.ts:247-248`). A die stops the whole effect, so no domain registers.
+- **Errors:** the loader dies when a `SKILL.md` on disk is absent from the index, with `Add these to skills/definitions/index.ts: ...` (`skills/definitions/index.ts:251-252`). A die stops the whole effect, so no domain registers.
 
 ### `tools.update(ctx)`
 
@@ -193,7 +193,7 @@ sequenceDiagram
 
 Activation runs once per instance, and again after a config change, a module change, or a plugin update (`packages/core/src/plugin/supervisor.ts` L233-272). Each activation forks a fresh scope (`packages/core/src/plugin.ts` L74). The host closes the scopes of the replaced tail before it activates the new generation (`packages/core/src/plugin.ts` L151-168).
 
-Registrations are durable only for that scope. A reload removes every callback, rebuilds each domain, and lets the new effect add its own. The effect writes no file and holds no durable state. Two module-level caches outlive an activation: the skill body list (`skills/definitions/index.ts:238`) and the effect-version drift maps (`skills/definitions/effect-best-practices/watch.ts` L62-63). A reload reuses the cached skill bodies.
+Registrations are durable only for that scope. A reload removes every callback, rebuilds each domain, and lets the new effect add its own. The effect writes no file and holds no durable state. Two module-level caches outlive an activation: the skill body list (`skills/definitions/index.ts:242`) and the effect-version drift maps (`skills/definitions/effect-best-practices/watch.ts` L62-63). A reload reuses the cached skill bodies.
 
 ## 7. Failure modes
 
@@ -201,7 +201,7 @@ Registrations are durable only for that scope. A reload removes every callback, 
 | --- | --- | --- |
 | A transform callback throws | `Plugin disabled after <domain>.transform failed. Check server logs for details.` Every registration of the plugin is removed (`packages/core/src/state.ts` L63-75 and L198-203, `packages/core/src/plugin.ts` L76-80) | the next activation with a changed revision |
 | The effect dies before it finishes | `failed to load plugin` warning, and the slot records the error string (`packages/core/src/plugin.ts` L107-112) | the next activation |
-| A `SKILL.md` exists on disk but not in the index | the effect dies inside `skills.update`, so no domain registers (`skills/definitions/index.ts:247-248`) | an edited `skills/definitions/index.ts` |
+| A `SKILL.md` exists on disk but not in the index | the effect dies inside `skills.update`, so no domain registers (`skills/definitions/index.ts:251-252`) | an edited `skills/definitions/index.ts` |
 | A second copy carries the same id | the later copy is not activated, and the inventory holds `Duplicate plugin ID: yriveiro.spectre` (`packages/core/src/plugin/supervisor.ts` L106-113) | removing one copy |
 | The module exports the wrong shape | `Plugin must export a default definition with an id and an effect or setup function.` (`packages/core/src/plugin/module.ts` L267-276) | a corrected export |
 | `spectre.json` is malformed | no load failure. The routing tool returns the problem to its caller (`tools/definitions/routing/load.ts` L120-131) | a corrected file, on the next call |
@@ -238,7 +238,7 @@ console.log("tools:", (tools.match(/editor\.add\(/g) ?? []).length);
 console.log("commands:", count(commands, /const definitions = \[([^\]]+)\]/));
 '
 # agents: 7
-# skills: 95
+# skills: 97
 # tools: 20
 # commands: 7
 ```
@@ -304,7 +304,7 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
-- **Internals:** `agents/index.ts:99`, `skills/index.ts:14`, `tools/index.ts:117`, `commands/index.ts:13`, `skills/definitions/index.ts:238`
+- **Internals:** `agents/index.ts:99`, `skills/index.ts:14`, `tools/index.ts:117`, `commands/index.ts:13`, `skills/definitions/index.ts:242`
 - **Tests:** `test/barrel-imports.test.ts:26`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` L70, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L73, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L267-276, `packages/plugin/src/host.ts` L48-73
 - **Related:** [Architecture](../ARCHITECTURE.md)

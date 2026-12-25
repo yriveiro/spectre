@@ -24,6 +24,7 @@ import { figureItOut } from "./figure-it-out";
 import { grammar } from "./grammar";
 import { how } from "./how";
 import { interrogate } from "./interrogate";
+import { kind } from "./kind";
 import { lookFirst } from "./look-first";
 import { maintainVerificationSkill } from "./maintain-verification-skill";
 import { modelRouter } from "./model-router";
@@ -44,6 +45,7 @@ import { playbookFeature } from "./playbook-feature";
 import { playbookHillclimb } from "./playbook-hillclimb";
 import { playbookInvestigation } from "./playbook-investigation";
 import { playbookIssueTriage } from "./playbook-issue-triage";
+import { playbookKindCluster } from "./playbook-kind-cluster";
 import { playbookMultiPhasePlan } from "./playbook-multi-phase-plan";
 import { playbookNocturnaIssues } from "./playbook-nocturna-issues";
 import { playbookOpeningAPr } from "./playbook-opening-a-pr";
@@ -125,6 +127,7 @@ export const definitions: ReadonlyArray<Definition> = [
   effectBestPractices,
   elysiaBestPractices,
   solidjsBestPractices,
+  kind,
   opencodePlatform,
   playbook,
   playbookAuthoringASkill,
@@ -142,6 +145,7 @@ export const definitions: ReadonlyArray<Definition> = [
   playbookHillclimb,
   playbookInvestigation,
   playbookIssueTriage,
+  playbookKindCluster,
   playbookMultiPhasePlan,
   playbookOpeningAPr,
   playbookOrchestrate,
