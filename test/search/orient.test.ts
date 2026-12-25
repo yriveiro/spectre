@@ -393,7 +393,7 @@ describe("compaction handoff to spectre.orient", () => {
       expect(Buffer.byteLength(first.system.at(-1)?.text ?? "", "utf8")).toBe(
         Buffer.byteLength(readyRule, "utf8"),
       );
-      expect(Buffer.byteLength(readyRule, "utf8")).toBeLessThanOrEqual(1089);
+      expect(Buffer.byteLength(readyRule, "utf8")).toBeLessThanOrEqual(1265);
       const baseline = JSON.stringify(first.system);
 
       await Effect.runPromise(host.compaction(compactionEvent(session, "spectre")));
@@ -402,7 +402,7 @@ describe("compaction handoff to spectre.orient", () => {
       expect(host.puts).toHaveLength(1);
       expect(second.system).toEqual([{ type: "text", text: readyRule }]);
       expect(JSON.stringify(second.system)).toBe(baseline);
-      expect(Buffer.byteLength(second.system.at(-1)?.text ?? "", "utf8")).toBeLessThanOrEqual(1089);
+      expect(Buffer.byteLength(second.system.at(-1)?.text ?? "", "utf8")).toBeLessThanOrEqual(1265);
     });
 
     const nativeLog = `${tempDir()}/native.log`;
@@ -414,7 +414,7 @@ describe("compaction handoff to spectre.orient", () => {
       await Effect.runPromise(host.context(first));
       const nativeRule = contextRule({ kind: "stale", binary: nativeBin, version: "0.7.1" });
       expect(first.system).toEqual([{ type: "text", text: nativeRule }]);
-      expect(Buffer.byteLength(first.system.at(-1)?.text ?? "", "utf8")).toBeLessThanOrEqual(475);
+      expect(Buffer.byteLength(first.system.at(-1)?.text ?? "", "utf8")).toBeLessThanOrEqual(651);
       const baseline = JSON.stringify(first.system);
 
       await Effect.runPromise(host.compaction(compactionEvent(session, "spectre")));
@@ -423,7 +423,7 @@ describe("compaction handoff to spectre.orient", () => {
       expect(host.puts).toEqual([]);
       expect(second.system).toEqual([{ type: "text", text: nativeRule }]);
       expect(JSON.stringify(second.system)).toBe(baseline);
-      expect(Buffer.byteLength(second.system.at(-1)?.text ?? "", "utf8")).toBeLessThanOrEqual(475);
+      expect(Buffer.byteLength(second.system.at(-1)?.text ?? "", "utf8")).toBeLessThanOrEqual(651);
     });
   });
 

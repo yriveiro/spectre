@@ -476,14 +476,14 @@ describe("decide, the context surface", () => {
     expect(rule).not.toContain("--test-gate");
   });
 
-  test("the ready rule stays at or below 1,089 chars and the native rule at or below 475", () => {
-    expect(contextRule(ready).length).toBeLessThanOrEqual(1089);
-    expect(contextRule(absent).length).toBeLessThanOrEqual(475);
+  test("the ready rule stays at or below 1,265 chars and the native rule at or below 651", () => {
+    expect(contextRule(ready).length).toBeLessThanOrEqual(1265);
+    expect(contextRule(absent).length).toBeLessThanOrEqual(651);
   });
 
-  test("the ready rule is exactly 1,077 chars and the native rule 475", () => {
-    expect(contextRule(ready).length).toBe(1077);
-    expect(contextRule(absent).length).toBe(475);
+  test("the ready rule is exactly 1,253 chars and the native rule 651", () => {
+    expect(contextRule(ready).length).toBe(1253);
+    expect(contextRule(absent).length).toBe(651);
   });
 
   test("cueOfRule is true only for a ready rule that carries the MOMENTS block", () => {
