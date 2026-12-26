@@ -147,6 +147,66 @@ describe("setProjectField", () => {
     expect(calls[1]?.args).toContain("org");
   });
 
+  test("matches a multi-word field value whatever casing gh wrote for the key", async () => {
+    const pointsField = JSON.stringify({
+      fields: [
+        {
+          id: "PVTSSF_points",
+          name: "Story Points",
+          type: "ProjectV2SingleSelectField",
+          options: [{ id: "opt_five", name: "Five" }],
+        },
+      ],
+      totalCount: 1,
+    });
+    const items = JSON.stringify({
+      items: [
+        {
+          id: "PVTI_item",
+          storyPoints: "Five",
+          content: { type: "Issue", number: 7, repository: "o/r" },
+        },
+      ],
+      totalCount: 1,
+    });
+    const { run, calls } = scripted([
+      [SUB("view"), { out: projectJson }],
+      [SUB("field-list"), { out: pointsField }],
+      [SUB("item-list"), { out: items }],
+    ]);
+
+    const updated = await setProjectField(
+      "o/r",
+      { action: "project", number: 7, project: 4, field: "Story Points", value: "Five" },
+      run,
+    );
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.output.status).toBe("unchanged");
+    expect(calls.map((call) => call.args[1])).toEqual(["view", "field-list", "item-list"]);
+  });
+
+  test("reports a malformed Issue item instead of a misleading missing item", async () => {
+    const { run } = scripted([
+      [SUB("view"), { out: projectJson }],
+      [SUB("field-list"), { out: fieldsJson }],
+      [
+        SUB("item-list"),
+        {
+          out: JSON.stringify({
+            items: [{ id: "PVTI_item", content: { type: "Issue", repository: "o/r" } }],
+            totalCount: 1,
+          }),
+        },
+      ],
+    ]);
+
+    const updated = await setProjectField("o/r", input, run);
+    expect(updated.ok).toBe(false);
+    if (updated.ok) return;
+    expect(updated.problems).toContain("malformed Issue item");
+  });
+
   test("reports an unknown field with the available field names", async () => {
     const { run } = scripted([
       [SUB("view"), { out: projectJson }],

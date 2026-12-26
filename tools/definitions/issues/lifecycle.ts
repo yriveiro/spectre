@@ -241,7 +241,7 @@ const addComment = Effect.fn("spectre.issues.comment.add")(function* (
   if (!answered(commented)) {
     return { ok: false as const, problems: `\`gh issue comment\` failed: ${why(commented)}` };
   }
-  const url = commented.out.match(/https?:\/\/\S+/)?.[0];
+  const url = commented.out.match(/https?:\/\/\S+/)?.[0]?.replace(/[),.;]+$/, "");
   return {
     ok: true as const,
     output: {
@@ -280,7 +280,7 @@ export const closeIssue = Effect.fn("spectre.issues.close")(function* (
 
   if (current.output.state === "closed") {
     if (comment !== undefined && comment !== "") {
-      const posted = yield* addComment(cwd, repo, input.number, input.comment ?? "");
+      const posted = yield* addComment(cwd, repo, input.number, comment);
       if (!posted.ok) return posted;
     }
     return {
@@ -303,7 +303,7 @@ export const closeIssue = Effect.fn("spectre.issues.close")(function* (
     repo,
     "--reason",
     reason,
-    ...(comment === undefined || comment === "" ? [] : ["--comment", input.comment ?? ""]),
+    ...(comment === undefined || comment === "" ? [] : ["--comment", comment]),
   ]);
   if (!answered(closed)) {
     return {

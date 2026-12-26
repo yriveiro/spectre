@@ -72,7 +72,8 @@ const parseItems = (parsed: Record<string, unknown>): ReadonlyArray<ProjectItem>
     const content = record(item?.content);
     if (item === undefined || content === undefined) continue;
     if (content.type !== "Issue") continue;
-    if (typeof item.id !== "string" || typeof content.number !== "number") continue;
+    if (typeof item.id !== "string" || typeof content.number !== "number")
+      return "`gh project item-list` returned a malformed Issue item";
     const repository = typeof content.repository === "string" ? content.repository : "";
     items.push({ id: item.id, number: content.number, repository, values: item });
   }
@@ -98,8 +99,13 @@ const findItem = (
   return item;
 };
 
-const itemFieldKey = (fieldName: string): string =>
-  fieldName === "" ? "" : `${fieldName.slice(0, 1).toLowerCase()}${fieldName.slice(1)}`;
+const fieldValue = (values: Record<string, unknown>, fieldName: string): unknown => {
+  const target = fieldName.replace(/\s+/g, "").toLowerCase();
+  for (const [key, value] of Object.entries(values)) {
+    if (key.replace(/\s+/g, "").toLowerCase() === target) return value;
+  }
+  return undefined;
+};
 
 export const setProjectField = Effect.fn("spectre.issues.project")(function* (
   cwd: string,
@@ -188,7 +194,7 @@ export const setProjectField = Effect.fn("spectre.issues.project")(function* (
   const item = findItem(items, repo, input.number, input.project, owner);
   if (typeof item === "string") return failure(item);
 
-  const current = item.values[itemFieldKey(field.name)];
+  const current = fieldValue(item.values, field.name);
   const unchanged =
     typeof current === "string" && current.toLowerCase() === option.name.toLowerCase();
 
