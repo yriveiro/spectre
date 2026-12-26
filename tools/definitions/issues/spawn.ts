@@ -9,6 +9,7 @@ export const spawn = Effect.fn("spectre.issues.spawn")(function* (
   cwd: string,
   program: string,
   args: ReadonlyArray<string>,
+  stdin?: string,
 ) {
   const process = yield* Process;
   const ran = yield* Effect.result(
@@ -17,6 +18,7 @@ export const spawn = Effect.fn("spectre.issues.spawn")(function* (
       args,
       cwd,
       env: { ...Bun.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" },
+      ...(stdin === undefined ? {} : { stdin }),
     }),
   );
   if (ran._tag === "Failure") return { ran: false as const, err: ran.failure.message };

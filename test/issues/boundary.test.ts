@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Schema } from "effect";
 import {
+  CommentOutput,
   FileOutput,
   Finding,
   Input,
@@ -30,15 +31,50 @@ describe("optionalKey wire boundary", () => {
     for (const field of ["required", "proof", "evidence"]) expect(field in encoded).toBe(false);
   });
 
-  test("input optionals: absent decodes and encodes, explicit undefined refuses both ways", () => {
-    const optionalInput = ["action", "repo", "cwd", "source", "query", "state", "limit", "issues"];
+  test("input optionals: absent decodes and encodes, explicit undefined refuses when the action owns the key", () => {
     expect(Schema.decodeUnknownOption(Input)({})._tag).toBe("Some");
-    for (const field of optionalInput) {
-      expect(Schema.decodeUnknownOption(Input)({ [field]: undefined })._tag).toBe("None");
+    const refused = [
+      { repo: undefined },
+      { issues: undefined },
+      { action: undefined },
+      { action: "file", repo: undefined },
+      { action: "search", query: undefined },
+      { action: "search", withBody: undefined },
+      { action: "view", number: 1, cwd: undefined },
+      { action: "edit", number: 1, body: undefined },
+      { action: "comment", number: 1, body: undefined },
+      { action: "close", number: 1, comment: undefined },
+      { action: "project", number: 1, project: 1, value: "Done", owner: undefined },
+    ];
+    for (const payload of refused) {
+      expect(Schema.decodeUnknownOption(Input)(payload)._tag).toBe("None");
     }
-    const encoded = Schema.encodeSync(Input)({});
-    for (const field of optionalInput) expect(field in encoded).toBe(false);
-    expect(() => Schema.encodeSync(Input)({ repo: undefined } as never)).toThrow();
+    expect(Schema.encodeSync(Input)({})).toEqual({});
+
+    const accepted: ReadonlyArray<unknown> = [
+      { action: "search" },
+      { action: "view", number: 1 },
+      { action: "edit", number: 1, check: ["item"] },
+      { action: "comment", number: 1, body: "done" },
+      { action: "close", number: 1, reason: "not-planned" },
+      { action: "project", number: 1, project: 2, value: "Done" },
+    ];
+    for (const payload of accepted) {
+      expect(Schema.decodeUnknownOption(Input)(payload)._tag).toBe("Some");
+      expect(JSON.stringify(Schema.encodeSync(Input)(payload as never))).toBe(
+        JSON.stringify(payload),
+      );
+    }
+  });
+
+  test("input refuses an action missing its required fields", () => {
+    expect(Schema.decodeUnknownOption(Input)({ action: "view" })._tag).toBe("None");
+    expect(Schema.decodeUnknownOption(Input)({ action: "edit", number: 1 })._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(Input)({ action: "close", number: 0 })._tag).toBe("None");
+    expect(
+      Schema.decodeUnknownOption(Input)({ action: "project", number: 1, project: 1 })._tag,
+    ).toBe("None");
+    expect(Schema.decodeUnknownOption(Input)({ action: "other" })._tag).toBe("None");
   });
 
   test("output optionals encode absent and refuse explicit undefined", () => {
@@ -58,6 +94,11 @@ describe("optionalKey wire boundary", () => {
     expect(() => Schema.encodeSync(LabelOutput)(listed as never)).not.toThrow();
     expect(() =>
       Schema.encodeSync(LabelOutput)({ ...listed, problems: undefined } as never),
+    ).toThrow();
+    const commented = { status: "commented", repo: "o/r", number: 1 };
+    expect(() => Schema.encodeSync(CommentOutput)(commented as never)).not.toThrow();
+    expect(() =>
+      Schema.encodeSync(CommentOutput)({ ...commented, url: undefined } as never),
     ).toThrow();
   });
 });

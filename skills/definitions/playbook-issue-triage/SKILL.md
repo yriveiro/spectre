@@ -19,10 +19,11 @@ Open a `todowrite` with one entry per phase before you read the tracker.
 ## Phase A: Inventory
 
 List every open issue in the scope with `gh issue list` or
-`tools.spectre.issues({ action: "search" })` when the calling agent has access.
-Include linked pull requests, labels, author, age, and comments. Name the scope:
-a label, a milestone, a date range, or the full tracker. Snapshot the list before
-any change.
+`tools.spectre.issues({ action: "search", state: "open" })` when the calling
+agent has access. Add `withBody: true` when the check reads issue bodies. Include
+linked pull requests, labels, author, age, and comments. Name the scope: a label,
+a milestone, a date range, or the full tracker. Snapshot the list before any
+change.
 
 Run `gh issue list --state open --json number` and confirm the result count
 matches the snapshot total. If the tracker is not reachable, stop and report the
