@@ -4,15 +4,18 @@ import { Effect } from "effect";
 import { load, notALeaf } from "../../skills/definitions/index";
 
 /**
- * The map in `ripwire/SKILL.md` carries a row per leaf, and the count of rows
- * answering `none` matches what `spectre-mode/SKILL.md` claims about it. Both
- * drifted once while the set grew, and neither is visible from a leaf, so they
- * are checked here. The same goes for every flag the map names and for the
- * counts its closing sentence asserts.
+ * The map in `ripwire/references/principle-map.md` carries a row per leaf, and
+ * the count of rows answering `none` matches what `spectre-mode/SKILL.md`
+ * claims about it. Both drifted once while the set grew, and neither is visible
+ * from a leaf, so they are checked here. The same goes for every flag the map
+ * names and for the counts its closing sentence asserts.
  */
 
 const DIR = "skills/definitions";
-const MAP = `${DIR}/ripwire/SKILL.md`;
+const SKILL_DIR = `${DIR}/ripwire`;
+const SKILL = `${SKILL_DIR}/SKILL.md`;
+const REFERENCES = `${SKILL_DIR}/references`;
+const MAP = `${REFERENCES}/principle-map.md`;
 const HUB = `${DIR}/spectre-mode/SKILL.md`;
 const RIPWIRE = Bun.which("ripwire");
 
@@ -31,7 +34,27 @@ const rows = async () => {
   }));
 };
 
-const body = async () => await Bun.file(MAP).text();
+const body = async () => {
+  const references = [...new Bun.Glob("*.md").scanSync(REFERENCES)].toSorted();
+  const parts = await Promise.all([
+    Bun.file(SKILL).text(),
+    ...references.map((name) => Bun.file(`${REFERENCES}/${name}`).text()),
+  ]);
+  return parts.join("\n");
+};
+
+describe("ripwire references stay discoverable", () => {
+  test("SKILL.md names every reference and the folder holds no unnamed page", async () => {
+    const skill = await Bun.file(SKILL).text();
+    const shipped = [...new Bun.Glob("*.md").scanSync(REFERENCES)].toSorted();
+    expect(shipped.length).toBeGreaterThan(0);
+    for (const name of shipped) {
+      expect(skill).toContain(`references/${name}`);
+      const text = await Bun.file(`${REFERENCES}/${name}`).text();
+      expect(text.length).toBeGreaterThan(200);
+    }
+  });
+});
 
 describe("every principle has a row in the map", () => {
   test("no leaf is missing, and a row names no leaf that does not exist", async () => {
