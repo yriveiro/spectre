@@ -1094,7 +1094,7 @@
     "prose.md|index.ts:34-37": "7b6ed1edaf632b645542735be64b71baa4ec006698167ac979856bf575e16fc1",
     "prose.md|skills/definitions/grammar/index.ts:4-13": "7f536eae3b5e4ff3d1f2256b4fa1b1c51fe601fc5de7bdaebe64ef9fe32c21a1",
     "prose.md|skills/definitions/grammar/index.ts:4-4": "209d5c4ed4199bec695e1c37c9eb0a91294f4f5f15cbe5cceb2f1ec18ad8dbb0",
-    "prose.md|skills/definitions/grammar/SKILL.md:33-60": "b6321561e5cbe23334b1bd5d720178295811d577a400c1b1a3f6ac61d29bb08d",
+    "prose.md|skills/definitions/grammar/SKILL.md:33-60": "045abf53a2e997fb3c0dde240cb14c205b7f1dfa30bd9a3624505ec0e9a1ca79",
     "prose.md|spectre.json:75-75": "3e88d1affc5b1ca28875b6308f695bac9d98d2b4b4be84f7df9b6b3b8d11fe1f",
     "prose.md|test/tools/prose.test.ts:413-413": "8a9b5ce58396422b46a18b8fb30261d738168a7c02e0ee51688fb460504f5e59",
     "prose.md|tools/definitions/pr/lint.ts:1-1": "0a273220bcbdffe919627d86b66ec88afccf8c2629ba94bb99bfe71f52af86bf",
