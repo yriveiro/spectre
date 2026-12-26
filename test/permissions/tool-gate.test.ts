@@ -87,6 +87,30 @@ describe("every mutating tool asks the host permission engine first", () => {
       action: "issues",
     },
     {
+      name: "issues edit",
+      tool: (ctx: Plugin.Context) => issues(ctx),
+      input: { action: "edit", number: 1, body: "body", cwd: process.cwd() },
+      action: "issues",
+    },
+    {
+      name: "issues comment",
+      tool: (ctx: Plugin.Context) => issues(ctx),
+      input: { action: "comment", number: 1, body: "done", cwd: process.cwd() },
+      action: "issues",
+    },
+    {
+      name: "issues close",
+      tool: (ctx: Plugin.Context) => issues(ctx),
+      input: { action: "close", number: 1, cwd: process.cwd() },
+      action: "issues",
+    },
+    {
+      name: "issues project",
+      tool: (ctx: Plugin.Context) => issues(ctx),
+      input: { action: "project", number: 1, project: 4, value: "Done", cwd: process.cwd() },
+      action: "issues",
+    },
+    {
       name: "papercuts log",
       tool: (ctx: Plugin.Context) => papercuts(ctx, undefined, () => 0),
       input: { action: "log" },

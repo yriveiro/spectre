@@ -23,7 +23,8 @@ Open a `todowrite` with one entry per phase before touching anything.
 ## Phase A: Intake
 
 Read the issue body, every comment, the labels, and the linked pull requests and
-commits. Search for duplicates first with
+commits with `tools.spectre.issues({ action: "view", number })` when the issue
+API is available. Search for duplicates first with
 `tools.spectre.issues({ action: "search", query, state: "all" })`, or
 `gh issue list --search` when the tool has no index.
 
@@ -172,9 +173,13 @@ capability verdict, fix, verification, and scope. Never shell out to the GitHub
 CLI to open it.
 
 Close ledger: the PR body is the source of truth and the issue gets one line
-linking it. A close without a PR puts the ledger in an issue comment. Label each
-row `direct`, `circumstantial`, or `not evidence`. `principle-evidence` binds the
-close. A stacked child PR's `Fixes #N` is inert until a default-branch PR merges.
+linking it. A close without a PR puts the ledger in an issue comment. Do the
+close-out through `tools.spectre.issues`: `edit` checks checklist items or
+replaces the body, `comment` posts the ledger, `close` closes with an optional
+comment and reason, and `project` sets a single-select board field. Do not write
+a throwaway script for these calls. Label each row `direct`, `circumstantial`,
+or `not evidence`. `principle-evidence` binds the close. A stacked child PR's
+`Fixes #N` is inert until a default-branch PR merges.
 
 Verification: confirm the PR URL and read the failing and passing evidence plus
 the issue state.

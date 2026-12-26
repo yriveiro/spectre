@@ -1,41 +1,16 @@
 import { Effect } from "effect";
-import type { Fields, LabelRow, SearchRow } from "./fields";
+import type { LabelFields, LabelRow, SearchFields, SearchRow } from "./fields";
 import { type Forge, resolveTarget } from "./forge";
+import { labelNames, normalizeState, record } from "./parsing";
 import { answered, spawn, why } from "./spawn";
 
 const DEFAULT_LIMIT = 30;
 const LABEL_LIMIT = 100;
 
-type SearchRequest = Pick<Fields, "repo" | "query" | "state" | "limit">;
-type LabelRequest = Pick<Fields, "repo" | "limit">;
+type SearchRequest = Pick<SearchFields, "repo" | "query" | "state" | "withBody" | "limit">;
+type LabelRequest = Pick<LabelFields, "repo" | "limit">;
 
 const cli = (forge: Forge): "gh" | "glab" => (forge === "github" ? "gh" : "glab");
-
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  value !== null && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
-
-const labelNames = (value: unknown): ReadonlyArray<string> | undefined => {
-  if (!Array.isArray(value)) return undefined;
-  const names: Array<string> = [];
-  for (const item of value) {
-    if (typeof item === "string") {
-      names.push(item);
-      continue;
-    }
-    const row = record(item);
-    if (row !== undefined && typeof row.name === "string") {
-      names.push(row.name);
-      continue;
-    }
-    return undefined;
-  }
-  return names;
-};
-
-const normalizeState = (value: string): string => {
-  const state = value.toLowerCase();
-  return state === "opened" ? "open" : state;
-};
 
 const parseRow = (item: unknown, index: number, forge: Forge): SearchRow | string => {
   const row = record(item);
@@ -65,7 +40,23 @@ const parseRow = (item: unknown, index: number, forge: Forge): SearchRow | strin
   };
 };
 
-const parseRows = (json: string, forge: Forge): ReadonlyArray<SearchRow> | string => {
+const withRowBody = (
+  item: unknown,
+  row: SearchRow,
+  index: number,
+  forge: Forge,
+): SearchRow | string => {
+  const raw = record(item);
+  const body = raw === undefined ? undefined : forge === "github" ? raw.body : raw.description;
+  if (typeof body !== "string") return `issue row ${index + 1} has no body`;
+  return { ...row, body };
+};
+
+const parseRows = (
+  json: string,
+  forge: Forge,
+  withBody: boolean,
+): ReadonlyArray<SearchRow> | string => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
@@ -76,7 +67,9 @@ const parseRows = (json: string, forge: Forge): ReadonlyArray<SearchRow> | strin
 
   const rows: Array<SearchRow> = [];
   for (const [index, item] of parsed.entries()) {
-    const row = parseRow(item, index, forge);
+    const baseRow = parseRow(item, index, forge);
+    if (typeof baseRow === "string") return baseRow;
+    const row = withBody ? withRowBody(item, baseRow, index, forge) : baseRow;
     if (typeof row === "string") return row;
     rows.push(row);
   }
@@ -112,6 +105,7 @@ const searchArgs = (
   repo: string,
   query: string,
   state: "open" | "closed" | "all",
+  withBody: boolean,
   limit: number,
 ): ReadonlyArray<string> =>
   forge === "github"
@@ -122,12 +116,11 @@ const searchArgs = (
         repo,
         "--state",
         state,
-        "--search",
-        query,
+        ...(query === "" ? [] : ["--search", query]),
         "--limit",
         String(limit),
         "--json",
-        "number,title,state,labels,url",
+        withBody ? "number,title,state,labels,url,body" : "number,title,state,labels,url",
       ]
     : [
         "issue",
@@ -135,8 +128,7 @@ const searchArgs = (
         "--repo",
         repo,
         ...(state === "all" ? ["--all"] : state === "closed" ? ["--closed"] : []),
-        "--search",
-        query,
+        ...(query === "" ? [] : ["--search", query]),
         "--per-page",
         String(limit),
         "--output",
@@ -147,10 +139,8 @@ export const searchIssues = Effect.fn("spectre.issues.search")(function* (
   cwd: string,
   input: SearchRequest,
 ) {
-  const query = input.query?.trim();
-  if (query === undefined || query === "") {
-    return { ok: false as const, problems: "`search` needs a non-empty `query`" };
-  }
+  const query = input.query?.trim() ?? "";
+  const withBody = input.withBody === true;
 
   const target = yield* resolveTarget(cwd, input.repo);
   if (!target.ok) return target;
@@ -164,6 +154,7 @@ export const searchIssues = Effect.fn("spectre.issues.search")(function* (
       target.target.repo,
       query,
       input.state ?? "all",
+      withBody,
       input.limit ?? DEFAULT_LIMIT,
     ),
   );
@@ -171,7 +162,7 @@ export const searchIssues = Effect.fn("spectre.issues.search")(function* (
     return { ok: false as const, problems: `\`${command} issue list\` failed: ${why(listed)}` };
   }
 
-  const rows = parseRows(listed.out, target.target.forge);
+  const rows = parseRows(listed.out, target.target.forge, withBody);
   if (typeof rows === "string") return { ok: false as const, problems: rows };
 
   return {

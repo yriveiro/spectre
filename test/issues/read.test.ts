@@ -249,13 +249,82 @@ describe("searchIssues", () => {
     expect(lists[1]?.args).not.toContain("--closed");
   });
 
-  test("refuses an empty query before it reaches a forge", async () => {
-    const { run, calls } = scripted([]);
+  test("lists every issue in the state when the query is blank", async () => {
+    const { run, calls } = scripted([
+      ...remote(github),
+      [(program, args) => program === "gh" && args[0] === "issue", { out: "[]" }],
+    ]);
     const found = await searchIssues("/repo", { query: "  " }, run);
+    expect(found.ok).toBe(true);
+    if (!found.ok) return;
+    expect(found.output.rows).toEqual([]);
+
+    const listed = calls.find((call) => call.program === "gh" && call.args[0] === "issue");
+    expect(listed?.args).not.toContain("--search");
+    expect(listed?.args).toContain("--state");
+  });
+
+  test("includes the issue body only when withBody is true", async () => {
+    const row = {
+      number: 4,
+      title: "Task",
+      state: "OPEN",
+      labels: [],
+      url: "https://github.com/yriveiro/spectre/issues/4",
+      body: "- [ ] item",
+    };
+    const { run, calls } = scripted([
+      ...remote(github),
+      [(program, args) => program === "gh" && args[0] === "issue", { out: JSON.stringify([row]) }],
+    ]);
+    const found = await searchIssues("/repo", { state: "open", withBody: true }, run);
+    expect(found.ok).toBe(true);
+    if (!found.ok) return;
+    expect(found.output.rows[0]?.body).toBe("- [ ] item");
+
+    const listed = calls.find((call) => call.program === "gh" && call.args[0] === "issue");
+    expect(listed?.args).toContain("number,title,state,labels,url,body");
+  });
+
+  test("reads a GitLab issue body from description", async () => {
+    const rows = JSON.stringify([
+      {
+        iid: 8,
+        title: "Task",
+        state: "opened",
+        labels: [],
+        web_url: "https://gitlab.com/group/project/-/issues/8",
+        description: "body text",
+      },
+    ]);
+    const { run } = scripted([
+      ...remote(gitlab),
+      [(program, args) => program === "glab" && args[0] === "issue", { out: rows }],
+    ]);
+    const found = await searchIssues("/repo", { state: "open", withBody: true }, run);
+    expect(found.ok).toBe(true);
+    if (!found.ok) return;
+    expect(found.output.rows[0]?.body).toBe("body text");
+  });
+
+  test("reports a row that lacks a requested body", async () => {
+    const rows = JSON.stringify([
+      {
+        number: 4,
+        title: "Task",
+        state: "OPEN",
+        labels: [],
+        url: "https://github.com/yriveiro/spectre/issues/4",
+      },
+    ]);
+    const { run } = scripted([
+      ...remote(github),
+      [(program, args) => program === "gh" && args[0] === "issue", { out: rows }],
+    ]);
+    const found = await searchIssues("/repo", { withBody: true }, run);
     expect(found.ok).toBe(false);
     if (found.ok) return;
-    expect(found.problems).toContain("query");
-    expect(calls).toHaveLength(0);
+    expect(found.problems).toContain("no body");
   });
 
   test("reports a CLI failure with its message", async () => {
