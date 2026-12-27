@@ -22,6 +22,8 @@ it begins by writing the objective down.
 
 ## Native wake
 
+The shared wake rules live in `playbook`'s `references/automations.md`.
+
 Start the audit tick with `tools.automation.create`:
 
 ```js

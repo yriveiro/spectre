@@ -106,7 +106,8 @@ A round that changed a code file owes the two ripwire measurements too. Run
 last code edit, and quote both outputs. A round that changed no file skips both.
 
 If the check needs an event to complete — CI finishing, a pull request merging, somebody
-pushing a review — do not sleep and do not poll in a loop. Under a goal, start the wait
+pushing a review — do not sleep and do not poll in a loop. The shared wake rules live in
+`playbook`'s `references/automations.md`. Under a goal, start the wait
 with the native shell tool:
 
 ```js

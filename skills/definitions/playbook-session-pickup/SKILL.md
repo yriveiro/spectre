@@ -30,7 +30,8 @@ Locate the in-flight work before reading anything.
 - **A commit range handed to you.** A base and a head.
 - **A native automation.** When the host exposes automations, call `tools.automation.list`. An
   automation that wakes this session is in-flight state, and its id, next run and status
-  belong in the resume point.
+  belong in the resume point. The shared wake rules live in `playbook`'s
+  `references/automations.md`.
 
 If the handover names a branch, work on the branch, and do not read other people's
 working directories.

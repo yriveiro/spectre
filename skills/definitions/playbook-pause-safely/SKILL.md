@@ -31,7 +31,8 @@ a live goal re-enters this session after the commit and writes to the tree.
 When the host exposes automations and this session has a native automation that will
 wake it, call `tools.automation.list`, then `tools.automation.pause` or
 `tools.automation.delete` before the commit. An automation that fires after a
-pause writes to the tree.
+pause writes to the tree. The shared wake rules live in `playbook`'s
+`references/automations.md`.
 
 Then cancel any subagents still running, or record which ones are, because a
 background subagent writing to the tree after you commit is how a `wip:` snapshot

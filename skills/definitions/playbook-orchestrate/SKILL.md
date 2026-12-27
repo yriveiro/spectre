@@ -24,6 +24,8 @@ is outside the project directory, so the first write asks for permission, which 
 
 ## Native wake
 
+The shared wake rules live in `playbook`'s `references/automations.md`.
+
 Create the audit tick with `tools.automation.create`:
 
 ```js

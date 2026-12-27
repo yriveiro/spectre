@@ -24,7 +24,7 @@ If none of those holds and the shape stays unclear, load `playbook-prototype` to
 are long programmes, and a session is one unit of one. Each writes its objective,
 its queue and its progress to a file. When the host exposes automations, create an audit
 automation with `tools.automation.create` and the programme wakes itself. Without
-automations, ask for the next unit.
+automations, ask for the next unit. The shared wake rules live in `references/automations.md`.
 
 `playbook-autonomous-run` is the continuous case. Armed with `/drive`, the built-in
 goal loop re-enters the session until the exit predicate is met, and `/goal pause`
@@ -38,3 +38,9 @@ playbook you can navigate away from is a playbook you have not followed.
 
 If the task turns out not to match, say so and switch. Switching early is cheap.
 Finishing the wrong playbook is not.
+
+## References
+
+| File | Read it when |
+| --- | --- |
+| `references/automations.md` | You create, pause, or delete an automation, or choose between a goal wait and a timed wake. |

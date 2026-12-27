@@ -6,8 +6,8 @@ reviews, classify the red, and stop where the human's call begins.
 ## The verdict
 
 `tools.spectre.stack({})` computes the verdict as a pure function of the pull
-request state and returns in one call. The same state gives the same answer every
-time, so you can re-derive a verdict:
+request state and returns in one call. The same state gives the same answer,
+so you can re-derive a verdict:
 
 ```
 const s = await tools.spectre.stack({ prs: [412, 413, 414] })
@@ -18,7 +18,8 @@ s.problems   // PRs gh could not read
 ```
 
 **Call and read the verdict.** Call it, read `stack`, and if it says `waiting`,
-do not sleep or poll in a loop, and do not hold the turn open.
+do not sleep or poll in a loop, and do not hold the turn open. Wake:
+`playbook`'s `references/automations.md`.
 
 Under a goal, start the wait with the native shell tool:
 
@@ -44,11 +45,11 @@ return { done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spe
 })
 ```
 
-The code action runs with no model call. It returns `done` when the stack is clear.
-Without automations, say which check you are waiting for and stop.
+The code action runs with no model call. It returns `done` on a clear stack.
+Without automations, name the check and stop.
 
-`/babysit` arms that goal through `tools.spectre.goal`, with the `stack` verdict
-as the predicate and one `tools.spectre.stack` call as the check. The loop is the
+`/babysit` arms it via `tools.spectre.goal`, with the `stack` verdict
+as predicate and one `tools.spectre.stack` call as check. The loop is the
 host's. This procedure is the review. A goal never authorizes a merge.
 
 ## Native tools
