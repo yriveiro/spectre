@@ -23,14 +23,15 @@ When the user names numbers, use them. When the line is absent, call `tools.spec
     action: {
       type: "code",
       code: `const out = await tools.spectre.stack({});
-if (out.output.stack !== "clear") return;
-return { done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit." } };`,
+const state = out.output.stack;
+if (state !== "clear") return { state };
+return { state, done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit." } };`,
     },
     expires: "in 2 hours",
   })
   ```
 
-  The code action runs with no model call. When a connected MCP server advertises push events for checks or reviews, use `trigger: { type: "event", server, event }` with the same code action instead of the one-minute timer. Without automations, say which check you are waiting for and stop.
+  The code action runs with no model call and records the last verdict in `automation.state`. When a connected MCP server advertises push events for checks or reviews, use `trigger: { type: "event", server, event }` with the same code action instead of the one-minute timer. Without automations, say which check you are waiting for and stop.
 
 ## 3. Arm the goal
 

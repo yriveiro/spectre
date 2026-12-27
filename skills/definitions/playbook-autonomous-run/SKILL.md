@@ -125,14 +125,16 @@ await tools.automation.create({
   action: {
     type: "code",
     code: `const out = await tools.spectre.stack({});
-if (out.output.stack !== "clear") return;
-return { done: true, send: { prompt: "The event is over. Re-read .spectre/run.md and take the next unit." } };`,
+const state = out.output.stack;
+if (state !== "clear") return { state };
+return { state, done: true, send: { prompt: "The event is over. Re-read .spectre/run.md and take the next unit." } };`,
   },
   expires: "in 2 hours",
 })
 ```
 
-The code action runs with no model call. It returns `done` when the stack is clear.
+The code action runs with no model call and records the last verdict in
+`automation.state`. It returns `done` on a clear stack.
 When a connected MCP server advertises push events for checks or reviews, use an `event`
 trigger instead of the one-minute timer:
 
