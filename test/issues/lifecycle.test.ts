@@ -371,3 +371,159 @@ describe("closeIssue", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+const RATE_LIMITED = "GraphQL: API rate limit already exceeded for user ID 1.";
+
+const apiCall =
+  (...fragments: ReadonlyArray<string>) =>
+  (program: string, args: ReadonlyArray<string>) =>
+    program === "gh" && args[0] === "api" && fragments.every((fragment) => args.includes(fragment));
+
+describe("REST fallback when GraphQL is rate-limited", () => {
+  test("view reads the issue through the REST API", async () => {
+    const { run, calls } = scripted([
+      [sub("view"), { code: 1, err: RATE_LIMITED }],
+      [
+        apiCall("repos/o/r/issues/7"),
+        {
+          out: issueJson({
+            state: "open",
+            labels: [{ name: "task" }],
+            html_url: "https://github.com/o/r/issues/7",
+          }),
+        },
+      ],
+    ]);
+
+    const viewed = await viewIssue("o/r", 7, run);
+    expect(viewed.ok).toBe(true);
+    if (!viewed.ok) return;
+    expect(viewed.output).toEqual({
+      status: "viewed",
+      repo: "o/r",
+      number: 7,
+      title: "Finish the task",
+      state: "open",
+      labels: ["task"],
+      body: "- [ ] one\n- [ ] two",
+      url: "https://github.com/o/r/issues/7",
+    });
+    expect(calls[1]?.args).toEqual(["api", "repos/o/r/issues/7"]);
+  });
+
+  test("view reports both failures when the REST read also fails", async () => {
+    const { run } = scripted([
+      [sub("view"), { code: 1, err: RATE_LIMITED }],
+      [apiCall("repos/o/r/issues/7"), { code: 1, err: "REST is down" }],
+    ]);
+
+    const viewed = await viewIssue("o/r", 7, run);
+    expect(viewed.ok).toBe(false);
+    if (viewed.ok) return;
+    expect(viewed.problems).toContain("rate limit");
+    expect(viewed.problems).toContain("REST fallback failed");
+    expect(viewed.problems).toContain("REST is down");
+  });
+
+  test("a non-rate-limit view failure does not fall back", async () => {
+    const { run, calls } = scripted([[sub("view"), { code: 1, err: "Could not resolve issue" }]]);
+
+    const viewed = await viewIssue("o/r", 7, run);
+    expect(viewed.ok).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
+  test("body replacement falls back to a REST PATCH", async () => {
+    const { run, calls } = scripted([
+      [sub("edit"), { code: 1, err: RATE_LIMITED }],
+      [apiCall("PATCH", "repos/o/r/issues/7"), { out: "{}" }],
+    ]);
+
+    const edited = await editIssue("o/r", { action: "edit", number: 7, body: "new body\n" }, run);
+    expect(edited).toEqual({
+      ok: true,
+      output: { status: "edited", repo: "o/r", number: 7 },
+    });
+    expect(calls[1]?.args).toEqual([
+      "api",
+      "--method",
+      "PATCH",
+      "repos/o/r/issues/7",
+      "--input",
+      "-",
+    ]);
+    expect(calls[1]?.stdin).toBe(JSON.stringify({ body: "new body\n" }));
+  });
+
+  test("checklist edits survive a rate-limited body write", async () => {
+    const { run, calls } = scripted([
+      [sub("view"), { out: issueJson({ body: "- [ ] one\n- [ ] two" }) }],
+      [sub("edit"), { code: 1, err: RATE_LIMITED }],
+      [apiCall("PATCH", "repos/o/r/issues/7"), { out: "{}" }],
+    ]);
+
+    const edited = await editIssue("o/r", { action: "edit", number: 7, check: ["one"] }, run);
+    expect(edited.ok).toBe(true);
+    expect(calls[2]?.stdin).toBe(JSON.stringify({ body: "- [x] one\n- [ ] two" }));
+  });
+
+  test("comment posts through the REST API", async () => {
+    const { run, calls } = scripted([
+      [sub("comment"), { code: 1, err: RATE_LIMITED }],
+      [
+        apiCall("POST", "repos/o/r/issues/7/comments"),
+        { out: JSON.stringify({ html_url: "https://github.com/o/r/issues/7#issuecomment-11" }) },
+      ],
+    ]);
+
+    const commented = await commentIssue(
+      "o/r",
+      { action: "comment", number: 7, body: "done" },
+      run,
+    );
+    expect(commented).toEqual({
+      ok: true,
+      output: {
+        status: "commented",
+        repo: "o/r",
+        number: 7,
+        url: "https://github.com/o/r/issues/7#issuecomment-11",
+      },
+    });
+    expect(calls[1]?.stdin).toBe(JSON.stringify({ body: "done" }));
+  });
+
+  test("close falls back to a REST PATCH and still posts its comment", async () => {
+    const { run, calls } = scripted([
+      [sub("view"), { out: issueJson() }],
+      [sub("close"), { code: 1, err: RATE_LIMITED }],
+      [apiCall("PATCH", "repos/o/r/issues/7"), { out: "{}" }],
+      [sub("comment"), { out: "https://github.com/o/r/issues/7#issuecomment-12" }],
+    ]);
+
+    const closed = await closeIssue("o/r", { action: "close", number: 7, comment: "Shipped" }, run);
+    expect(closed).toEqual({
+      ok: true,
+      output: { status: "closed", repo: "o/r", number: 7, changed: true },
+    });
+    expect(calls[2]?.stdin).toBe(JSON.stringify({ state: "closed", state_reason: "completed" }));
+    expect(calls[3]?.args[1]).toBe("comment");
+    expect(calls[3]?.stdin).toBe("Shipped");
+  });
+
+  test("close maps not-planned to the REST state_reason", async () => {
+    const { run, calls } = scripted([
+      [sub("view"), { out: issueJson() }],
+      [sub("close"), { code: 1, err: RATE_LIMITED }],
+      [apiCall("PATCH", "repos/o/r/issues/7"), { out: "{}" }],
+    ]);
+
+    const closed = await closeIssue(
+      "o/r",
+      { action: "close", number: 7, reason: "not-planned" },
+      run,
+    );
+    expect(closed.ok).toBe(true);
+    expect(calls[2]?.stdin).toBe(JSON.stringify({ state: "closed", state_reason: "not_planned" }));
+  });
+});

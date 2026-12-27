@@ -388,6 +388,114 @@ describe("searchIssues", () => {
       expect(found.problems).toContain("issue row 1");
     }
   });
+
+  test("falls back to the REST search API when GraphQL is rate-limited", async () => {
+    const payload = JSON.stringify({
+      total_count: 2,
+      items: [
+        {
+          number: 9,
+          title: "Bump effect",
+          state: "open",
+          labels: [{ name: "dependencies" }],
+          body: null,
+          html_url: "https://github.com/yriveiro/spectre/issues/9",
+        },
+        {
+          number: 10,
+          title: "A pull request",
+          state: "open",
+          labels: [],
+          body: "pr body",
+          pull_request: { url: "https://api.github.com/repos/yriveiro/spectre/pulls/10" },
+          html_url: "https://github.com/yriveiro/spectre/pull/10",
+        },
+      ],
+    });
+    const { run, calls } = scripted([
+      ...remote(github),
+      [
+        (program, args) => program === "gh" && args[0] === "issue",
+        { code: 1, err: "GraphQL: API rate limit already exceeded for user ID 1." },
+      ],
+      [
+        (program, args) => program === "gh" && args[0] === "api" && args.includes("search/issues"),
+        { out: payload },
+      ],
+    ]);
+
+    const found = await searchIssues(
+      "/repo",
+      { query: "effect", state: "open", withBody: true },
+      run,
+    );
+    expect(found.ok).toBe(true);
+    if (!found.ok) return;
+    expect(found.output.rows).toEqual([
+      {
+        number: 9,
+        title: "Bump effect",
+        state: "open",
+        labels: ["dependencies"],
+        url: "https://github.com/yriveiro/spectre/issues/9",
+        body: "",
+      },
+    ]);
+
+    const searched = calls.find((call) => call.args[0] === "api");
+    expect(searched?.args).toContain("q=repo:yriveiro/spectre is:issue is:open effect");
+  });
+
+  test("falls back to the REST list API for an unqueried state", async () => {
+    const payload = JSON.stringify([
+      {
+        number: 3,
+        title: "List me",
+        state: "closed",
+        labels: [],
+        html_url: "https://github.com/yriveiro/spectre/issues/3",
+      },
+    ]);
+    const { run, calls } = scripted([
+      ...remote(github),
+      [
+        (program, args) => program === "gh" && args[0] === "issue",
+        { code: 1, err: "GraphQL: API rate limit already exceeded for user ID 1." },
+      ],
+      [
+        (program, args) =>
+          program === "gh" && args[0] === "api" && args.includes("repos/yriveiro/spectre/issues"),
+        { out: payload },
+      ],
+    ]);
+
+    const found = await searchIssues("/repo", { state: "closed" }, run);
+    expect(found.ok).toBe(true);
+    if (!found.ok) return;
+    expect(found.output.rows).toHaveLength(1);
+    expect(found.output.rows[0]?.number).toBe(3);
+
+    const listed = calls.find((call) => call.args[0] === "api");
+    expect(listed?.args).toContain("state=closed");
+  });
+
+  test("reports both failures when the REST search also fails", async () => {
+    const { run } = scripted([
+      ...remote(github),
+      [
+        (program, args) => program === "gh" && args[0] === "issue",
+        { code: 1, err: "GraphQL: API rate limit already exceeded for user ID 1." },
+      ],
+      [(program, args) => program === "gh" && args[0] === "api", { code: 1, err: "REST is down" }],
+    ]);
+
+    const found = await searchIssues("/repo", { query: "x" }, run);
+    expect(found.ok).toBe(false);
+    if (found.ok) return;
+    expect(found.problems).toContain("rate limit");
+    expect(found.problems).toContain("REST fallback failed");
+    expect(found.problems).toContain("REST is down");
+  });
 });
 
 describe("listLabels", () => {

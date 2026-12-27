@@ -66,8 +66,13 @@ const brainAllow = { action: "edit", resource: ".spectre/brain/*", effect: "allo
 const brainToolDeny = { action: "brain", resource: ".spectre/brain/*", effect: "deny" as const };
 const brainToolAllow = { action: "brain", resource: ".spectre/brain/*", effect: "allow" as const };
 
-const issuesDeny = { action: "issues", resource: "*", effect: "deny" as const };
-const issuesAllow = { action: "issues", resource: "*", effect: "allow" as const };
+/**
+ * The issues tool's `issues` policy label stays open so `view`, `edit`,
+ * `comment`, `close`, and `project` work for every agent. Only `file` asserts
+ * `issues-file`, which this deny/allow pair restricts to nocturna and wraith.
+ */
+const issuesFileDeny = { action: "issues-file", resource: "*", effect: "deny" as const };
+const issuesFileAllow = { action: "issues-file", resource: "*", effect: "allow" as const };
 
 /**
  * The one chokepoint shared by every host path that starts a child session.
@@ -89,11 +94,11 @@ const permissionPostscript = (id: string) => [
   ...dataPermissions,
   brainDeny,
   brainToolDeny,
-  issuesDeny,
+  issuesFileDeny,
   subagentDeny,
   ...subagentAllows,
   ...(id === mnemonic.id ? [brainAllow, brainToolAllow] : []),
-  ...(id === nocturna.id || id === wraith.id ? [issuesAllow] : []),
+  ...(id === nocturna.id || id === wraith.id ? [issuesFileAllow] : []),
 ];
 
 export const update = (
@@ -111,7 +116,7 @@ export const update = (
       for (const agent of editor.list()) {
         if (own.has(agent.id)) continue;
         editor.update(agent.id, (item) =>
-          item.permissions.push(brainDeny, brainToolDeny, issuesDeny),
+          item.permissions.push(brainDeny, brainToolDeny, issuesFileDeny),
         );
       }
     });

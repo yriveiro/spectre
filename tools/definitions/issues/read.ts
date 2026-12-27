@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { LabelFields, LabelRow, SearchFields, SearchRow } from "./fields";
 import { type Forge, resolveTarget } from "./forge";
 import { labelNames, normalizeState, record } from "./parsing";
-import { answered, spawn, why } from "./spawn";
+import { answered, rateLimited, spawn, why } from "./spawn";
 
 const DEFAULT_LIMIT = 30;
 const LABEL_LIMIT = 100;
@@ -100,6 +100,99 @@ const parseLabels = (json: string): ReadonlyArray<LabelRow> | string => {
   return labels;
 };
 
+const restRow = (
+  item: unknown,
+  index: number,
+  withBody: boolean,
+): SearchRow | string | undefined => {
+  const raw = record(item);
+  if (raw !== undefined && raw.pull_request !== undefined && raw.pull_request !== null)
+    return undefined;
+  const mapped =
+    raw === undefined
+      ? item
+      : {
+          ...raw,
+          url: typeof raw.html_url === "string" ? raw.html_url : raw.url,
+          body: raw.body === null ? "" : raw.body,
+        };
+  const baseRow = parseRow(mapped, index, "github");
+  if (typeof baseRow === "string") return baseRow;
+  return withBody ? withRowBody(mapped, baseRow, index, "github") : baseRow;
+};
+
+const restRows = (parsed: unknown, withBody: boolean): ReadonlyArray<SearchRow> | string => {
+  const items = Array.isArray(parsed) ? parsed : record(parsed)?.items;
+  if (!Array.isArray(items)) return "the REST issue list returned JSON without an issue array";
+
+  const rows: Array<SearchRow> = [];
+  for (const item of items) {
+    const row = restRow(item, rows.length, withBody);
+    if (typeof row === "string") return row;
+    if (row !== undefined) rows.push(row);
+  }
+  return rows;
+};
+
+const restSearchArgs = (
+  repo: string,
+  query: string,
+  state: "open" | "closed" | "all",
+  limit: number,
+): ReadonlyArray<string> => {
+  if (query === "") {
+    return [
+      "api",
+      "--method",
+      "GET",
+      `repos/${repo}/issues`,
+      "-f",
+      `state=${state}`,
+      "-f",
+      `per_page=${limit}`,
+    ];
+  }
+  const qualifiers = [`repo:${repo}`, "is:issue"];
+  if (state === "open") qualifiers.push("is:open");
+  if (state === "closed") qualifiers.push("is:closed");
+  return [
+    "api",
+    "--method",
+    "GET",
+    "search/issues",
+    "-f",
+    `q=${[...qualifiers, query].join(" ")}`,
+    "-f",
+    `per_page=${limit}`,
+  ];
+};
+
+const restSearch = Effect.fn("spectre.issues.rest.search")(function* (
+  cwd: string,
+  repo: string,
+  query: string,
+  state: "open" | "closed" | "all",
+  withBody: boolean,
+  limit: number,
+) {
+  const listed = yield* spawn(cwd, "gh", restSearchArgs(repo, query, state, limit));
+  if (!answered(listed)) {
+    return { ok: false as const, problems: `\`gh api\` failed: ${why(listed)}` };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(listed.out);
+  } catch {
+    return { ok: false as const, problems: "`gh api` returned issue output that is not JSON" };
+  }
+  const rows = restRows(parsed, withBody);
+  if (typeof rows === "string") return { ok: false as const, problems: rows };
+  return {
+    ok: true as const,
+    output: { status: "searched" as const, repo, rows },
+  };
+});
+
 const searchArgs = (
   forge: Forge,
   repo: string,
@@ -141,6 +234,8 @@ export const searchIssues = Effect.fn("spectre.issues.search")(function* (
 ) {
   const query = input.query?.trim() ?? "";
   const withBody = input.withBody === true;
+  const state = input.state ?? "all";
+  const limit = input.limit ?? DEFAULT_LIMIT;
 
   const target = yield* resolveTarget(cwd, input.repo);
   if (!target.ok) return target;
@@ -149,16 +244,17 @@ export const searchIssues = Effect.fn("spectre.issues.search")(function* (
   const listed = yield* spawn(
     cwd,
     command,
-    searchArgs(
-      target.target.forge,
-      target.target.repo,
-      query,
-      input.state ?? "all",
-      withBody,
-      input.limit ?? DEFAULT_LIMIT,
-    ),
+    searchArgs(target.target.forge, target.target.repo, query, state, withBody, limit),
   );
   if (!answered(listed)) {
+    if (target.target.forge === "github" && rateLimited(listed)) {
+      const rest = yield* restSearch(cwd, target.target.repo, query, state, withBody, limit);
+      if (rest.ok) return rest;
+      return {
+        ok: false as const,
+        problems: `\`${command} issue list\` failed: ${why(listed)}. REST fallback failed: ${rest.problems}`,
+      };
+    }
     return { ok: false as const, problems: `\`${command} issue list\` failed: ${why(listed)}` };
   }
 

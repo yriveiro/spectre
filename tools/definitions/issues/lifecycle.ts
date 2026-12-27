@@ -9,30 +9,27 @@ import type {
   ViewOutput,
 } from "./fields";
 import { labelNames, normalizeState, record } from "./parsing";
-import { answered, spawn, why } from "./spawn";
+import { answered, rateLimited, spawn, why } from "./spawn";
 
-const parseIssue = (json: string, repo: string, number: number): ViewOutput | string => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
-    return "`gh issue view` returned output that is not JSON";
-  }
-  const row = record(parsed);
-  if (row === undefined) return "`gh issue view` returned JSON that is not an object";
-  if (row.number !== number) return `\`gh issue view\` returned issue ${String(row.number)}`;
+const issueFromRow = (
+  row: Record<string, unknown>,
+  repo: string,
+  number: number,
+  command: string,
+): ViewOutput | string => {
+  if (row.number !== number) return `${command} returned issue ${String(row.number)}`;
   if (typeof row.title !== "string" || row.title === "")
-    return "`gh issue view` returned an issue without a title";
+    return `${command} returned an issue without a title`;
   if (typeof row.state !== "string" || row.state === "")
-    return "`gh issue view` returned an issue without a state";
+    return `${command} returned an issue without a state`;
   const state = normalizeState(row.state);
   if (state !== "open" && state !== "closed")
-    return `\`gh issue view\` returned an unknown state: ${row.state}`;
+    return `${command} returned an unknown state: ${row.state}`;
   const labels = labelNames(row.labels);
-  if (labels === undefined) return "`gh issue view` returned an issue without a label list";
-  if (typeof row.body !== "string") return "`gh issue view` returned an issue without a body";
+  if (labels === undefined) return `${command} returned an issue without a label list`;
+  if (typeof row.body !== "string") return `${command} returned an issue without a body`;
   if (typeof row.url !== "string" || row.url === "")
-    return "`gh issue view` returned an issue without a URL";
+    return `${command} returned an issue without a URL`;
   return {
     status: "viewed",
     repo,
@@ -44,6 +41,50 @@ const parseIssue = (json: string, repo: string, number: number): ViewOutput | st
     url: row.url,
   };
 };
+
+const parseIssue = (json: string, repo: string, number: number): ViewOutput | string => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return "`gh issue view` returned output that is not JSON";
+  }
+  const row = record(parsed);
+  if (row === undefined) return "`gh issue view` returned JSON that is not an object";
+  return issueFromRow(row, repo, number, "`gh issue view`");
+};
+
+const restView = Effect.fn("spectre.issues.rest.view")(function* (
+  cwd: string,
+  repo: string,
+  number: number,
+) {
+  const fetched = yield* spawn(cwd, "gh", ["api", `repos/${repo}/issues/${number}`]);
+  if (!answered(fetched)) {
+    return {
+      ok: false as const,
+      problems: `\`gh api repos/${repo}/issues/${number}\` failed: ${why(fetched)}`,
+    };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fetched.out);
+  } catch {
+    return { ok: false as const, problems: "`gh api` returned issue output that is not JSON" };
+  }
+  const row = record(parsed);
+  if (row === undefined) {
+    return { ok: false as const, problems: "`gh api` returned issue JSON that is not an object" };
+  }
+  const mapped = {
+    ...row,
+    url: typeof row.html_url === "string" ? row.html_url : row.url,
+    body: typeof row.body === "string" ? row.body : "",
+  };
+  const output = issueFromRow(mapped, repo, number, "`gh api`");
+  if (typeof output === "string") return { ok: false as const, problems: output };
+  return { ok: true as const, output };
+});
 
 export const viewIssue = Effect.fn("spectre.issues.view")(function* (
   cwd: string,
@@ -60,6 +101,14 @@ export const viewIssue = Effect.fn("spectre.issues.view")(function* (
     "number,title,state,labels,body,url",
   ]);
   if (!answered(viewed)) {
+    if (rateLimited(viewed)) {
+      const rest = yield* restView(cwd, repo, number);
+      if (rest.ok) return rest;
+      return {
+        ok: false as const,
+        problems: `\`gh issue view\` failed: ${why(viewed)}. REST fallback failed: ${rest.problems}`,
+      };
+    }
     return { ok: false as const, problems: `\`gh issue view\` failed: ${why(viewed)}` };
   }
   const parsed = parseIssue(viewed.out, repo, number);
@@ -176,6 +225,19 @@ const editBody = Effect.fn("spectre.issues.edit.body")(function* (
     body,
   );
   if (!answered(edited)) {
+    if (rateLimited(edited)) {
+      const patched = yield* spawn(
+        cwd,
+        "gh",
+        ["api", "--method", "PATCH", `repos/${repo}/issues/${number}`, "--input", "-"],
+        JSON.stringify({ body }),
+      );
+      if (answered(patched)) return { ok: true as const };
+      return {
+        ok: false as const,
+        problems: `\`gh issue edit\` failed: ${why(edited)}. REST fallback failed: ${why(patched)}`,
+      };
+    }
     return { ok: false as const, problems: `\`gh issue edit\` failed: ${why(edited)}` };
   }
   return { ok: true as const };
@@ -239,6 +301,35 @@ const addComment = Effect.fn("spectre.issues.comment.add")(function* (
     body,
   );
   if (!answered(commented)) {
+    if (rateLimited(commented)) {
+      const posted = yield* spawn(
+        cwd,
+        "gh",
+        ["api", "--method", "POST", `repos/${repo}/issues/${number}/comments`, "--input", "-"],
+        JSON.stringify({ body }),
+      );
+      if (!answered(posted)) {
+        return {
+          ok: false as const,
+          problems: `\`gh issue comment\` failed: ${why(commented)}. REST fallback failed: ${why(posted)}`,
+        };
+      }
+      let url: unknown;
+      try {
+        url = record(JSON.parse(posted.out))?.html_url;
+      } catch {
+        url = undefined;
+      }
+      return {
+        ok: true as const,
+        output: {
+          status: "commented" as const,
+          repo,
+          number,
+          ...(typeof url === "string" ? { url } : {}),
+        } satisfies CommentOutput,
+      };
+    }
     return { ok: false as const, problems: `\`gh issue comment\` failed: ${why(commented)}` };
   }
   const url = commented.out.match(/https?:\/\/\S+/)?.[0]?.replace(/[),.;]+$/, "");
@@ -306,6 +397,36 @@ export const closeIssue = Effect.fn("spectre.issues.close")(function* (
     ...(comment === undefined || comment === "" ? [] : ["--comment", comment]),
   ]);
   if (!answered(closed)) {
+    if (rateLimited(closed)) {
+      const patched = yield* spawn(
+        cwd,
+        "gh",
+        ["api", "--method", "PATCH", `repos/${repo}/issues/${input.number}`, "--input", "-"],
+        JSON.stringify({
+          state: "closed",
+          state_reason: input.reason === "not-planned" ? "not_planned" : "completed",
+        }),
+      );
+      if (!answered(patched)) {
+        return {
+          ok: false as const,
+          problems: `\`gh issue close\` failed: ${why(closed)}. REST fallback failed: ${why(patched)}`,
+        };
+      }
+      if (comment !== undefined && comment !== "") {
+        const posted = yield* addComment(cwd, repo, input.number, comment);
+        if (!posted.ok) return posted;
+      }
+      return {
+        ok: true as const,
+        output: {
+          status: "closed" as const,
+          repo,
+          number: input.number,
+          changed: true,
+        } satisfies CloseOutput,
+      };
+    }
     return {
       ok: false as const,
       problems: `\`gh issue close\` failed: ${why(closed)}${

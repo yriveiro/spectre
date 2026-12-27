@@ -101,7 +101,7 @@ const fileAction = Effect.fn("spectre.issues.fileAction")(function* (
 ) {
   const repo = yield* resolveRepo(cwd, input.repo);
   if (!repo.ok) return yield* new Tool.Error({ message: repo.problems });
-  if (input.action !== "dry-run") yield* assertPermission(ctx, context, "issues", [repo.repo]);
+  if (input.action !== "dry-run") yield* assertPermission(ctx, context, "issues-file", [repo.repo]);
 
   const filed = yield* fileIssues(cwd, { ...input, repo: repo.repo });
   if (!filed.ok) return yield* new Tool.Error({ message: filed.problems });

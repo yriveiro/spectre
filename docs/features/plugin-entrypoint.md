@@ -105,7 +105,7 @@ A config edit triggers activation again, debounced by 100 ms (`packages/core/src
 
 ### Confirm the plugin registered
 
-The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:121`), skills (`skills/index.ts:32`), tools (`tools/index.ts:88`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
+The effect logs one line before it registers anything, with the host version (`index.ts:31-33`). Each step then logs its own ids: agents (`agents/index.ts:126`), skills (`skills/index.ts:32`), tools (`tools/index.ts:88`), commands (`commands/index.ts:24`). A logged step with an empty list means that domain registered nothing.
 
 ### Add a registration step
 
@@ -141,9 +141,9 @@ export function define<R = Scope.Scope>(plugin: Plugin<R>): Plugin<R>
 ### `agents.update(ctx)`
 
 - **Kind:** internal registration step, exported from `agents/index.ts`
-- **Signature:** `update(ctx: Pick<Plugin.Context, "agent" | "permission" | "location" | "session">) => Effect.Effect<void, never, Scope.Scope>` (`agents/index.ts:99`)
+- **Signature:** `update(ctx: Pick<Plugin.Context, "agent" | "permission" | "location" | "session">) => Effect.Effect<void, never, Scope.Scope>` (`agents/index.ts:104`)
 - **Parameters / properties:** the agent domain, plus the permission, location, and session domains the brain write guard reads. The step reads the seven definitions from `agents/index.ts:12`.
-- **Returns / effects:** registers one `ctx.agent.transform` callback (`agents/index.ts:103-117`). The callback calls `editor.update(id, ...)` for each definition, assigns the definition fields, and appends the data permissions plus the brain and issues deny rules. It then registers the brain write guard and logs the registered ids (`agents/index.ts:119`, `agents/index.ts:121`).
+- **Returns / effects:** registers one `ctx.agent.transform` callback (`agents/index.ts:108-122`). The callback calls `editor.update(id, ...)` for each definition, assigns the definition fields, and appends the data permissions plus the brain and `issues-file` deny rules. It then registers the brain write guard and logs the registered ids (`agents/index.ts:124`, `agents/index.ts:126`).
 - **Errors:** none typed. The `Definition` type makes a missing `id` a compile error (`agents/definitions/definition.ts:3`). A throw inside the callback disables every registration of the plugin (`packages/core/src/state.ts` L63-75).
 
 ### `skills.update(ctx)`
@@ -304,7 +304,7 @@ Checks 1 to 6 of the gap lens return `pass` or `n/a` for this feature. Registrat
 ## 10. References
 
 - **Entry points:** `index.ts:27`, `index.ts:34`, `package.json:8`
-- **Internals:** `agents/index.ts:99`, `skills/index.ts:14`, `tools/index.ts:117`, `commands/index.ts:13`, `skills/definitions/index.ts:242`
+- **Internals:** `agents/index.ts:104`, `skills/index.ts:14`, `tools/index.ts:117`, `commands/index.ts:13`, `skills/definitions/index.ts:242`
 - **Tests:** `test/barrel-imports.test.ts:26`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` L70, `packages/plugin/src/effect/agent.ts` L15, `packages/core/src/plugin.ts` L73, `packages/core/src/plugin/supervisor.ts` L99, `packages/core/src/state.ts` L191, `packages/core/src/plugin/module.ts` L267-276, `packages/plugin/src/host.ts` L48-73
 - **Related:** [Architecture](../ARCHITECTURE.md)
