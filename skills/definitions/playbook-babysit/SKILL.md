@@ -7,7 +7,7 @@ reviews, classify the red, and stop where the human's call begins.
 
 `tools.spectre.stack({})` computes the verdict as a pure function of the pull
 request state and returns in one call. The same state gives the same answer every
-time, so a verdict you act on is one you can re-derive:
+time, so you can re-derive a verdict:
 
 ```
 const s = await tools.spectre.stack({ prs: [412, 413, 414] })
@@ -18,7 +18,7 @@ s.problems   // PRs gh could not read
 ```
 
 **Call and read the verdict.** Call it, read `stack`, and if it says `waiting`,
-do not sleep, do not re-poll in a loop, and do not hold the turn open.
+do not sleep or poll in a loop, and do not hold the turn open.
 
 Under a goal, start the wait with the native shell tool:
 
@@ -28,7 +28,7 @@ await shell({ command: "gh pr checks <pr> --watch", background: true })
 
 Say which check it is, and end the turn. The goal wakes this session when the shell
 finishes. Without a goal, when the host exposes automations, create a one-minute check
-that stops itself:
+that stops itself, or an `event` trigger when an MCP server advertises check events:
 
 ```js
 await tools.automation.create({
@@ -61,7 +61,7 @@ log reads inside a read-only `operator` child. The Spectre tools stay for `stack
 
 ## Start
 
-Call `todowrite` with one entry per phase when the host exposes it (`experimental.todo` on a released build).
+Call `todowrite` with one entry per phase when the host exposes it.
 
 1. Declare
 2. Find the frontier

@@ -30,7 +30,7 @@ return { done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spe
   })
   ```
 
-  The code action runs with no model call. Without automations, say which check you are waiting for and stop.
+  The code action runs with no model call. When a connected MCP server advertises push events for checks or reviews, use `trigger: { type: "event", server, event }` with the same code action instead of the one-minute timer. Without automations, say which check you are waiting for and stop.
 
 ## 3. Arm the goal
 

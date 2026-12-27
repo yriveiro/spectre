@@ -132,7 +132,21 @@ return { done: true, send: { prompt: "The event is over. Re-read .spectre/run.md
 ```
 
 The code action runs with no model call. It returns `done` when the stack is clear.
-Without automations, name the event in the state file's next-check line and stop. The human, or the next session, is
+When a connected MCP server advertises push events for checks or reviews, use an `event`
+trigger instead of the one-minute timer:
+
+```js
+await tools.automation.create({
+  name: "wait-for-checks",
+  trigger: { type: "event", server: "<mcp-server>", event: "<event-name>" },
+  action: { type: "code", code: "<the same stack check>" },
+  expires: "in 2 hours",
+})
+```
+
+Keep the one-minute timer as the fallback when no server advertises the event, and keep
+the same code action for both. Without automations, name the event in the state file's
+next-check line and stop. The human, or the next session, is
 the wake mechanism.
 
 One watcher does exist, and it returns once rather than following: call `tools.spectre.stack({})` and read the verdict. Where a ref advances, read the branch instead of polling it.
