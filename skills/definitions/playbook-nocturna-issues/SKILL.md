@@ -55,6 +55,31 @@ every URL points at an issue in the intended repository.
 If the tool fails, report its message and keep the findings in the audit report.
 Do not invent a second issue in prose.
 
+## Opt-in weekly audit
+
+When the user asks to schedule the audit, create a weekly code-gated automation:
+
+```js
+await tools.automation.create({
+  name: "nocturna-audit",
+  trigger: { type: "cron", cron: "0 9 * * 1" },
+  action: {
+    type: "code",
+    code: `const out = await tools.spectre.nocturna({ action: "collect", limit: 1 });
+if (!out.output) return;
+const pc = out.output.papercuts || {};
+const pending = (out.output.sessions || []).length + (out.output.unreadable || []).length + (pc.openGroups || 0);
+if (pending === 0) return;
+return { send: { prompt: "Run playbook-nocturna-issues. The scheduled Nocturna audit finds pending sessions or papercuts." } };`,
+  },
+  expires: "in 30 days",
+})
+```
+
+The code action costs no model call when the window holds no pending session or papercut.
+Set `expires` to the watch window, and delete the automation when the watch ends. The
+playbook stays user-invoked by default.
+
 ## Outputs
 
 The created issue URLs, the skipped keys with reasons, and the artifact path.
