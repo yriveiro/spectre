@@ -139,6 +139,26 @@ that turns the suite red is a live dependency, not dead code.
 names each family, the versions, the changelog entries absorbed, and the probes
 that cover them.
 
+## Opt-in release watch
+
+When the user asks to keep watch for a dependency release, create a weekly prompt
+automation with a standalone prompt:
+
+```js
+await tools.automation.create({
+  name: "dependency-watch",
+  trigger: { type: "every", every: "1 week" },
+  action: {
+    type: "prompt",
+    prompt: "Read playbook-dependency-update. Run Phase A's outdated check. Report any package with a newer target, or say nothing changed.",
+  },
+  expires: "in 30 days",
+})
+```
+
+Set `expires` to the watch window, and delete the automation when the watch ends. The
+playbook stays user-invoked by default.
+
 ## Outputs
 
 - The version table: package, installed, target, constraint.

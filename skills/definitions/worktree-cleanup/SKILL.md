@@ -118,3 +118,27 @@ a deletion nobody agreed to.
 - **To solve a disk problem you have not measured.** Count first, delete second.
   Deleting three worktrees to free 40M is a worse answer than the one you started
   with.
+
+## Opt-in recurring check
+
+When the user asks to keep watch for reclaimable worktrees, schedule a gated weekly check:
+
+```js
+await tools.automation.create({
+  name: "safe-worktree-check",
+  trigger: { type: "cron", cron: "0 9 * * 1" },
+  action: {
+    type: "code",
+    code: `const out = await tools.spectre.worktrees({});
+const safe = out.output.counts.safe;
+if (!safe) return { state: { safe: 0 } };
+return { state: { safe }, send: { prompt: "Run worktree-cleanup. tools.spectre.worktrees({}) reports " + safe + " safe worktrees." } };`,
+  },
+  expires: "in 30 days",
+})
+```
+
+The code action stays quiet while no worktree is safe, so idle weeks cost no model call.
+Approve the `worktree` permission when the host asks at creation. Adjust `expires` and the
+trigger to the user's window, and delete the automation when the watch ends. The skill
+stays user-invoked by default.
