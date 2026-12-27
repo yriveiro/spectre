@@ -33,16 +33,24 @@ await tools.automation.create({
   name: "autopilot-stack-audit",
   trigger: { type: "every", every: "30 minutes" },
   action: {
-    type: "prompt",
-    prompt:
-      "Read .spectre/autopilot-stack.md and playbook-autopilot-stack. Probe every owner, count side effects since the last tick, re-check the chain with tools.spectre.stack, and append the rows. Do not rebase or append while an owner is mid-push.",
+    type: "code",
+    code: `const digest = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
+const files = await tools.spectre.files({ paths: [".spectre/autopilot-stack.md"] });
+if (files.status !== "ok" || files.files.length === 0) return { done: true };
+const stack = await tools.spectre.stack({});
+const stamp = digest(files.files[0].text + JSON.stringify(stack.output.rows || []));
+if (input.state && input.state.stamp === stamp) return;
+return { state: { stamp }, send: { prompt: "Read .spectre/autopilot-stack.md and playbook-autopilot-stack. Probe every owner, count side effects since the last tick, re-check the chain with tools.spectre.stack, and append the rows. Do not rebase or append while an owner is mid-push." } };`,
   },
   expires: "in 8 hours",
 })
 ```
 
-The automation runs under `opencode serve`, so the server must be up when it is due.
-The prompt must stand alone. Set `expires` to the run's budget or the working day, and
+The code action hashes the objective file and the open PR stack, and stores that stamp in
+`input.state`. It sends the standalone prompt only when the stamp changed, so an idle tick
+costs no model call. It returns `done: true` when `.spectre/autopilot-stack.md` is gone. The
+automation runs under `opencode serve`, so the server must be up when it is due. The
+prompt must stand alone. Set `expires` to the run's budget or the working day, and
 create it again at the next run. `tools.automation.list` shows the id and next
 run. `tools.automation.pause` and `tools.automation.delete` stop it. The
 automation runs when the host exposes automations. Without them, run the tick when you
