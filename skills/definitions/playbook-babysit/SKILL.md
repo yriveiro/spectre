@@ -6,8 +6,8 @@ reviews, classify the red, and stop where the human's call begins.
 ## The verdict
 
 `tools.spectre.stack({})` computes the verdict as a pure function of the pull
-request state and returns in one call. The same state gives the same answer every
-time, so you can re-derive a verdict:
+request state and returns in one call. The same state gives the same answer,
+so you can re-derive a verdict:
 
 ```
 const s = await tools.spectre.stack({ prs: [412, 413, 414] })
@@ -18,7 +18,8 @@ s.problems   // PRs gh could not read
 ```
 
 **Call and read the verdict.** Call it, read `stack`, and if it says `waiting`,
-do not sleep or poll in a loop, and do not hold the turn open.
+do not sleep or poll in a loop, and do not hold the turn open. Wake:
+`playbook`'s `references/automations.md`.
 
 Under a goal, start the wait with the native shell tool:
 
@@ -26,9 +27,9 @@ Under a goal, start the wait with the native shell tool:
 await shell({ command: "gh pr checks <pr> --watch", background: true })
 ```
 
-Say which check it is, and end the turn. The goal wakes this session when the shell
-finishes. Without a goal, when the host exposes automations, create a one-minute check
-that stops itself, or an `event` trigger when an MCP server advertises check events:
+Name the check. End the turn. The goal wakes this session when the shell
+finishes. Without a goal, create a one-minute check that stops itself, or an
+`event` trigger when an MCP server advertises check events:
 
 ```js
 await tools.automation.create({
@@ -37,19 +38,21 @@ await tools.automation.create({
   action: {
     type: "code",
     code: `const out = await tools.spectre.stack({});
-if (out.output.stack !== "clear") return;
-return { done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit." } };`,
+const state = out.output.stack;
+if (state !== "clear") return { state };
+return { state, done: true, send: { prompt: "PR <pr> checks finished. Re-read tools.spectre.stack and continue playbook-babysit." } };`,
   },
   expires: "in 2 hours",
 })
 ```
 
-The code action runs with no model call. It returns `done` when the stack is clear.
-Without automations, say which check you are waiting for and stop.
+The code action runs with no model call and records the verdict in
+`automation.state`. It returns `done` on clear.
+Without automations, name the check and stop.
 
-`/babysit` arms that goal through `tools.spectre.goal`, with the `stack` verdict
-as the predicate and one `tools.spectre.stack` call as the check. The loop is the
-host's. This procedure is the review. A goal never authorizes a merge.
+`/babysit` arms it via `tools.spectre.goal`: predicate `stack` clear, check one
+`tools.spectre.stack` call. The loop is the host's. This procedure is the review.
+A goal never authorizes a merge.
 
 ## Native tools
 
@@ -61,7 +64,7 @@ log reads inside a read-only `operator` child. The Spectre tools stay for `stack
 
 ## Start
 
-Call `todowrite` with one entry per phase when the host exposes it.
+Call `todowrite` with one entry per phase when available.
 
 1. Declare
 2. Find the frontier
