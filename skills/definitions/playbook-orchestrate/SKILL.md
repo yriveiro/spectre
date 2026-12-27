@@ -31,20 +31,31 @@ await tools.automation.create({
   name: "orchestrate-audit",
   trigger: { type: "every", every: "30 minutes" },
   action: {
-    type: "prompt",
-    prompt:
-      "Read the programme store and playbook-orchestrate. Drain the inbox, reconcile every owner against units.tsv and ledger.tsv, regenerate status.md, then spawn the next wave. Do not start a unit while preferences.md holds a stop order.",
+    type: "code",
+    code: `const store = "<store>";
+const digest = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
+const scan = await tools.shell({
+  command: "cksum '" + store + "/units.tsv' '" + store + "/ledger.tsv' '" + store + "/frontier.json' 2>/dev/null; find '" + store + "/inbox' -type f -exec cksum {} + 2>/dev/null",
+  description: "Fingerprint the programme store",
+});
+const stack = await tools.spectre.stack({});
+const stamp = digest(scan.output + JSON.stringify(stack.output.rows || []));
+if (input.state && input.state.stamp === stamp) return;
+return { state: { stamp }, send: { prompt: "Read " + store + " and playbook-orchestrate. Drain the inbox, reconcile every owner against units.tsv and ledger.tsv, regenerate status.md, then spawn the next wave. Do not start a unit while preferences.md holds a stop order." } };`,
   },
   expires: "in 8 hours",
 })
 ```
 
-The automation runs under `opencode serve`, so the server must be up when it is due.
-The prompt must stand alone, because the automation wakes the session with no
-conversation around it. Set `expires` to the programme's budget or the working day, and
-create it again at the next run. `tools.automation.list` shows the id and next
-run. `tools.automation.pause` and `tools.automation.delete` stop it. The
-automation runs when the host exposes automations. Without them, ask for the next run.
+The code action fingerprints the store files and the open PR stack, and stores that stamp in
+`input.state`. It sends the standalone prompt only when the stamp changed, so an idle tick
+costs no model call. Replace `<store>` with the absolute store path from Phase B. The
+automation runs under `opencode serve`, so the server must be up when it is due. The
+prompt must stand alone, because the automation wakes the session with no conversation
+around it. Set `expires` to the programme's budget or the working day, and create it again
+at the next run. `tools.automation.list` shows the id and next run.
+`tools.automation.pause` and `tools.automation.delete` stop it. The automation runs when
+the host exposes automations. Without them, ask for the next run.
 
 ## Phase A: Frame
 
