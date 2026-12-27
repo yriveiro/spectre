@@ -97,6 +97,10 @@ OPENCODE_CONFIG_DIR=/tmp/empty-cfg opencode run --standalone --log-level info --
 
 5. For tool changes, prove a `tools.spectre.<name>` call through a Code Mode `execute` program after `bun run check`.
 
+After a tool change merges, refresh the cached install before you test it live: run `opencode plugin update` and restart the TUI. The live runtime runs the cached `github:` copy, so a merged tool stays invisible until the cache refreshes.
+
+If the namespace description names a tool but `execute` returns `Unknown tool`, check the tool's permission label against the calling agent's rules. The host removes a tool from the Code Mode runtime when the rules deny every resource for its label. Keep the label open and gate the mutating action inside the tool instead.
+
 ## Verifying Code Mode suspend and resume
 
 `bun run check` typechecks the tool schemas, but it never runs a script in the host sandbox. A syntax, thrown-error, or suspend change in `@opencode/codemode` passes the gate. Run this check after a bump moves the engine.

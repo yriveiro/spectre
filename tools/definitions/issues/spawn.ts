@@ -35,3 +35,6 @@ export const answered = (run: Run): run is Extract<Run, { readonly ran: true }> 
 
 export const why = (run: Run) =>
   !run.ran ? run.err : run.err === "" ? `exited ${run.code} with no message` : run.err;
+
+export const rateLimited = (run: Run): boolean =>
+  run.ran && /rate limit/i.test(`${run.out}\n${run.err}`);

@@ -214,20 +214,27 @@ describe("data root permissions", () => {
     ).toEqual([{ action: "edit", resource: BRAIN, effect: "deny" }]);
   });
 
-  test("nocturna and wraith may file issues, every other agent is denied, and every Spectre agent may start only Spectre agents", async () => {
+  test("only nocturna and wraith may file issues while the issues tool stays visible, and every Spectre agent may start only Spectre agents", async () => {
     const agents = await register();
     for (const id of agentIds) {
-      const rules = (agents.get(id)?.permissions ?? []).filter((rule) => rule.action === "issues");
-      expect(rules.at(-1)).toEqual({
-        action: "issues",
+      const rules = agents.get(id)?.permissions ?? [];
+      expect(rules.filter((rule) => rule.action === "issues")).toEqual([]);
+      expect(evaluateRules(rules, "issues", ["*"])).toBe("ask");
+      const fileRules = rules.filter((rule) => rule.action === "issues-file");
+      expect(fileRules.at(-1)).toEqual({
+        action: "issues-file",
         resource: "*",
         effect: id === "nocturna" || id === "wraith" ? "allow" : "deny",
       });
+      expect(evaluateRules(rules, "issues-file", ["*"])).toBe(
+        id === "nocturna" || id === "wraith" ? "allow" : "deny",
+      );
     }
 
     const builtIn = agents.get("build")?.permissions ?? [];
-    expect(builtIn.filter((rule) => rule.action === "issues")).toEqual([
-      { action: "issues", resource: "*", effect: "deny" },
+    expect(builtIn.filter((rule) => rule.action === "issues")).toEqual([]);
+    expect(builtIn.filter((rule) => rule.action === "issues-file")).toEqual([
+      { action: "issues-file", resource: "*", effect: "deny" },
     ]);
 
     const foreign = ["general", "build", "plan", "explore", "custom-agent"];

@@ -84,7 +84,7 @@ describe("every mutating tool asks the host permission engine first", () => {
       name: "issues file",
       tool: (ctx: Plugin.Context) => issues(ctx),
       input: { repo: "yriveiro/spectre", issues: [] },
-      action: "issues",
+      action: "issues-file",
     },
     {
       name: "issues edit",

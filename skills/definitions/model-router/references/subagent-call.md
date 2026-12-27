@@ -71,7 +71,7 @@ The host checks the ref against the models the session can see. It rejects an un
 | `mnemonic` | subagent | A brain sweep. The only agent that may write `.spectre/brain`. |
 | `nocturna` | subagent | Read-only auditor over past OpenCode sessions and Spectre skills, principles, playbooks, and tools. |
 
-The routing config refuses any other agent name. The permission ruleset also refuses any id outside the seven at spawn time. A routed run therefore cannot drop out of spectre mode by being some other agent. The agents differ in persona, in chat visibility, and in two permissions. Only `mnemonic` may write the brain. Only `nocturna` and `wraith` may file issues.
+The routing config refuses any other agent name. The permission ruleset also refuses any id outside the seven at spawn time. A routed run therefore cannot drop out of spectre mode by being some other agent. The agents differ in persona, in chat visibility, and in two permissions. Only `mnemonic` may write the brain. Only `nocturna` and `wraith` may file findings through the issues tool. The tool's `issues` label stays open for every agent. Its view, edit, comment, close, and project actions then work in any session.
 
 ## Writing an operator brief
 
