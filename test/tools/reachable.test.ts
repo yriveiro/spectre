@@ -28,8 +28,8 @@ describe("every registered tool is reachable from some skill", () => {
     expect(unreachable).toEqual([]);
   });
 
-  test("the Code Mode set holds 19 tools and includes files", () => {
-    expect(CODE_MODE).toHaveLength(19);
+  test("the Code Mode set holds 20 tools and includes files", () => {
+    expect(CODE_MODE).toHaveLength(20);
     expect(CODE_MODE.map((tool) => tool.name)).toContain("files");
   });
 
@@ -37,7 +37,7 @@ describe("every registered tool is reachable from some skill", () => {
     expect(REGISTERED.map((tool) => tool.options?.namespace)).toEqual(
       REGISTERED.map(() => "spectre"),
     );
-    expect(REGISTERED).toHaveLength(20);
+    expect(REGISTERED).toHaveLength(21);
     // The direct `spectre_search` tool carries `codemode: false`, so it has no
     // `tools.spectre.*` Code Mode path. `test/search/tool.test.ts` asserts that.
   });
@@ -65,6 +65,6 @@ describe("the shared tool build matches the definitions", () => {
     const built = REGISTERED.map((tool) => tool.name).toSorted();
     const declared = await declaredToolNames();
     expect(built).toEqual(declared);
-    expect(declared).toHaveLength(20);
+    expect(declared).toHaveLength(21);
   });
 });

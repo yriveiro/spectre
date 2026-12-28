@@ -6,6 +6,7 @@ import { brain, brainAppLayer } from "../../tools/definitions/brain";
 import { canvases, canvasLayer } from "../../tools/definitions/canvas";
 import { comments } from "../../tools/definitions/comments";
 import { files } from "../../tools/definitions/files";
+import { fleet } from "../../tools/definitions/fleet";
 import { ghStack } from "../../tools/definitions/gh-stack";
 import { goal, goalAppLayer } from "../../tools/definitions/goal";
 import { historyAppLayer, historyTool } from "../../tools/definitions/history";
@@ -84,6 +85,7 @@ export const buildRegisteredTools = (
           canvases(ctx, canvasContext),
           brain(ctx, brainContext),
           goal(ctx, yield* Layer.build(goalAppLayer(ctx))),
+          fleet(ctx),
           solidjs(ctx.location.directory),
           search(ctx, searchContext),
           ripwire(ctx, searchContext),

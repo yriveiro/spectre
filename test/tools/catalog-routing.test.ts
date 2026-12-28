@@ -271,9 +271,9 @@ const TASK_QUERIES: ReadonlyArray<readonly [query: string, expectedPath: string]
 ];
 
 describe("Code Mode catalog routing surface", () => {
-  test("mounts a 47-tool catalog (19 spectre tools + 28 MCP distractors)", () => {
-    expect(CODE_MODE_TOOLS).toHaveLength(19);
-    expect(runtime.catalog).toHaveLength(47);
+  test("mounts a 48-tool catalog (20 spectre tools + 28 MCP distractors)", () => {
+    expect(CODE_MODE_TOOLS).toHaveLength(20);
+    expect(runtime.catalog).toHaveLength(48);
   });
 
   test("zero tools.spectre.* tools pin the catalog, at either location", () => {
@@ -307,7 +307,7 @@ describe("Code Mode catalog routing surface", () => {
     expect(NAMESPACE_DESCRIPTION).toContain("spectre_search");
   });
 
-  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 19 tools", async () => {
+  test("exact-path search({ query: 'tools.spectre.<name>' }) returns [exact] for all 20 tools", async () => {
     for (const tool of CODE_MODE_TOOLS) {
       const path = `tools.spectre.${tool.name}`;
       const res = await runSearch(path);

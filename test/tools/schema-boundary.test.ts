@@ -77,7 +77,7 @@ describe("tool schemas survive the Code Mode JSON boundary", () => {
 
   test("no registered tool input or output schema resolves to a class instance", () => {
     const registered = buildRegisteredTools();
-    expect(registered).toHaveLength(20);
+    expect(registered).toHaveLength(21);
 
     const offenders = registered.flatMap((tool) =>
       (["input", "output"] as const).flatMap((side) => {

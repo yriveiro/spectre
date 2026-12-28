@@ -21,6 +21,7 @@ import { diagram } from "./diagram";
 import { effectBestPractices } from "./effect-best-practices";
 import { elysiaBestPractices } from "./elysia-best-practices";
 import { figureItOut } from "./figure-it-out";
+import { fleetSetup } from "./fleet-setup";
 import { grammar } from "./grammar";
 import { how } from "./how";
 import { interrogate } from "./interrogate";
@@ -166,6 +167,7 @@ export const definitions: ReadonlyArray<Definition> = [
   bro,
   canvas,
   diagram,
+  fleetSetup,
   codeHygiene,
   communication,
   grammar,

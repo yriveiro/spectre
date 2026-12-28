@@ -965,6 +965,12 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
+    prompt:
+      "set up the repository fleet profile and reveal the role expertise for each generated agent",
+    label: "fleet-setup",
+    provenance: "judged",
+  },
+  {
     prompt: "blood test keeps failing on a mut borrow in the blob store",
     label: "blood-best-practices",
     provenance: "judged",
