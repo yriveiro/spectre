@@ -280,10 +280,10 @@ export type Row = { prompt: string; label: string; provenance: Provenance }
 
 | Corpus | Slice | Rows | Judged | Export |
 | --- | --- | --- | --- | --- |
-| skill | `tuned` | 200 | 184 | `eval/fixture.ts:5` |
+| skill | `tuned` | 201 | 185 | `eval/fixture.ts:5` |
 | skill | `heldOut` | 35 | 32 | `eval/fixture.ts:986` |
 | skill | `blind` | 34 | 28 | `eval/fixture.ts:1127` |
-| skill | `rows` (`tuned` + `heldOut`) | 235 | 216 | `eval/fixture.ts:1344` |
+| skill | `rows` (`tuned` + `heldOut`) | 236 | 217 | `eval/fixture.ts:1344` |
 | routing | `blind` | 50 | 42 | `eval/routing/fixture.ts:33` |
 | routing | `tuned` | 0 | 0 | `eval/routing/fixture.ts:30` |
 | delegation | 3 slices | 8 scenarios | n/a | `eval/delegation/scenario.ts:3` |
