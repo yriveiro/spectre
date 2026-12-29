@@ -91,9 +91,9 @@ export const renderCatalog = (skills: ReadonlyArray<Definition>): string => {
     `Playbooks (${playbooks.length}) & pull skills (${pullOther} + ${hubs} hubs): \`tools.spectre.skills({action:"route",task})\` → \`skill({id})\`:`,
     playbookLine(playbooks),
     "- `stack`: `blood-best-practices`, `effect-best-practices`, `elysia-best-practices`, `kind`, SolidJS=`solidjs-best-practices`, TypeScript=`typescript-best-practices`, OpenCode 2.6=`opencode-platform`.",
-    "- `visual`: interactive HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",
+    "- `visual`: HTML pages (`canvas`), diagrams/charts (`diagram`), PR diff walkthroughs (`pr-canvas`).",
     "- `verification`: failing-test-first (`tdd`), impact checks (`blast-radius`), app verification (`create-verification-skill`, `maintain-verification-skill`).",
-    "- `design`: architecture (`architect`), design panels (`arena`), adversarial review (`interrogate`), fan-out (`swarm`), plans (`figure-it-out`), decisions (`show-me-your-work`), fleet setup (`fleet-setup`).",
+    "- `design`: architecture (`architect`), panels (`arena`), review (`interrogate`), fan-out (`swarm`), plans (`figure-it-out`), decisions (`show-me-your-work`), fleet (`fleet-setup`), GitHub Projects (`github-projects`).",
     "- `writing`: walk (`how`), cause (`why`), lesson (`teach`), page (`technical-writing`), plain (`bro`), habit (`automate-me`), prompt (`refine-prompt`), docs (`write-the-docs`).",
     "- `hubs`: `spectre-mode`, `playbook`, `ripwire`.",
   ];

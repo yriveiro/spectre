@@ -117,7 +117,7 @@ An item file rejects unknown keys. A validation problem covers a derived key, a 
 
 Each rendered file has fixed frontmatter, the generated marker, generic role duties, a repository profile section, and a role expertise section. It also carries a reporting rule that loads `communication` before issue comments and handbacks. The file list is fixed: `fleet-manager`, `technical-product-owner`, `software-architect`, `engineer`, `security-blue`, and `security-red`. `render` refuses an existing file without the marker and reports unchanged files without rewriting them.
 
-`fleet-setup` is a `design` pull skill. It grounds itself in the repository, asks one decision at a time, confirms the full profile, then calls validate and render. It uses `tools.spectre.skills` for exact ids and never overrides a validation problem.
+`fleet-setup` is a `design` pull skill. It grounds itself in the repository, asks one decision at a time, confirms the full profile, then calls validate and render. It uses `tools.spectre.skills` for exact ids and never overrides a validation problem. A `github` backend board follows `github-projects` for issue mapping, sub-issue links, blocked-by dependencies, Project Status, and closing triggers. Task completion opens through `tools.spectre.pr` with `closes` set to the task issue.
 
 ## 6. Lifecycle
 
@@ -154,6 +154,8 @@ The tests reject invalid keys and states. They check deterministic effective qua
 ## 9. Gaps and friction
 
 None measured. Claim, gate, and completion transitions are later slices. They are listed as partial scope, not as a measured gap. The GitHub Projects adapter is a later union variant of `board.backend`.
+
+The adapter follows the `github-projects` skill. It maps each initiative, epic, and task to one issue. It links epics as sub-issues of initiatives and tasks as sub-issues of epics. It records item dependencies as blocked-by links. Completion runs through `tools.spectre.pr` with `closes: [<task-number>]` on the pull request. GitHub honors the closing keyword only on a merge to the default branch. A repository workflow on `issues: [closed]` then closes each parent whose sub-issues are all closed as completed. Spectre makes no separate close calls on parents. It reads the states back with `tools.spectre.issues` and reports the GitHub result.
 
 ## 10. References
 

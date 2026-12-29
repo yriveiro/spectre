@@ -94,6 +94,7 @@ A trigger is a mandate. Load the matching skill via `skill({ id })` when a trigg
 | A request is a whole multi-phase task whose step order matters | `playbook` |
 | A Spectre skill, tool, flag, agent, hook, or doc misbehaves or contradicts the host | `tools.spectre.papercuts` (query workarounds first, then log friction) |
 | A repository needs its fleet profile and rendered role agents | `fleet-setup` |
+| Work lives on a GitHub Projects board, with issues, sub-issues, or blocked-by links | `github-projects` |
 
 `ripwire` maps each leaf's test to a command, names the ten leaves with no instrument, and lists tool blind spots. Whole tasks whose order matters run under a `playbook-*` procedure via `playbook`.
 

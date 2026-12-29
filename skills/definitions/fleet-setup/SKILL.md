@@ -27,6 +27,8 @@ Ask for:
 - board backend (default `local` and the only first-slice option)
 - for each role in the profile, its exact skill ids with one-line reasons and its source paths with one-line reasons
 
+For a `github` backend, load `github-projects` before you map initiatives, epics, and tasks to issues.
+
 When an answer is vague, ask for one concrete failure or decision that the role owns. Turn that answer into the expertise line. Use `tools.spectre.skills` to confirm exact skill ids. Never invent an id.
 
 Role prompts to cover:

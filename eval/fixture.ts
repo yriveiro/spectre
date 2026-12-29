@@ -971,6 +971,12 @@ export const tuned: ReadonlyArray<Row> = [
     provenance: "judged",
   },
   {
+    prompt:
+      "the board lives in github projects, link the tasks as sub-issues and let the parents close when the last task closes",
+    label: "github-projects",
+    provenance: "judged",
+  },
+  {
     prompt: "blood test keeps failing on a mut borrow in the blob store",
     label: "blood-best-practices",
     provenance: "judged",
