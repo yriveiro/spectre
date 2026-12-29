@@ -45,7 +45,7 @@ A multi-agent workflow needs one durable place for the project facts and the wor
 | Readiness | A derived row that says whether an open item has done dependencies and a valid effective quality. It is never stored. |
 | Rendered role | A generated `.opencode/agents/<role>.md` file with fixed frontmatter and a profile-derived body. |
 | Dashboard | The derived rollup from the `dashboard` action, with totals, per-initiative percent, ready tasks, and blocked tasks with reasons. |
-| Canvas pane | One board canvas artifact that the Fleet Manager updates in place as the single progress view. |
+| Canvas pane | One dashboard-layout canvas artifact that the Fleet Manager updates in place as the single progress and agents view. |
 | Local automation | A project-local scheduled prompt, code poll, or one-off checkpoint that an agent creates with `tools.automation.create`. |
 
 ```mermaid Architecture
@@ -95,7 +95,7 @@ const quality = await tools.spectre.fleet({ action: "quality", item: "tsk-ready-
 const pane = await tools.spectre.fleet({ action: "dashboard" });
 ```
 
-The Fleet Manager publishes the dashboard rollup as one board canvas through `tools.spectre.canvas` and updates that same artifact on every poll. Engineers and the Fleet Manager schedule local automations with `tools.automation.create`. A code automation polls the dashboard every 15 minutes, keeps the last snapshot as state, and sends a prompt only when the board changes. A prompt automation carries a weekday checkpoint with its full context. A one-off automation marks a midpoint checkpoint on a long task.
+The Fleet Manager publishes the dashboard rollup as one canvas with the `dashboard` layout through `tools.spectre.canvas` and updates that same artifact on every poll. The pane carries a health block with one item per role, its current assignment, and its running or idle state. Engineers and the Fleet Manager schedule local automations with `tools.automation.create`. A code automation polls the dashboard every 15 minutes, keeps the last snapshot as state, and sends a prompt only when the board changes. A prompt automation carries a weekday checkpoint with its full context. A one-off automation marks a midpoint checkpoint on a long task.
 
 An initiative, epic, and task are plain JSONC files. `add` writes an item with state `open`. `edit` changes content fields only. State is a closed union of `open`, `claimed`, `done`, and `cancelled`. A done task cannot depend on a non-done task.
 

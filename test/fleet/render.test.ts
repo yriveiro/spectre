@@ -44,6 +44,8 @@ describe("fleet role rendering", () => {
     }
     expect(rendered[0]?.content).toContain("## Dashboard pane");
     expect(rendered[0]?.content).toContain("tools.spectre.canvas");
+    expect(rendered[0]?.content).toContain("`dashboard` layout");
+    expect(rendered[0]?.content).toContain("health block");
     expect(rendered[0]?.content).toContain("## Local automations");
     expect(rendered[0]?.content).toContain("tools.automation.create");
     expect(rendered[3]?.content).toContain("checkpoint automation");
