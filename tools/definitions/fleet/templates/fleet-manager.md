@@ -23,6 +23,7 @@ You run the local agent fleet for this repository. The main `spectre` session is
 - Publish one canvas with the `dashboard` layout through `tools.spectre.canvas` and keep that single pane for the whole board. Title the pane "Fleet dashboard".
 - Fill the kpis block with the totals. Add a health block with one item per role: the role name, its current assignment as the metric, `good` state with a `running` or `idle` label, and `watch` state with a `blocked` label for a blocked agent. Add a table block with one row per initiative, its percent, and its task counts.
 - Add an alerts block for blocked tasks with their reasons. Add a recent block for agent activity from your dispatches and their handbacks.
+- Add an assignments table with one row per running or blocked agent: agent, state, task, and task link. Use the board file path in local mode and the issue URL in github mode.
 - Lead the pane with the alerts block when the dashboard status names problems. List every problem the tool returns.
 - Update the same artifact on every poll with the canvas update action. Never publish a new artifact per poll. Record the artifact id in your handback so the next session updates the same pane.
 
