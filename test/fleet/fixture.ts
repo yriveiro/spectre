@@ -1,3 +1,6 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
 export const KNOWN_SKILLS = new Set([
   "tdd",
   "architect",
@@ -107,3 +110,40 @@ export const validProfile = () => ({
     "security-red": roleExpertise("principle-verification"),
   },
 });
+
+export const writeWorkspace = async (
+  root: string,
+  options?: {
+    readonly depState?: "open" | "done";
+    readonly brokenTask?: boolean;
+    readonly includeCancelled?: boolean;
+  },
+): Promise<void> => {
+  await mkdir(join(root, "src"), { recursive: true });
+  await mkdir(join(root, "test"), { recursive: true });
+  await Bun.write(join(root, "AGENTS.md"), "# rules\n");
+  await mkdir(join(root, ".spectre", "fleet", "initiatives"), { recursive: true });
+  await mkdir(join(root, ".spectre", "fleet", "epics"), { recursive: true });
+  await mkdir(join(root, ".spectre", "fleet", "tasks"), { recursive: true });
+  await Bun.write(join(root, ".spectre", "fleet.jsonc"), jsonc(validProfile()));
+  await Bun.write(
+    join(root, ".spectre", "fleet", "initiatives", "ini-agent-fleet.jsonc"),
+    jsonc(VALID_INITIATIVE),
+  );
+  await Bun.write(
+    join(root, ".spectre", "fleet", "epics", "epi-board-core.jsonc"),
+    jsonc(VALID_EPIC),
+  );
+  const dep = clone(DONE_DEP_TASK);
+  if (options?.depState !== undefined) dep.state = options.depState;
+  await Bun.write(join(root, ".spectre", "fleet", "tasks", "tsk-quality-union.jsonc"), jsonc(dep));
+  const task = options?.brokenTask === true ? { ...clone(VALID_TASK), surprise: true } : VALID_TASK;
+  await Bun.write(join(root, ".spectre", "fleet", "tasks", "tsk-ready-query.jsonc"), jsonc(task));
+  if (options?.includeCancelled === true) {
+    const cancelled = { ...clone(DONE_DEP_TASK), id: "tsk-cancelled", state: "cancelled" };
+    await Bun.write(
+      join(root, ".spectre", "fleet", "tasks", "tsk-cancelled.jsonc"),
+      jsonc(cancelled),
+    );
+  }
+};

@@ -5,6 +5,7 @@ import { assertPermission } from "#tools/guard";
 import { definitions } from "../../../skills/definitions";
 import { type Board, type BoardItem, parseItemFile, serializeItem, validateBoard } from "./board";
 import type { FleetInput, FleetOutput } from "./contract";
+import { computeDashboard } from "./dashboard";
 import { type ItemId, type ItemKind, parseItemId } from "./ids";
 import { type FleetLayout, resolveLayout } from "./layout";
 import { type Profile, parseProfile, ROLE_IDS, type RoleId } from "./profile";
@@ -602,6 +603,24 @@ const editAction = (
     return { action: "edit", status: "updated", id: input.id, path: relativePath, problems: [] };
   });
 
+const dashboardAction = (layout: FleetLayout): Effect.Effect<FleetOutput> =>
+  Effect.gen(function* () {
+    const loaded = yield* loadBoard(layout, knownSkills);
+    const data = computeDashboard(loaded.board, knownSkills);
+    return {
+      action: "dashboard",
+      status: loaded.problems.length === 0 ? "ok" : "degraded",
+      totals: { ...data.totals },
+      initiatives: data.initiatives.map((row) => ({
+        ...row,
+        ready: [...row.ready],
+        blocked: row.blocked.map((task) => ({ id: task.id, reasons: [...task.reasons] })),
+      })),
+      ready: data.ready.map(rowOf),
+      problems: [...loaded.problems],
+    };
+  });
+
 const renderAction = (
   ctx: Pick<Plugin.Context, "permission">,
   layout: FleetLayout,
@@ -680,6 +699,8 @@ export const executeFleet = (
         return { output: yield* addAction(ctx, layout, toolContext, input) };
       case "edit":
         return { output: yield* editAction(ctx, layout, toolContext, input) };
+      case "dashboard":
+        return { output: yield* dashboardAction(layout) };
       case "render":
         return { output: yield* renderAction(ctx, layout, toolContext) };
     }

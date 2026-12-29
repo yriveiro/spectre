@@ -9,14 +9,7 @@ import { GENERATED_MARKER } from "../../tools/definitions/fleet/render";
 import { useTempDirs } from "../fixture";
 import { allowPermission } from "../permission";
 import { toolContext } from "../tool-context";
-import {
-  DONE_DEP_TASK,
-  jsonc,
-  VALID_EPIC,
-  VALID_INITIATIVE,
-  VALID_TASK,
-  validProfile,
-} from "./fixture";
+import { jsonc, validProfile, writeWorkspace } from "./fixture";
 
 const temp = useTempDirs("fleet-tool");
 
@@ -74,32 +67,6 @@ const invoke = async (ctx: Plugin.Context, input: unknown): Promise<TestOutput> 
   const tool = fleet(ctx);
   const result = await Effect.runPromise(tool.execute(input as never, toolContext("ses_test")));
   return result.output as unknown as TestOutput;
-};
-
-const writeWorkspace = async (root: string, profile = validProfile()): Promise<void> => {
-  await mkdir(join(root, "src"), { recursive: true });
-  await mkdir(join(root, "test"), { recursive: true });
-  await Bun.write(join(root, "AGENTS.md"), "# rules\n");
-  await mkdir(join(root, ".spectre", "fleet", "initiatives"), { recursive: true });
-  await mkdir(join(root, ".spectre", "fleet", "epics"), { recursive: true });
-  await mkdir(join(root, ".spectre", "fleet", "tasks"), { recursive: true });
-  await Bun.write(join(root, ".spectre", "fleet.jsonc"), jsonc(profile));
-  await Bun.write(
-    join(root, ".spectre", "fleet", "initiatives", "ini-agent-fleet.jsonc"),
-    jsonc(VALID_INITIATIVE),
-  );
-  await Bun.write(
-    join(root, ".spectre", "fleet", "epics", "epi-board-core.jsonc"),
-    jsonc(VALID_EPIC),
-  );
-  await Bun.write(
-    join(root, ".spectre", "fleet", "tasks", "tsk-quality-union.jsonc"),
-    jsonc(DONE_DEP_TASK),
-  );
-  await Bun.write(
-    join(root, ".spectre", "fleet", "tasks", "tsk-ready-query.jsonc"),
-    jsonc(VALID_TASK),
-  );
 };
 
 describe("tools.spectre.fleet", () => {

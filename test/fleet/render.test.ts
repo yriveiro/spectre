@@ -42,6 +42,11 @@ describe("fleet role rendering", () => {
       expect(file.content).toContain("## Reporting");
       expect(file.content).toContain("`communication`");
     }
+    expect(rendered[0]?.content).toContain("## Dashboard pane");
+    expect(rendered[0]?.content).toContain("tools.spectre.canvas");
+    expect(rendered[0]?.content).toContain("## Local automations");
+    expect(rendered[0]?.content).toContain("tools.automation.create");
+    expect(rendered[3]?.content).toContain("checkpoint automation");
     expect(rendered[0]?.content).toContain("mode: all");
     expect(rendered[1]?.content).toContain("mode: subagent");
     expect(rendered[3]?.content).toContain("`tdd`");

@@ -18,16 +18,17 @@ issues: none
 - One validated `.spectre/fleet.jsonc` profile for project paths, verification commands, toolchain pin, board backend, and per-role expertise.
 - A local board under `.spectre/fleet/` with initiative, epic, and task files that validate offline and compute effective quality and readiness.
 - Six deterministic role agents rendered into `.opencode/agents/` from generic templates plus the repository profile.
+- One dashboard rollup for a canvas progress pane and for local polling automations.
 
 ## At a glance
 
 | | |
 | --- | --- |
-| Status | partial. The local board, validation, quality, readiness, add, edit, render, and `fleet-setup` ship. Claim, gate, completion actions, and the GitHub Projects adapter remain later slices |
+| Status | partial. The local board, validation, quality, readiness, dashboard, add, edit, render, and `fleet-setup` ship. Claim, gate, completion actions, and the GitHub Projects adapter remain later slices |
 | OpenCode surface | `ctx.location.project.canonical`, `ctx.session.get`, `ctx.tool.transform`, `ctx.permission.assert`, and project markdown agents in `.opencode/agents/` |
 | Entry points | `tools.spectre.fleet`, the `fleet-setup` skill, and the rendered role files under `.opencode/agents/` |
 | Configuration | `.spectre/fleet.jsonc` profile, `.spectre/fleet/{initiatives,epics,tasks}/*.jsonc` board files, and optional `.opencode/agents/` output |
-| Tests | `test/fleet/model.test.ts`, `test/fleet/quality-readiness.test.ts`, `test/fleet/profile.test.ts`, `test/fleet/render.test.ts`, `test/fleet/layout.test.ts`, `test/fleet/tool.test.ts` |
+| Tests | `test/fleet/model.test.ts`, `test/fleet/quality-readiness.test.ts`, `test/fleet/profile.test.ts`, `test/fleet/render.test.ts`, `test/fleet/layout.test.ts`, `test/fleet/tool.test.ts`, `test/fleet/dashboard.test.ts` |
 
 ## 1. Problem
 
@@ -43,6 +44,9 @@ A multi-agent workflow needs one durable place for the project facts and the wor
 | Effective quality | The union of the initiative, epic, and task quality entries. It is computed on read and never stored. |
 | Readiness | A derived row that says whether an open item has done dependencies and a valid effective quality. It is never stored. |
 | Rendered role | A generated `.opencode/agents/<role>.md` file with fixed frontmatter and a profile-derived body. |
+| Dashboard | The derived rollup from the `dashboard` action, with totals, per-initiative percent, ready tasks, and blocked tasks with reasons. |
+| Canvas pane | One board canvas artifact that the Fleet Manager updates in place as the single progress view. |
+| Local automation | A project-local scheduled prompt, code poll, or one-off checkpoint that an agent creates with `tools.automation.create`. |
 
 ```mermaid Architecture
 flowchart LR
@@ -88,7 +92,10 @@ await tools.spectre.fleet({ action: "validate", target: "all" });
 const rows = await tools.spectre.fleet({ action: "readiness" });
 const ready = await tools.spectre.fleet({ action: "query", kind: "task", ready: true });
 const quality = await tools.spectre.fleet({ action: "quality", item: "tsk-ready-query" });
+const pane = await tools.spectre.fleet({ action: "dashboard" });
 ```
+
+The Fleet Manager publishes the dashboard rollup as one board canvas through `tools.spectre.canvas` and updates that same artifact on every poll. Engineers and the Fleet Manager schedule local automations with `tools.automation.create`. A code automation polls the dashboard every 15 minutes, keeps the last snapshot as state, and sends a prompt only when the board changes. A prompt automation carries a weekday checkpoint with its full context. A one-off automation marks a midpoint checkpoint on a long task.
 
 An initiative, epic, and task are plain JSONC files. `add` writes an item with state `open`. `edit` changes content fields only. State is a closed union of `open`, `claimed`, `done`, and `cancelled`. A done task cannot depend on a non-done task.
 
@@ -97,9 +104,9 @@ An initiative, epic, and task are plain JSONC files. `add` writes an item with s
 ### `tools.spectre.fleet`
 
 - **Kind:** tool, in the `spectre` namespace, permission `fleet`, Code Mode enabled
-- **Actions:** `validate`, `quality`, `readiness`, `query`, `add`, `edit`, `render`
-- **Input:** a discriminated union on `action`. `validate` takes `target?: "all" | "profile" | "board" | "agents"`. `add` takes one kind branch and does not accept state. `edit` takes an item id and a content patch. `render` takes no fields.
-- **Output:** discriminated unions by action. Validation returns layout, counts, section results, drift states, and problems. Quality returns provenance contributions and effective rows. Readiness and query return ordered rows. Mutations return a status and problems.
+- **Actions:** `validate`, `quality`, `readiness`, `query`, `add`, `edit`, `dashboard`, `render`
+- **Input:** a discriminated union on `action`. `validate` takes `target?: "all" | "profile" | "board" | "agents"`. `add` takes one kind branch and does not accept state. `edit` takes an item id and a content patch. `dashboard` and `render` take no fields.
+- **Output:** discriminated unions by action. Validation returns layout, counts, section results, drift states, and problems. Quality returns provenance contributions and effective rows. Readiness and query return ordered rows. Dashboard returns totals, per-initiative progress, ready rows, and problems. Mutations return a status and problems.
 - **Errors:** content and lifecycle refusals return a structured status with problems. Permission denial returns a `Tool.Error`. Unexpected write failures return a failed status with the message.
 
 ### Profiles and board files
@@ -121,7 +128,7 @@ Each rendered file has fixed frontmatter, the generated marker, generic role dut
 
 ## 6. Lifecycle
 
-Registration runs inside `tools.update` once per project instance. Each call resolves the session directory and canonical board root, reads the requested files, and computes the result. Write actions take the board lock, validate the whole next board, call the permission check, and replace one file through a temporary file and rename. `render` precomputes all six expected bytes, checks ownership for all targets, asserts permission before the first write, and writes only changed files. A rerun converges to the same bytes. The board lock is removed on success and failure.
+Registration runs inside `tools.update` once per project instance. Each call resolves the session directory and canonical board root, reads the requested files, and computes the result. Write actions take the board lock, validate the whole next board, call the permission check, and replace one file through a temporary file and rename. `render` precomputes all six expected bytes, checks ownership for all targets, asserts permission before the first write, and writes only changed files. A rerun converges to the same bytes. The board lock is removed on success and failure. Canvas panes and automations live in agent sessions, not in the tool. The Fleet Manager updates one board artifact from each dashboard rollup. Local automations poll that rollup or fire one-off checkpoints inside the project session.
 
 ## 7. Failure modes
 
@@ -141,7 +148,7 @@ Registration runs inside `tools.update` once per project instance. Each call res
 
 ```sh
 bun test test/fleet
-# 42 pass, 0 fail
+# 45 pass, 0 fail
 ```
 
 ```sh
@@ -149,7 +156,7 @@ bun run docs.check -- docs/features/fleet.md
 # docs check: 1 page(s) pass frontmatter, headings, gap tables, mermaid, links, references, citations, length, and prose
 ```
 
-The tests reject invalid keys and states. They check deterministic effective quality unions and conflicts. They prove readiness flips when a dependency changes. They also cover terminal integrity, byte-identical render output, unowned file refusal, permission denial, and linked worktree write refusal.
+The tests reject invalid keys and states. They check deterministic effective quality unions and conflicts. They prove readiness flips when a dependency changes. They also cover terminal integrity, byte-identical render output, unowned file refusal, permission denial, and linked worktree write refusal. They pin dashboard rollups for ready, blocked, and degraded boards.
 
 ## 9. Gaps and friction
 
@@ -160,7 +167,7 @@ The adapter follows the `github-projects` skill. It maps each initiative, epic, 
 ## 10. References
 
 - **Entry points:** `tools/definitions/fleet/index.ts:8`, `skills/definitions/fleet-setup/index.ts:4`
-- **Internals:** `tools/definitions/fleet/contract.ts:1`, `tools/definitions/fleet/board.ts:2`, `tools/definitions/fleet/quality.ts:1`, `tools/definitions/fleet/readiness.ts:1`, `tools/definitions/fleet/profile.ts:1`, `tools/definitions/fleet/render.ts:1`, `tools/definitions/fleet/layout.ts:1`, `tools/definitions/fleet/store.ts:1`
-- **Tests:** `test/fleet/model.test.ts`, `test/fleet/quality-readiness.test.ts`, `test/fleet/profile.test.ts`, `test/fleet/render.test.ts`, `test/fleet/layout.test.ts`, `test/fleet/tool.test.ts`
+- **Internals:** `tools/definitions/fleet/contract.ts:1`, `tools/definitions/fleet/board.ts:2`, `tools/definitions/fleet/quality.ts:1`, `tools/definitions/fleet/readiness.ts:1`, `tools/definitions/fleet/dashboard.ts:1`, `tools/definitions/fleet/profile.ts:1`, `tools/definitions/fleet/render.ts:1`, `tools/definitions/fleet/layout.ts:1`, `tools/definitions/fleet/store.ts:1`
+- **Tests:** `test/fleet/model.test.ts`, `test/fleet/quality-readiness.test.ts`, `test/fleet/profile.test.ts`, `test/fleet/render.test.ts`, `test/fleet/layout.test.ts`, `test/fleet/tool.test.ts`, `test/fleet/dashboard.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/tool.ts:64`, `packages/plugin/src/effect/plugin.ts:30`, `packages/schema/src/location.ts:25`, `packages/plugin/src/effect/permission.ts:32`, `packages/core/src/config/plugin/agent.ts:22-25`
 - **Related:** [Tool registration](./tools-system.md), [Skill registration](./skills-system.md), [Skill catalog](./skill-catalog.md), [Stack profile](./stack-profile.md), [Agent registry](./agent-registry.md)

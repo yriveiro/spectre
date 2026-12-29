@@ -74,6 +74,8 @@ const EditInput = Schema.Struct({
   patch: EditPatch,
 });
 
+const DashboardInput = Schema.Struct({ action: Schema.Literals(["dashboard"]) });
+
 const RenderInput = Schema.Struct({ action: Schema.Literals(["render"]) });
 
 export const Input = Schema.Union([
@@ -85,6 +87,7 @@ export const Input = Schema.Union([
   AddEpic,
   AddTask,
   EditInput,
+  DashboardInput,
   RenderInput,
 ]);
 
@@ -217,6 +220,42 @@ const EditOutput = Schema.Struct({
   problems: Schema.Array(Schema.String),
 });
 
+const DashboardTotals = Schema.Struct({
+  initiatives: Schema.Number,
+  epics: Schema.Number,
+  tasks: Schema.Number,
+  done: Schema.Number,
+  cancelled: Schema.Number,
+  ready: Schema.Number,
+});
+
+const BlockedTask = Schema.Struct({
+  id: Schema.String,
+  reasons: Schema.Array(Schema.String),
+});
+
+const InitiativeProgress = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  state: ItemState,
+  percent: Schema.Number,
+  epicsTotal: Schema.Number,
+  epicsDone: Schema.Number,
+  tasksTotal: Schema.Number,
+  tasksDone: Schema.Number,
+  ready: Schema.Array(Schema.String),
+  blocked: Schema.Array(BlockedTask),
+});
+
+const DashboardOutput = Schema.Struct({
+  action: Schema.Literals(["dashboard"]),
+  status: Schema.Literals(["ok", "degraded"]),
+  totals: DashboardTotals,
+  initiatives: Schema.Array(InitiativeProgress),
+  ready: Schema.Array(ReadinessRowSchema),
+  problems: Schema.Array(Schema.String),
+});
+
 const RenderFile = Schema.Struct({
   role: Schema.String,
   path: Schema.String,
@@ -237,6 +276,7 @@ export const Output = Schema.Union([
   QueryOutput,
   AddOutput,
   EditOutput,
+  DashboardOutput,
   RenderOutput,
 ]);
 

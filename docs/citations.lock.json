@@ -689,6 +689,7 @@
     "fleet.md|skills/definitions/fleet-setup/index.ts:4-4": "89606d30a384009717ddd76e413b9c91406a8ff2fd9f02909d28100920c965e9",
     "fleet.md|tools/definitions/fleet/board.ts:2-2": "e0cbdab303939db3db5ed1394f8cc7d9c814984d13f730431eb0cabd77c9e204",
     "fleet.md|tools/definitions/fleet/contract.ts:1-1": "1d95390da9739e63c0d35ff45aaa12db61c3c60dec1c40a5fc530ac3799b5cad",
+    "fleet.md|tools/definitions/fleet/dashboard.ts:1-1": "6f49211fb0a7eddd2c5c231e82d9d0da4dd09cc605e977851a7df5b024870e90",
     "fleet.md|tools/definitions/fleet/index.ts:8-8": "efde53cb5c8f5d75784b3cc4af1892d3d6635685e17149885ff5a85c1d5a739d",
     "fleet.md|tools/definitions/fleet/layout.ts:1-1": "f84a38b0fd7dfc397402ea2356f93d0d9f13c8eb00299cac79df6109af47cf85",
     "fleet.md|tools/definitions/fleet/profile.ts:1-1": "1558e71127abfbe353eb8570cad9070da288459091057b2053f3846ecf10eea8",
