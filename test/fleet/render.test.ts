@@ -76,6 +76,31 @@ describe("fleet role rendering", () => {
     expect(rendered[0]?.content).toContain("permissions:");
   });
 
+  test("fleet manager gates teardown on a confirmed idle main-directory session", async () => {
+    const templates = await loadTemplates();
+    const rendered = renderAgents(profile(), templates);
+    const manager = rendered[0]?.content ?? "";
+    expect(manager).not.toContain("session.move({ sessionID: workerSessionID, directory })");
+    expect(manager).toContain("mainDirectory");
+    expect(manager).toContain('tools.spectre.fleet({ action: "session"');
+    expect(manager).toContain(
+      "session.move({ sessionID: workerSessionID, directory: mainDirectory })",
+    );
+    expect(manager).toContain("worktree_remove({ directory: worktreeDirectory })");
+    expect(manager).toContain("does not confirm");
+  });
+
+  test("engineer templates move to the named main directory", async () => {
+    const templates = await loadTemplates();
+    const rendered = renderAgents(profile(), templates);
+    for (const index of [3, 4]) {
+      const content = rendered[index]?.content ?? "";
+      expect(content).not.toContain("session.move({ directory })");
+      expect(content).toContain("mainDirectory");
+      expect(content).toContain("session.move({ directory: mainDirectory })");
+    }
+  });
+
   test("reordering profile skill and source arrays produces identical bytes", async () => {
     const templates = await loadTemplates();
     const base = clone(validProfile());

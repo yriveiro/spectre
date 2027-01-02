@@ -116,6 +116,11 @@ const CompleteInput = Schema.Struct({
   force: Schema.optionalKey(Schema.Boolean),
 });
 
+const SessionInput = Schema.Struct({
+  action: Schema.Literals(["session"]),
+  sessionID: Schema.String,
+});
+
 export const Input = Schema.Union([
   ValidateInput,
   QualityInput,
@@ -130,6 +135,7 @@ export const Input = Schema.Union([
   ClaimInput,
   ReleaseInput,
   CompleteInput,
+  SessionInput,
 ]);
 
 export type FleetInput = typeof Input.Type;
@@ -358,6 +364,15 @@ const CompleteOutput = Schema.Struct({
   problems: Schema.Array(Schema.String),
 });
 
+const SessionOutput = Schema.Struct({
+  action: Schema.Literals(["session"]),
+  status: Schema.Literals(["ok", "failed"]),
+  sessionID: Schema.String,
+  directory: Schema.optionalKey(Schema.String),
+  running: Schema.optionalKey(Schema.Boolean),
+  problems: Schema.Array(Schema.String),
+});
+
 export const Output = Schema.Union([
   ValidateOutput,
   QualityOutput,
@@ -370,6 +385,7 @@ export const Output = Schema.Union([
   ClaimOutput,
   ReleaseOutput,
   CompleteOutput,
+  SessionOutput,
 ]);
 
 export type FleetOutput = typeof Output.Type;

@@ -1,6 +1,7 @@
 import { join, relative, sep } from "node:path";
 import type { Plugin, Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { Session } from "@opencode/schema/session";
+import { DateTime, Effect } from "effect";
 import { assertPermission } from "#tools/guard";
 import { definitions } from "../../../skills/definitions";
 import {
@@ -1113,6 +1114,37 @@ const renderAction = (
     return { action: "render", status: "written", files, problems: [] };
   });
 
+const sessionAction = (
+  ctx: Pick<Plugin.Context, "session">,
+  input: Extract<FleetInput, { action: "session" }>,
+): Effect.Effect<FleetOutput> =>
+  Effect.gen(function* () {
+    const found = yield* Effect.result(
+      ctx.session.get({ sessionID: Session.ID.make(input.sessionID) }),
+    );
+    if (found._tag === "Failure") {
+      return {
+        action: "session",
+        status: "failed",
+        sessionID: input.sessionID,
+        problems: [found.failure instanceof Error ? found.failure.message : String(found.failure)],
+      };
+    }
+    const { location, time } = found.success;
+    const running =
+      time.busy !== undefined &&
+      (time.idle === undefined ||
+        DateTime.toEpochMillis(time.busy) > DateTime.toEpochMillis(time.idle));
+    return {
+      action: "session",
+      status: "ok",
+      sessionID: input.sessionID,
+      directory: location.directory,
+      running,
+      problems: [],
+    };
+  });
+
 export const executeFleet = (
   ctx: Pick<Plugin.Context, "permission" | "location" | "session">,
   input: FleetInput,
@@ -1143,5 +1175,7 @@ export const executeFleet = (
         return { output: yield* releaseAction(ctx, layout, toolContext, input) };
       case "complete":
         return { output: yield* completeAction(ctx, layout, toolContext, input) };
+      case "session":
+        return { output: yield* sessionAction(ctx, input) };
     }
   });
