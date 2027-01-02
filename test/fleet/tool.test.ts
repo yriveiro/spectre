@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Plugin } from "@opencode/plugin/effect";
 import { Tool } from "@opencode/plugin/effect";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { fleet } from "../../tools/definitions/fleet";
 import { GENERATED_MARKER } from "../../tools/definitions/fleet/render";
 import { acquireBoardLock, releaseBoardLock } from "../../tools/definitions/fleet/store";
@@ -70,6 +70,8 @@ type TestOutput = {
   readonly path?: string;
   readonly id?: string;
   readonly state?: string;
+  readonly directory?: string;
+  readonly running?: boolean;
   readonly claim?: {
     readonly sessionID: string;
     readonly claimedAt: string;
@@ -457,6 +459,52 @@ describe("tools.spectre.fleet", () => {
         managerSessionID: "ses_mgr_primary",
       },
     ]);
+  });
+
+  test("session readback reports directory and running from busy and idle", async () => {
+    const root = temp("session-readback");
+    await mkdir(root, { recursive: true });
+    const info = (directory: string, busy?: number, idle?: number) => ({
+      location: { directory },
+      time: {
+        ...(busy === undefined ? {} : { busy: DateTime.makeUnsafe(busy) }),
+        ...(idle === undefined ? {} : { idle: DateTime.makeUnsafe(idle) }),
+      },
+    });
+    const sessions: Record<string, unknown> = {
+      ses_busy: info("/worktrees/feature", 2000, 1000),
+      ses_idle: info("/worktrees/feature", 1000, 2000),
+      ses_settled: info("/worktrees/feature", undefined, 2000),
+    };
+    const ctx = {
+      location: { directory: root, project: { canonical: root } },
+      permission: allowPermission(),
+      session: {
+        get: ({ sessionID }: { readonly sessionID: string }) => {
+          const found = sessions[sessionID];
+          return found === undefined
+            ? Effect.fail(new Error(`no session ${sessionID}`))
+            : Effect.succeed(found);
+        },
+      },
+    } as unknown as Plugin.Context;
+
+    const busy = await invoke(ctx, { action: "session", sessionID: "ses_busy" });
+    expect(busy.status).toBe("ok");
+    expect(busy.directory).toBe("/worktrees/feature");
+    expect(busy.running).toBe(true);
+
+    const idle = await invoke(ctx, { action: "session", sessionID: "ses_idle" });
+    expect(idle.status).toBe("ok");
+    expect(idle.running).toBe(false);
+
+    const settled = await invoke(ctx, { action: "session", sessionID: "ses_settled" });
+    expect(settled.status).toBe("ok");
+    expect(settled.running).toBe(false);
+
+    const failed = await invoke(ctx, { action: "session", sessionID: "ses_missing" });
+    expect(failed.status).toBe("failed");
+    expect(failed.problems.length).toBeGreaterThan(0);
   });
 
   test("tasks record engineer type (worker or refactor) and query filters by it", async () => {
