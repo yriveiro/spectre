@@ -20,7 +20,7 @@ export type DriftRow = {
 };
 
 type RoleMeta = {
-  readonly mode: "all" | "subagent";
+  readonly mode: "all";
   readonly description: string;
 };
 
@@ -28,28 +28,34 @@ const ROLE_META: Record<RoleId, RoleMeta> = {
   "fleet-manager": {
     mode: "all",
     description:
-      "Fleet Manager coordinate the local board and route ready work to specialist roles.",
+      "Fleet Manager coordinates the local board and routes ready work to specialist peer sessions.",
   },
   "technical-product-owner": {
-    mode: "subagent",
+    mode: "all",
     description:
       "Technical Product Owner owns outcomes, acceptance criteria, and product quality routing.",
   },
   "software-architect": {
-    mode: "subagent",
+    mode: "all",
     description:
       "Software Architect owns technical shape, module boundaries, and technical quality routing.",
   },
-  engineer: {
-    mode: "subagent",
-    description: "Engineer implements one accepted task in one worktree and returns evidence.",
+  "engineer-worker": {
+    mode: "all",
+    description:
+      "Engineer Worker implements decided features, tests, config, and docs in one worktree and returns evidence.",
+  },
+  "engineer-refactor": {
+    mode: "all",
+    description:
+      "Engineer Refactor restructures existing code across files (rename, move, extract, split, port) while preserving behavior.",
   },
   "security-blue": {
-    mode: "subagent",
+    mode: "all",
     description: "Security Blue owns threat models, security acceptance, and mitigation review.",
   },
   "security-red": {
-    mode: "subagent",
+    mode: "all",
     description: "Security Red writes reproducible attacks and retests fixes.",
   },
 };
@@ -57,10 +63,18 @@ const ROLE_META: Record<RoleId, RoleMeta> = {
 const SPECIALISTS: ReadonlyArray<RoleId> = [
   "technical-product-owner",
   "software-architect",
-  "engineer",
+  "engineer-worker",
+  "engineer-refactor",
   "security-blue",
   "security-red",
 ];
+
+const MECHANICAL_ROLES: ReadonlySet<RoleId> = new Set([
+  "engineer-worker",
+  "engineer-refactor",
+  "security-blue",
+  "security-red",
+]);
 
 const permissionsFor = (role: RoleId): string[] => {
   const lines = [
@@ -76,6 +90,8 @@ const permissionsFor = (role: RoleId): string[] => {
     for (const specialist of SPECIALISTS) {
       lines.push("  - action: subagent", `    resource: ${specialist}`, "    effect: allow");
     }
+  } else if (MECHANICAL_ROLES.has(role)) {
+    lines.push("  - action: subagent", "    resource: operator", "    effect: allow");
   }
   return lines;
 };
@@ -102,7 +118,18 @@ const profileBlock = (role: RoleId, profile: Profile): string => {
     "- Verification:",
     ...profile.verify.map((entry) => `  - \`${entry.name}\`: \`${entry.command}\``),
     `- Toolchain: \`${profile.toolchain.name}\` version \`${profile.toolchain.version}\` (probe \`${profile.toolchain.probe}\`)`,
+    `- Routing profile: \`${roleProfile.profile}\``,
     "- Board: local at `.spectre/fleet`",
+    ...(role === "fleet-manager"
+      ? [
+          "",
+          "## Specialist routing profiles",
+          "",
+          ...SPECIALISTS.map(
+            (specialist) => `- \`${specialist}\`: \`${profile.roles[specialist].profile}\``,
+          ),
+        ]
+      : []),
     "",
     "## Role expertise",
     "",
@@ -119,6 +146,8 @@ const profileBlock = (role: RoleId, profile: Profile): string => {
     "## Reporting",
     "",
     "Before you write a task comment, handback, or report, load `communication`. Lead with the outcome or the next action. Use short paragraphs and numbered steps. Keep any visible list to five items. Never post one dense block of text.",
+    "",
+    "When launched as an independent session via `tools.opencode.session.create`, send your completed handback or verdict back to the requesting session with `tools.opencode.session.prompt({ sessionID, text, queue: true })`.",
   ];
   return lines.join("\n");
 };

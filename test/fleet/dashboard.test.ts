@@ -41,6 +41,13 @@ type TestOutput = {
     }>;
   }>;
   readonly ready?: ReadonlyArray<{ readonly id: string; readonly ready: boolean }>;
+  readonly stalled?: ReadonlyArray<{
+    readonly id: string;
+    readonly sessionID: string;
+    readonly workerSessionID?: string;
+    readonly worktree?: string;
+    readonly ageMinutes: number;
+  }>;
 };
 
 const invoke = async (ctx: Plugin.Context, input: unknown): Promise<TestOutput> => {
@@ -63,7 +70,7 @@ describe("tools.spectre.fleet dashboard", () => {
       tasks: 3,
       done: 1,
       cancelled: 1,
-      ready: 3,
+      ready: 1,
     });
     expect(out.initiatives).toHaveLength(1);
     const [ini] = out.initiatives ?? [];
@@ -91,7 +98,55 @@ describe("tools.spectre.fleet dashboard", () => {
     expect(ini?.ready).toEqual([]);
     expect(ini?.blocked.map((row) => row.id)).toEqual(["tsk-quality-union", "tsk-ready-query"]);
     expect(ini?.blocked[1]?.reasons.join(" ")).toContain("tsk-quality-union");
-    expect(out.totals?.ready).toBe(2);
+    expect(out.totals?.ready).toBe(0);
+  });
+
+  test("scopes dashboard totals and initiatives when initiative filter is provided", async () => {
+    const root = temp("scoped");
+    await writeWorkspace(root, { depState: "done" });
+    const ctx = context(root);
+    await invoke(ctx, {
+      action: "add",
+      kind: "initiative",
+      id: "ini-tenant-two",
+      title: "Tenant two",
+      outcome: "Second initiative.",
+      acceptanceCriteria: ["Isolated."],
+      scope: "tools/definitions/fleet",
+      deliverable: "Board slice",
+      quality: [{ skill: "tdd", reason: "Tests first." }],
+    });
+    const scoped = await invoke(ctx, { action: "dashboard", initiative: "ini-tenant-two" });
+    expect(scoped.status).toBe("ok");
+    expect(scoped.totals).toEqual({
+      initiatives: 1,
+      epics: 0,
+      tasks: 0,
+      done: 0,
+      cancelled: 0,
+      ready: 0,
+    });
+    expect(scoped.initiatives?.map((one) => one.id)).toEqual(["ini-tenant-two"]);
+  });
+
+  test("reports stalled claims for the native watchdog automation", async () => {
+    const root = temp("stalled");
+    await writeWorkspace(root, { depState: "done" });
+    const ctx = context(root);
+    await invoke(ctx, {
+      action: "claim",
+      id: "tsk-ready-query",
+      worktree: "feat-ready-query",
+      workerSessionID: "ses_worker_1",
+    });
+    const fresh = await invoke(ctx, { action: "dashboard", staleAfterMinutes: 45 });
+    expect(fresh.stalled).toEqual([]);
+
+    const stalled = await invoke(ctx, { action: "dashboard", staleAfterMinutes: 0 });
+    expect(stalled.stalled).toHaveLength(1);
+    expect(stalled.stalled?.[0]?.id).toBe("tsk-ready-query");
+    expect(stalled.stalled?.[0]?.workerSessionID).toBe("ses_worker_1");
+    expect(stalled.stalled?.[0]?.worktree).toBe("feat-ready-query");
   });
 
   test("board problems degrade the status and name the broken file", async () => {

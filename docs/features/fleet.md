@@ -17,14 +17,14 @@ issues: none
 
 - One validated `.spectre/fleet.jsonc` profile for project paths, verification commands, toolchain pin, board backend, and per-role expertise.
 - A local board under `.spectre/fleet/` with initiative, epic, and task files that validate offline and compute effective quality and readiness.
-- Six deterministic role agents rendered into `.opencode/agents/` from generic templates plus the repository profile.
+- Seven deterministic role agents rendered into `.opencode/agents/` from generic templates plus the repository profile.
 - One dashboard rollup for a canvas progress pane and for local polling automations.
 
 ## At a glance
 
 | | |
 | --- | --- |
-| Status | partial. The local board, validation, quality, readiness, dashboard, add, edit, render, and `fleet-setup` ship. Claim, gate, completion actions, and the GitHub Projects adapter remain later slices |
+| Status | partial. The local board, validation, quality, readiness, dashboard, add, edit, claim, release, complete, render, and `fleet-setup` ship. Gate rules and the GitHub Projects adapter remain later slices |
 | OpenCode surface | `ctx.location.project.canonical`, `ctx.session.get`, `ctx.tool.transform`, `ctx.permission.assert`, and project markdown agents in `.opencode/agents/` |
 | Entry points | `tools.spectre.fleet`, the `fleet-setup` skill, and the rendered role files under `.opencode/agents/` |
 | Configuration | `.spectre/fleet.jsonc` profile, `.spectre/fleet/{initiatives,epics,tasks}/*.jsonc` board files, and optional `.opencode/agents/` output |
@@ -38,7 +38,7 @@ A multi-agent workflow needs one durable place for the project facts and the wor
 
 | Term | Meaning |
 | --- | --- |
-| Profile | The validated `.spectre/fleet.jsonc` file with project paths, verification commands, toolchain pin, board backend, and six role expertise blocks. |
+| Profile | The validated `.spectre/fleet.jsonc` file with project paths, verification commands, toolchain pin, board backend, and seven role expertise blocks. |
 | Board item | One initiative, epic, or task file with a stable id, acceptance criteria, dependencies, state, scope, deliverable, and quality block. |
 | Quality block | A non-empty list of exact Spectre skill ids with one-line reasons. |
 | Effective quality | The union of the initiative, epic, and task quality entries. It is computed on read and never stored. |
@@ -69,7 +69,7 @@ The profile is branch-local and committed. The board root is the canonical main 
 | `ctx.session.get` | the calling session directory for the profile and agent checkout | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/session.ts:246` |
 | `ctx.tool.transform` | one `fleet` tool in the `spectre` namespace | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/tool.ts:64` |
 | `ctx.permission.assert` | the `fleet` permission check before board or agent writes | `@opencode/plugin` `v2.6.7`: `packages/plugin/src/effect/permission.ts:32` |
-| project markdown agent discovery | six rendered `.opencode/agents/<role>.md` files become host agents | OpenCode `v2.6.7`: `packages/core/src/config/plugin/agent.ts:22-25`, `packages/core/src/config/plugin/agent.ts:134-144` |
+| project markdown agent discovery | seven rendered `.opencode/agents/<role>.md` files become host agents | OpenCode `v2.6.7`: `packages/core/src/config/plugin/agent.ts:22-25`, `packages/core/src/config/plugin/agent.ts:134-144` |
 | `permissions` frontmatter | per-role `fleet` and `subagent` rules in each rendered agent | OpenCode `v2.6.7`: `packages/schema/src/config/agent.ts:26`, `packages/schema/src/permission.ts:60-66` |
 
 The tool registers through `ctx.tool.transform` with namespace `spectre`, Code Mode enabled, and permission label `fleet`. Read actions compute from files and return data. Write actions call `ctx.permission.assert` with relative paths before the first side effect. Rendered role files stay in the session checkout, so a branch change to the profile travels with its branch. The board stays at the canonical project root, so every worktree reads the same work state.
@@ -104,31 +104,31 @@ An initiative, epic, and task are plain JSONC files. `add` writes an item with s
 ### `tools.spectre.fleet`
 
 - **Kind:** tool, in the `spectre` namespace, permission `fleet`, Code Mode enabled
-- **Actions:** `validate`, `quality`, `readiness`, `query`, `add`, `edit`, `dashboard`, `render`
-- **Input:** a discriminated union on `action`. `validate` takes `target?: "all" | "profile" | "board" | "agents"`. `add` takes one kind branch and does not accept state. `edit` takes an item id and a content patch. `dashboard` and `render` take no fields.
-- **Output:** discriminated unions by action. Validation returns layout, counts, section results, drift states, and problems. Quality returns provenance contributions and effective rows. Readiness and query return ordered rows. Dashboard returns totals, per-initiative progress, ready rows, and problems. Mutations return a status and problems.
+- **Actions:** `validate`, `quality`, `readiness`, `query`, `add`, `edit`, `claim`, `release`, `complete`, `dashboard`, `render`
+- **Input:** a discriminated union on `action`. `validate` takes `target?: "all" | "profile" | "board" | "agents"`. `readiness`, `query`, and `dashboard` accept an optional `initiative` filter, and `dashboard` accepts `staleAfterMinutes`. `add` takes one kind branch and does not accept state. `edit` takes an item id and a content patch (plus `managerSessionID` on initiatives). `claim` takes `id`, optional `worktree`, and optional `workerSessionID`. `release` takes `id` and optional `force`. `complete` takes `id` and optional `state: "done" | "cancelled"`. `render` takes no fields.
+- **Output:** discriminated unions by action. Validation returns layout, counts, section results, drift states, and problems. Quality returns provenance contributions and effective rows. Readiness and query return ordered rows. Dashboard returns task-only ready totals, per-initiative progress, ready rows, stalled claims, and problems. Mutations return a status, claim metadata or unblocked wakeup rows when relevant, and problems.
 - **Errors:** content and lifecycle refusals return a structured status with problems. Permission denial returns a `Tool.Error`. Unexpected write failures return a failed status with the message.
 
 ### Profiles and board files
 
 | File | Shape |
 | --- | --- |
-| `.spectre/fleet.jsonc` | `version: 1`, `project.paths`, `verify[]`, `toolchain { name, version, probe }`, `board { backend: "local" }`, and `roles` for all six role ids. |
-| `.spectre/fleet/initiatives/<id>.jsonc` | `id`, `title`, `outcome`, `acceptanceCriteria`, `dependsOn`, `state`, `scope`, `deliverable`, `quality`. |
+| `.spectre/fleet.jsonc` | `version: 1`, `project.paths`, `verify[]`, `toolchain { name, version, probe }`, `board { backend: "local" }`, and `roles` for all seven role ids (each with `skills`, `sources`, and optional routing `profile` defaulting to `judgment`/`deep`/`worker`/`refactor`/`thinking`). |
+| `.spectre/fleet/initiatives/<id>.jsonc` | `id`, `title`, `outcome`, `acceptanceCriteria`, `dependsOn`, `state`, optional `claim { sessionID, claimedAt, worktree?, workerSessionID? }`, optional `managerSessionID`, `scope`, `deliverable`, `quality`. |
 | `.spectre/fleet/epics/<id>.jsonc` | The same fields plus `initiative`. |
-| `.spectre/fleet/tasks/<id>.jsonc` | The same fields plus `epic`. |
+| `.spectre/fleet/tasks/<id>.jsonc` | The same fields plus `epic` and optional `engineer` (`"worker" \| "refactor"`). |
 
 An item file rejects unknown keys. A validation problem covers a derived key, a wrong prefix, or a filename-id mismatch. It also covers a missing parent, a missing dependency, a dependency cycle, or a wrong-kind dependency. Quality entries require an exact registered skill id and a one-line reason. Duplicate skill ids in one block and conflicting reasons across levels are problems.
 
 ### Rendered agents and `fleet-setup`
 
-Each rendered file has fixed frontmatter, the generated marker, generic role duties, a repository profile section, and a role expertise section. It also carries a reporting rule that loads `communication` before issue comments and handbacks. The file list is fixed: `fleet-manager`, `technical-product-owner`, `software-architect`, `engineer`, `security-blue`, and `security-red`. `render` refuses an existing file without the marker and reports unchanged files without rewriting them.
+Each rendered file has fixed frontmatter, the generated marker, generic role duties, a repository profile section, and a role expertise section. It also carries a reporting rule that loads `communication` before issue comments and handbacks. The file list is fixed: `fleet-manager`, `technical-product-owner`, `software-architect`, `engineer-worker`, `engineer-refactor`, `security-blue`, and `security-red`. `render` refuses an existing file without the marker and reports unchanged files without rewriting them.
 
 `fleet-setup` is a `design` pull skill. It grounds itself in the repository, asks one decision at a time, confirms the full profile, then calls validate and render. It uses `tools.spectre.skills` for exact ids and never overrides a validation problem. A `github` backend board follows `github-projects` for issue mapping, sub-issue links, blocked-by dependencies, Project Status, and closing triggers. Task completion opens through `tools.spectre.pr` with `closes` set to the task issue.
 
 ## 6. Lifecycle
 
-Registration runs inside `tools.update` once per project instance. Each call resolves the session directory and canonical board root, reads the requested files, and computes the result. Write actions take the board lock, validate the whole next board, call the permission check, and replace one file through a temporary file and rename. `render` precomputes all six expected bytes, checks ownership for all targets, asserts permission before the first write, and writes only changed files. A rerun converges to the same bytes. The board lock is removed on success and failure. Canvas panes and automations live in agent sessions, not in the tool. The Fleet Manager updates one board artifact from each dashboard rollup. Local automations poll that rollup or fire one-off checkpoints inside the project session.
+Registration runs inside `tools.update` once per project instance. Each call resolves the session directory and canonical board root, reads the requested files, and computes the result. Write actions assert permission and acquire the board lock with 30-second stale-lock recovery. Inside the lock they reload and validate the full board, then replace one file through a temporary file and rename. `render` precomputes all seven expected bytes, checks ownership for all targets, asserts permission before the first write, and writes only changed files. All seven rendered roles use `mode: all` so Fleet Managers can launch specialists directly inside task worktrees with `tools.opencode.session.create`. `engineer-worker`, `engineer-refactor`, `security-blue`, and `security-red` allow `subagent` for `operator` for routed mechanical checks. Specialists report back and coordinate across sessions with `tools.opencode.session.prompt`. Engineers commit on the task branch and delete any checkpoint automation before handback. They also move their session back to `main` so worktree removal never orphans a session. The board lock is removed on success and failure. Canvas panes and automations live in agent sessions, not in the tool. Each Fleet Manager scopes its code watchdog automation (`fleet-board-poll-<initiative>`) to detect both board changes and stalled claims (`dash.stalled`).
 
 ## 7. Failure modes
 
@@ -148,7 +148,7 @@ Registration runs inside `tools.update` once per project instance. Each call res
 
 ```sh
 bun test test/fleet
-# 45 pass, 0 fail
+# 53 pass, 0 fail
 ```
 
 ```sh
@@ -160,7 +160,7 @@ The tests reject invalid keys and states. They check deterministic effective qua
 
 ## 9. Gaps and friction
 
-None measured. Claim, gate, and completion transitions are later slices. They are listed as partial scope, not as a measured gap. The GitHub Projects adapter is a later union variant of `board.backend`.
+None measured. Gate rules are a later slice. They are listed as partial scope, not as a measured gap. The GitHub Projects adapter is a later union variant of `board.backend`.
 
 The adapter follows the `github-projects` skill. It maps each initiative, epic, and task to one issue. It links epics as sub-issues of initiatives and tasks as sub-issues of epics. It records item dependencies as blocked-by links. Completion runs through `tools.spectre.pr` with `closes: [<task-number>]` on the pull request. GitHub honors the closing keyword only on a merge to the default branch. A repository workflow on `issues: [closed]` then closes each parent whose sub-issues are all closed as completed. Spectre makes no separate close calls on parents. It reads the states back with `tools.spectre.issues` and reports the GitHub result.
 

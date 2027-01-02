@@ -6,12 +6,23 @@ export const ROLE_IDS = [
   "fleet-manager",
   "technical-product-owner",
   "software-architect",
-  "engineer",
+  "engineer-worker",
+  "engineer-refactor",
   "security-blue",
   "security-red",
 ] as const;
 
 export type RoleId = (typeof ROLE_IDS)[number];
+
+export const DEFAULT_ROLE_PROFILES: Record<RoleId, string> = {
+  "fleet-manager": "judgment",
+  "technical-product-owner": "judgment",
+  "software-architect": "deep",
+  "engineer-worker": "worker",
+  "engineer-refactor": "refactor",
+  "security-blue": "thinking",
+  "security-red": "thinking",
+};
 
 export type ProfileSource = {
   readonly path: string;
@@ -19,6 +30,7 @@ export type ProfileSource = {
 };
 
 export type RoleExpertise = {
+  readonly profile: string;
   readonly skills: ReadonlyArray<QualityEntry>;
   readonly sources: ReadonlyArray<ProfileSource>;
 };
@@ -258,9 +270,20 @@ const parseRoles = (
       continue;
     }
     for (const key of Object.keys(value)) {
-      if (key !== "skills" && key !== "sources") problems.push(`roles.${role}: unknown key ${key}`);
+      if (key !== "skills" && key !== "sources" && key !== "profile") {
+        problems.push(`roles.${role}: unknown key ${key}`);
+      }
+    }
+    let routingProfile = DEFAULT_ROLE_PROFILES[role];
+    if (value.profile !== undefined) {
+      if (!isTrimmedNonEmpty(value.profile, 60)) {
+        problems.push(`roles.${role}.profile: must be one non-empty line up to 60 chars`);
+      } else {
+        routingProfile = value.profile.trim();
+      }
     }
     roles[role] = {
+      profile: routingProfile,
       skills: parseQualityEntries(value.skills, `roles.${role}.skills`, knownSkills, problems),
       sources: parseSources(value.sources, `roles.${role}.sources`, problems),
     };

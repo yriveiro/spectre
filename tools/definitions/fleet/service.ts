@@ -3,7 +3,16 @@ import type { Plugin, Tool } from "@opencode/plugin/effect";
 import { Effect } from "effect";
 import { assertPermission } from "#tools/guard";
 import { definitions } from "../../../skills/definitions";
-import { type Board, type BoardItem, parseItemFile, serializeItem, validateBoard } from "./board";
+import {
+  type Board,
+  type BoardItem,
+  type Claim,
+  filterBoardByInitiative,
+  initiativeOf,
+  parseItemFile,
+  serializeItem,
+  validateBoard,
+} from "./board";
 import type { FleetInput, FleetOutput } from "./contract";
 import { computeDashboard } from "./dashboard";
 import { type ItemId, type ItemKind, parseItemId } from "./ids";
@@ -12,13 +21,12 @@ import { type Profile, parseProfile, ROLE_IDS, type RoleId } from "./profile";
 import { effectiveQualityOf, type ReadinessRow, readinessRows } from "./readiness";
 import { driftAgents, loadTemplates, type RenderedAgent, renderAgents } from "./render";
 import {
-  acquireBoardLock,
   boardDirectory,
   exists,
   itemFilePath,
   loadBoard,
   readText,
-  releaseBoardLock,
+  withBoardLock,
   writeAtomic,
 } from "./store";
 
@@ -322,10 +330,25 @@ const readinessAction = (
         problems: [...loaded.problems],
       };
     }
+    const allRows = readinessRows(loaded.board, knownSkills);
+    if (input.initiative !== undefined) {
+      const scoped = filterBoardByInitiative(loaded.board, input.initiative);
+      const ids = new Set<string>([
+        ...scoped.initiatives.map((one) => one.id),
+        ...scoped.epics.map((one) => one.id),
+        ...scoped.tasks.map((one) => one.id),
+      ]);
+      return {
+        action: "readiness",
+        status: "ok",
+        rows: allRows.filter((row) => ids.has(row.id)).map(rowOf),
+        problems: [...loaded.problems],
+      };
+    }
     return {
       action: "readiness",
       status: "ok",
-      rows: readinessRows(loaded.board, knownSkills).map(rowOf),
+      rows: allRows.map(rowOf),
       problems: [...loaded.problems],
     };
   });
@@ -350,8 +373,13 @@ const queryAction = (
         if (input.kind !== undefined && item.kind !== input.kind) return false;
         if (input.state !== undefined && item.state !== input.state) return false;
         if (input.parent !== undefined && parent !== input.parent) return false;
+        if (input.initiative !== undefined && initiativeOf(loaded.board, item) !== input.initiative)
+          return false;
         if (input.dependsOn !== undefined && !item.dependsOn.includes(input.dependsOn as never))
           return false;
+        if (input.engineer !== undefined) {
+          if (item.kind !== "task" || (item.engineer ?? "worker") !== input.engineer) return false;
+        }
         if (input.ready !== undefined && readinessRow?.ready !== input.ready) return false;
         return true;
       })
@@ -366,6 +394,8 @@ const queryAction = (
           title: item.title,
           state: item.state,
           ...(parent === undefined ? {} : { parent }),
+          ...(item.kind === "task" ? { engineer: item.engineer ?? ("worker" as const) } : {}),
+          ...(item.claim === undefined ? {} : { claim: { ...item.claim } }),
           ready: readinessRow?.ready ?? false,
           dependsOn: [...item.dependsOn],
           skills: quality.effective.map((row) => row.skill),
@@ -392,6 +422,22 @@ const canonicalProblem = (layout: FleetLayout): string | undefined =>
   samePath(layout.worktreeRoot, layout.boardRoot)
     ? undefined
     : "board mutations must run in the canonical main checkout";
+
+const replaceItem = (board: Board, next: BoardItem): Board =>
+  next.kind === "initiative"
+    ? {
+        ...board,
+        initiatives: board.initiatives.map((one) => (one.id === next.id ? next : one)),
+      }
+    : next.kind === "epic"
+      ? {
+          ...board,
+          epics: board.epics.map((one) => (one.id === next.id ? next : one)),
+        }
+      : {
+          ...board,
+          tasks: board.tasks.map((one) => (one.id === next.id ? next : one)),
+        };
 
 const addAction = (
   ctx: Pick<Plugin.Context, "permission">,
@@ -433,7 +479,10 @@ const addAction = (
       quality: input.quality,
     };
     if (input.kind === "epic") raw.initiative = input.initiative;
-    if (input.kind === "task") raw.epic = input.epic;
+    if (input.kind === "task") {
+      raw.epic = input.epic;
+      if (input.engineer !== undefined) raw.engineer = input.engineer;
+    }
     const kind: ItemKind = input.kind;
     const filename = `${input.id}.jsonc`;
     const parsed = parseItemFile(kind, filename, jsonc(raw), knownSkills);
@@ -445,55 +494,75 @@ const addAction = (
         problems: [...parsed.problems],
       };
     }
+    const item = parsed.item;
     const file = itemFilePath(layout, kind, input.id);
-    if (yield* exists(file)) {
-      return {
-        action: "add",
-        status: "rejected",
-        id: input.id,
-        problems: [`${input.id}: already exists`],
-      };
-    }
-    const loaded = yield* loadBoard(layout, knownSkills);
-    if (loaded.problems.length > 0) {
-      return {
-        action: "add",
-        status: "rejected",
-        id: input.id,
-        problems: [`board invalid: ${loaded.problems.join("; ")}`],
-      };
-    }
-    const nextBoard: Board =
-      parsed.item.kind === "initiative"
-        ? { ...loaded.board, initiatives: [...loaded.board.initiatives, parsed.item] }
-        : parsed.item.kind === "epic"
-          ? { ...loaded.board, epics: [...loaded.board.epics, parsed.item] }
-          : { ...loaded.board, tasks: [...loaded.board.tasks, parsed.item] };
-    const boardProblems = validateBoard(nextBoard, knownSkills);
-    if (boardProblems.length > 0) {
-      return { action: "add", status: "rejected", id: input.id, problems: boardProblems };
-    }
     const relativePath = relative(layout.worktreeRoot, file).split(sep).join("/");
     yield* assertPermission(ctx, toolContext, "fleet", [relativePath]);
-    const lock = yield* Effect.result(acquireBoardLock(layout.boardRoot));
-    if (lock._tag === "Failure") {
+    const locked = yield* Effect.result(
+      withBoardLock(
+        layout.boardRoot,
+        Effect.gen(function* () {
+          if (yield* exists(file)) {
+            return {
+              action: "add" as const,
+              status: "rejected" as const,
+              id: input.id,
+              problems: [`${input.id}: already exists`],
+            };
+          }
+          const loaded = yield* loadBoard(layout, knownSkills);
+          if (loaded.problems.length > 0) {
+            return {
+              action: "add" as const,
+              status: "rejected" as const,
+              id: input.id,
+              problems: [`board invalid: ${loaded.problems.join("; ")}`],
+            };
+          }
+          const nextBoard: Board =
+            item.kind === "initiative"
+              ? { ...loaded.board, initiatives: [...loaded.board.initiatives, item] }
+              : item.kind === "epic"
+                ? { ...loaded.board, epics: [...loaded.board.epics, item] }
+                : { ...loaded.board, tasks: [...loaded.board.tasks, item] };
+          const boardProblems = validateBoard(nextBoard, knownSkills);
+          if (boardProblems.length > 0) {
+            return {
+              action: "add" as const,
+              status: "rejected" as const,
+              id: input.id,
+              problems: boardProblems,
+            };
+          }
+          const written = yield* Effect.result(writeAtomic(file, serializeItem(item)));
+          if (written._tag === "Failure") {
+            return {
+              action: "add" as const,
+              status: "failed" as const,
+              id: input.id,
+              problems: [written.failure],
+            };
+          }
+          return {
+            action: "add" as const,
+            status: "added" as const,
+            id: input.id,
+            path: relativePath,
+            problems: [],
+          };
+        }),
+        { owner: toolContext.sessionID },
+      ),
+    );
+    if (locked._tag === "Failure") {
       return {
         action: "add",
         status: "rejected",
         id: input.id,
-        problems: [`board locked: ${lock.failure}`],
+        problems: [`board locked: ${locked.failure}`],
       };
     }
-    const written = yield* Effect.result(
-      Effect.ensuring(
-        writeAtomic(file, serializeItem(parsed.item)),
-        releaseBoardLock(layout.boardRoot),
-      ),
-    );
-    if (written._tag === "Failure") {
-      return { action: "add", status: "failed", id: input.id, problems: [written.failure] };
-    }
-    return { action: "add", status: "added", id: input.id, path: relativePath, problems: [] };
+    return locked.success;
   });
 
 const EDIT_KEYS = new Set([
@@ -504,6 +573,8 @@ const EDIT_KEYS = new Set([
   "scope",
   "deliverable",
   "quality",
+  "managerSessionID",
+  "engineer",
 ]);
 
 const editAction = (
@@ -540,73 +611,435 @@ const editAction = (
     if (!parsedId.ok) {
       return { action: "edit", status: "missing", id: input.id, problems: [parsedId.problem] };
     }
-    const loaded = yield* loadBoard(layout, knownSkills);
-    const item = findItem(loaded.board, parsedId.value);
-    if (item === undefined) {
-      return { action: "edit", status: "missing", id: input.id, problems: [...loaded.problems] };
-    }
-    const raw = JSON.parse(serializeItem(item)) as Record<string, unknown>;
-    for (const key of keys) {
-      if (patch[key] !== undefined) raw[key] = patch[key];
-    }
-    const filename = `${item.id}.jsonc`;
-    const parsed = parseItemFile(item.kind, filename, jsonc(raw), knownSkills);
-    if (parsed.item === undefined || parsed.problems.length > 0) {
-      return { action: "edit", status: "rejected", id: input.id, problems: [...parsed.problems] };
-    }
-    const nextBoard: Board =
-      parsed.item.kind === "initiative"
-        ? {
-            ...loaded.board,
-            initiatives: loaded.board.initiatives.map((one) =>
-              one.id === item.id ? (parsed.item as never) : one,
-            ),
-          }
-        : parsed.item.kind === "epic"
-          ? {
-              ...loaded.board,
-              epics: loaded.board.epics.map((one) =>
-                one.id === item.id ? (parsed.item as never) : one,
-              ),
-            }
-          : {
-              ...loaded.board,
-              tasks: loaded.board.tasks.map((one) =>
-                one.id === item.id ? (parsed.item as never) : one,
-              ),
-            };
-    const boardProblems = validateBoard(nextBoard, knownSkills);
-    if (boardProblems.length > 0) {
-      return { action: "edit", status: "rejected", id: input.id, problems: boardProblems };
-    }
-    const file = itemFilePath(layout, parsed.item.kind, parsed.item.id);
+    const file = itemFilePath(layout, parsedId.kind, parsedId.value);
     const relativePath = relative(layout.worktreeRoot, file).split(sep).join("/");
     yield* assertPermission(ctx, toolContext, "fleet", [relativePath]);
-    const lock = yield* Effect.result(acquireBoardLock(layout.boardRoot));
-    if (lock._tag === "Failure") {
+    const locked = yield* Effect.result(
+      withBoardLock(
+        layout.boardRoot,
+        Effect.gen(function* () {
+          const loaded = yield* loadBoard(layout, knownSkills);
+          const item = findItem(loaded.board, parsedId.value);
+          if (item === undefined) {
+            return {
+              action: "edit" as const,
+              status: "missing" as const,
+              id: input.id,
+              problems: [...loaded.problems],
+            };
+          }
+          const raw = JSON.parse(serializeItem(item)) as Record<string, unknown>;
+          for (const key of keys) {
+            if (patch[key] !== undefined) raw[key] = patch[key];
+          }
+          const filename = `${item.id}.jsonc`;
+          const parsed = parseItemFile(item.kind, filename, jsonc(raw), knownSkills);
+          if (parsed.item === undefined || parsed.problems.length > 0) {
+            return {
+              action: "edit" as const,
+              status: "rejected" as const,
+              id: input.id,
+              problems: [...parsed.problems],
+            };
+          }
+          const nextBoard = replaceItem(loaded.board, parsed.item);
+          const boardProblems = validateBoard(nextBoard, knownSkills);
+          if (boardProblems.length > 0) {
+            return {
+              action: "edit" as const,
+              status: "rejected" as const,
+              id: input.id,
+              problems: boardProblems,
+            };
+          }
+          const written = yield* Effect.result(writeAtomic(file, serializeItem(parsed.item)));
+          if (written._tag === "Failure") {
+            return {
+              action: "edit" as const,
+              status: "failed" as const,
+              id: input.id,
+              problems: [written.failure],
+            };
+          }
+          return {
+            action: "edit" as const,
+            status: "updated" as const,
+            id: input.id,
+            path: relativePath,
+            problems: [],
+          };
+        }),
+        { owner: toolContext.sessionID },
+      ),
+    );
+    if (locked._tag === "Failure") {
       return {
         action: "edit",
         status: "rejected",
         id: input.id,
-        problems: [`board locked: ${lock.failure}`],
+        problems: [`board locked: ${locked.failure}`],
       };
     }
-    const written = yield* Effect.result(
-      Effect.ensuring(
-        writeAtomic(file, serializeItem(parsed.item)),
-        releaseBoardLock(layout.boardRoot),
-      ),
-    );
-    if (written._tag === "Failure") {
-      return { action: "edit", status: "failed", id: input.id, problems: [written.failure] };
-    }
-    return { action: "edit", status: "updated", id: input.id, path: relativePath, problems: [] };
+    return locked.success;
   });
 
-const dashboardAction = (layout: FleetLayout): Effect.Effect<FleetOutput> =>
+type ItemTransition<Out extends FleetOutput> =
+  | { readonly kind: "done"; readonly output: Out }
+  | { readonly kind: "write"; readonly next: BoardItem; readonly output: Out };
+
+const done = <Out extends FleetOutput>(output: Out): ItemTransition<Out> => ({
+  kind: "done",
+  output,
+});
+
+const write = <Out extends FleetOutput>(next: BoardItem, output: Out): ItemTransition<Out> => ({
+  kind: "write",
+  next,
+  output,
+});
+
+type TransitionContext = {
+  readonly board: Board;
+  readonly item: BoardItem;
+  readonly problems: ReadonlyArray<string>;
+  readonly path: string;
+};
+
+const mutateExistingItem = <Out extends FleetOutput>(args: {
+  readonly ctx: Pick<Plugin.Context, "permission">;
+  readonly layout: FleetLayout;
+  readonly toolContext: Tool.Context;
+  readonly id: string;
+  readonly onProblem: (
+    status: "rejected" | "missing" | "failed",
+    problems: ReadonlyArray<string>,
+  ) => Out;
+  readonly transition: (state: TransitionContext) => ItemTransition<Out>;
+}): Effect.Effect<Out, Tool.Error> =>
+  Effect.gen(function* () {
+    const canonical = canonicalProblem(args.layout);
+    if (canonical !== undefined) return args.onProblem("rejected", [canonical]);
+    const parsedId = parseItemId(args.id);
+    if (!parsedId.ok) return args.onProblem("missing", [parsedId.problem]);
+    const file = itemFilePath(args.layout, parsedId.kind, parsedId.value);
+    const path = relative(args.layout.worktreeRoot, file).split(sep).join("/");
+    yield* assertPermission(args.ctx, args.toolContext, "fleet", [path]);
+    const locked = yield* Effect.result(
+      withBoardLock(
+        args.layout.boardRoot,
+        Effect.gen(function* () {
+          const loaded = yield* loadBoard(args.layout, knownSkills);
+          const item = findItem(loaded.board, parsedId.value);
+          if (item === undefined) return args.onProblem("missing", [...loaded.problems]);
+          const step = args.transition({
+            board: loaded.board,
+            item,
+            problems: loaded.problems,
+            path,
+          });
+          if (step.kind === "done") return step.output;
+          const nextProblems = validateBoard(replaceItem(loaded.board, step.next), knownSkills);
+          if (nextProblems.length > 0) return args.onProblem("rejected", nextProblems);
+          const written = yield* Effect.result(writeAtomic(file, serializeItem(step.next)));
+          if (written._tag === "Failure") return args.onProblem("failed", [written.failure]);
+          return step.output;
+        }),
+        { owner: args.toolContext.sessionID },
+      ),
+    );
+    if (locked._tag === "Failure") {
+      return args.onProblem("rejected", [`board locked: ${locked.failure}`]);
+    }
+    return locked.success;
+  });
+
+const optionalLine = (
+  value: string | undefined,
+  label: string,
+): { readonly value?: string; readonly problem?: string } => {
+  if (value === undefined) return {};
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed.includes("\n") || trimmed.includes("\r")) {
+    return { problem: `${label}: must be one non-empty line` };
+  }
+  return { value: trimmed };
+};
+
+const mergeClaim = (
+  existing: Claim | undefined,
+  sessionID: string,
+  meta: { readonly worktree?: string; readonly workerSessionID?: string },
+): Claim => {
+  const worktree = meta.worktree ?? existing?.worktree;
+  const workerSessionID = meta.workerSessionID ?? existing?.workerSessionID;
+  return {
+    sessionID,
+    claimedAt: existing?.claimedAt ?? new Date().toISOString(),
+    ...(worktree === undefined ? {} : { worktree }),
+    ...(workerSessionID === undefined ? {} : { workerSessionID }),
+  };
+};
+
+const reclaimTransition = (
+  item: BoardItem,
+  path: string,
+  sessionID: string,
+  meta: { readonly worktree?: string; readonly workerSessionID?: string },
+): ItemTransition<Extract<FleetOutput, { action: "claim" }>> => {
+  if (item.claim?.sessionID !== sessionID) {
+    return done({
+      action: "claim",
+      status: "conflict",
+      id: item.id,
+      path,
+      ...(item.claim === undefined ? {} : { claim: { ...item.claim } }),
+      problems: [`${item.id}: already claimed by ${item.claim?.sessionID ?? "unknown"}`],
+    });
+  }
+  const nextClaim = mergeClaim(item.claim, sessionID, meta);
+  const changed =
+    nextClaim.worktree !== item.claim?.worktree ||
+    nextClaim.workerSessionID !== item.claim?.workerSessionID;
+  const output = {
+    action: "claim" as const,
+    status: "claimed" as const,
+    id: item.id,
+    path,
+    claim: nextClaim,
+    problems: [],
+  };
+  return changed ? write({ ...item, claim: nextClaim }, output) : done(output);
+};
+
+const claimTransition = (
+  state: TransitionContext,
+  sessionID: string,
+  meta: { readonly worktree?: string; readonly workerSessionID?: string },
+): ItemTransition<Extract<FleetOutput, { action: "claim" }>> => {
+  const { board, item, problems, path } = state;
+  if (item.state === "claimed") return reclaimTransition(item, path, sessionID, meta);
+  if (problems.length > 0) {
+    return done({
+      action: "claim",
+      status: "rejected",
+      id: item.id,
+      problems: [`board invalid: ${problems.join("; ")}`],
+    });
+  }
+  const row = readinessRows(board, knownSkills).find((one) => one.id === item.id);
+  if (item.state !== "open" || row?.ready !== true) {
+    const reasons =
+      row !== undefined && row.reasons.length > 0
+        ? [...row.reasons]
+        : [`${item.id}: item is in state ${item.state}`];
+    return done({ action: "claim", status: "rejected", id: item.id, problems: reasons });
+  }
+  const claim = mergeClaim(undefined, sessionID, meta);
+  return write(
+    { ...item, state: "claimed", claim },
+    { action: "claim", status: "claimed", id: item.id, path, claim, problems: [] },
+  );
+};
+
+const claimAction = (
+  ctx: Pick<Plugin.Context, "permission">,
+  layout: FleetLayout,
+  toolContext: Tool.Context,
+  input: Extract<FleetInput, { action: "claim" }>,
+): Effect.Effect<FleetOutput, Tool.Error> => {
+  const worktree = optionalLine(input.worktree, "worktree");
+  const workerSessionID = optionalLine(input.workerSessionID, "workerSessionID");
+  const lineProblems = [worktree.problem, workerSessionID.problem].filter(
+    (one): one is string => one !== undefined,
+  );
+  if (lineProblems.length > 0) {
+    return Effect.succeed({
+      action: "claim",
+      status: "rejected",
+      id: input.id,
+      problems: lineProblems,
+    });
+  }
+  return mutateExistingItem<Extract<FleetOutput, { action: "claim" }>>({
+    ctx,
+    layout,
+    toolContext,
+    id: input.id,
+    onProblem: (status, problems) => ({
+      action: "claim",
+      status,
+      id: input.id,
+      problems: [...problems],
+    }),
+    transition: (state) =>
+      claimTransition(state, toolContext.sessionID, {
+        worktree: worktree.value,
+        workerSessionID: workerSessionID.value,
+      }),
+  });
+};
+
+const releaseAction = (
+  ctx: Pick<Plugin.Context, "permission">,
+  layout: FleetLayout,
+  toolContext: Tool.Context,
+  input: Extract<FleetInput, { action: "release" }>,
+): Effect.Effect<FleetOutput, Tool.Error> =>
+  mutateExistingItem<Extract<FleetOutput, { action: "release" }>>({
+    ctx,
+    layout,
+    toolContext,
+    id: input.id,
+    onProblem: (status, problems) => ({
+      action: "release",
+      status,
+      id: input.id,
+      problems: [...problems],
+    }),
+    transition: ({ item, path }) => {
+      if (item.state === "open") {
+        return done({ action: "release", status: "released", id: item.id, path, problems: [] });
+      }
+      if (item.state !== "claimed") {
+        return done({
+          action: "release",
+          status: "rejected",
+          id: item.id,
+          problems: [`${item.id}: cannot release item in state ${item.state}`],
+        });
+      }
+      if (
+        item.claim !== undefined &&
+        item.claim.sessionID !== toolContext.sessionID &&
+        input.force !== true
+      ) {
+        return done({
+          action: "release",
+          status: "conflict",
+          id: item.id,
+          path,
+          claim: { ...item.claim },
+          problems: [`${item.id}: claimed by ${item.claim.sessionID}; pass force: true to release`],
+        });
+      }
+      const { claim: _dropped, ...rest } = item;
+      return write(
+        { ...rest, state: "open" },
+        { action: "release", status: "released", id: item.id, path, problems: [] },
+      );
+    },
+  });
+
+const unblockedBy = (board: Board, nextBoard: Board) => {
+  const before = new Set(
+    readinessRows(board, knownSkills)
+      .filter((row) => row.ready)
+      .map((row) => row.id),
+  );
+  const byId = new Map<string, BoardItem>(
+    [...nextBoard.initiatives, ...nextBoard.epics, ...nextBoard.tasks].map((one) => [one.id, one]),
+  );
+  const managers = new Map<string, string>(
+    nextBoard.initiatives
+      .filter((one) => one.managerSessionID !== undefined)
+      .map((one) => [one.id, one.managerSessionID as string]),
+  );
+  return readinessRows(nextBoard, knownSkills)
+    .filter((row) => row.ready && !before.has(row.id))
+    .map((row) => {
+      const found = byId.get(row.id);
+      const initiative = found === undefined ? undefined : initiativeOf(nextBoard, found);
+      const managerSessionID = initiative === undefined ? undefined : managers.get(initiative);
+      return {
+        id: row.id,
+        kind: row.kind,
+        ...(initiative === undefined ? {} : { initiative }),
+        ...(managerSessionID === undefined ? {} : { managerSessionID }),
+      };
+    });
+};
+
+const completeAction = (
+  ctx: Pick<Plugin.Context, "permission">,
+  layout: FleetLayout,
+  toolContext: Tool.Context,
+  input: Extract<FleetInput, { action: "complete" }>,
+): Effect.Effect<FleetOutput, Tool.Error> => {
+  const target = input.state ?? "done";
+  return mutateExistingItem<Extract<FleetOutput, { action: "complete" }>>({
+    ctx,
+    layout,
+    toolContext,
+    id: input.id,
+    onProblem: (status, problems) => ({
+      action: "complete",
+      status,
+      id: input.id,
+      problems: [...problems],
+    }),
+    transition: ({ board, item, problems, path }) => {
+      if (item.state === target) {
+        return done({
+          action: "complete",
+          status: "completed",
+          id: item.id,
+          state: target,
+          path,
+          unblocked: [],
+          problems: [],
+        });
+      }
+      if (
+        item.state === "claimed" &&
+        item.claim !== undefined &&
+        item.claim.sessionID !== toolContext.sessionID &&
+        input.force !== true
+      ) {
+        return done({
+          action: "complete",
+          status: "conflict",
+          id: item.id,
+          path,
+          claim: { ...item.claim },
+          problems: [
+            `${item.id}: claimed by ${item.claim.sessionID}; pass force: true to complete`,
+          ],
+        });
+      }
+      if (problems.length > 0) {
+        return done({
+          action: "complete",
+          status: "rejected",
+          id: item.id,
+          problems: [`board invalid: ${problems.join("; ")}`],
+        });
+      }
+      const { claim: _dropped, ...rest } = item;
+      const nextItem: BoardItem = { ...rest, state: target };
+      const unblocked = unblockedBy(board, replaceItem(board, nextItem));
+      return write(nextItem, {
+        action: "complete",
+        status: "completed",
+        id: item.id,
+        state: target,
+        path,
+        unblocked,
+        problems: [],
+      });
+    },
+  });
+};
+
+const dashboardAction = (
+  layout: FleetLayout,
+  input: Extract<FleetInput, { action: "dashboard" }>,
+): Effect.Effect<FleetOutput> =>
   Effect.gen(function* () {
     const loaded = yield* loadBoard(layout, knownSkills);
-    const data = computeDashboard(loaded.board, knownSkills);
+    const data = computeDashboard(loaded.board, knownSkills, {
+      initiative: input.initiative,
+      staleAfterMinutes: input.staleAfterMinutes,
+    });
     return {
       action: "dashboard",
       status: loaded.problems.length === 0 ? "ok" : "degraded",
@@ -617,6 +1050,7 @@ const dashboardAction = (layout: FleetLayout): Effect.Effect<FleetOutput> =>
         blocked: row.blocked.map((task) => ({ id: task.id, reasons: [...task.reasons] })),
       })),
       ready: data.ready.map(rowOf),
+      stalled: data.stalled.map((one) => ({ ...one })),
       problems: [...loaded.problems],
     };
   });
@@ -700,8 +1134,14 @@ export const executeFleet = (
       case "edit":
         return { output: yield* editAction(ctx, layout, toolContext, input) };
       case "dashboard":
-        return { output: yield* dashboardAction(layout) };
+        return { output: yield* dashboardAction(layout, input) };
       case "render":
         return { output: yield* renderAction(ctx, layout, toolContext) };
+      case "claim":
+        return { output: yield* claimAction(ctx, layout, toolContext, input) };
+      case "release":
+        return { output: yield* releaseAction(ctx, layout, toolContext, input) };
+      case "complete":
+        return { output: yield* completeAction(ctx, layout, toolContext, input) };
     }
   });

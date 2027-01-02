@@ -16,6 +16,16 @@ import type { QualityEntry } from "./quality";
 export type ItemState = "open" | "claimed" | "done" | "cancelled";
 export const ITEM_STATES: ReadonlyArray<ItemState> = ["open", "claimed", "done", "cancelled"];
 
+export type EngineerType = "worker" | "refactor";
+export const ENGINEER_TYPES: ReadonlyArray<EngineerType> = ["worker", "refactor"];
+
+export type Claim = {
+  readonly sessionID: string;
+  readonly claimedAt: string;
+  readonly worktree?: string;
+  readonly workerSessionID?: string;
+};
+
 type BaseItem<Id extends ItemId> = {
   readonly id: Id;
   readonly title: string;
@@ -23,17 +33,25 @@ type BaseItem<Id extends ItemId> = {
   readonly acceptanceCriteria: ReadonlyArray<string>;
   readonly dependsOn: ReadonlyArray<Id>;
   readonly state: ItemState;
+  readonly claim?: Claim;
   readonly scope: string;
   readonly deliverable: string;
   readonly quality: ReadonlyArray<QualityEntry>;
 };
 
-export type Initiative = BaseItem<InitiativeId> & { readonly kind: "initiative" };
+export type Initiative = BaseItem<InitiativeId> & {
+  readonly kind: "initiative";
+  readonly managerSessionID?: string;
+};
 export type Epic = BaseItem<EpicId> & {
   readonly kind: "epic";
   readonly initiative: InitiativeId;
 };
-export type Task = BaseItem<TaskId> & { readonly kind: "task"; readonly epic: EpicId };
+export type Task = BaseItem<TaskId> & {
+  readonly kind: "task";
+  readonly epic: EpicId;
+  readonly engineer?: EngineerType;
+};
 export type BoardItem = Initiative | Epic | Task;
 
 export type Board = {
@@ -75,13 +93,14 @@ const allowedKeys = (kind: ItemKind): ReadonlyArray<string> => {
     "acceptanceCriteria",
     "dependsOn",
     "state",
+    "claim",
     "scope",
     "deliverable",
     "quality",
   ];
   if (kind === "epic") return [...common, "initiative"];
-  if (kind === "task") return [...common, "epic"];
-  return common;
+  if (kind === "task") return [...common, "epic", "engineer"];
+  return [...common, "managerSessionID"];
 };
 
 const parseIdForKind = (kind: ItemKind, raw: unknown): { id?: ItemId; problems: string[] } => {
@@ -119,6 +138,56 @@ const parseDependsOn = (
     ids.push(parsed.value);
   }
   return problems.length === 0 ? { ids, problems } : { problems };
+};
+
+const parseOptionalLineField = (
+  raw: Record<string, unknown>,
+  field: string,
+  problems: string[],
+): string | undefined => {
+  const value = raw[field];
+  if (value === undefined) return undefined;
+  if (!isNonEmptyString(value) || !isOneLine(value)) {
+    problems.push(`claim.${field}: must be one non-empty line`);
+    return undefined;
+  }
+  return value.trim();
+};
+
+const parseClaim = (
+  raw: unknown,
+  state: unknown,
+): { readonly claim?: Claim; readonly problems: string[] } => {
+  if (raw === undefined) return { problems: [] };
+  if (state !== "claimed") {
+    return { problems: ["claim: only allowed when state is claimed"] };
+  }
+  if (!isPlainRecord(raw)) return { problems: ["claim: must be an object"] };
+  const problems: string[] = [];
+  const allowed = new Set(["sessionID", "claimedAt", "worktree", "workerSessionID"]);
+  const unknown = Object.keys(raw).filter((key) => !allowed.has(key));
+  if (unknown.length > 0) problems.push(`claim: unknown key ${unknown.join(", ")}`);
+  const sessionID = parseOptionalLineField(raw, "sessionID", problems);
+  if (raw.sessionID === undefined) problems.push("claim.sessionID: must be one non-empty line");
+  const claimedAt = parseOptionalLineField(raw, "claimedAt", problems);
+  if (raw.claimedAt === undefined) problems.push("claim.claimedAt: must be one non-empty line");
+  else if (claimedAt !== undefined && !Number.isFinite(Date.parse(claimedAt))) {
+    problems.push("claim.claimedAt: must be a valid timestamp");
+  }
+  const worktree = parseOptionalLineField(raw, "worktree", problems);
+  const workerSessionID = parseOptionalLineField(raw, "workerSessionID", problems);
+  if (problems.length > 0 || sessionID === undefined || claimedAt === undefined) {
+    return { problems };
+  }
+  return {
+    claim: {
+      sessionID,
+      claimedAt,
+      ...(worktree === undefined ? {} : { worktree }),
+      ...(workerSessionID === undefined ? {} : { workerSessionID }),
+    },
+    problems: [],
+  };
 };
 
 const parseQualityBlock = (raw: unknown): { entries: QualityEntry[]; problems: string[] } => {
@@ -239,6 +308,8 @@ export const parseItemFile = <K extends ItemKind>(
   if (typeof raw.state !== "string" || !ITEM_STATES.includes(raw.state as ItemState)) {
     shape.push(`state: must be one of ${ITEM_STATES.join(", ")}`);
   }
+  const claim = parseClaim(raw.claim, raw.state);
+  shape.push(...claim.problems);
   if (
     typeof raw.scope !== "string" ||
     !isOneLine(raw.scope) ||
@@ -259,6 +330,14 @@ export const parseItemFile = <K extends ItemKind>(
   shape.push(...quality.problems);
 
   let parent: { key: "initiative" | "epic"; id: InitiativeId | EpicId } | undefined;
+  let managerSessionID: string | undefined;
+  if (kind === "initiative" && raw.managerSessionID !== undefined) {
+    if (!isNonEmptyString(raw.managerSessionID) || !isOneLine(raw.managerSessionID)) {
+      shape.push("managerSessionID: must be one non-empty line");
+    } else {
+      managerSessionID = raw.managerSessionID.trim();
+    }
+  }
   if (kind === "epic") {
     if (typeof raw.initiative !== "string") shape.push(`initiative: must be an initiative id`);
     else {
@@ -267,12 +346,23 @@ export const parseItemFile = <K extends ItemKind>(
       else parent = { key: "initiative", id: parsed.value };
     }
   }
+  let engineer: EngineerType | undefined;
   if (kind === "task") {
     if (typeof raw.epic !== "string") shape.push(`epic: must be an epic id`);
     else {
       const parsed = parseEpicId(raw.epic);
       if (!parsed.ok) shape.push(`epic: ${parsed.problem}`);
       else parent = { key: "epic", id: parsed.value };
+    }
+    if (raw.engineer !== undefined) {
+      if (
+        typeof raw.engineer !== "string" ||
+        !ENGINEER_TYPES.includes(raw.engineer as EngineerType)
+      ) {
+        shape.push(`engineer: must be one of ${ENGINEER_TYPES.join(", ")}`);
+      } else {
+        engineer = raw.engineer as EngineerType;
+      }
     }
   }
 
@@ -288,6 +378,7 @@ export const parseItemFile = <K extends ItemKind>(
     acceptanceCriteria: (raw.acceptanceCriteria as string[]).map((one) => one.trim()),
     dependsOn: depends.ids ?? [],
     state: raw.state as ItemState,
+    ...(claim.claim === undefined ? {} : { claim: claim.claim }),
     scope: (raw.scope as string).trim(),
     deliverable: (raw.deliverable as string).trim(),
     quality: quality.entries,
@@ -298,6 +389,7 @@ export const parseItemFile = <K extends ItemKind>(
       id: base.id as InitiativeId,
       dependsOn: base.dependsOn as InitiativeId[],
       kind: "initiative",
+      ...(managerSessionID === undefined ? {} : { managerSessionID }),
     };
     return { item: item as ItemForKind<K>, problems: semantic };
   }
@@ -317,6 +409,7 @@ export const parseItemFile = <K extends ItemKind>(
     dependsOn: base.dependsOn as TaskId[],
     kind: "task",
     epic: parent?.id as EpicId,
+    ...(engineer === undefined ? {} : { engineer }),
   };
   return { item: item as ItemForKind<K>, problems: semantic };
 };
@@ -456,13 +549,34 @@ export const serializeItem = (item: BoardItem): string => {
     acceptanceCriteria: item.acceptanceCriteria,
     dependsOn: item.dependsOn,
     state: item.state,
+    ...(item.claim === undefined ? {} : { claim: item.claim }),
     scope: item.scope,
     deliverable: item.deliverable,
     quality: item.quality,
   };
+  if (item.kind === "initiative" && item.managerSessionID !== undefined) {
+    ordered.managerSessionID = item.managerSessionID;
+  }
   if (item.kind === "epic") ordered.initiative = item.initiative;
-  if (item.kind === "task") ordered.epic = item.epic;
+  if (item.kind === "task") {
+    ordered.epic = item.epic;
+    if (item.engineer !== undefined) ordered.engineer = item.engineer;
+  }
   return `${JSON.stringify(ordered, null, 2)}\n`;
+};
+
+export const initiativeOf = (board: Board, item: BoardItem): InitiativeId | undefined => {
+  if (item.kind === "initiative") return item.id;
+  if (item.kind === "epic") return item.initiative;
+  return board.epics.find((epic) => epic.id === item.epic)?.initiative;
+};
+
+export const filterBoardByInitiative = (board: Board, initiative: string): Board => {
+  const initiatives = board.initiatives.filter((item) => item.id === initiative);
+  const epics = board.epics.filter((epic) => epic.initiative === initiative);
+  const epicIds = new Set(epics.map((epic) => epic.id));
+  const tasks = board.tasks.filter((task) => epicIds.has(task.epic));
+  return { initiatives, epics, tasks };
 };
 
 export type BoardFile = {

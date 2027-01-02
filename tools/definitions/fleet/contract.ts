@@ -3,10 +3,18 @@ import { Schema } from "effect";
 const ItemKind = Schema.Literals(["initiative", "epic", "task"]);
 const ItemState = Schema.Literals(["open", "claimed", "done", "cancelled"]);
 const QualityLevel = Schema.Literals(["initiative", "epic", "task"]);
+const EngineerTypeSchema = Schema.Literals(["worker", "refactor"]);
 
 const QualityEntry = Schema.Struct({
   skill: Schema.String,
   reason: Schema.String,
+});
+
+const ClaimSchema = Schema.Struct({
+  sessionID: Schema.String,
+  claimedAt: Schema.String,
+  worktree: Schema.optionalKey(Schema.String),
+  workerSessionID: Schema.optionalKey(Schema.String),
 });
 
 const ValidateInput = Schema.Struct({
@@ -22,6 +30,7 @@ const QualityInput = Schema.Struct({
 const ReadinessInput = Schema.Struct({
   action: Schema.Literals(["readiness"]),
   item: Schema.optionalKey(Schema.String),
+  initiative: Schema.optionalKey(Schema.String),
 });
 
 const QueryInput = Schema.Struct({
@@ -29,7 +38,9 @@ const QueryInput = Schema.Struct({
   kind: Schema.optionalKey(ItemKind),
   state: Schema.optionalKey(ItemState),
   parent: Schema.optionalKey(Schema.String),
+  initiative: Schema.optionalKey(Schema.String),
   dependsOn: Schema.optionalKey(Schema.String),
+  engineer: Schema.optionalKey(EngineerTypeSchema),
   ready: Schema.optionalKey(Schema.Boolean),
   limit: Schema.optionalKey(Schema.Number),
 });
@@ -56,6 +67,7 @@ const AddTask = Schema.Struct({
   ...AddBase,
   kind: Schema.Literals(["task"]),
   epic: Schema.String,
+  engineer: Schema.optionalKey(EngineerTypeSchema),
 });
 
 const EditPatch = Schema.Struct({
@@ -66,6 +78,8 @@ const EditPatch = Schema.Struct({
   scope: Schema.optionalKey(Schema.String),
   deliverable: Schema.optionalKey(Schema.String),
   quality: Schema.optionalKey(Schema.Array(QualityEntry)),
+  managerSessionID: Schema.optionalKey(Schema.String),
+  engineer: Schema.optionalKey(EngineerTypeSchema),
 });
 
 const EditInput = Schema.Struct({
@@ -74,9 +88,33 @@ const EditInput = Schema.Struct({
   patch: EditPatch,
 });
 
-const DashboardInput = Schema.Struct({ action: Schema.Literals(["dashboard"]) });
+const DashboardInput = Schema.Struct({
+  action: Schema.Literals(["dashboard"]),
+  initiative: Schema.optionalKey(Schema.String),
+  staleAfterMinutes: Schema.optionalKey(Schema.Number),
+});
 
 const RenderInput = Schema.Struct({ action: Schema.Literals(["render"]) });
+
+const ClaimInput = Schema.Struct({
+  action: Schema.Literals(["claim"]),
+  id: Schema.String,
+  worktree: Schema.optionalKey(Schema.String),
+  workerSessionID: Schema.optionalKey(Schema.String),
+});
+
+const ReleaseInput = Schema.Struct({
+  action: Schema.Literals(["release"]),
+  id: Schema.String,
+  force: Schema.optionalKey(Schema.Boolean),
+});
+
+const CompleteInput = Schema.Struct({
+  action: Schema.Literals(["complete"]),
+  id: Schema.String,
+  state: Schema.optionalKey(Schema.Literals(["done", "cancelled"])),
+  force: Schema.optionalKey(Schema.Boolean),
+});
 
 export const Input = Schema.Union([
   ValidateInput,
@@ -89,6 +127,9 @@ export const Input = Schema.Union([
   EditInput,
   DashboardInput,
   RenderInput,
+  ClaimInput,
+  ReleaseInput,
+  CompleteInput,
 ]);
 
 export type FleetInput = typeof Input.Type;
@@ -191,6 +232,8 @@ const QueryRow = Schema.Struct({
   title: Schema.String,
   state: ItemState,
   parent: Schema.optionalKey(Schema.String),
+  engineer: Schema.optionalKey(EngineerTypeSchema),
+  claim: Schema.optionalKey(ClaimSchema),
   ready: Schema.Boolean,
   dependsOn: Schema.Array(Schema.String),
   skills: Schema.Array(Schema.String),
@@ -247,12 +290,22 @@ const InitiativeProgress = Schema.Struct({
   blocked: Schema.Array(BlockedTask),
 });
 
+const StalledClaimSchema = Schema.Struct({
+  id: Schema.String,
+  sessionID: Schema.String,
+  workerSessionID: Schema.optionalKey(Schema.String),
+  worktree: Schema.optionalKey(Schema.String),
+  claimedAt: Schema.String,
+  ageMinutes: Schema.Number,
+});
+
 const DashboardOutput = Schema.Struct({
   action: Schema.Literals(["dashboard"]),
   status: Schema.Literals(["ok", "degraded"]),
   totals: DashboardTotals,
   initiatives: Schema.Array(InitiativeProgress),
   ready: Schema.Array(ReadinessRowSchema),
+  stalled: Schema.Array(StalledClaimSchema),
   problems: Schema.Array(Schema.String),
 });
 
@@ -269,6 +322,42 @@ const RenderOutput = Schema.Struct({
   problems: Schema.Array(Schema.String),
 });
 
+const ClaimOutput = Schema.Struct({
+  action: Schema.Literals(["claim"]),
+  status: Schema.Literals(["claimed", "conflict", "rejected", "missing", "failed"]),
+  id: Schema.String,
+  path: Schema.optionalKey(Schema.String),
+  claim: Schema.optionalKey(ClaimSchema),
+  problems: Schema.Array(Schema.String),
+});
+
+const ReleaseOutput = Schema.Struct({
+  action: Schema.Literals(["release"]),
+  status: Schema.Literals(["released", "conflict", "rejected", "missing", "failed"]),
+  id: Schema.String,
+  path: Schema.optionalKey(Schema.String),
+  claim: Schema.optionalKey(ClaimSchema),
+  problems: Schema.Array(Schema.String),
+});
+
+const UnblockedItemSchema = Schema.Struct({
+  id: Schema.String,
+  kind: ItemKind,
+  initiative: Schema.optionalKey(Schema.String),
+  managerSessionID: Schema.optionalKey(Schema.String),
+});
+
+const CompleteOutput = Schema.Struct({
+  action: Schema.Literals(["complete"]),
+  status: Schema.Literals(["completed", "conflict", "rejected", "missing", "failed"]),
+  id: Schema.String,
+  state: Schema.optionalKey(Schema.Literals(["done", "cancelled"])),
+  path: Schema.optionalKey(Schema.String),
+  claim: Schema.optionalKey(ClaimSchema),
+  unblocked: Schema.optionalKey(Schema.Array(UnblockedItemSchema)),
+  problems: Schema.Array(Schema.String),
+});
+
 export const Output = Schema.Union([
   ValidateOutput,
   QualityOutput,
@@ -278,6 +367,9 @@ export const Output = Schema.Union([
   EditOutput,
   DashboardOutput,
   RenderOutput,
+  ClaimOutput,
+  ReleaseOutput,
+  CompleteOutput,
 ]);
 
 export type FleetOutput = typeof Output.Type;

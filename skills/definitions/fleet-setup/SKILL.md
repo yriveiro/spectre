@@ -35,7 +35,8 @@ Role prompts to cover:
 - `fleet-manager`: coordination skills and board sources
 - `technical-product-owner`: product outcomes, acceptance, and priority sources
 - `software-architect`: architecture methods and technical sources
-- `engineer`: stack guide, testing guide, and build sources
+- `engineer-worker`: stack guide, testing guide, and feature/test/config implementation sources
+- `engineer-refactor`: refactoring guide, blast-radius tools, and structural migration sources
 - `security-blue`: threat model, trust boundary, and policy sources
 - `security-red`: adversarial test and retest sources
 
@@ -45,7 +46,7 @@ Show the complete candidate `.spectre/fleet.jsonc` and a short per-role summary.
 
 ## Phase D: Write
 
-Write the complete file with the normal file edit tool. Never write a partial profile. Preserve the exact six role keys. Do not edit `.opencode/agents/*.md` by hand.
+Write the complete file with the normal file edit tool. Never write a partial profile. Preserve the exact seven role keys. Do not edit `.opencode/agents/*.md` by hand.
 
 ## Phase E: Validate
 
@@ -53,8 +54,8 @@ Call `tools.spectre.fleet({ action: "validate", target: "profile" })`. Report ev
 
 ## Phase F: Render
 
-Call `tools.spectre.fleet({ action: "render" })`. Report the six role paths and which files changed. If the tool rejects the render, read the problems and stop. Do not retry the same invalid input.
+Call `tools.spectre.fleet({ action: "render" })`. Report the seven role paths and which files changed. If the tool rejects the render, read the problems and stop. Do not retry the same invalid input.
 
 ## Phase G: Hand over
 
-Call `tools.spectre.fleet({ action: "validate", target: "all" })`. Report the layout, board state, rendered agents, and any remaining problems. Tell the user to commit `.spectre/fleet.jsonc` and the six rendered agent files. Do not commit unless the user asks.
+Call `tools.spectre.fleet({ action: "validate", target: "all" })`. Report the layout, board state, rendered agents, and any remaining problems. Tell the user to commit `.spectre/fleet.jsonc` and the seven rendered agent files. Do not commit unless the user asks.

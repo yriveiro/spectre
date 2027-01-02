@@ -29,7 +29,8 @@ describe("fleet role rendering", () => {
       ".opencode/agents/fleet-manager.md",
       ".opencode/agents/technical-product-owner.md",
       ".opencode/agents/software-architect.md",
-      ".opencode/agents/engineer.md",
+      ".opencode/agents/engineer-worker.md",
+      ".opencode/agents/engineer-refactor.md",
       ".opencode/agents/security-blue.md",
       ".opencode/agents/security-red.md",
     ]);
@@ -51,7 +52,26 @@ describe("fleet role rendering", () => {
     expect(rendered[0]?.content).toContain("tools.automation.create");
     expect(rendered[3]?.content).toContain("checkpoint automation");
     expect(rendered[0]?.content).toContain("mode: all");
-    expect(rendered[1]?.content).toContain("mode: subagent");
+    expect(rendered[0]?.content).toContain("primary OpenCode session");
+    expect(rendered[0]?.content).toContain("fleet-board-poll-<initiative>");
+    expect(rendered[0]?.content).toContain("tools.opencode.session.create");
+    expect(rendered[0]?.content).toContain("tools.opencode.session.move");
+    expect(rendered[0]?.content).toContain("staleAfterMinutes");
+    expect(rendered[0]?.content).toContain("## Specialist routing profiles");
+    expect(rendered[0]?.content).toContain("- `engineer-worker`: `worker`");
+    expect(rendered[0]?.content).toContain("- `engineer-refactor`: `refactor`");
+    expect(rendered[0]?.content).toContain("tools.spectre.routing");
+    expect(rendered[1]?.content).toContain("mode: all");
+    expect(rendered[1]?.content).toContain("tools.opencode.session.prompt");
+    expect(rendered[1]?.content).not.toContain("resource: operator");
+    expect(rendered[2]?.content).not.toContain("resource: operator");
+    expect(rendered[3]?.content).toContain("resource: operator");
+    expect(rendered[3]?.content).toContain("- Routing profile: `worker`");
+    expect(rendered[3]?.content).toContain("tools.opencode.session.move");
+    expect(rendered[4]?.content).toContain("resource: operator");
+    expect(rendered[4]?.content).toContain("- Routing profile: `refactor`");
+    expect(rendered[5]?.content).toContain("resource: operator");
+    expect(rendered[6]?.content).toContain("resource: operator");
     expect(rendered[3]?.content).toContain("`tdd`");
     expect(rendered[0]?.content).toContain("permissions:");
   });
@@ -59,11 +79,14 @@ describe("fleet role rendering", () => {
   test("reordering profile skill and source arrays produces identical bytes", async () => {
     const templates = await loadTemplates();
     const base = clone(validProfile());
-    base.roles.engineer.skills.push({ skill: "architect", reason: "Shapes module layout." });
-    base.roles.engineer.sources.push({ path: "README.md", reason: "Project overview." });
+    base.roles["engineer-worker"].skills.push({
+      skill: "architect",
+      reason: "Shapes module layout.",
+    });
+    base.roles["engineer-worker"].sources.push({ path: "README.md", reason: "Project overview." });
     const reversed = clone(base);
-    reversed.roles.engineer.skills.reverse();
-    reversed.roles.engineer.sources.reverse();
+    reversed.roles["engineer-worker"].skills.reverse();
+    reversed.roles["engineer-worker"].sources.reverse();
     const first = parseProfile(base, KNOWN_SKILLS);
     const second = parseProfile(reversed, KNOWN_SKILLS);
     if (first.profile === undefined) throw new Error(first.problems.join("\n"));
@@ -73,7 +96,10 @@ describe("fleet role rendering", () => {
 
   test("missing profile marker is rejected", async () => {
     const templates = await loadTemplates();
-    templates.engineer = templates.engineer.replace("<!-- fleet:profile -->", "");
+    templates["engineer-worker"] = templates["engineer-worker"].replace(
+      "<!-- fleet:profile -->",
+      "",
+    );
     expect(() => renderAgents(profile(), templates)).toThrow();
   });
 
@@ -92,14 +118,15 @@ describe("fleet role rendering", () => {
       "current",
       "current",
       "current",
+      "current",
     ]);
-    existing.engineer = "user-owned agent\n";
-    existing["security-red"] = rendered[5]?.content?.replace("## Role expertise", "## Changed");
+    existing["engineer-worker"] = "user-owned agent\n";
+    existing["security-red"] = rendered[6]?.content?.replace("## Role expertise", "## Changed");
     delete existing["security-blue"];
     const states = Object.fromEntries(
       driftAgents(current, templates, existing).map((one) => [one.role, one.state]),
     );
-    expect(states.engineer).toBe("unowned");
+    expect(states["engineer-worker"]).toBe("unowned");
     expect(states["security-red"]).toBe("stale");
     expect(states["security-blue"]).toBe("missing");
     expect(states["fleet-manager"]).toBe("current");
@@ -107,7 +134,7 @@ describe("fleet role rendering", () => {
 
   test("renderRole rejects a template with duplicate markers", async () => {
     const templates = await loadTemplates();
-    const doubled = `${templates.engineer}\n<!-- fleet:profile -->`;
-    expect(() => renderRole("engineer", profile(), doubled)).toThrow();
+    const doubled = `${templates["engineer-worker"]}\n<!-- fleet:profile -->`;
+    expect(() => renderRole("engineer-worker", profile(), doubled)).toThrow();
   });
 });
