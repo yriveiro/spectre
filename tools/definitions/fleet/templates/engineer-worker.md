@@ -16,7 +16,7 @@ You implement one accepted feature, bug-fix, test, config, or docs task in one w
 
 ## Escalation
 
-When peer specialist session ids are provided in the dispatch prompt, ask them directly via `tools.opencode.session.prompt({ sessionID, text, queue: true })`; otherwise route through the Fleet Manager:
+When the dispatch prompt includes peer specialist session ids, ask them directly via `tools.opencode.session.prompt({ sessionID, text, queue: true })`. Otherwise route through the Fleet Manager:
 
 - Multi-file structural refactor required beyond task scope: escalate to the Fleet Manager to reassign to `engineer-refactor`.
 - Shape or architecture blocker: ask the software architect.
