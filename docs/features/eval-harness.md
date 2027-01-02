@@ -71,7 +71,7 @@ The worktree owns the corpus, the scoring, and the report. The runner stages the
 
 ## 3. How it integrates with OpenCode
 
-The harness adds no `ctx.*` call of its own. It measures the call Spectre already makes inside a child server. The child loads the package entrypoint, so the whole effect runs. It registers 20 tools and 20 hooks, and the search, brain, and preload paths mutate the prompt the scored model sees. `ctx.skill.transform` is one of them, not the only one.
+The harness adds no `ctx.*` call of its own. It measures the call Spectre already makes inside a child server. The child loads the package entrypoint, so the whole effect runs. It registers 21 tools and 20 hooks, and the search, brain, and preload paths mutate the prompt the scored model sees. `ctx.skill.transform` is one of them, not the only one.
 
 | OpenCode contract | What Spectre supplies | Source |
 | --- | --- | --- |
@@ -280,10 +280,10 @@ export type Row = { prompt: string; label: string; provenance: Provenance }
 
 | Corpus | Slice | Rows | Judged | Export |
 | --- | --- | --- | --- | --- |
-| skill | `tuned` | 199 | 183 | `eval/fixture.ts:5` |
-| skill | `heldOut` | 35 | 32 | `eval/fixture.ts:974` |
-| skill | `blind` | 34 | 28 | `eval/fixture.ts:1115` |
-| skill | `rows` (`tuned` + `heldOut`) | 234 | 215 | `eval/fixture.ts:1332` |
+| skill | `tuned` | 201 | 185 | `eval/fixture.ts:5` |
+| skill | `heldOut` | 35 | 32 | `eval/fixture.ts:986` |
+| skill | `blind` | 34 | 28 | `eval/fixture.ts:1127` |
+| skill | `rows` (`tuned` + `heldOut`) | 236 | 217 | `eval/fixture.ts:1344` |
 | routing | `blind` | 50 | 42 | `eval/routing/fixture.ts:33` |
 | routing | `tuned` | 0 | 0 | `eval/routing/fixture.ts:30` |
 | delegation | 3 slices | 8 scenarios | n/a | `eval/delegation/scenario.ts:3` |
@@ -360,7 +360,7 @@ import {tuned as rt, blind as rb} from "./eval/routing/fixture.ts"
 const j = (a) => a.filter((r) => r.provenance !== "neg").length
 console.log("skill", tuned.length, j(tuned), heldOut.length, j(heldOut), blind.length, j(blind), rows.length, j(rows))
 console.log("routing", rt.length, rb.length)'
-# skill 199 183 35 32 34 28 234 215
+# skill 200 184 35 32 34 28 235 216
 # routing 0 50
 ```
 ```sh
@@ -393,7 +393,7 @@ Checks 1 to 6 from the gap lens pass or do not apply. The harness adds no regist
 ## 10. References
 
 - **Entry points:** `package.json:29`, `eval/run.ts:132`, `eval/routing/run.ts:160`, `eval/delegation/run.ts:234`, `eval/ablation/run.ts:63`, `eval/cohort/run.ts:466`
-- **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:974`, `eval/fixture.ts:1115`, `eval/fixture.ts:1332`, `eval/score.ts:56`, `eval/observe.ts:35`, `eval/reporter.ts:30`, `eval/subject.ts:72`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/score.ts:103`, `eval/ablation/report.ts:105`, `eval/cohort/stage.ts:56`, `eval/cohort/records.ts:35`, `eval/cohort/scenario.ts:79`
+- **Internals:** `eval/fixture.ts:5`, `eval/fixture.ts:986`, `eval/fixture.ts:1127`, `eval/fixture.ts:1344`, `eval/score.ts:56`, `eval/observe.ts:35`, `eval/reporter.ts:30`, `eval/subject.ts:72`, `eval/container/plugin.ts:40`, `eval/catalogue.ts:54`, `eval/routing/fixture.ts:30`, `eval/routing/score.ts:81`, `eval/delegation/score.ts:427`, `eval/ablation/score.ts:103`, `eval/ablation/report.ts:105`, `eval/cohort/stage.ts:56`, `eval/cohort/records.ts:35`, `eval/cohort/scenario.ts:79`
 - **Tests:** `eval/tests/score.test.ts`, `eval/tests/guard.test.ts`, `eval/tests/fixture.test.ts`, `eval/routing/tests/fixture.test.ts`, `eval/delegation/tests/score.test.ts`, `eval/ablation/tests/self-test.test.ts`, `eval/cohort/tests/stage.test.ts`, `eval/cohort/tests/records.test.ts`, `eval/cohort/tests/score.test.ts`
 - **Upstream:** `@opencode/plugin` `v2.6.7` `packages/plugin/src/effect/plugin.ts` line 59 and `packages/plugin/src/effect/skill.ts` line 14, `@opencode/protocol` `v2.6.7` `packages/protocol/src/groups/session.ts` line 382 and line 530, `packages/protocol/src/groups/generate.ts` line 39, `packages/protocol/src/groups/skill.ts` line 10, `@opencode/cli` `v2.6.7` `packages/cli/src/commands/commands.ts` line 633, `opencode-cli` `packages/cli-rs/crates/cli/src/args.rs` line 616, `@opencode/core` `v2.6.7` `packages/core/src/config/normalize.ts` line 210
 - **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md), [eval README](../../eval/README.md), [TEMPLATE.md](../TEMPLATE.md)
